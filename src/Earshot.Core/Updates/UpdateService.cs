@@ -1,0 +1,339 @@
+using System.Diagnostics;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Earshot.Core.Diagnostics;
+
+namespace Earshot.Core.Updates;
+
+public sealed record UpdateInfo(Version Version, string Tag, Uri AssetUrl, Uri? ChecksumUrl, Uri ReleasePage);
+
+public enum InstallResult
+{
+    Installed,
+    Unsupported,
+    HashMismatch,
+    Failed,
+}
+
+/// <summary>
+/// Self-update from GitHub Releases. The release must contain <see cref="AssetName"/> (the
+/// single-file executable) and optionally <see cref="ChecksumAssetName"/> ("&lt;sha256&gt;  file").
+/// Installation renames the running executable to ".old" (allowed by Windows), moves the new one
+/// into place and rolls back on any failure.
+/// </summary>
+public sealed class UpdateService
+{
+    public const string AssetName = "earshot-win-x64.exe";
+    public const string ChecksumAssetName = AssetName + ".sha256";
+    public const string AfterUpdateArgument = "--after-update";
+    private const long MaxDownloadBytes = 512L * 1024 * 1024;
+
+    private readonly HttpClient _http;
+    private readonly string? _executablePath;
+
+    public UpdateService(HttpClient? http = null, string? executablePath = null)
+    {
+        _http = http ?? CreateClient();
+        _executablePath = executablePath ?? DetectSelfUpdatableExecutable();
+    }
+
+    /// <summary>Path of the running single-file executable, or null when running from source/dotnet.</summary>
+    public string? ExecutablePath => _executablePath;
+
+    public bool CanSelfUpdate => _executablePath is not null;
+
+    public async Task<UpdateInfo?> CheckAsync(string repository, bool includePrereleases, Version current, CancellationToken cancellationToken)
+    {
+        var url = includePrereleases
+            ? $"https://api.github.com/repos/{repository}/releases?per_page=15"
+            : $"https://api.github.com/repos/{repository}/releases/latest";
+
+        using var response = await _http.GetAsync(url, cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null; // no release published yet
+        }
+
+        response.EnsureSuccessStatusCode();
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        List<GitHubRelease> releases;
+        if (includePrereleases)
+        {
+            releases = await JsonSerializer.DeserializeAsync<List<GitHubRelease>>(stream, cancellationToken: cancellationToken) ?? [];
+        }
+        else
+        {
+            var latest = await JsonSerializer.DeserializeAsync<GitHubRelease>(stream, cancellationToken: cancellationToken);
+            releases = latest is null ? [] : [latest];
+        }
+
+        return SelectUpdate(releases, current, includePrereleases);
+    }
+
+    internal static UpdateInfo? SelectUpdate(IEnumerable<GitHubRelease> releases, Version current, bool includePrereleases)
+    {
+        UpdateInfo? best = null;
+        foreach (var release in releases)
+        {
+            if (release.Draft || (release.Prerelease && !includePrereleases) || !AppInfo.TryParseVersion(release.TagName, out var version))
+            {
+                continue;
+            }
+
+            var asset = release.Assets.FirstOrDefault(a => a.Name.Equals(AssetName, StringComparison.OrdinalIgnoreCase));
+            if (asset is null || version <= current || (best is not null && version <= best.Version))
+            {
+                continue;
+            }
+
+            var checksum = release.Assets.FirstOrDefault(a => a.Name.Equals(ChecksumAssetName, StringComparison.OrdinalIgnoreCase));
+            best = new UpdateInfo(version, release.TagName, new Uri(asset.DownloadUrl), checksum is null ? null : new Uri(checksum.DownloadUrl), new Uri(release.HtmlUrl));
+        }
+
+        return best;
+    }
+
+    /// <summary>Downloads the update next to the executable as "&lt;exe&gt;.new" and verifies its checksum.</summary>
+    public async Task<string> DownloadAsync(UpdateInfo update, Action<long, long?>? progress, CancellationToken cancellationToken)
+    {
+        if (_executablePath is null)
+        {
+            throw new InvalidOperationException("Self-update is only supported for the published single-file executable.");
+        }
+
+        if (update.AssetUrl.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new InvalidOperationException("Updates must be downloaded over HTTPS.");
+        }
+
+        var target = _executablePath + ".new";
+        DeleteQuietly(target);
+
+        string? expectedHash = null;
+        if (update.ChecksumUrl is not null)
+        {
+            var checksumText = await _http.GetStringAsync(update.ChecksumUrl, cancellationToken);
+            expectedHash = ParseChecksum(checksumText);
+        }
+
+        using var response = await _http.GetAsync(update.AssetUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var total = response.Content.Headers.ContentLength;
+        if (total > MaxDownloadBytes)
+        {
+            throw new InvalidOperationException("Update package is unexpectedly large.");
+        }
+
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken))
+        await using (var file = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20, useAsync: true))
+        {
+            var buffer = new byte[1 << 20];
+            long received = 0;
+            int read;
+            while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                received += read;
+                if (received > MaxDownloadBytes)
+                {
+                    throw new InvalidOperationException("Update package is unexpectedly large.");
+                }
+
+                hash.AppendData(buffer, 0, read);
+                await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                progress?.Invoke(received, total);
+            }
+        }
+
+        var actualHash = Convert.ToHexStringLower(hash.GetHashAndReset());
+        if (expectedHash is not null && !actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
+        {
+            DeleteQuietly(target);
+            throw new InvalidDataException("Downloaded update does not match its published SHA-256 checksum.");
+        }
+
+        Log.Info($"Update {update.Tag} downloaded ({(expectedHash is null ? "no checksum published" : "checksum verified")}).");
+        return target;
+    }
+
+    /// <summary>Swaps the running executable with <paramref name="newExecutable"/>.</summary>
+    public InstallResult Install(string newExecutable)
+    {
+        if (_executablePath is null)
+        {
+            return InstallResult.Unsupported;
+        }
+
+        var exe = _executablePath;
+        var old = exe + ".old";
+        try
+        {
+            if (new FileInfo(exe).LinkTarget is not null || new FileInfo(newExecutable).LinkTarget is not null)
+            {
+                return InstallResult.Failed;
+            }
+
+            WaitUntilReadable(newExecutable); // antivirus scanners may hold the fresh file briefly
+            DeleteQuietly(old);
+            File.Move(exe, old);
+            try
+            {
+                File.Move(newExecutable, exe);
+            }
+            catch
+            {
+                File.Move(old, exe);
+                throw;
+            }
+
+            Log.Info("Update installed; restart required.");
+            return InstallResult.Installed;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Could not install the update.", ex);
+            DeleteQuietly(newExecutable);
+            return InstallResult.Failed;
+        }
+    }
+
+    /// <summary>Starts the (new) executable with the same arguments and tells it to clean up after this process.</summary>
+    public void Restart(IEnumerable<string> arguments)
+    {
+        if (_executablePath is null)
+        {
+            return;
+        }
+
+        var info = new ProcessStartInfo(_executablePath)
+        {
+            UseShellExecute = true,
+            WorkingDirectory = Path.GetDirectoryName(_executablePath),
+        };
+        foreach (var argument in arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+
+        info.ArgumentList.Add(AfterUpdateArgument);
+        info.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Process.Start(info);
+    }
+
+    /// <summary>Called by the new process: waits for the old one to exit and removes leftovers.</summary>
+    public void CleanUpAfterUpdate(int? previousProcessId)
+    {
+        if (previousProcessId is { } pid && pid > 0 && pid != Environment.ProcessId)
+        {
+            try
+            {
+                using var previous = Process.GetProcessById(pid);
+                previous.WaitForExit(TimeSpan.FromSeconds(15));
+            }
+            catch (ArgumentException)
+            {
+                // already gone
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        if (_executablePath is not null)
+        {
+            DeleteQuietly(_executablePath + ".old");
+            DeleteQuietly(_executablePath + ".new");
+        }
+    }
+
+    internal static string? ParseChecksum(string text)
+    {
+        var token = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return token is { Length: 64 } && token.All(Uri.IsHexDigit) ? token.ToLowerInvariant() : null;
+    }
+
+    private static string? DetectSelfUpdatableExecutable()
+    {
+        var path = Environment.ProcessPath;
+        if (path is null || !Path.GetFileNameWithoutExtension(path).Equals("earshot", StringComparison.OrdinalIgnoreCase))
+        {
+            return null; // e.g. dotnet.exe when running from source
+        }
+
+        // A framework-dependent build has earshot.dll next to the exe; only single-file builds self-update.
+        return File.Exists(Path.ChangeExtension(path, ".dll")) ? null : path;
+    }
+
+    private static void WaitUntilReadable(string path)
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            try
+            {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+                return;
+            }
+            catch (IOException)
+            {
+                Thread.Sleep(1000);
+            }
+        }
+    }
+
+    private static void DeleteQuietly(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static HttpClient CreateClient()
+    {
+        var client = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = true, PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
+        {
+            Timeout = TimeSpan.FromMinutes(10),
+        };
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Earshot", AppInfo.Version));
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        return client;
+    }
+}
+
+internal sealed class GitHubRelease
+{
+    [JsonPropertyName("tag_name")]
+    public string TagName { get; set; } = "";
+
+    [JsonPropertyName("html_url")]
+    public string HtmlUrl { get; set; } = "";
+
+    [JsonPropertyName("draft")]
+    public bool Draft { get; set; }
+
+    [JsonPropertyName("prerelease")]
+    public bool Prerelease { get; set; }
+
+    [JsonPropertyName("assets")]
+    public List<GitHubAsset> Assets { get; set; } = [];
+}
+
+internal sealed class GitHubAsset
+{
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = "";
+
+    [JsonPropertyName("browser_download_url")]
+    public string DownloadUrl { get; set; } = "";
+}

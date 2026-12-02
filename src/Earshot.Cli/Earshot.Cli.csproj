@@ -1,0 +1,37 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Earshot.Cli</RootNamespace>
+    <AssemblyName>earshot</AssemblyName>
+    <!-- Build with -p:EarshotCuda=true to bundle the CUDA runtime (requires the CUDA Toolkit on the machine). -->
+    <EarshotCuda Condition="'$(EarshotCuda)' == ''">false</EarshotCuda>
+  </PropertyGroup>
+
+  <!-- Single-file publishing ("dotnet publish -c Release" with self-contained enabled). Native whisper runtimes are
+       content files under runtimes/, so they are bundled and extracted on first start. -->
+  <PropertyGroup>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- Whisper.net probes runtimes/<backend>/win-x64 on disk, so content must be extracted (legacy mode is intended). -->
+    <NoWarn>$(NoWarn);NETSDK1244</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Earshot.Core\Earshot.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Earshot.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Spectre.Console" />
+    <PackageReference Include="Spectre.Console.Cli" />
+    <PackageReference Include="Whisper.net.Runtime" />
+    <PackageReference Include="Whisper.net.Runtime.Vulkan" />
+    <PackageReference Include="Whisper.net.Runtime.Cuda" Condition="'$(EarshotCuda)' == 'true'" />
+  </ItemGroup>
+
+</Project>

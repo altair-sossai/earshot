@@ -1,0 +1,47 @@
+using Earshot.Core.Configuration;
+
+namespace Earshot.Core.Transcription;
+
+public sealed record ModelInfo(string Name, string FileName, string Size, string Description)
+{
+    public Uri DownloadUri => new($"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{FileName}");
+}
+
+/// <summary>Official whisper.cpp ggml models published by the whisper.cpp project on Hugging Face.</summary>
+public static class ModelCatalog
+{
+    public const string VadFileName = "ggml-silero-v6.2.0.bin";
+
+    public static readonly IReadOnlyList<ModelInfo> Models =
+    [
+        new("large-v3-q5_0", "ggml-large-v3-q5_0.bin", "1.1 GB", "Best accuracy, quantized. Recommended with a GPU."),
+        new("large-v3-turbo-q5_0", "ggml-large-v3-turbo-q5_0.bin", "574 MB", "Near large-v3 accuracy, much faster. Good for CPU-only machines."),
+        new("large-v3-turbo", "ggml-large-v3-turbo.bin", "1.6 GB", "Turbo, not quantized."),
+        new("large-v3", "ggml-large-v3.bin", "3.1 GB", "Best accuracy, not quantized (needs lots of memory)."),
+        new("medium-q5_0", "ggml-medium-q5_0.bin", "539 MB", "Medium model, quantized."),
+        new("medium", "ggml-medium.bin", "1.5 GB", "Medium model."),
+        new("small-q5_1", "ggml-small-q5_1.bin", "190 MB", "Small and fast, lower accuracy."),
+        new("small", "ggml-small.bin", "488 MB", "Small model."),
+        new("base-q5_1", "ggml-base-q5_1.bin", "60 MB", "Very fast, for testing."),
+        new("base", "ggml-base.bin", "148 MB", "Very fast, for testing."),
+        new("tiny", "ggml-tiny.bin", "78 MB", "Fastest, lowest accuracy."),
+    ];
+
+    public static ModelInfo? Find(string name) =>
+        Models.FirstOrDefault(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
+                                   m.FileName.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Path of the model file to load: explicit <see cref="ModelOptions.Path"/> or the catalog file in the models folder.</summary>
+    public static string ResolvePath(ModelOptions options)
+    {
+        if (!string.IsNullOrWhiteSpace(options.Path))
+        {
+            return Environment.ExpandEnvironmentVariables(options.Path);
+        }
+
+        var fileName = Find(options.Name)?.FileName ?? $"ggml-{options.Name}.bin";
+        return Path.Combine(EarshotPaths.ModelsDir, fileName);
+    }
+
+    public static string VadPath => Path.Combine(EarshotPaths.ModelsDir, VadFileName);
+}

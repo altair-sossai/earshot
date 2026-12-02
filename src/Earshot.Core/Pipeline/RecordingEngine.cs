@@ -1,0 +1,402 @@
+using System.Threading.Channels;
+using Earshot.Core.Audio;
+using Earshot.Core.Configuration;
+using Earshot.Core.Detection;
+using Earshot.Core.Diagnostics;
+using Earshot.Core.Transcription;
+
+namespace Earshot.Core.Pipeline;
+
+public enum EngineState
+{
+    Starting,
+    Listening,
+    Recording,
+    Stopped,
+}
+
+/// <summary>Immutable snapshot of the engine, safe to read from the UI thread.</summary>
+public sealed record EngineStatus(
+    EngineState State,
+    TriggerMode Mode,
+    string? CurrentApp,
+    TimeSpan RecordingElapsed,
+    float MicLevel,
+    float SystemLevel,
+    int QueueLength,
+    string? TranscribingSession,
+    double TranscribingProgress,
+    string? LastTranscript,
+    string? LastError);
+
+/// <summary>
+/// The always-on loop: watches the microphone (or records continuously), records sessions to disk
+/// and transcribes them in the background. Sessions are persisted, so anything interrupted by a
+/// crash, reboot or update is picked up again on the next start.
+/// </summary>
+public sealed class RecordingEngine
+{
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
+
+    private readonly EarshotOptions _options;
+    private readonly IMicUsageSource _micSource;
+    private readonly Func<IAudioRecorder> _recorderFactory;
+    private readonly SessionStore _store;
+    private readonly SessionTranscriber _transcriber;
+    private readonly TimeProvider _time;
+    private readonly Channel<SessionInfo> _queue = Channel.CreateUnbounded<SessionInfo>();
+    private readonly Lock _gate = new();
+
+    private IAudioRecorder? _recorder;
+    private SessionInfo? _current;
+    private DateTimeOffset _lastStartFailure = DateTimeOffset.MinValue;
+    private int _queued;
+    private EngineState _state = EngineState.Starting;
+    private string? _transcribing;
+    private double _progress;
+    private string? _lastTranscript;
+    private string? _lastError;
+
+    public RecordingEngine(
+        EarshotOptions options,
+        IMicUsageSource micSource,
+        Func<IAudioRecorder> recorderFactory,
+        Func<ITranscriber> transcriberFactory,
+        TimeProvider? time = null)
+    {
+        _options = options;
+        _micSource = micSource;
+        _recorderFactory = recorderFactory;
+        _time = time ?? TimeProvider.System;
+        _store = new SessionStore(Environment.ExpandEnvironmentVariables(options.Output.AudioDir));
+        _transcriber = new SessionTranscriber(options, _store, transcriberFactory);
+    }
+
+    /// <summary>Raised after a transcript file is written.</summary>
+    public event Action<string>? TranscriptWritten;
+
+    /// <summary>True while recording or while sessions wait for / undergo transcription.</summary>
+    public bool IsBusy
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _current is not null || _transcribing is not null || Volatile.Read(ref _queued) > 0;
+            }
+        }
+    }
+
+    public EngineStatus Status
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return new EngineStatus(
+                    _state,
+                    _options.Trigger.Mode,
+                    _current?.App,
+                    _recorder?.Elapsed ?? TimeSpan.Zero,
+                    _recorder?.MicLevel ?? 0,
+                    _recorder?.SystemLevel ?? 0,
+                    Volatile.Read(ref _queued),
+                    _transcribing,
+                    _progress,
+                    _lastTranscript,
+                    _lastError);
+            }
+        }
+    }
+
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(_store.AudioDir);
+        RecoverUnfinished();
+
+        // The worker must finish its current step even when stopping, so it gets its own token
+        // that is cancelled only after recording is finalized.
+        var worker = Task.Run(() => WorkerLoopAsync(cancellationToken), CancellationToken.None);
+
+        SetState(EngineState.Listening);
+        Log.Info($"Engine started in {_options.Trigger.Mode} mode.");
+
+        try
+        {
+            if (_options.Trigger.Mode == TriggerMode.Continuous)
+            {
+                await ContinuousLoopAsync(cancellationToken);
+            }
+            else
+            {
+                await MicActivityLoopAsync(cancellationToken);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            StopSession(discardIfShort: false);
+            _queue.Writer.TryComplete();
+            SetState(EngineState.Stopped);
+        }
+
+        try
+        {
+            await worker;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+
+        Log.Info("Engine stopped.");
+    }
+
+    private async Task MicActivityLoopAsync(CancellationToken cancellationToken)
+    {
+        var tracker = new MicActivityTracker(
+            _options.Trigger.IgnoredApps,
+            _options.Trigger.OnlyApps,
+            TimeSpan.FromSeconds(_options.Trigger.GraceSeconds),
+            Environment.ProcessPath);
+
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(_options.Trigger.PollSeconds), _time);
+        do
+        {
+            var now = _time.GetLocalNow();
+            var change = tracker.Update(now, _micSource.GetActive());
+            switch (change)
+            {
+                case MicActivityEvent.Started:
+                    Log.Info($"Microphone in use by '{tracker.CurrentApp}'. Starting session.");
+                    StartSession(tracker.CurrentApp ?? "unknown", continuous: false);
+                    break;
+                case MicActivityEvent.Ended:
+                    Log.Info("Microphone released. Ending session.");
+                    StopSession(discardIfShort: true);
+                    break;
+                case MicActivityEvent.None when tracker.IsActive && _current is null && now - _lastStartFailure >= RetryDelay:
+                    // A previous start failed (e.g. device busy): try again.
+                    StartSession(tracker.CurrentApp ?? "unknown", continuous: false);
+                    break;
+            }
+        }
+        while (await timer.WaitForNextTickAsync(cancellationToken));
+    }
+
+    private async Task ContinuousLoopAsync(CancellationToken cancellationToken)
+    {
+        var chunk = TimeSpan.FromMinutes(_options.Trigger.ChunkMinutes);
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), _time);
+        do
+        {
+            if (_current is null && _time.GetLocalNow() - _lastStartFailure >= RetryDelay)
+            {
+                StartSession("continuous", continuous: true);
+            }
+            else if (_current is not null && _recorder is { } recorder && recorder.Elapsed >= chunk)
+            {
+                StopSession(discardIfShort: false);
+                StartSession("continuous", continuous: true);
+            }
+        }
+        while (await timer.WaitForNextTickAsync(cancellationToken));
+    }
+
+    private void StartSession(string app, bool continuous)
+    {
+        lock (_gate)
+        {
+            if (_current is not null)
+            {
+                return;
+            }
+
+            SessionInfo? session = null;
+            IAudioRecorder? recorder = null;
+            try
+            {
+                session = _store.Create(app, _time.GetLocalNow(), continuous);
+                recorder = _recorderFactory();
+                var tracks = recorder.Start(session.Directory);
+                session.Tracks.AddRange(tracks.Select(t => new SessionTrack(t.Kind, t.FileName)));
+                _store.Save(session);
+                _current = session;
+                _recorder = recorder;
+                _state = EngineState.Recording;
+                _lastError = null;
+            }
+            catch (Exception ex)
+            {
+                recorder?.Dispose();
+                if (session is not null)
+                {
+                    SessionStore.Delete(session);
+                }
+
+                _lastStartFailure = _time.GetLocalNow();
+                _lastError = $"Could not start recording: {ex.Message}";
+                Log.Error("Could not start recording.", ex);
+            }
+        }
+    }
+
+    private void StopSession(bool discardIfShort)
+    {
+        SessionInfo session;
+        lock (_gate)
+        {
+            if (_current is null || _recorder is null)
+            {
+                return;
+            }
+
+            session = _current;
+            try
+            {
+                _recorder.Stop();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Error while stopping the recorder.", ex);
+            }
+            finally
+            {
+                _recorder.Dispose();
+                _recorder = null;
+                _current = null;
+                if (_state == EngineState.Recording)
+                {
+                    _state = EngineState.Listening;
+                }
+            }
+        }
+
+        session.EndedAt = _time.GetLocalNow();
+        if (discardIfShort && session.Duration < TimeSpan.FromSeconds(_options.Trigger.MinSessionSeconds))
+        {
+            Log.Info($"Session {session.Id} lasted {session.Duration.TotalSeconds:0}s (< {_options.Trigger.MinSessionSeconds}s): discarded.");
+            SessionStore.Delete(session);
+            return;
+        }
+
+        session.Status = SessionStatus.Pending;
+        _store.Save(session);
+        Enqueue(session);
+    }
+
+    private void RecoverUnfinished()
+    {
+        foreach (var session in _store.FindUnfinished())
+        {
+            if (session.Status == SessionStatus.Recording)
+            {
+                // The process died mid-recording: the audio up to that point is on disk.
+                session.EndedAt ??= LastWrite(session);
+            }
+
+            session.Status = SessionStatus.Pending;
+            _store.Save(session);
+            Log.Info($"Resuming unfinished session {session.Id}.");
+            Enqueue(session);
+        }
+    }
+
+    private static DateTimeOffset LastWrite(SessionInfo session)
+    {
+        var times = Directory.EnumerateFiles(session.Directory, "*.wav").Select(File.GetLastWriteTime).ToList();
+        return times.Count > 0 ? times.Max() : session.StartedAt;
+    }
+
+    private void Enqueue(SessionInfo session)
+    {
+        Interlocked.Increment(ref _queued);
+        if (!_queue.Writer.TryWrite(session))
+        {
+            Interlocked.Decrement(ref _queued);
+        }
+    }
+
+    private async Task WorkerLoopAsync(CancellationToken cancellationToken)
+    {
+        await foreach (var session in _queue.Reader.ReadAllAsync(CancellationToken.None))
+        {
+            Interlocked.Decrement(ref _queued);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                continue; // stays Pending on disk; resumed on next start
+            }
+
+            lock (_gate)
+            {
+                _transcribing = session.Id;
+                _progress = 0;
+            }
+
+            try
+            {
+                var progress = new Progress<double>(p =>
+                {
+                    lock (_gate)
+                    {
+                        _progress = p;
+                    }
+                });
+                var path = await _transcriber.TranscribeAsync(session, writeWhenEmpty: !session.Continuous, progress, cancellationToken);
+                if (path is not null)
+                {
+                    lock (_gate)
+                    {
+                        _lastTranscript = path;
+                    }
+
+                    TranscriptWritten?.Invoke(path);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                lock (_gate)
+                {
+                    _lastError = $"Transcription failed for {session.Id}: {ex.Message}";
+                }
+
+                if (session.Status == SessionStatus.Pending)
+                {
+                    _ = RetryLaterAsync(session, cancellationToken);
+                }
+            }
+            finally
+            {
+                lock (_gate)
+                {
+                    _transcribing = null;
+                    _progress = 0;
+                }
+            }
+        }
+    }
+
+    private async Task RetryLaterAsync(SessionInfo session, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(RetryDelay, _time, cancellationToken);
+            Enqueue(session);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void SetState(EngineState state)
+    {
+        lock (_gate)
+        {
+            _state = state;
+        }
+    }
+}

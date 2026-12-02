@@ -1,0 +1,135 @@
+using System.Text.Json.Serialization;
+
+namespace Earshot.Core.Configuration;
+
+/// <summary>Root configuration persisted as JSON (see <see cref="ConfigStore"/>).</summary>
+public sealed class EarshotOptions
+{
+    public ModelOptions Model { get; set; } = new();
+    public TranscriptionOptions Transcription { get; set; } = new();
+    public TriggerOptions Trigger { get; set; } = new();
+    public AudioOptions Audio { get; set; } = new();
+    public OutputOptions Output { get; set; } = new();
+    public UpdateOptions Updates { get; set; } = new();
+}
+
+public sealed class ModelOptions
+{
+    /// <summary>Catalog name of the Whisper model (see <c>earshot models list</c>).</summary>
+    public string Name { get; set; } = "large-v3-q5_0";
+
+    /// <summary>Optional explicit path to a ggml model file. When empty, the catalog name is resolved inside the models folder.</summary>
+    public string? Path { get; set; }
+
+    /// <summary>Native runtimes to try, in order. Valid values: Cuda, Cuda12, Vulkan, Cpu, CpuNoAvx.</summary>
+    public List<string> Runtimes { get; set; } = ["Cuda", "Vulkan", "Cpu"];
+
+    public bool UseGpu { get; set; } = true;
+
+    /// <summary>CPU threads used by Whisper. 0 = automatic.</summary>
+    public int Threads { get; set; }
+
+    /// <summary>Use the Silero voice-activity-detection model to skip silence before transcribing.</summary>
+    public bool UseVad { get; set; } = true;
+}
+
+public sealed class TranscriptionOptions
+{
+    /// <summary>ISO 639-1 language code (e.g. "pt", "en") or "auto" for detection.</summary>
+    public string Language { get; set; } = "auto";
+
+    /// <summary>Optional text that primes Whisper with vocabulary (names, products, jargon).</summary>
+    public string? InitialPrompt { get; set; }
+
+    /// <summary>Drops well-known Whisper hallucinations such as "Thanks for watching".</summary>
+    public bool FilterHallucinations { get; set; } = true;
+
+    /// <summary>Drops "me" lines that are just the speakers' sound picked up by the microphone (no headphones).</summary>
+    public bool RemoveEcho { get; set; } = true;
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<TriggerMode>))]
+public enum TriggerMode
+{
+    /// <summary>Record while any (non-ignored) application is using the microphone.</summary>
+    MicActivity,
+
+    /// <summary>Record all the time, in fixed-size chunks.</summary>
+    Continuous,
+}
+
+public sealed class TriggerOptions
+{
+    public TriggerMode Mode { get; set; } = TriggerMode.MicActivity;
+
+    public int PollSeconds { get; set; } = 2;
+
+    /// <summary>A session only ends after the microphone has been released for this long.</summary>
+    public int GraceSeconds { get; set; } = 20;
+
+    /// <summary>Sessions shorter than this are discarded.</summary>
+    public int MinSessionSeconds { get; set; } = 60;
+
+    /// <summary>Applications whose microphone usage never starts a session (substring match, case-insensitive).</summary>
+    public List<string> IgnoredApps { get; set; } = ["earshot", "handy", "typeless", "SpeechUXWiz", "WindowsSoundRecorder", "VoiceRecorder"];
+
+    /// <summary>When not empty, only these applications start a session (substring match, case-insensitive).</summary>
+    public List<string> OnlyApps { get; set; } = [];
+
+    /// <summary>Chunk length used by <see cref="TriggerMode.Continuous"/>.</summary>
+    public int ChunkMinutes { get; set; } = 15;
+}
+
+public sealed class AudioOptions
+{
+    /// <summary>Microphone device id or part of its name. Empty = Windows default communications microphone.</summary>
+    public string? MicDevice { get; set; }
+
+    /// <summary>Record what the computer plays (the other participants).</summary>
+    public bool CaptureSystemAudio { get; set; } = true;
+
+    /// <summary>Output device id or part of its name to loop back. Empty = Windows default output.</summary>
+    public string? SystemDevice { get; set; }
+
+    /// <summary>Keep the WAV files after a successful transcription.</summary>
+    public bool KeepAudio { get; set; }
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<OutputFormat>))]
+public enum OutputFormat
+{
+    Markdown,
+    Text,
+}
+
+public sealed class OutputOptions
+{
+    public string TranscriptsDir { get; set; } = EarshotPaths.DefaultTranscriptsDir;
+
+    public string AudioDir { get; set; } = EarshotPaths.DefaultAudioDir;
+
+    /// <summary>Relative file name (without extension). Tokens: {date:format}, {time:format}, {app}.</summary>
+    public string FileNameTemplate { get; set; } = "{date:yyyy-MM-dd}/{time:HHmm}-{app}";
+
+    public OutputFormat Format { get; set; } = OutputFormat.Markdown;
+
+    public string MeLabel { get; set; } = "Me";
+
+    public string OthersLabel { get; set; } = "Others";
+}
+
+public sealed class UpdateOptions
+{
+    /// <summary>Check GitHub Releases for new versions while running.</summary>
+    public bool AutoCheck { get; set; } = true;
+
+    /// <summary>Install new versions automatically (only when no meeting is being recorded or transcribed).</summary>
+    public bool AutoInstall { get; set; } = true;
+
+    public int CheckIntervalHours { get; set; } = 6;
+
+    public bool IncludePrereleases { get; set; }
+
+    /// <summary>GitHub repository ("owner/name") that publishes releases.</summary>
+    public string Repository { get; set; } = "altair-sossai/earshot";
+}

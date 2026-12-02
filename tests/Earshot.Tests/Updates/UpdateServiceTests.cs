@@ -1,0 +1,141 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using Earshot.Cli.Infrastructure;
+using Earshot.Core;
+using Earshot.Core.Updates;
+using Earshot.Tests.Support;
+
+namespace Earshot.Tests.Updates;
+
+public class UpdateServiceTests
+{
+    private static GitHubRelease Release(string tag, bool prerelease = false, bool draft = false, bool withAsset = true) => new()
+    {
+        TagName = tag,
+        HtmlUrl = $"https://github.com/o/r/releases/tag/{tag}",
+        Prerelease = prerelease,
+        Draft = draft,
+        Assets = withAsset
+            ?
+            [
+                new GitHubAsset { Name = UpdateService.AssetName, DownloadUrl = $"https://example.test/{tag}/{UpdateService.AssetName}" },
+                new GitHubAsset { Name = UpdateService.ChecksumAssetName, DownloadUrl = $"https://example.test/{tag}/{UpdateService.ChecksumAssetName}" },
+            ]
+            : [],
+    };
+
+    [Fact]
+    public void Picks_the_newest_eligible_release()
+    {
+        var update = UpdateService.SelectUpdate(
+            [Release("v1.0.1"), Release("v1.2.0", prerelease: true), Release("v1.1.0"), Release("v9.0.0", draft: true), Release("v5.0.0", withAsset: false), Release("garbage")],
+            new Version(1, 0, 0),
+            includePrereleases: false);
+
+        Assert.NotNull(update);
+        Assert.Equal(new Version(1, 1, 0), update.Version);
+        Assert.NotNull(update.ChecksumUrl);
+    }
+
+    [Fact]
+    public void Prereleases_only_when_opted_in() =>
+        Assert.Equal(new Version(1, 2, 0), UpdateService.SelectUpdate([Release("v1.2.0", prerelease: true)], new Version(1, 0), true)?.Version);
+
+    [Fact]
+    public void No_update_when_current_is_newest() =>
+        Assert.Null(UpdateService.SelectUpdate([Release("v1.0.0")], new Version(1, 0, 0), false));
+
+    [Theory]
+    [InlineData("v1.2.3", "1.2.3")]
+    [InlineData("1.2.3-beta.1", "1.2.3")]
+    [InlineData("1.2.3+abcdef", "1.2.3")]
+    public void Parses_versions(string text, string expected)
+    {
+        Assert.True(AppInfo.TryParseVersion(text, out var version));
+        Assert.Equal(Version.Parse(expected), version);
+    }
+
+    [Fact]
+    public void Parses_sha256sum_output()
+    {
+        var hash = new string('a', 64);
+        Assert.Equal(hash, UpdateService.ParseChecksum($"{hash.ToUpperInvariant()}  earshot-win-x64.exe\n"));
+        Assert.Null(UpdateService.ParseChecksum("not a hash"));
+    }
+
+    [Fact]
+    public async Task Downloads_verifies_and_installs_with_rename()
+    {
+        using var temp = new TempDirectory();
+        var exe = temp.Combine("earshot.exe");
+        File.WriteAllText(exe, "old version");
+        var payload = Encoding.UTF8.GetBytes("new version");
+        var hash = Convert.ToHexStringLower(SHA256.HashData(payload));
+        using var http = new HttpClient(new StubHandler(payload, $"{hash}  {UpdateService.AssetName}"));
+        var service = new UpdateService(http, exe);
+        var update = UpdateService.SelectUpdate([Release("v2.0.0")], new Version(1, 0), false)!;
+
+        var downloaded = await service.DownloadAsync(update, null, CancellationToken.None);
+        Assert.Equal(exe + ".new", downloaded);
+
+        Assert.Equal(InstallResult.Installed, service.Install(downloaded));
+        Assert.Equal("new version", File.ReadAllText(exe));
+        Assert.Equal("old version", File.ReadAllText(exe + ".old"));
+
+        service.CleanUpAfterUpdate(previousProcessId: null);
+        Assert.False(File.Exists(exe + ".old"));
+    }
+
+    [Fact]
+    public async Task Rejects_a_download_whose_checksum_does_not_match()
+    {
+        using var temp = new TempDirectory();
+        var exe = temp.Combine("earshot.exe");
+        File.WriteAllText(exe, "old version");
+        using var http = new HttpClient(new StubHandler("tampered"u8.ToArray(), new string('0', 64)));
+        var service = new UpdateService(http, exe);
+        var update = UpdateService.SelectUpdate([Release("v2.0.0")], new Version(1, 0), false)!;
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => service.DownloadAsync(update, null, CancellationToken.None));
+        Assert.False(File.Exists(exe + ".new"));
+        Assert.Equal("old version", File.ReadAllText(exe));
+    }
+
+    [Fact]
+    public void Running_from_source_cannot_self_update()
+    {
+        var service = new UpdateService(new HttpClient(), executablePath: null);
+        Assert.Equal(InstallResult.Unsupported, service.Install("anything"));
+    }
+
+    private sealed class StubHandler(byte[] payload, string checksum) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = request.RequestUri!.AbsolutePath.EndsWith(".sha256", StringComparison.Ordinal)
+                ? new ByteArrayContent(Encoding.UTF8.GetBytes(checksum))
+                : new ByteArrayContent(payload);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = body });
+        }
+    }
+}
+
+public class AfterUpdateTests
+{
+    [Fact]
+    public void Strips_the_after_update_marker()
+    {
+        var args = AfterUpdate.Strip(["run", "--minimized", "--after-update", "1234"], out var pid);
+        Assert.Equal(["run", "--minimized"], args);
+        Assert.Equal(1234, pid);
+    }
+
+    [Fact]
+    public void Leaves_other_arguments_untouched()
+    {
+        var args = AfterUpdate.Strip(["config", "set", "Output.MeLabel", "Eu"], out var pid);
+        Assert.Equal(["config", "set", "Output.MeLabel", "Eu"], args);
+        Assert.Null(pid);
+    }
+}

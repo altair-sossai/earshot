@@ -1,0 +1,99 @@
+namespace Earshot.Core.Configuration;
+
+public static class ConfigValidator
+{
+    private static readonly string[] KnownRuntimes = ["Cuda", "Cuda12", "Vulkan", "Cpu", "CpuNoAvx"];
+
+    public static IReadOnlyList<string> Validate(EarshotOptions options)
+    {
+        var errors = new List<string>();
+
+        if (string.IsNullOrWhiteSpace(options.Model.Name) && string.IsNullOrWhiteSpace(options.Model.Path))
+        {
+            errors.Add("Model.Name or Model.Path must be set.");
+        }
+
+        if (options.Model.Runtimes.Count == 0)
+        {
+            errors.Add("Model.Runtimes must contain at least one runtime.");
+        }
+
+        foreach (var runtime in options.Model.Runtimes)
+        {
+            if (!KnownRuntimes.Contains(runtime, StringComparer.OrdinalIgnoreCase))
+            {
+                errors.Add($"Model.Runtimes: unknown runtime '{runtime}'. Valid: {string.Join(", ", KnownRuntimes)}.");
+            }
+        }
+
+        if (options.Model.Threads < 0)
+        {
+            errors.Add("Model.Threads must be 0 (auto) or positive.");
+        }
+
+        var language = options.Transcription.Language;
+        if (string.IsNullOrWhiteSpace(language) ||
+            (!language.Equals("auto", StringComparison.OrdinalIgnoreCase) && (language.Length is < 2 or > 3 || !language.All(char.IsAsciiLetter))))
+        {
+            errors.Add("Transcription.Language must be 'auto' or an ISO 639-1 code such as 'pt' or 'en'.");
+        }
+
+        if (options.Trigger.PollSeconds is < 1 or > 60)
+        {
+            errors.Add("Trigger.PollSeconds must be between 1 and 60.");
+        }
+
+        if (options.Trigger.GraceSeconds is < 0 or > 600)
+        {
+            errors.Add("Trigger.GraceSeconds must be between 0 and 600.");
+        }
+
+        if (options.Trigger.MinSessionSeconds < 0)
+        {
+            errors.Add("Trigger.MinSessionSeconds must not be negative.");
+        }
+
+        if (options.Trigger.ChunkMinutes is < 1 or > 240)
+        {
+            errors.Add("Trigger.ChunkMinutes must be between 1 and 240.");
+        }
+
+        if (string.IsNullOrWhiteSpace(options.Output.TranscriptsDir))
+        {
+            errors.Add("Output.TranscriptsDir must be set.");
+        }
+
+        if (string.IsNullOrWhiteSpace(options.Output.AudioDir))
+        {
+            errors.Add("Output.AudioDir must be set.");
+        }
+
+        if (string.IsNullOrWhiteSpace(options.Output.FileNameTemplate))
+        {
+            errors.Add("Output.FileNameTemplate must be set.");
+        }
+        else
+        {
+            try
+            {
+                _ = FileNameTemplate.Render(options.Output.FileNameTemplate, DateTimeOffset.Now, "app");
+            }
+            catch (FormatException ex)
+            {
+                errors.Add($"Output.FileNameTemplate is invalid: {ex.Message}");
+            }
+        }
+
+        if (options.Updates.CheckIntervalHours is < 1 or > 24 * 30)
+        {
+            errors.Add("Updates.CheckIntervalHours must be between 1 and 720.");
+        }
+
+        if (options.Updates.Repository.Split('/') is not [{ Length: > 0 }, { Length: > 0 }])
+        {
+            errors.Add("Updates.Repository must look like 'owner/name'.");
+        }
+
+        return errors;
+    }
+}

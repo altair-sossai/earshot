@@ -1,0 +1,29 @@
+# Build output
+bin/
+obj/
+artifacts/
+publish/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+TestResults/
+
+# Never commit models, audio, transcripts or local configuration.
+# They can contain private conversations or personal paths.
+models/
+transcripts/
+recordings/
+*.bin
+*.gguf
+*.ggml
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+config.json
+!config.example.json
+*.log
+logs/

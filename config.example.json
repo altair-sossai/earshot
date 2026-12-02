@@ -1,0 +1,48 @@
+// Copy to %APPDATA%\Earshot\config.json (or run "earshot config") and adjust.
+// Paths may use environment variables such as %USERPROFILE% or %LOCALAPPDATA%.
+{
+  "Model": {
+    "Name": "large-v3-q5_0",
+    "Path": null,
+    "Runtimes": [ "Cuda", "Vulkan", "Cpu" ],
+    "UseGpu": true,
+    "Threads": 0,
+    "UseVad": true
+  },
+  "Transcription": {
+    "Language": "auto",
+    "InitialPrompt": null,
+    "FilterHallucinations": true,
+    "RemoveEcho": true
+  },
+  "Trigger": {
+    "Mode": "MicActivity",
+    "PollSeconds": 2,
+    "GraceSeconds": 20,
+    "MinSessionSeconds": 60,
+    "IgnoredApps": [ "earshot", "handy", "typeless", "SpeechUXWiz", "WindowsSoundRecorder", "VoiceRecorder" ],
+    "OnlyApps": [],
+    "ChunkMinutes": 15
+  },
+  "Audio": {
+    "MicDevice": null,
+    "CaptureSystemAudio": true,
+    "SystemDevice": null,
+    "KeepAudio": false
+  },
+  "Output": {
+    "TranscriptsDir": "%USERPROFILE%\\Documents\\Earshot\\Transcripts",
+    "AudioDir": "%LOCALAPPDATA%\\Earshot\\recordings",
+    "FileNameTemplate": "{date:yyyy-MM-dd}/{time:HHmm}-{app}",
+    "Format": "Markdown",
+    "MeLabel": "Me",
+    "OthersLabel": "Others"
+  },
+  "Updates": {
+    "AutoCheck": true,
+    "AutoInstall": true,
+    "CheckIntervalHours": 6,
+    "IncludePrereleases": false,
+    "Repository": "altair-sossai/earshot"
+  }
+}

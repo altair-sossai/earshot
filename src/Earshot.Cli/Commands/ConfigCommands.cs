@@ -1,0 +1,209 @@
+using System.ComponentModel;
+using Earshot.Cli.Infrastructure;
+using Earshot.Core.Audio;
+using Earshot.Core.Configuration;
+using Earshot.Core.Platform;
+using Earshot.Core.Transcription;
+using Earshot.Core.Updates;
+using Spectre.Console;
+using Spectre.Console.Cli;
+
+namespace Earshot.Cli.Commands;
+
+public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
+{
+    private static readonly (string Code, string Name)[] Languages =
+    [
+        ("auto", "Detect automatically"), ("pt", "Português"), ("en", "English"), ("es", "Español"),
+        ("fr", "Français"), ("de", "Deutsch"), ("it", "Italiano"), ("ja", "日本語"), ("zh", "中文"),
+    ];
+
+    public override async Task<int> ExecuteAsync(CommandContext context, EmptyCommandSettings settings, CancellationToken cancellationToken)
+    {
+        if (!Ui.Interactive)
+        {
+            Ui.Error("The wizard needs an interactive console. Use 'earshot config set <key> <value>' instead.");
+            return 1;
+        }
+
+        var store = new ConfigStore();
+        var options = RunWizard(store);
+        if (options is not null)
+        {
+            await Ui.EnsureModelsAsync(options, askFirst: true, cancellationToken);
+        }
+
+        return 0;
+    }
+
+    /// <summary>Asks the main questions and saves the result. Returns the saved options.</summary>
+    public static EarshotOptions? RunWizard(ConfigStore store)
+    {
+        EarshotOptions options;
+        try
+        {
+            options = store.Load();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Ui.Warning($"{ex.Message} Starting from defaults.");
+            options = new EarshotOptions();
+        }
+
+        AnsiConsole.Write(new Rule("[bold]Earshot setup[/]").LeftJustified());
+
+        var language = AnsiConsole.Prompt(new SelectionPrompt<(string Code, string Name)>()
+            .Title("Which [green]language[/] are your meetings in?")
+            .AddChoices(Languages.OrderByDescending(l => l.Code == options.Transcription.Language))
+            .UseConverter(l => $"{l.Name} ({l.Code})"));
+        options.Transcription.Language = language.Code;
+
+        var model = AnsiConsole.Prompt(new SelectionPrompt<ModelInfo>()
+            .Title("Which [green]Whisper model[/]? Bigger = more accurate and slower.")
+            .PageSize(12)
+            .AddChoices(ModelCatalog.Models.OrderByDescending(m => m.Name == options.Model.Name))
+            .UseConverter(m => $"{m.Name,-20} {m.Size,8}  {m.Description}" +
+                               (File.Exists(Path.Combine(EarshotPaths.ModelsDir, m.FileName)) ? " [downloaded]" : "")));
+        options.Model.Name = model.Name;
+        options.Model.Path = null;
+
+        options.Trigger.Mode = AnsiConsole.Prompt(new SelectionPrompt<TriggerMode>()
+            .Title("When should Earshot [green]record[/]?")
+            .AddChoices(new[] { TriggerMode.MicActivity, TriggerMode.Continuous }.OrderByDescending(m => m == options.Trigger.Mode))
+            .UseConverter(m => m == TriggerMode.MicActivity
+                ? "Automatically, while an app (Teams, Meet, Zoom...) uses the microphone"
+                : "All the time, in chunks (silent chunks are discarded)"));
+
+        var inputs = AudioDevices.List().Where(d => d.IsInput).ToList();
+        var mic = AnsiConsole.Prompt(new SelectionPrompt<MicChoice>()
+            .Title("Which [green]microphone[/]?")
+            .AddChoices(new[] { new MicChoice(null) }.Concat(inputs.Select(d => new MicChoice(d))))
+            .UseConverter(c => c.Device is null
+                ? "Windows default (follows your default communications device)"
+                : Markup.Escape(c.Device.Name) + (c.Device.IsDefault ? " (default)" : "")));
+        options.Audio.MicDevice = mic.Device?.Name;
+
+        options.Audio.CaptureSystemAudio = AnsiConsole.Confirm("Also record what the computer plays (the other participants)?", options.Audio.CaptureSystemAudio);
+
+        options.Output.TranscriptsDir = AnsiConsole.Prompt(new TextPrompt<string>("Folder for [green]transcripts[/]:")
+            .DefaultValue(options.Output.TranscriptsDir)
+            .Validate(path => string.IsNullOrWhiteSpace(path) ? ValidationResult.Error("Required") : ValidationResult.Success()));
+
+        var prompt = AnsiConsole.Prompt(new TextPrompt<string>("Vocabulary hint for Whisper (names, products, jargon; optional):")
+            .DefaultValue(options.Transcription.InitialPrompt ?? "")
+            .AllowEmpty()
+            .HideDefaultValue());
+        options.Transcription.InitialPrompt = string.IsNullOrWhiteSpace(prompt) ? null : prompt.Trim();
+
+        options.Audio.KeepAudio = AnsiConsole.Confirm("Keep the audio files after transcribing?", options.Audio.KeepAudio);
+        options.Updates.AutoInstall = AnsiConsole.Confirm("Install updates automatically?", options.Updates.AutoInstall);
+        options.Updates.AutoCheck = options.Updates.AutoCheck || options.Updates.AutoInstall;
+
+        var errors = ConfigValidator.Validate(options);
+        if (errors.Count > 0)
+        {
+            foreach (var error in errors)
+            {
+                Ui.Error(error);
+            }
+
+            return null;
+        }
+
+        store.Save(options);
+        Ui.Success($"Saved {store.Path}");
+
+        var updater = new UpdateService();
+        if (updater.ExecutablePath is { } exe && !StartupRegistration.IsEnabled &&
+            AnsiConsole.Confirm("Start Earshot automatically when you log on to Windows?"))
+        {
+            StartupRegistration.Enable(exe);
+            Ui.Success("Earshot will start minimized at logon.");
+        }
+
+        return options;
+    }
+
+    private sealed record MicChoice(AudioDeviceInfo? Device);
+}
+
+public sealed class ConfigShowCommand : Command<EmptyCommandSettings>
+{
+    public override int Execute(CommandContext context, EmptyCommandSettings settings, CancellationToken cancellationToken)
+    {
+        var store = new ConfigStore();
+        EarshotOptions options;
+        try
+        {
+            options = store.Load();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Ui.Error(ex.Message);
+            return 1;
+        }
+
+        var table = new Table().Border(TableBorder.Rounded).AddColumn("Key").AddColumn("Value");
+        foreach (var (key, value) in ConfigPath.List(options))
+        {
+            table.AddRow(Markup.Escape(key), Markup.Escape(value));
+        }
+
+        AnsiConsole.Write(table);
+        AnsiConsole.MarkupLine(store.Exists ? $"[grey]{Markup.Escape(store.Path)}[/]" : "[grey](defaults; no configuration file yet)[/]");
+        return 0;
+    }
+}
+
+public sealed class ConfigSetSettings : CommandSettings
+{
+    [CommandArgument(0, "<KEY>")]
+    [Description("Setting key, e.g. Transcription.Language (see 'earshot config show').")]
+    public string Key { get; init; } = "";
+
+    [CommandArgument(1, "[VALUE]")]
+    [Description("New value. Lists are comma-separated. Omit to clear.")]
+    public string Value { get; init; } = "";
+}
+
+public sealed class ConfigSetCommand : Command<ConfigSetSettings>
+{
+    public override int Execute(CommandContext context, ConfigSetSettings settings, CancellationToken cancellationToken)
+    {
+        var store = new ConfigStore();
+        try
+        {
+            var options = store.Load();
+            ConfigPath.Set(options, settings.Key, settings.Value);
+            var errors = ConfigValidator.Validate(options);
+            if (errors.Count > 0)
+            {
+                foreach (var error in errors)
+                {
+                    Ui.Error(error);
+                }
+
+                return 1;
+            }
+
+            store.Save(options);
+            Ui.Success($"{settings.Key} = {ConfigPath.Get(options, settings.Key)}");
+            Ui.Info("Restart 'earshot run' for the change to take effect.");
+            return 0;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            Ui.Error(ex.Message);
+            return 1;
+        }
+    }
+}
+
+public sealed class ConfigPathCommand : Command<EmptyCommandSettings>
+{
+    public override int Execute(CommandContext context, EmptyCommandSettings settings, CancellationToken cancellationToken)
+    {
+        AnsiConsole.WriteLine(new ConfigStore().Path);
+        return 0;
+    }
+}

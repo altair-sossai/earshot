@@ -1,0 +1,265 @@
+using Earshot.Core.Audio;
+using Earshot.Core.Configuration;
+using Earshot.Core.Detection;
+using Earshot.Core.Pipeline;
+using Earshot.Core.Transcription;
+using Earshot.Tests.Support;
+
+namespace Earshot.Tests.Pipeline;
+
+public class SessionStoreTests
+{
+    [Fact]
+    public void Creates_saves_and_finds_unfinished_sessions()
+    {
+        using var temp = new TempDirectory();
+        var store = new SessionStore(temp.Path);
+        var start = new DateTimeOffset(2026, 12, 2, 9, 30, 0, TimeSpan.Zero);
+
+        var a = store.Create("chrome", start);
+        var b = store.Create("chrome", start); // same second: unique directory
+        b.Status = SessionStatus.Done;
+        store.Save(b);
+
+        Assert.NotEqual(a.Directory, b.Directory);
+        var unfinished = Assert.Single(store.FindUnfinished());
+        Assert.Equal(a.Id, unfinished.Id);
+        Assert.Equal(SessionStatus.Recording, unfinished.Status);
+
+        SessionStore.Delete(a);
+        Assert.Empty(store.FindUnfinished());
+    }
+
+    [Fact]
+    public void Ignores_folders_without_valid_metadata()
+    {
+        using var temp = new TempDirectory();
+        Directory.CreateDirectory(temp.Combine("random"));
+        Directory.CreateDirectory(temp.Combine("broken"));
+        File.WriteAllText(temp.Combine("broken", SessionStore.FileName), "{");
+        Assert.Empty(new SessionStore(temp.Path).All());
+    }
+}
+
+public class RecordingEngineTests
+{
+    private static EarshotOptions Options(TempDirectory temp, TriggerMode mode = TriggerMode.MicActivity, int minSession = 0)
+    {
+        var options = new EarshotOptions();
+        options.Output.AudioDir = temp.Combine("audio");
+        options.Output.TranscriptsDir = temp.Combine("transcripts");
+        options.Output.FileNameTemplate = "{app}-{time:HHmmss}";
+        options.Trigger.Mode = mode;
+        options.Trigger.PollSeconds = 1;
+        options.Trigger.GraceSeconds = 0;
+        options.Trigger.MinSessionSeconds = minSession;
+        options.Trigger.ChunkMinutes = 1;
+        return options;
+    }
+
+    [Fact]
+    public async Task Records_while_the_mic_is_in_use_then_writes_a_merged_transcript()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var mic = new FakeMicSource();
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber());
+        var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.TranscriptWritten += path => written.TrySetResult(path);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+
+        mic.Active = [MicUsage.FromRegistryKey("MSTeams_8wekyb3d8bbwe", true)];
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        Assert.Equal("MSTeams", engine.Status.CurrentApp);
+        Assert.True(engine.IsBusy);
+
+        mic.Active = [];
+        var path = await written.Task.WaitAsync(cts.Token);
+
+        var text = await File.ReadAllTextAsync(path, cts.Token);
+        Assert.StartsWith(temp.Combine("transcripts", "MSTeams-"), path, StringComparison.Ordinal);
+        Assert.Contains("**[00:00:01] Me:** I will handle the deployment.", text, StringComparison.Ordinal);
+        Assert.Contains("**[00:00:02] Others:** Please send the report tomorrow.", text, StringComparison.Ordinal);
+
+        await WaitUntil(() => !engine.IsBusy, cts.Token);
+        Assert.Empty(Directory.GetDirectories(options.Output.AudioDir)); // audio deleted (KeepAudio = false)
+
+        await cts.CancelAsync();
+        await run;
+        Assert.Equal(EngineState.Stopped, engine.Status.State);
+    }
+
+    [Fact]
+    public async Task Discards_sessions_shorter_than_the_minimum()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp, minSession: 3600);
+        var mic = new FakeMicSource();
+        var transcriber = new FakeTranscriber();
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => transcriber);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        mic.Active = [MicUsage.FromRegistryKey("C:#x#chrome.exe", false)];
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        mic.Active = [];
+        await WaitUntil(() => engine.Status.State == EngineState.Listening, cts.Token);
+        await WaitUntil(() => !engine.IsBusy, cts.Token);
+
+        await cts.CancelAsync();
+        await run;
+        Assert.Equal(0, transcriber.Calls);
+        Assert.Empty(Directory.GetDirectories(options.Output.AudioDir));
+    }
+
+    [Fact]
+    public async Task Resumes_sessions_interrupted_by_a_crash()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var store = new SessionStore(options.Output.AudioDir);
+        var crashed = store.Create("zoom", DateTimeOffset.Now.AddMinutes(-10));
+        crashed.Tracks.Add(new SessionTrack(TrackKind.Me, "me.wav"));
+        store.Save(crashed);
+        AudioFactory.WriteSilentWav(Path.Combine(crashed.Directory, "me.wav"), TimeSpan.FromSeconds(1));
+
+        var engine = new RecordingEngine(options, new FakeMicSource(), () => new FakeRecorder(), () => new FakeTranscriber());
+        var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.TranscriptWritten += path => written.TrySetResult(path);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        var path = await written.Task.WaitAsync(cts.Token);
+        Assert.Contains("zoom", Path.GetFileName(path), StringComparison.Ordinal);
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Stopping_mid_recording_keeps_the_session_pending_for_next_start()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var mic = new FakeMicSource { Active = [MicUsage.FromRegistryKey("C:#x#chrome.exe", false)] };
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber());
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        await cts.CancelAsync();
+        await run;
+
+        var pending = Assert.Single(new SessionStore(options.Output.AudioDir).FindUnfinished());
+        Assert.Equal(SessionStatus.Pending, pending.Status);
+        Assert.NotNull(pending.EndedAt);
+    }
+
+    [Fact]
+    public async Task Continuous_mode_records_without_the_mic_trigger()
+    {
+        using var temp = new TempDirectory();
+        var engine = new RecordingEngine(Options(temp, TriggerMode.Continuous), new FakeMicSource(), () => new FakeRecorder(), () => new FakeTranscriber());
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        Assert.Equal("continuous", engine.Status.CurrentApp);
+        await cts.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Recorder_failures_are_reported_without_crashing()
+    {
+        using var temp = new TempDirectory();
+        var mic = new FakeMicSource { Active = [MicUsage.FromRegistryKey("C:#x#chrome.exe", false)] };
+        var engine = new RecordingEngine(Options(temp), mic, () => new FakeRecorder(fail: true), () => new FakeTranscriber());
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.LastError is not null, cts.Token);
+        Assert.Contains("no microphone", engine.Status.LastError, StringComparison.Ordinal);
+        Assert.Equal(EngineState.Listening, engine.Status.State);
+        await cts.CancelAsync();
+        await run;
+    }
+
+    private static async Task WaitUntil(Func<bool> condition, CancellationToken cancellationToken)
+    {
+        while (!condition())
+        {
+            await Task.Delay(50, cancellationToken);
+        }
+    }
+
+    private sealed class FakeMicSource : IMicUsageSource
+    {
+        public volatile IReadOnlyList<MicUsage> Active = [];
+
+        public IReadOnlyList<MicUsage> GetActive() => Active;
+    }
+
+    private sealed class FakeRecorder(bool fail = false) : IAudioRecorder
+    {
+        private readonly System.Diagnostics.Stopwatch _clock = new();
+        private string? _directory;
+
+        public bool IsRecording { get; private set; }
+
+        public TimeSpan Elapsed => _clock.Elapsed;
+
+        public float MicLevel => 0.5f;
+
+        public float SystemLevel => 0.1f;
+
+        public IReadOnlyList<RecordedTrack> Start(string directory)
+        {
+            if (fail)
+            {
+                throw new InvalidOperationException("no microphone");
+            }
+
+            _directory = directory;
+            _clock.Start();
+            IsRecording = true;
+            return [new RecordedTrack(TrackKind.Me, "me.wav"), new RecordedTrack(TrackKind.Others, "others.wav")];
+        }
+
+        public void Stop()
+        {
+            if (_directory is null || !IsRecording)
+            {
+                return;
+            }
+
+            AudioFactory.WriteSilentWav(Path.Combine(_directory, "me.wav"), TimeSpan.FromSeconds(1));
+            AudioFactory.WriteSilentWav(Path.Combine(_directory, "others.wav"), TimeSpan.FromSeconds(1));
+            IsRecording = false;
+        }
+
+        public void Dispose() => Stop();
+    }
+
+    private sealed class FakeTranscriber : ITranscriber
+    {
+        public int Calls;
+
+        public string? LoadedRuntime => "Fake";
+
+        public Task<IReadOnlyList<TranscriptSegment>> TranscribeTrackAsync(string wavPath, string speaker, IProgress<double>? progress, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref Calls);
+            var text = Path.GetFileName(wavPath) == "me.wav" ? "I will handle the deployment." : "Please send the report tomorrow.";
+            var start = TimeSpan.FromSeconds(speaker == "Me" ? 1 : 2);
+            progress?.Report(1);
+            return Task.FromResult<IReadOnlyList<TranscriptSegment>>([new TranscriptSegment(start, start + TimeSpan.FromSeconds(0.5), speaker, text)]);
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+}

@@ -1,0 +1,136 @@
+using Earshot.Core.Detection;
+
+namespace Earshot.Tests.Detection;
+
+public class MicUsageTests
+{
+    [Theory]
+    [InlineData("MSTeams_8wekyb3d8bbwe", true, "MSTeams")]
+    [InlineData("5319275A.WhatsAppDesktop_cv1g1gvanyjgm", true, "WhatsAppDesktop")]
+    [InlineData("C:#Program Files#Google#Chrome#Application#chrome.exe", false, "chrome")]
+    [InlineData("C:#Program Files#Zoom#Zoom.exe", false, "Zoom")]
+    public void Derives_friendly_names(string key, bool packaged, string expected) =>
+        Assert.Equal(expected, MicUsage.FromRegistryKey(key, packaged).AppName);
+
+    [Fact]
+    public void Non_packaged_keys_map_to_executable_paths()
+    {
+        var usage = MicUsage.FromRegistryKey("C:#Apps#tool.exe", isPackaged: false);
+        Assert.Equal(@"C:\Apps\tool.exe", usage.ExecutablePath);
+        Assert.Null(MicUsage.FromRegistryKey("MSTeams_x", isPackaged: true).ExecutablePath);
+    }
+
+    [Theory]
+    [InlineData(100L, 0L, true)]
+    [InlineData(100L, 200L, false)]
+    [InlineData(null, 0L, false)]
+    [InlineData(0L, 0L, false)]
+    public void In_use_only_when_started_and_not_stopped(long? start, long? stop, bool expected) =>
+        Assert.Equal(expected, RegistryMicUsageSource.IsInUse(start, stop));
+}
+
+public class MicUsageSourceTests
+{
+    private sealed class Fixed(params MicUsage[] usages) : IMicUsageSource
+    {
+        public IReadOnlyList<MicUsage> GetActive() => usages;
+    }
+
+    [Fact]
+    public void Composite_merges_sources_without_duplicates()
+    {
+        var chrome = MicUsage.FromRegistryKey("C:#a#chrome.exe", false);
+        var chromeAgain = MicUsage.FromRegistryKey("D:#b#Chrome.exe", false);
+        var teams = MicUsage.FromRegistryKey("MSTeams_x", true);
+
+        var active = new CompositeMicUsageSource(new Fixed(chrome), new Fixed(chromeAgain, teams)).GetActive();
+
+        Assert.Equal(2, active.Count);
+        Assert.Contains(active, u => u.AppName == "MSTeams");
+    }
+
+    [Fact]
+    public void Describes_a_running_process_by_its_executable()
+    {
+        var usage = AudioSessionMicUsageSource.Describe(Environment.ProcessId);
+        Assert.NotNull(usage);
+        Assert.Equal(Path.GetFileNameWithoutExtension(Environment.ProcessPath), usage.AppName, ignoreCase: true);
+        Assert.Equal(Environment.ProcessPath, usage.ExecutablePath, ignoreCase: true);
+    }
+
+    [Fact]
+    public void Unknown_process_ids_are_skipped() => Assert.Null(AudioSessionMicUsageSource.Describe(int.MaxValue));
+
+    [Fact]
+    public void Audio_session_enumeration_does_not_throw() =>
+        Assert.NotNull(new AudioSessionMicUsageSource().GetActive());
+}
+
+public class MicActivityTrackerTests
+{
+    private static readonly DateTimeOffset T0 = new(2026, 1, 1, 10, 0, 0, TimeSpan.Zero);
+    private static readonly MicUsage Chrome = MicUsage.FromRegistryKey("C:#Program Files#Google#Chrome#Application#chrome.exe", false);
+    private static readonly MicUsage Teams = MicUsage.FromRegistryKey("MSTeams_8wekyb3d8bbwe", true);
+    private static readonly MicUsage Handy = MicUsage.FromRegistryKey("C:#Users#someone#AppData#Local#Handy#handy.exe", false);
+
+    private static MicActivityTracker Create(TimeSpan? grace = null, string[]? only = null, string? own = null) =>
+        new(["handy", "earshot"], only ?? [], grace ?? TimeSpan.FromSeconds(20), own);
+
+    [Fact]
+    public void Starts_when_an_app_uses_the_mic_and_ends_after_the_grace_period()
+    {
+        var tracker = Create();
+
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0, []));
+        Assert.Equal(MicActivityEvent.Started, tracker.Update(T0.AddSeconds(2), [Chrome]));
+        Assert.Equal("chrome", tracker.CurrentApp);
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(4), [Chrome]));
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(10), []));
+        Assert.Equal(MicActivityEvent.Ended, tracker.Update(T0.AddSeconds(24), []));
+        Assert.False(tracker.IsActive);
+    }
+
+    [Fact]
+    public void Short_mic_drops_do_not_split_the_session()
+    {
+        var tracker = Create();
+        tracker.Update(T0, [Teams]);
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(15), []));
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(16), [Teams]));
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(30), []));
+        Assert.True(tracker.IsActive);
+    }
+
+    [Fact]
+    public void Ignored_apps_never_start_a_session()
+    {
+        var tracker = Create();
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0, [Handy]));
+        Assert.False(tracker.IsActive);
+    }
+
+    [Fact]
+    public void Own_process_is_ignored()
+    {
+        var self = MicUsage.FromRegistryKey("D:#Tools#recorder.exe", false);
+        var tracker = Create(own: @"D:\Tools\recorder.exe");
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0, [self]));
+    }
+
+    [Fact]
+    public void Only_apps_filter_restricts_triggers()
+    {
+        var tracker = Create(only: ["teams"]);
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0, [Chrome]));
+        Assert.Equal(MicActivityEvent.Started, tracker.Update(T0.AddSeconds(2), [Chrome, Teams]));
+        Assert.Equal("MSTeams", tracker.CurrentApp);
+    }
+
+    [Fact]
+    public void Zero_grace_ends_immediately()
+    {
+        var tracker = Create(grace: TimeSpan.Zero);
+        tracker.Update(T0, [Chrome]);
+        Assert.Equal(MicActivityEvent.Ended, tracker.Update(T0.AddSeconds(1), []));
+    }
+}

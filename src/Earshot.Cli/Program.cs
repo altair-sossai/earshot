@@ -1,0 +1,97 @@
+﻿using System.Text;
+using Earshot.Cli.Commands;
+using Earshot.Cli.Infrastructure;
+using Earshot.Core;
+using Earshot.Core.Diagnostics;
+using Earshot.Core.Updates;
+using Spectre.Console;
+using Spectre.Console.Cli;
+
+Console.OutputEncoding = new UTF8Encoding(false);
+ConsoleWindow.DisableQuickEdit();
+Console.Title = $"Earshot {AppInfo.Version}";
+Log.Prune();
+
+// "--after-update <pid>" is appended by the previous version after a self-update.
+var arguments = AfterUpdate.Strip(args, out var previousProcessId);
+if (previousProcessId is not null)
+{
+    new UpdateService().CleanUpAfterUpdate(previousProcessId);
+    Log.Info($"Updated to {AppInfo.Version}.");
+}
+
+var app = new CommandApp();
+app.SetDefaultCommand<RunCommand>();
+app.Configure(config =>
+{
+    config.SetApplicationName("earshot");
+    config.SetApplicationVersion(AppInfo.Version);
+    config.SetExceptionHandler((ex, _) =>
+    {
+        Log.Error("Unhandled error.", ex);
+        Log.Exception("Unhandled error details:", ex);
+        AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+        return 1;
+    });
+
+    config.AddCommand<RunCommand>("run")
+        .WithDescription("Watch the microphone and record + transcribe meetings automatically (default).")
+        .WithExample("run")
+        .WithExample("run", "--minimized");
+    config.AddCommand<RecordCommand>("record")
+        .WithDescription("Record now (until Enter or --seconds) and transcribe.")
+        .WithExample("record", "--label", "planning");
+    config.AddCommand<TranscribeCommand>("transcribe")
+        .WithDescription("Transcribe an existing audio file (wav, mp3, m4a...).")
+        .WithExample("transcribe", "meeting.m4a");
+    config.AddBranch("config", branch =>
+    {
+        branch.SetDescription("Show or change the configuration.");
+        branch.SetDefaultCommand<ConfigWizardCommand>();
+        branch.AddCommand<ConfigWizardCommand>("wizard").WithDescription("Interactive setup (default).");
+        branch.AddCommand<ConfigShowCommand>("show").WithDescription("Print every setting.");
+        branch.AddCommand<ConfigSetCommand>("set").WithDescription("Change one setting.").WithExample("config", "set", "Transcription.Language", "pt");
+        branch.AddCommand<ConfigPathCommand>("path").WithDescription("Print the configuration file path.");
+    });
+    config.AddCommand<DevicesCommand>("devices").WithDescription("List microphones and speakers.");
+    config.AddBranch("models", branch =>
+    {
+        branch.SetDescription("List or download Whisper models.");
+        branch.SetDefaultCommand<ModelsListCommand>();
+        branch.AddCommand<ModelsListCommand>("list").WithDescription("List available models.");
+        branch.AddCommand<ModelsDownloadCommand>("download").WithDescription("Download a model (default: the configured one).");
+    });
+    config.AddBranch("startup", branch =>
+    {
+        branch.SetDescription("Start Earshot automatically with Windows.");
+        branch.SetDefaultCommand<StartupStatusCommand>();
+        branch.AddCommand<StartupEnableCommand>("enable").WithDescription("Start minimized at logon.");
+        branch.AddCommand<StartupDisableCommand>("disable").WithDescription("Do not start at logon.");
+        branch.AddCommand<StartupStatusCommand>("status").WithDescription("Show whether start-up is enabled.");
+    });
+    config.AddCommand<UpdateCommand>("update").WithDescription("Check for and install a new version.");
+    config.AddCommand<StatusCommand>("status").WithDescription("Show configuration, pending sessions and recent transcripts.");
+});
+
+int exitCode;
+try
+{
+    exitCode = await app.RunAsync(arguments);
+}
+finally
+{
+    SingleInstance.Release();
+}
+
+if (RestartRequest.Pending is { } restart)
+{
+    var updater = new UpdateService();
+    if (restart.NewExecutable is not null)
+    {
+        Log.Info($"Update install result: {updater.Install(restart.NewExecutable)}.");
+    }
+
+    updater.Restart(arguments);
+}
+
+return exitCode;
