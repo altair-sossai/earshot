@@ -199,8 +199,12 @@ public sealed class UpdateService
         }
     }
 
-    /// <summary>Starts the (new) executable with the same arguments and tells it to clean up after this process.</summary>
-    public void Restart(IEnumerable<string> arguments)
+    /// <summary>
+    /// Starts the (new) executable with the same arguments and tells it to clean up after this process.
+    /// With <paramref name="hiddenEnvironment"/> the new process starts without a window (background mode)
+    /// and receives those environment variables.
+    /// </summary>
+    public void Restart(IEnumerable<string> arguments, IReadOnlyDictionary<string, string>? hiddenEnvironment = null)
     {
         if (_executablePath is null)
         {
@@ -209,9 +213,15 @@ public sealed class UpdateService
 
         var info = new ProcessStartInfo(_executablePath)
         {
-            UseShellExecute = true,
+            UseShellExecute = hiddenEnvironment is null,
+            CreateNoWindow = hiddenEnvironment is not null,
             WorkingDirectory = Path.GetDirectoryName(_executablePath),
         };
+        foreach (var (key, value) in hiddenEnvironment ?? new Dictionary<string, string>())
+        {
+            info.Environment[key] = value;
+        }
+
         foreach (var argument in arguments)
         {
             info.ArgumentList.Add(argument);

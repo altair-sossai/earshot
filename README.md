@@ -52,6 +52,7 @@ model: large-v3-q5_0
 | **Automatic cleanup** | Old transcripts and recordings are deleted after a configurable period (7 days by default). |
 | **Crash safe** | Audio is written to disk while recording; interrupted sessions are transcribed on the next start. |
 | **Always up to date** | Updates itself from GitHub Releases (SHA-256 verified), only when no meeting is in progress. |
+| **Lives in the tray** | Runs as an icon near the clock (red dot while recording); a dashboard window opens on demand. |
 | **One file** | A single `earshot.exe`, no installer, no admin rights. |
 
 ## Quick start
@@ -60,10 +61,12 @@ model: large-v3-q5_0
    and save it as `earshot.exe` in a folder of your choice, e.g. `%LOCALAPPDATA%\Programs\Earshot\`.
 2. Double-click it. A short setup asks for the meeting language, the Whisper model, where to save
    transcripts and whether to start with Windows. The model is downloaded once (about 1 GB for the default).
-3. Join a meeting. The window shows **● Recording**; a few seconds after the call ends the transcript
-   appears in your folder.
+3. Earshot now runs as an **icon near the clock** and the window shows its live dashboard. Close or
+   minimize the window anytime: recording keeps working. Join a meeting: the icon gets a red dot, and a
+   few seconds after the call ends the transcript appears in your folder.
 
-That's it. If you enabled *start with Windows*, Earshot starts minimized every time you log on.
+That's it. If you enabled *start with Windows*, Earshot starts in the background (just the icon) every
+time you log on. Right-click the icon for **Show status**, **Open transcripts folder** and **Exit Earshot**.
 
 > Windows SmartScreen may warn about an unknown publisher the first time (the executable is not code-signed).
 > Click **More info → Run anyway**, or build it yourself from source.
@@ -74,8 +77,10 @@ That's it. If you enabled *start with Windows*, Earshot starts minimized every t
 ## Commands
 
 ```powershell
-earshot                       # same as "earshot run": watch the microphone, record and transcribe
-earshot run --minimized       # what "start with Windows" uses
+earshot                       # start the background recorder (tray icon) and show its dashboard
+earshot run --background      # only the tray icon (what "start with Windows" uses)
+earshot run --foreground      # record inside this console window instead
+earshot stop                  # stop the background recorder
 earshot record                # record right now, e.g. an in-person meeting (Enter stops)
 earshot transcribe call.m4a   # transcribe an existing audio file (wav, mp3, m4a, ...)
 earshot transcribe call.m4a --diarize --speakers 3
@@ -92,8 +97,8 @@ earshot cleanup --dry-run     # what the retention policy would delete
 earshot update                # check for and install a new version
 ```
 
-Closing the window or pressing Ctrl+C stops safely: the current recording is finalized and transcribed
-on the next start.
+Closing the dashboard window never stops recording. `earshot stop` (or *Exit Earshot* in the tray menu)
+stops safely: an ongoing recording is finalized and transcribed on the next start.
 
 ## How it works
 
@@ -168,6 +173,7 @@ key). Restart Earshot after a change.
 | `Output.Format` | `Markdown` | `Markdown` or `Text`. |
 | `Output.MeLabel` / `OthersLabel` | `Me` / `Others` | Track labels. |
 | `Output.SpeakerLabelTemplate` | `Speaker {n}` | Label of diarized speakers. |
+| `Output.Notifications` | `true` | Windows notifications from the tray icon (recording started, transcript ready). |
 | `Retention.Days` | `7` | Delete data older than this (`0` = keep forever). |
 | `Retention.DeleteTranscripts` / `DeleteAudio` | `true` / `true` | What retention applies to. |
 | `Updates.AutoCheck` / `AutoInstall` | `true` / `true` | Self-update from GitHub Releases. |

@@ -147,6 +147,9 @@ public sealed class OutputOptions
 
     /// <summary>Label of diarized speakers; "{n}" is the speaker number (e.g. "Pessoa {n}").</summary>
     public string SpeakerLabelTemplate { get; set; } = "Speaker {n}";
+
+    /// <summary>Show Windows notifications from the tray icon (recording started, transcript ready).</summary>
+    public bool Notifications { get; set; } = true;
 }
 
 public sealed class UpdateOptions

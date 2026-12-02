@@ -5,6 +5,8 @@
     <RootNamespace>Earshot.Cli</RootNamespace>
     <AssemblyName>earshot</AssemblyName>
     <ApplicationIcon>favicon.ico</ApplicationIcon>
+    <!-- Tray icon (NotifyIcon). Global WinForms usings are removed to avoid clashes with Spectre types. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <!-- Build with -p:EarshotCuda=true to bundle the CUDA runtime (requires the CUDA Toolkit on the machine). -->
     <EarshotCuda Condition="'$(EarshotCuda)' == ''">false</EarshotCuda>
   </PropertyGroup>
@@ -25,6 +27,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Earshot.Tests" />
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
   </ItemGroup>
 
   <ItemGroup>

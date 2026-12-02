@@ -182,7 +182,7 @@ public sealed class StartupEnableCommand : Command<EmptyCommandSettings>
         }
 
         StartupRegistration.Enable(exe);
-        Ui.Success("Earshot will start minimized when you log on to Windows.");
+        Ui.Success("Earshot will start in the background (icon near the clock) when you log on to Windows.");
         return 0;
     }
 }

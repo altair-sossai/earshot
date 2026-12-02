@@ -43,6 +43,7 @@ tarefas ou documento de requisitos.
 | **Limpeza automática** | Transcrições e gravações antigas são apagadas após um período configurável (7 dias por padrão). |
 | **À prova de falhas** | O áudio vai para o disco durante a gravação; sessões interrompidas são transcritas na próxima inicialização. |
 | **Sempre atualizado** | Atualiza-se sozinho pelas Releases do GitHub (com SHA-256), só quando não há reunião em andamento. |
+| **Fica na bandeja** | Roda como ícone perto do relógio (ponto vermelho ao gravar); o painel abre quando você quiser. |
 | **Um arquivo só** | Um único `earshot.exe`, sem instalador e sem precisar de administrador. |
 
 ## Começando
@@ -51,10 +52,12 @@ tarefas ou documento de requisitos.
    e salve como `earshot.exe` em uma pasta, por exemplo `%LOCALAPPDATA%\Programs\Earshot\`.
 2. Dê dois cliques. Uma configuração rápida pergunta o idioma das reuniões, o modelo do Whisper, onde salvar
    as transcrições e se deve iniciar com o Windows. O modelo é baixado uma única vez (cerca de 1 GB no padrão).
-3. Entre em uma reunião. A janela mostra **● Recording**; alguns segundos depois do fim da chamada a
-   transcrição aparece na sua pasta.
+3. O Earshot passa a rodar como **ícone perto do relógio** e a janela mostra o painel ao vivo. Feche ou
+   minimize a janela quando quiser: a gravação continua. Entre em uma reunião: o ícone ganha um ponto
+   vermelho e, alguns segundos depois do fim da chamada, a transcrição aparece na sua pasta.
 
-Pronto. Se você ativou *iniciar com o Windows*, o Earshot abre minimizado a cada logon.
+Pronto. Se você ativou *iniciar com o Windows*, o Earshot abre em segundo plano (só o ícone) a cada logon.
+Clique com o botão direito no ícone para **Show status**, **Open transcripts folder** e **Exit Earshot**.
 
 > Na primeira execução o SmartScreen do Windows pode alertar sobre editor desconhecido (o executável não é
 > assinado). Clique em **Mais informações → Executar assim mesmo**, ou compile a partir do código.
@@ -65,8 +68,10 @@ Pronto. Se você ativou *iniciar com o Windows*, o Earshot abre minimizado a cad
 ## Comandos
 
 ```powershell
-earshot                       # igual a "earshot run": observa o microfone, grava e transcreve
-earshot run --minimized       # usado ao iniciar com o Windows
+earshot                       # inicia o gravador em segundo plano (ícone) e mostra o painel
+earshot run --background      # só o ícone na bandeja (usado ao iniciar com o Windows)
+earshot run --foreground      # grava dentro desta janela de console
+earshot stop                  # encerra o gravador em segundo plano
 earshot record                # grava agora, ex.: reunião presencial (Enter para parar)
 earshot transcribe call.m4a   # transcreve um arquivo de áudio (wav, mp3, m4a...)
 earshot transcribe call.m4a --diarize --speakers 3

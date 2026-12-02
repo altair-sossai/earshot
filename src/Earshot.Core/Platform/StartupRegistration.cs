@@ -18,7 +18,7 @@ public static class StartupRegistration
 
     public static string BuildCommand(string executablePath, string arguments) => $"\"{executablePath}\" {arguments}".TrimEnd();
 
-    public static void Enable(string executablePath, string arguments = "run --minimized")
+    public static void Enable(string executablePath, string arguments = "run --background")
     {
         using var key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true);
         key.SetValue(ValueName, BuildCommand(executablePath, arguments), RegistryValueKind.String);

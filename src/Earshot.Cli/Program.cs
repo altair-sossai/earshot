@@ -1,4 +1,5 @@
-﻿using System.Text;
+using System.Text;
+using Earshot.Cli.Background;
 using Earshot.Cli.Commands;
 using Earshot.Cli.Infrastructure;
 using Earshot.Core;
@@ -39,9 +40,11 @@ app.Configure(config =>
     });
 
     config.AddCommand<RunCommand>("run")
-        .WithDescription("Watch the microphone and record + transcribe meetings automatically (default).")
+        .WithDescription("Record + transcribe meetings automatically in the background (tray icon) and show the dashboard (default).")
         .WithExample("run")
-        .WithExample("run", "--minimized");
+        .WithExample("run", "--background")
+        .WithExample("run", "--foreground");
+    config.AddCommand<StopCommand>("stop").WithDescription("Stop the background recorder.");
     config.AddCommand<RecordCommand>("record")
         .WithDescription("Record now (until Enter or --seconds) and transcribe.")
         .WithExample("record", "--label", "planning");
@@ -72,7 +75,7 @@ app.Configure(config =>
     {
         branch.SetDescription("Start Earshot automatically with Windows.");
         branch.SetDefaultCommand<StartupStatusCommand>();
-        branch.AddCommand<StartupEnableCommand>("enable").WithDescription("Start minimized at logon.");
+        branch.AddCommand<StartupEnableCommand>("enable").WithDescription("Start in the background (tray icon) at logon.");
         branch.AddCommand<StartupDisableCommand>("disable").WithDescription("Do not start at logon.");
         branch.AddCommand<StartupStatusCommand>("status").WithDescription("Show whether start-up is enabled.");
     });
@@ -101,7 +104,9 @@ if (RestartRequest.Pending is { } restart)
         Log.Info($"Update install result: {updater.Install(restart.NewExecutable)}.");
     }
 
-    updater.Restart(arguments);
+    updater.Restart(arguments, BackgroundMode.IsBackgroundProcess
+        ? new Dictionary<string, string> { [BackgroundMode.Variable] = "1" }
+        : null);
 }
 
 return exitCode;

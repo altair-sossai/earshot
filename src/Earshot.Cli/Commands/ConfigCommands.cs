@@ -151,7 +151,7 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
             AnsiConsole.Confirm("Start Earshot automatically when you log on to Windows?"))
         {
             StartupRegistration.Enable(exe);
-            Ui.Success("Earshot will start minimized at logon.");
+            Ui.Success("Earshot will start in the background (icon near the clock) at logon.");
         }
 
         return options;

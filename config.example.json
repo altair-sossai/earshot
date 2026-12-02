@@ -42,7 +42,8 @@
     "Format": "Markdown",
     "MeLabel": "Me",
     "OthersLabel": "Others",
-    "SpeakerLabelTemplate": "Speaker {n}"
+    "SpeakerLabelTemplate": "Speaker {n}",
+    "Notifications": true
   },
   "Updates": {
     "AutoCheck": true,

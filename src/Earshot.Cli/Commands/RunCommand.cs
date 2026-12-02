@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
+using Earshot.Cli.Background;
 using Earshot.Cli.Infrastructure;
 using Earshot.Core;
 using Earshot.Core.Audio;
@@ -18,11 +19,27 @@ namespace Earshot.Cli.Commands;
 
 public sealed class RunSettings : CommandSettings
 {
+    [CommandOption("-b|--background")]
+    [Description("Run without a window, as an icon in the notification area (used when starting with Windows).")]
+    public bool Background { get; init; }
+
     [CommandOption("-m|--minimized")]
-    [Description("Minimize the console window (used when starting with Windows).")]
+    [Description("Same as --background (kept for compatibility).")]
     public bool Minimized { get; init; }
+
+    [CommandOption("--foreground")]
+    [Description("Record inside this console window instead (closing it stops recording).")]
+    public bool Foreground { get; init; }
 }
 
+/// <summary>
+/// "earshot run" has three shapes:
+/// - default (interactive): make sure the background recorder runs, then show its live dashboard;
+///   closing or minimizing the window never stops recording;
+/// - --background: the invisible recorder itself (tray icon); when started from a console window
+///   (e.g. at logon) it hands over to an invisible copy of itself and exits;
+/// - --foreground (or non-interactive output): record inside this process, like a classic CLI.
+/// </summary>
 public sealed class RunCommand : AsyncCommand<RunSettings>
 {
     private const int EventLines = 8;
@@ -32,28 +49,118 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
 
     public override async Task<int> ExecuteAsync(CommandContext context, RunSettings settings, CancellationToken cancellationToken)
     {
-        if (!SingleInstance.TryAcquire())
+        if (settings.Background || settings.Minimized)
         {
-            Ui.Warning("Earshot is already running.");
+            if (BackgroundMode.IsBackgroundProcess)
+            {
+                return await RunEngineAsync(tray: true, liveUi: false, cancellationToken);
+            }
+
+            if (SingleInstance.IsRunningElsewhere())
+            {
+                return 0;
+            }
+
+            EnsureConfigExists(interactive: false);
+            return BackgroundMode.Start() ? 0 : 1;
+        }
+
+        if (settings.Foreground || !Ui.Interactive)
+        {
+            return await RunEngineAsync(tray: false, liveUi: Ui.Interactive, cancellationToken);
+        }
+
+        // Interactive default: background recorder + dashboard in this window.
+        EnsureConfigExists(interactive: true);
+        var options = Ui.LoadValidConfig(new ConfigStore());
+        if (options is null)
+        {
             return 1;
         }
 
-        var store = new ConfigStore();
-        if (!store.Exists)
+        using var cts = Ui.CancelOnCtrlC(cancellationToken);
+        if (!await Ui.EnsureModelsAsync(options, askFirst: true, cts.Token))
         {
-            if (Ui.Interactive && !settings.Minimized)
+            Ui.Error("A Whisper model is required. Run 'earshot models download'.");
+            return 1;
+        }
+
+        if (!SingleInstance.IsRunningElsewhere())
+        {
+            Ui.Info("Starting Earshot in the background...");
+            if (!BackgroundMode.Start() || !BackgroundMode.WaitUntilRunning(TimeSpan.FromSeconds(20)))
             {
-                AnsiConsole.MarkupLine("[bold]Welcome to Earshot![/] Let's configure it first.");
-                ConfigWizardCommand.RunWizard(store);
-            }
-            else
-            {
-                store.Save(new EarshotOptions());
-                Log.Info($"Created default configuration at {store.Path}.");
+                Ui.Error("Earshot could not start in the background. Try 'earshot run --foreground' and check the logs.");
+                return 1;
             }
         }
 
-        var options = Ui.LoadValidConfig(store);
+        await DashboardAsync(cts.Token);
+        return 0;
+    }
+
+    private static void EnsureConfigExists(bool interactive)
+    {
+        var store = new ConfigStore();
+        if (store.Exists)
+        {
+            return;
+        }
+
+        if (interactive)
+        {
+            AnsiConsole.MarkupLine("[bold]Welcome to Earshot![/] Let's configure it first.");
+            ConfigWizardCommand.RunWizard(store);
+        }
+
+        if (!store.Exists)
+        {
+            store.Save(new EarshotOptions());
+            Log.Info($"Created default configuration at {store.Path}.");
+        }
+    }
+
+    /// <summary>Shows the live status published by the recorder until the user closes the window.</summary>
+    private static async Task DashboardAsync(CancellationToken cancellationToken)
+    {
+        var footer = "[grey]Earshot keeps running as an icon near the clock: close or minimize this window anytime.\n" +
+                     "To stop recording: right-click the icon → Exit Earshot, or run 'earshot stop'.[/]";
+        await AnsiConsole.Live(RenderSnapshot(StatusFile.Read(), footer))
+            .AutoClear(false)
+            .Overflow(VerticalOverflow.Ellipsis)
+            .StartAsync(async live =>
+            {
+                while (!cancellationToken.IsCancellationRequested)
+                {
+                    var snapshot = StatusFile.Read();
+                    live.UpdateTarget(RenderSnapshot(snapshot, footer));
+                    UpdateTitle(snapshot);
+                    try
+                    {
+                        await Task.Delay(500, cancellationToken);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                    }
+                }
+            });
+    }
+
+    /// <summary>The recorder: detection, recording, transcription, updates and retention.</summary>
+    private async Task<int> RunEngineAsync(bool tray, bool liveUi, CancellationToken cancellationToken)
+    {
+        if (!SingleInstance.TryAcquire())
+        {
+            if (liveUi)
+            {
+                Ui.Warning("Earshot is already running.");
+            }
+
+            return 1;
+        }
+
+        EnsureConfigExists(interactive: liveUi);
+        var options = Ui.LoadValidConfig(new ConfigStore());
         if (options is null)
         {
             return 1;
@@ -67,16 +174,16 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             cts.Cancel();
             stopped.Wait(TimeSpan.FromSeconds(4));
         });
-
-        if (!await Ui.EnsureModelsAsync(options, askFirst: !settings.Minimized, cts.Token))
+        using var stopListener = BackgroundMode.ListenForStop(() =>
         {
-            Ui.Error("A Whisper model is required. Run 'earshot models download'.");
+            Log.Info("Stop requested.");
+            cts.Cancel();
+        });
+
+        if (!await Ui.EnsureModelsAsync(options, askFirst: liveUi, cts.Token))
+        {
+            Log.Error("A Whisper model is required but missing.");
             return 1;
-        }
-
-        if (settings.Minimized)
-        {
-            ConsoleWindow.Minimize();
         }
 
         Log.Written += OnLog;
@@ -86,50 +193,76 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             () => new DualTrackRecorder(options.Audio),
             () => new WhisperTranscriber(options.Model, options.Transcription));
 
+        StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now);
+
         var engineTask = engine.RunAsync(cts.Token);
         var updateTask = UpdateLoopAsync(options, engine, cts);
         var retentionTask = RetentionLoopAsync(options, cts.Token);
+        var statusTask = PublishStatusAsync(Snapshot, engineTask);
+        using var trayIcon = tray ? new TrayIcon(() => StatusFile.Read(), options.Output.Notifications, () => cts.Cancel()) : null;
+        trayIcon?.Start();
 
         try
         {
-            if (Ui.Interactive)
+            if (liveUi)
             {
-                await AnsiConsole.Live(Render(engine, options))
+                const string footer = "[grey]Ctrl+C to stop. Closing the window also stops safely.[/]";
+                await AnsiConsole.Live(RenderSnapshot(Snapshot(), footer))
                     .AutoClear(false)
                     .Overflow(VerticalOverflow.Ellipsis)
                     .StartAsync(async live =>
                     {
                         while (!engineTask.IsCompleted)
                         {
-                            live.UpdateTarget(Render(engine, options));
-                            UpdateTitle(engine.Status);
+                            var snapshot = Snapshot();
+                            live.UpdateTarget(RenderSnapshot(snapshot, footer));
+                            UpdateTitle(snapshot);
                             await Task.WhenAny(engineTask, Task.Delay(500, CancellationToken.None));
                         }
 
-                        live.UpdateTarget(Render(engine, options));
+                        live.UpdateTarget(RenderSnapshot(Snapshot(), footer));
                     });
             }
             else
             {
-                AnsiConsole.MarkupLine($"Earshot {AppInfo.Version} running ({options.Trigger.Mode}). Press Ctrl+C to stop.");
-                while (!engineTask.IsCompleted)
+                if (!tray)
                 {
-                    UpdateTitle(engine.Status);
-                    await Task.WhenAny(engineTask, Task.Delay(1000, CancellationToken.None));
+                    AnsiConsole.MarkupLine($"Earshot {AppInfo.Version} running ({options.Trigger.Mode}). Press Ctrl+C to stop.");
                 }
+
+                await engineTask;
             }
 
             await engineTask;
             await updateTask;
             await retentionTask;
+            await statusTask;
         }
         finally
         {
             Log.Written -= OnLog;
+            StatusFile.Delete();
             stopped.Set();
         }
 
         return 0;
+    }
+
+    private static async Task PublishStatusAsync(Func<StatusSnapshot> snapshot, Task engineTask)
+    {
+        while (!engineTask.IsCompleted)
+        {
+            try
+            {
+                StatusFile.Write(snapshot());
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Transient (e.g. a reader has the file open); try again next second.
+            }
+
+            await Task.WhenAny(engineTask, Task.Delay(1000));
+        }
     }
 
     private void OnLog(LogEntry entry)
@@ -140,19 +273,28 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
         }
     }
 
-    private static void UpdateTitle(EngineStatus status) =>
-        Console.Title = status.State == EngineState.Recording
+    private static void UpdateTitle(StatusSnapshot? status) =>
+        Console.Title = status is { State: EngineState.Recording }
             ? $"● REC {Ui.FormatDuration(status.RecordingElapsed)} - Earshot"
             : $"Earshot {AppInfo.Version}";
 
-    private IRenderable Render(EngineStatus status, EarshotOptions options)
+    internal static IRenderable RenderSnapshot(StatusSnapshot? status, string footer)
     {
-        var grid = new Grid().AddColumn(new GridColumn().NoWrap().PadRight(2)).AddColumn();
+        if (status is null || status.IsStale(DateTimeOffset.Now))
+        {
+            return new Rows(
+                new Panel(new Markup("[yellow]Earshot is not running.[/]\n[grey]Start it with 'earshot' or 'earshot run --background'.[/]"))
+                    .Header("[bold]Earshot[/]")
+                    .Border(BoxBorder.Rounded)
+                    .Expand(),
+                new Markup(footer));
+        }
 
+        var grid = new Grid().AddColumn(new GridColumn().NoWrap().PadRight(2)).AddColumn();
         var state = status.State switch
         {
             EngineState.Recording => $"[red bold]● Recording[/] {Markup.Escape(status.CurrentApp ?? "")} [bold]{Ui.FormatDuration(status.RecordingElapsed)}[/]",
-            EngineState.Listening => options.Trigger.Mode == TriggerMode.MicActivity
+            EngineState.Listening => status.Mode == TriggerMode.MicActivity
                 ? "[green]● Listening[/] [grey](waiting for an app to use the microphone)[/]"
                 : "[green]● Listening[/]",
             EngineState.Stopped => "[grey]■ Stopped[/]",
@@ -169,8 +311,8 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             ? $"Transcribing [bold]{Markup.Escape(status.TranscribingSession)}[/] {status.TranscribingProgress:P0}" + (status.QueueLength > 0 ? $" (+{status.QueueLength} waiting)" : "")
             : status.QueueLength > 0 ? $"{status.QueueLength} session(s) waiting" : "[grey]idle[/]";
         grid.AddRow(new Markup("[grey]Transcription[/]"), new Markup(queue));
-        grid.AddRow(new Markup("[grey]Model[/]"), new Markup(Markup.Escape($"{options.Model.Name} · language {options.Transcription.Language}")));
-        grid.AddRow(new Markup("[grey]Transcripts[/]"), new Markup($"[link]{Markup.Escape(options.Output.TranscriptsDir)}[/]"));
+        grid.AddRow(new Markup("[grey]Model[/]"), new Markup(Markup.Escape($"{status.Model} · language {status.Language}")));
+        grid.AddRow(new Markup("[grey]Transcripts[/]"), new Markup($"[link]{Markup.Escape(status.TranscriptsDir)}[/]"));
 
         if (status.LastTranscript is not null)
         {
@@ -182,19 +324,17 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             grid.AddRow(new Markup("[grey]Error[/]"), new Markup($"[red]{Markup.Escape(status.LastError)}[/]"));
         }
 
-        var events = new Rows(_events.ToArray().Select(e => new Markup(
+        var events = new Rows(status.Events.Select(e => new Markup(
             $"[grey]{e.Time:HH:mm:ss}[/] {LevelColor(e.Level)}{Markup.Escape(e.Message)}[/]")).DefaultIfEmpty(new Markup("[grey]No events yet.[/]")));
 
         return new Rows(
             new Panel(grid)
-                .Header($"[bold]Earshot[/] [grey]{AppInfo.Version} · {options.Trigger.Mode}[/]")
+                .Header($"[bold]Earshot[/] [grey]{Markup.Escape(status.Version)} · {status.Mode}[/]")
                 .Border(BoxBorder.Rounded)
                 .Expand(),
             new Panel(events).Header("[grey]Events[/]").Border(BoxBorder.Rounded).Expand(),
-            new Markup("[grey]Ctrl+C to stop. Closing the window also stops safely.[/]"));
+            new Markup(footer));
     }
-
-    private IRenderable Render(RecordingEngine engine, EarshotOptions options) => Render(engine.Status, options);
 
     private static string LevelColor(Core.Diagnostics.LogLevel level) => level switch
     {
