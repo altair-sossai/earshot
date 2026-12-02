@@ -98,6 +98,7 @@ public class RecordingEngineTests
     {
         using var temp = new TempDirectory();
         var options = Options(temp);
+        options.Audio.KeepAudio = false;
         var mic = new FakeMicSource();
         var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber());
         var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -125,6 +126,32 @@ public class RecordingEngineTests
         await cts.CancelAsync();
         await run;
         Assert.Equal(EngineState.Stopped, engine.Status.State);
+    }
+
+    [Fact]
+    public async Task Kept_audio_is_linked_from_the_transcript()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        Assert.True(options.Audio.KeepAudio); // default
+        var mic = new FakeMicSource();
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber());
+        var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.TranscriptWritten += path => written.TrySetResult(path);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        mic.Active = [MicUsage.FromRegistryKey("MSTeams_8wekyb3d8bbwe", true)];
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        mic.Active = [];
+        var path = await written.Task.WaitAsync(cts.Token);
+        await cts.CancelAsync();
+        await run;
+
+        var session = Assert.Single(Directory.GetDirectories(options.Output.AudioDir));
+        Assert.True(File.Exists(Path.Combine(session, "others.wav")));
+        var text = await File.ReadAllTextAsync(path, CancellationToken.None);
+        Assert.Contains("audio: \"" + session.Replace("\\", "\\\\") + "\"", text, StringComparison.Ordinal);
     }
 
     [Fact]

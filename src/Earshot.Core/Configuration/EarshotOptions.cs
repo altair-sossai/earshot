@@ -33,7 +33,7 @@ public sealed class ScreenshotOptions
 public sealed class RetentionOptions
 {
     /// <summary>Delete data older than this many days. 0 = keep everything forever.</summary>
-    public int Days { get; set; } = 7;
+    public int Days { get; set; } = 30;
 
     /// <summary>Delete old transcripts (only files written by Earshot).</summary>
     public bool DeleteTranscripts { get; set; } = true;
@@ -135,8 +135,11 @@ public sealed class AudioOptions
     /// <summary>Output device id or part of its name to loop back. Empty = Windows default output.</summary>
     public string? SystemDevice { get; set; }
 
-    /// <summary>Keep the WAV files after a successful transcription.</summary>
-    public bool KeepAudio { get; set; }
+    /// <summary>
+    /// Keep the WAV files after a successful transcription (in <see cref="OutputOptions.AudioDir"/>, linked from the
+    /// transcript, until retention deletes them) so a doubtful passage can be listened to or transcribed again.
+    /// </summary>
+    public bool KeepAudio { get; set; } = true;
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<OutputFormat>))]

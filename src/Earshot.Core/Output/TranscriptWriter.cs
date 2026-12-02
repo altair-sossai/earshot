@@ -5,13 +5,15 @@ using Earshot.Core.Transcription;
 
 namespace Earshot.Core.Output;
 
+/// <param name="Audio">Folder with the meeting's recordings (me.wav, others.wav) when they are kept.</param>
 public sealed record TranscriptMetadata(
     string App,
     DateTimeOffset Start,
     DateTimeOffset End,
     string Language,
     string Model,
-    string? Runtime);
+    string? Runtime,
+    string? Audio = null);
 
 /// <summary>A screenshot embedded in the transcript at <paramref name="Offset"/>.</summary>
 /// <param name="Source">The image file to copy (for <see cref="TranscriptWriter.Write"/>) or the link to render.</param>
@@ -121,6 +123,11 @@ public static class TranscriptWriter
             builder.AppendLine(CultureInfo.InvariantCulture, $"runtime: {Yaml(metadata.Runtime)}");
         }
 
+        if (metadata.Audio is not null)
+        {
+            builder.AppendLine(CultureInfo.InvariantCulture, $"audio: {Yaml(metadata.Audio)}");
+        }
+
         builder.AppendLine(CultureInfo.InvariantCulture, $"{MarkdownMarker} {AppInfo.Version}");
         builder.AppendLine("---");
         builder.AppendLine();
@@ -159,6 +166,11 @@ public static class TranscriptWriter
     {
         var builder = new StringBuilder();
         builder.AppendLine(CultureInfo.InvariantCulture, $"Transcript {metadata.Start:yyyy-MM-dd HH:mm} - {metadata.End:HH:mm} ({metadata.App}, {metadata.Language}, {metadata.Model})");
+        if (metadata.Audio is not null)
+        {
+            builder.AppendLine(CultureInfo.InvariantCulture, $"Audio: {metadata.Audio}");
+        }
+
         builder.AppendLine();
         if (segments.Count == 0)
         {
@@ -190,6 +202,51 @@ public static class TranscriptWriter
 
     public static string FormatTime(TimeSpan time) =>
         time < TimeSpan.Zero ? "00:00:00" : ((int)time.TotalHours).ToString("00", CultureInfo.InvariantCulture) + time.ToString(@"\:mm\:ss", CultureInfo.InvariantCulture);
+
+    /// <summary>Points the audio link of a transcript written by Earshot to the recordings' new folder.</summary>
+    public static void RelinkAudio(string transcriptPath, string oldAudio, string newAudio)
+    {
+        if (!File.Exists(transcriptPath))
+        {
+            return;
+        }
+
+        var content = File.ReadAllText(transcriptPath);
+        var updated = content
+            .Replace($"audio: {Yaml(oldAudio)}", $"audio: {Yaml(newAudio)}", StringComparison.Ordinal)
+            .Replace($"Audio: {oldAudio}", $"Audio: {newAudio}", StringComparison.Ordinal);
+        if (updated != content)
+        {
+            File.WriteAllText(transcriptPath, updated, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        }
+    }
+
+    /// <summary>Parses a position in a recording: "754" (seconds), "12:34" (mm:ss) or "1:02:34" (hh:mm:ss).</summary>
+    public static bool TryParseTime(string? text, out TimeSpan time)
+    {
+        time = TimeSpan.Zero;
+        var parts = (text ?? "").Trim().Split(':');
+        if (parts.Length is < 1 or > 3 || parts.Any(p => p.Length == 0))
+        {
+            return false;
+        }
+
+        double total = 0;
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var isLast = i == parts.Length - 1;
+            if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || value < 0 ||
+                (!isLast && value != Math.Floor(value)) || (i > 0 && value >= 60))
+            {
+                return false;
+            }
+
+            total = (total * 60) + value;
+        }
+
+        time = TimeSpan.FromSeconds(total);
+        return true;
+    }
 
     /// <summary>Screenshots in time order; each one goes right before the first paragraph that starts after it.</summary>
     private static Queue<TranscriptImage> Pending(IReadOnlyList<TranscriptImage>? images) => new((images ?? []).OrderBy(i => i.Offset));

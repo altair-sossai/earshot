@@ -70,7 +70,8 @@ public sealed class SessionTranscriber(
                     session.EndedAt ?? session.StartedAt,
                     options.Transcription.Language,
                     string.IsNullOrWhiteSpace(options.Model.Path) ? options.Model.Name : Path.GetFileName(options.Model.Path),
-                    runtime);
+                    runtime,
+                    options.Audio.KeepAudio ? session.Directory : null);
                 transcriptPath = TranscriptWriter.Write(options.Output, metadata, merged, images, session.OutputBase);
             }
 

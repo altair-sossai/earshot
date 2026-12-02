@@ -170,6 +170,64 @@ public sealed class SessionStore(string audioDir)
             .ToList();
     }
 
+    /// <summary>
+    /// Moves every session (finished or still to be transcribed) to <paramref name="destination"/>, keeping each
+    /// folder name ("-2", "-3"... on a clash), and points the transcripts' audio links to the new folders.
+    /// Works across drives. Earshot must not be recording while this runs.
+    /// </summary>
+    public IReadOnlyList<SessionInfo> MoveAll(string destination, Action<string>? progress = null)
+    {
+        var target = Path.GetFullPath(destination);
+        if (string.Equals(Path.GetFullPath(AudioDir).TrimEnd(Path.DirectorySeparatorChar), target.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+        {
+            return [];
+        }
+
+        System.IO.Directory.CreateDirectory(target);
+        var moved = new List<SessionInfo>();
+        foreach (var session in All())
+        {
+            progress?.Invoke(session.Id);
+            var name = Path.GetFileName(session.Directory);
+            var newDirectory = Path.Combine(target, name);
+            for (var i = 2; System.IO.Directory.Exists(newDirectory); i++)
+            {
+                newDirectory = Path.Combine(target, $"{name}-{i}");
+            }
+
+            MoveDirectory(session.Directory, newDirectory);
+            if (session.TranscriptPath is { } transcript)
+            {
+                Output.TranscriptWriter.RelinkAudio(transcript, session.Directory, newDirectory);
+            }
+
+            session.Directory = newDirectory;
+            moved.Add(session);
+        }
+
+        return moved;
+    }
+
+    private static void MoveDirectory(string source, string destination)
+    {
+        if (string.Equals(Path.GetPathRoot(Path.GetFullPath(source)), Path.GetPathRoot(Path.GetFullPath(destination)), StringComparison.OrdinalIgnoreCase))
+        {
+            System.IO.Directory.Move(source, destination);
+            return;
+        }
+
+        // Another drive: copy everything first, delete the original only once the copy is complete.
+        foreach (var file in System.IO.Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var copy = Path.Combine(destination, Path.GetRelativePath(source, file));
+            System.IO.Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+        }
+
+        System.IO.Directory.CreateDirectory(destination);
+        System.IO.Directory.Delete(source, recursive: true);
+    }
+
     public static void Delete(SessionInfo session)
     {
         try

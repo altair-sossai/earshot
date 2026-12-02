@@ -43,7 +43,7 @@ relacionadas ao seu código e as dúvidas para confirmar com o cliente. Veja o
 | **100% local** | Whisper e os modelos de diarização rodam na sua máquina. Sem conta, sem telemetria, sem nuvem. |
 | **Acelerado por GPU** | CUDA, Vulkan ou CPU, escolhido automaticamente. Qualquer GPU com driver Vulkan funciona. |
 | **Saída limpa** | Detecção de voz pula o silêncio; eco dos alto-falantes e alucinações comuns do Whisper são removidos. |
-| **Limpeza automática** | Transcrições e gravações antigas são apagadas após um período configurável (7 dias por padrão). |
+| **Áudio guardado, depois limpo** | Transcrições, prints e o áudio ficam guardados por 30 dias (configurável), para ouvir ou transcrever de novo um trecho duvidoso, e depois são apagados sozinhos. |
 | **À prova de falhas** | O áudio vai para o disco durante a gravação; sessões interrompidas são transcritas na próxima inicialização. |
 | **Sempre atualizado** | Atualiza-se sozinho pelas Releases do GitHub (com SHA-256), só quando não há reunião em andamento. |
 | **Fica na bandeja** | Roda como ícone perto do relógio (ponto vermelho ao gravar); o painel abre quando você quiser. |
@@ -86,7 +86,8 @@ O Earshot não atrapalha durante o dia e entrega tudo quando você quiser agir.
    - *"O que eu preciso fazer depois da reunião das 14h?"*
    - *"Tive uma reunião com o cliente, analise este arquivo e faça a ata: E:\Earshot\2026-12-02\1400-ms-teams.md"*
 
-   O agente lê as transcrições e os prints, olha o seu código e devolve um resumo, as decisões, os
+   O agente lê as transcrições e os prints (e volta ao áudio quando um trecho não está claro), olha o
+   seu código e devolve um resumo, as decisões, os
    requisitos com o minuto da reunião, onde cada um cai no código, as tarefas em ordem, os prazos e as
    dúvidas para confirmar com o cliente.
 4. **Mãos à obra:** peça ao agente para salvar o relatório no projeto (ex.: `docs/meetings/`), abrir
@@ -106,6 +107,7 @@ earshot stop                  # encerra o gravador em segundo plano
 earshot record                # grava agora, ex.: reunião presencial (Enter para parar)
 earshot transcribe call.m4a   # transcreve um arquivo de áudio (wav, mp3, m4a...)
 earshot transcribe call.m4a --diarize --speakers 3
+earshot transcribe others.wav --from 12:20 --to 13:10 --no-save   # só um trecho, com os horários da reunião
 earshot status                # configuração, sessões pendentes, transcrições recentes
 earshot config                # configuração interativa
 earshot config show           # todas as configurações
@@ -114,6 +116,7 @@ earshot devices               # microfones e alto-falantes
 earshot models list           # modelos disponíveis
 earshot models download large-v3-turbo-q5_0 --use
 earshot models move E:\Earshot\models   # guarda os modelos (grandes) em outro disco
+earshot recordings move E:\Earshot\recordings   # grava em outro disco (move também as gravações existentes)
 earshot startup enable        # iniciar minimizado no logon (também: disable, status)
 earshot cleanup --dry-run     # o que a retenção apagaria
 earshot update                # verifica e instala nova versão
@@ -128,15 +131,17 @@ earshot skill install         # skill de reuniões para os seus agentes de IA (t
    dispositivo) não dividem a reunião. Se o app que iniciou a sessão solta o microfone enquanto outro o
    usa (você saiu de uma reunião no navegador e entrou em outra no Teams), a nova reunião ganha a sua
    própria sessão após `GraceSeconds`.
-2. **Gravação.** Microfone e loopback da saída de áudio viram dois WAV 16 kHz mono com o mesmo relógio.
+2. **Gravação.** Microfone e loopback da saída de áudio viram dois WAV 16 kHz mono com o mesmo relógio,
+   gravados direto em `Output.AudioDir` (uma pasta por reunião), onde ficam; nada é movido depois.
 3. **Transcrição.** Cada trilha passa por detecção de voz (Silero) e pelo Whisper. Falas de *Me* que só
    repetem o som dos alto-falantes são descartadas (eco).
 4. **Falantes.** Com a diarização ligada, a trilha *Others* é separada por voz e cada fala recebe o falante
    correspondente.
 5. **Saída.** As falas são ordenadas por tempo, falas seguidas da mesma pessoa são unidas, e o arquivo é
    gravado conforme `Output.FileNameTemplate`.
-6. **Manutenção.** O áudio é apagado após a transcrição (a menos que `Audio.KeepAudio` esteja ligado);
-   transcrições e gravações mais antigas que `Retention.Days` são apagadas de hora em hora.
+6. **Manutenção.** O áudio fica guardado (a linha `audio:` da transcrição aponta para ele), a menos que
+   `Audio.KeepAudio` esteja desligado; transcrições, prints e gravações mais antigos que `Retention.Days`
+   (30) são apagados de hora em hora.
 
 ### Quem está falando?
 
@@ -189,13 +194,32 @@ um recorte, continue usando sua ferramenta de print de sempre. A retenção apag
 transcrição. O "tique" sai nos seus alto-falantes: se você compartilhar a tela *com o som do computador*, os
 outros podem ouvi-lo.
 
+## Voltando ao áudio
+
+O reconhecimento de voz às vezes erra nomes, números e jargões, por isso o áudio de cada reunião fica
+guardado por 30 dias (`Retention.Days`) em `Output.AudioDir`. A linha `audio:` da transcrição aponta para a
+pasta da reunião: `me.wav` é o seu microfone e `others.wav` são os outros, ambos no relógio da transcrição
+(`[00:12:31]` é 12 min 31 s em qualquer um dos dois). Para conferir um trecho, ouça-o ou transcreva de novo
+só aquele pedaço, que sai na tela com os horários da reunião:
+
+```powershell
+earshot transcribe "E:\Earshot\recordings\20261202-140000-ms-teams\others.wav" --from 12:20 --to 13:10 --no-save
+```
+
+A [skill de reuniões](#da-transcrição-às-tarefas-agentes-de-ia) faz isso sozinha quando um ponto importante
+não está claro. Para gravar e guardar o áudio em outro disco, por exemplo junto das transcrições, rode
+`earshot recordings move E:\Earshot\recordings` com o Earshot fechado: as gravações existentes são movidas,
+inclusive as que ainda esperam transcrição, e as próximas já são gravadas lá. O áudio ocupa cerca de 230 MB
+por hora de reunião (duas trilhas de 16 kHz); desligue com `Audio.KeepAudio = false`.
+
 ## Da transcrição às tarefas (agentes de IA)
 
 O Earshot vem com a skill [`analyze-meeting`](skills/analyze-meeting/SKILL.md), no formato aberto
 [Agent Skills](https://agentskills.io) (`SKILL.md`), que a maioria dos agentes de programação entende. Dentro
 do seu projeto, ela lê uma transcrição, ou um dia inteiro delas, e devolve: resumo, participantes, decisões,
 requisitos (com o minuto da reunião), onde cada requisito cai no código (existe / parcial / não existe),
-tarefas sugeridas, prazos e as dúvidas para confirmar com o cliente. Ela olha os prints, entende os erros
+tarefas sugeridas, prazos e as dúvidas para confirmar com o cliente. Ela confere no áudio os trechos
+duvidosos, olha os prints, entende os erros
 típicos do reconhecimento de voz e responde em português quando você escreve em português.
 
 ```powershell
@@ -238,11 +262,13 @@ alterar.
 
 Os modelos (~1 GB) ficam em `%LOCALAPPDATA%\Earshot\models` por padrão. Para guardá-los em outro disco,
 use `earshot models move E:\Earshot\models`: os arquivos são movidos e `Model.Directory` é atualizado.
+Do mesmo jeito, o áudio é gravado em `Output.AudioDir` (padrão `%LOCALAPPDATA%\Earshot\recordings`);
+`earshot recordings move E:\Earshot\recordings` muda a pasta e leva as gravações existentes junto.
 
 Só um Earshot observa e grava por vez: abrir outro (ou `earshot record`) com um já rodando apenas avisa que
 ele já está em execução.
 
-A retenção (`Retention.Days`, padrão 7; `0` = nunca apagar) só apaga transcrições escritas pelo Earshot
+A retenção (`Retention.Days`, padrão 30; `0` = nunca apagar) só apaga transcrições escritas pelo Earshot
 (identificadas por uma marca no arquivo), nunca outros arquivos seus na mesma pasta, e nunca gravações que
 ainda não foram transcritas.
 

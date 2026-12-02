@@ -120,5 +120,5 @@ public class RetentionTests
     }
 
     [Fact]
-    public void Default_retention_is_seven_days() => Assert.Equal(7, new EarshotOptions().Retention.Days);
+    public void Default_retention_is_thirty_days() => Assert.Equal(30, new EarshotOptions().Retention.Days);
 }

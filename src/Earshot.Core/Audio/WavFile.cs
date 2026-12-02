@@ -75,6 +75,39 @@ public static class WavFile
         WaveFileWriter.CreateWaveFile16(output, samples);
     }
 
+    /// <summary>
+    /// Copies the part of a PCM WAV between <paramref name="from"/> and <paramref name="to"/> (the end when null)
+    /// and returns where the clip really starts (aligned to a sample).
+    /// </summary>
+    public static TimeSpan WriteClip(string input, string output, TimeSpan from, TimeSpan? to)
+    {
+        using var reader = new WaveFileReader(input);
+        var format = reader.WaveFormat;
+        long Offset(TimeSpan time) =>
+            Math.Clamp((long)(Math.Max(0, time.TotalSeconds) * format.AverageBytesPerSecond) / format.BlockAlign * format.BlockAlign, 0, reader.Length);
+
+        var start = Offset(from);
+        var end = Math.Max(start, to is { } t ? Offset(t) : reader.Length);
+        reader.Position = start;
+        using (var writer = new WaveFileWriter(output, format))
+        {
+            var buffer = new byte[64 * 1024];
+            for (var remaining = end - start; remaining > 0;)
+            {
+                var read = reader.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
+                if (read == 0)
+                {
+                    break;
+                }
+
+                writer.Write(buffer, 0, read);
+                remaining -= read;
+            }
+        }
+
+        return TimeSpan.FromSeconds((double)start / format.AverageBytesPerSecond);
+    }
+
     /// <summary>Returns true when the file already is 16 kHz mono 16-bit PCM.</summary>
     public static bool IsWhisperFormat(string path)
     {

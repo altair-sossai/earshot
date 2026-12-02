@@ -41,11 +41,38 @@ public sealed class TranscribeSettings : CommandSettings
     [Description("Expected number of speakers (implies --diarize; default: automatic).")]
     public int? Speakers { get; init; }
 
+    [CommandOption("--from <TIME>")]
+    [Description("Transcribe only from this point: 754 (seconds), 12:34 or 1:02:34. Timestamps stay those of the full recording.")]
+    public string? From { get; init; }
+
+    [CommandOption("--to <TIME>")]
+    [Description("Transcribe only up to this point (same formats as --from).")]
+    public string? To { get; init; }
+
+    [CommandOption("--no-save")]
+    [Description("Only print the transcript; do not write a file to the transcripts folder.")]
+    public bool NoSave { get; init; }
+
     public override ValidationResult Validate()
     {
         if (!System.IO.File.Exists(File))
         {
             return ValidationResult.Error($"File not found: {File}");
+        }
+
+        if (From is not null && !TranscriptWriter.TryParseTime(From, out _))
+        {
+            return ValidationResult.Error($"--from: invalid time '{From}' (use 754, 12:34 or 1:02:34).");
+        }
+
+        if (To is not null && !TranscriptWriter.TryParseTime(To, out _))
+        {
+            return ValidationResult.Error($"--to: invalid time '{To}' (use 754, 12:34 or 1:02:34).");
+        }
+
+        if (From is not null && To is not null && TranscriptWriter.TryParseTime(From, out var from) && TranscriptWriter.TryParseTime(To, out var to) && to <= from)
+        {
+            return ValidationResult.Error("--to must be after --from.");
         }
 
         return Speakers is < 1 or > 20 ? ValidationResult.Error("--speakers must be between 1 and 20.") : ValidationResult.Success();
@@ -92,6 +119,7 @@ public sealed class TranscribeCommand : AsyncCommand<TranscribeSettings>
 
         var input = Path.GetFullPath(settings.File);
         var temp = Path.Combine(Path.GetTempPath(), $"earshot-{Guid.NewGuid():N}.wav");
+        var clip = Path.Combine(Path.GetTempPath(), $"earshot-{Guid.NewGuid():N}-clip.wav");
         var stopwatch = Stopwatch.StartNew();
         try
         {
@@ -100,6 +128,17 @@ public sealed class TranscribeCommand : AsyncCommand<TranscribeSettings>
             {
                 AnsiConsole.Status().Start("Converting audio to 16 kHz mono...", _ => WavFile.ConvertToWhisperFormat(input, temp));
                 wav = temp;
+            }
+
+            // A stretch of the recording (e.g. a doubtful passage): transcribe only that part, with the
+            // timestamps of the full recording.
+            var offset = TimeSpan.Zero;
+            if (settings.From is not null || settings.To is not null)
+            {
+                TranscriptWriter.TryParseTime(settings.From, out var from);
+                TimeSpan? to = TranscriptWriter.TryParseTime(settings.To, out var end) ? end : null;
+                offset = WavFile.WriteClip(wav, clip, from, to);
+                wav = clip;
             }
 
             using var transcriber = new WhisperTranscriber(options.Model, options.Transcription);
@@ -121,6 +160,7 @@ public sealed class TranscribeCommand : AsyncCommand<TranscribeSettings>
                 segments = SpeakerAssigner.Assign(segments, turns, options.Output.SpeakerLabelTemplate);
             }
 
+            segments = segments.Select(s => s with { Start = s.Start + offset, End = s.End + offset }).ToList();
             var merged = TranscriptMerger.Merge(segments, TimeSpan.FromSeconds(2));
             var start = new DateTimeOffset(System.IO.File.GetLastWriteTime(input));
             using var reader = new PcmTrackReader(wav);
@@ -131,22 +171,28 @@ public sealed class TranscribeCommand : AsyncCommand<TranscribeSettings>
                 options.Transcription.Language,
                 options.Model.Name,
                 transcriber.LoadedRuntime);
-            var path = TranscriptWriter.Write(options.Output, metadata, merged);
 
-            if (settings.Print)
+            if (settings.Print || settings.NoSave)
             {
                 AnsiConsole.WriteLine(TranscriptWriter.RenderText(metadata, merged));
             }
 
             Ui.Success($"{merged.Count} paragraph(s) in {stopwatch.Elapsed.TotalSeconds:0.0}s on {transcriber.LoadedRuntime} ({reader.Duration.TotalSeconds:0}s of audio).");
-            Ui.Success($"Transcript: {path}");
+            if (!settings.NoSave)
+            {
+                Ui.Success($"Transcript: {TranscriptWriter.Write(options.Output, metadata, merged)}");
+            }
+
             return 0;
         }
         finally
         {
-            if (System.IO.File.Exists(temp))
+            foreach (var file in new[] { temp, clip })
             {
-                System.IO.File.Delete(temp);
+                if (System.IO.File.Exists(file))
+                {
+                    System.IO.File.Delete(file);
+                }
             }
         }
     }

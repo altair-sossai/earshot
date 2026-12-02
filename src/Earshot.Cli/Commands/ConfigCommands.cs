@@ -122,13 +122,20 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
             .DefaultValue(options.Output.TranscriptsDir)
             .Validate(path => string.IsNullOrWhiteSpace(path) ? ValidationResult.Error("Required") : ValidationResult.Success()));
 
+        options.Output.AudioDir = AnsiConsole.Prompt(new TextPrompt<string>("Folder for [green]recordings[/] (audio is written there during the meeting, e.g. a \"recordings\" folder next to the transcripts):")
+            .DefaultValue(options.Output.AudioDir)
+            .Validate(path => string.IsNullOrWhiteSpace(path) ? ValidationResult.Error("Required") : ValidationResult.Success()));
+
         var prompt = AnsiConsole.Prompt(new TextPrompt<string>("Vocabulary hint for Whisper (names, products, jargon; optional):")
             .DefaultValue(options.Transcription.InitialPrompt ?? "")
             .AllowEmpty()
             .HideDefaultValue());
         options.Transcription.InitialPrompt = string.IsNullOrWhiteSpace(prompt) ? null : prompt.Trim();
 
-        options.Audio.KeepAudio = AnsiConsole.Confirm("Keep the audio files after transcribing?", options.Audio.KeepAudio);
+        options.Audio.KeepAudio = AnsiConsole.Confirm("Keep the audio after transcribing (to listen to or re-transcribe a passage)?", options.Audio.KeepAudio);
+        options.Retention.Days = AnsiConsole.Prompt(new TextPrompt<int>("Delete transcripts and recordings after how many [green]days[/]? (0 = never)")
+            .DefaultValue(options.Retention.Days)
+            .Validate(days => days >= 0 ? ValidationResult.Success() : ValidationResult.Error("Use 0 or more")));
         options.Updates.AutoInstall = AnsiConsole.Confirm("Install updates automatically?", options.Updates.AutoInstall);
         options.Updates.AutoCheck = options.Updates.AutoCheck || options.Updates.AutoInstall;
 

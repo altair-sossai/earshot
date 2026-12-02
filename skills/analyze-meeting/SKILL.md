@@ -1,6 +1,6 @@
 ---
 name: analyze-meeting
-description: Turns meeting transcripts (Earshot Markdown files with "Me", "Others" or "Speaker N" lines and screenshots) into an actionable analysis for the project open in the workspace - decisions, requirements, where each lands in the code, tasks and open questions. Use it when the user shares a meeting transcript or asks e.g. "analise a reunião de hoje", "o que precisa ser feito a partir dessa reunião?", "faça a ata" or "what came out of this meeting?". Replies in the user's language.
+description: Turns meeting transcripts (Earshot Markdown files with "Me", "Others" or "Speaker N" lines, screenshots and audio) into an actionable analysis for the project open in the workspace - decisions, requirements, where each lands in the code, tasks and open questions. Use it when the user shares a meeting transcript or asks e.g. "analise a reunião de hoje", "o que precisa ser feito a partir dessa reunião?", "faça a ata" or "what came out of this meeting?". Replies in the user's language.
 ---
 
 # Analyze a meeting transcript against the project
@@ -39,6 +39,27 @@ Portuguese, including headings), regardless of the language of this skill.
   refer to in the lines around them. Read each image together with the speech just before and after it,
   and use what it shows (screen names, labels, fields, values) to find the matching code. If an image
   file is missing, say so and continue with the text.
+- The meeting's **audio** is usually kept too (30 days by default). The transcript's front matter
+  line `audio: <folder>` (text transcripts: `Audio: <folder>`) points to a folder with `me.wav` (the
+  user's microphone) and `others.wav` (everyone else, i.e. the computer's sound): 16 kHz mono WAV on
+  the same clock as the transcript, so `[00:12:31]` is 12 min 31 s into both files. Older transcripts
+  have no such line: look in the recordings folder (`Output.AudioDir`, shown by `earshot config show`)
+  for the subfolder whose `session.json` has this transcript as `TranscriptPath`. If the folder is gone,
+  retention already deleted it; work from the text.
+
+### Checking a doubtful passage against the audio
+
+When something that matters is unclear in the text (a garbled sentence, a name, a number, an amount,
+a date, who said it), go back to the audio for that stretch instead of guessing:
+
+- If you can listen to audio files, listen to that stretch of `others.wav` or `me.wav`.
+- Otherwise transcribe just that stretch again, which prints it with the meeting's timestamps and
+  writes no file:
+  `earshot transcribe "<audio folder>\others.wav" --from 12:20 --to 13:10 --no-save`
+  Add `--speaker Me` for `me.wav`, `--diarize` to tell voices apart, or try `--language en` (or
+  another language) when the passage was in another language or mixed. Keep the window to a few
+  minutes: transcribing a whole meeting again takes long, so do it only when the user asks.
+- In the report, say which points you confirmed (or corrected) with the audio.
 
 ## 2. Understand who is speaking
 
@@ -55,8 +76,9 @@ Portuguese, including headings), regardless of the language of this skill.
 Transcripts are produced by speech recognition, so expect errors, especially in names, product
 terms and jargon (e.g. "pagar me" for Pagar.me, "es torno" for estorno, "cê esse vê" for CSV, an
 English word replacing a Portuguese one). Use the project's vocabulary to recover the intended
-meaning, and when a key point depends on an uncertain interpretation, say so and list it among the
-questions to confirm. Separate clearly:
+meaning. When a key point depends on an uncertain interpretation, check that stretch of the audio
+(see above); if it is still uncertain, say so and list it among the questions to confirm. Separate
+clearly:
 
 - **Decisions** (something was agreed), **requirements/requests** (something the client needs),
   **ideas or possibilities** (mentioned but not agreed), **commitments** (who will do what by when),

@@ -33,7 +33,7 @@
     "MicDevice": null,
     "CaptureSystemAudio": true,
     "SystemDevice": null,
-    "KeepAudio": false
+    "KeepAudio": true
   },
   "Output": {
     "TranscriptsDir": "%USERPROFILE%\\Documents\\Earshot\\Transcripts",
@@ -53,7 +53,7 @@
     "Repository": "altair-sossai/earshot"
   },
   "Retention": {
-    "Days": 7,
+    "Days": 30,
     "DeleteTranscripts": true,
     "DeleteAudio": true
   },

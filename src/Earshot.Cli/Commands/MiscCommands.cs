@@ -170,6 +170,54 @@ public sealed class ModelsMoveCommand : Command<ModelsMoveSettings>
     }
 }
 
+public sealed class RecordingsMoveSettings : CommandSettings
+{
+    [CommandArgument(0, "<FOLDER>")]
+    [Description(@"New recordings folder, e.g. E:\Earshot\recordings. Environment variables are allowed.")]
+    public string Folder { get; init; } = "";
+}
+
+/// <summary>Moves the recordings (including ones still to be transcribed) and sets Output.AudioDir.</summary>
+public sealed class RecordingsMoveCommand : Command<RecordingsMoveSettings>
+{
+    public override int Execute(CommandContext context, RecordingsMoveSettings settings, CancellationToken cancellationToken)
+    {
+        if (SingleInstance.IsRunningElsewhere())
+        {
+            Ui.Error("Close Earshot first (it may be recording), then run this command again.");
+            return 1;
+        }
+
+        var store = new ConfigStore();
+        var options = Ui.LoadValidConfig(store);
+        if (options is null)
+        {
+            return 1;
+        }
+
+        var sessions = new SessionStore(Environment.ExpandEnvironmentVariables(options.Output.AudioDir));
+        var to = Path.GetFullPath(Environment.ExpandEnvironmentVariables(settings.Folder));
+        IReadOnlyList<SessionInfo> moved = [];
+        try
+        {
+            AnsiConsole.Status().Start("Moving recordings...", status =>
+            {
+                moved = sessions.MoveAll(to, id => status.Status($"Moving {Markup.Escape(id)}..."));
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Ui.Error($"Could not move the recordings: {ex.Message}. Those already moved are in {to}; run the command again to move the rest.");
+            return 1;
+        }
+
+        options.Output.AudioDir = settings.Folder;
+        store.Save(options);
+        Ui.Success($"Recordings folder is now {to} ({moved.Count} recording(s) moved).");
+        return 0;
+    }
+}
+
 public sealed class StartupEnableCommand : Command<EmptyCommandSettings>
 {
     public override int Execute(CommandContext context, EmptyCommandSettings settings, CancellationToken cancellationToken)

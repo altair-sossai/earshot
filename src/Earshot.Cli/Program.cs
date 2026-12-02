@@ -71,6 +71,13 @@ app.Configure(config =>
             .WithDescription("Move downloaded models to another folder and use it from now on.")
             .WithExample("models", "move", @"E:\Earshot\models");
     });
+    config.AddBranch("recordings", branch =>
+    {
+        branch.SetDescription("Where the audio is recorded and kept.");
+        branch.AddCommand<RecordingsMoveCommand>("move")
+            .WithDescription("Move the recordings to another folder and record there from now on.")
+            .WithExample("recordings", "move", @"E:\Earshot\recordings");
+    });
     config.AddBranch("startup", branch =>
     {
         branch.SetDescription("Start Earshot automatically with Windows.");

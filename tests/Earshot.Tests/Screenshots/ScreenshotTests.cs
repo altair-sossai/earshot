@@ -134,7 +134,7 @@ public class ScreenshotTranscriptTests
         var options = new EarshotOptions();
         options.Output.TranscriptsDir = temp.Combine("transcripts");
         options.Output.AudioDir = temp.Combine("audio");
-        var now = Start.AddDays(30);
+        var now = Start.AddDays(60);
 
         var shot = temp.Combine("00-12-34.png");
         File.WriteAllBytes(shot, new byte[100]);
