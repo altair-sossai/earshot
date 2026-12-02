@@ -16,8 +16,12 @@ public interface IAudioRecorder : IDisposable
 
     float SystemLevel { get; }
 
-    /// <summary>Starts recording into <paramref name="directory"/>; returns the track files that will be produced.</summary>
-    IReadOnlyList<RecordedTrack> Start(string directory);
+    /// <summary>
+    /// Starts recording into <paramref name="directory"/>; returns the track files that will be produced.
+    /// <paramref name="micDeviceId"/> is the microphone the meeting app uses (ignored when the
+    /// configuration pins a specific device).
+    /// </summary>
+    IReadOnlyList<RecordedTrack> Start(string directory, string? micDeviceId = null);
 
     void Stop();
 }
@@ -54,7 +58,7 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
 
     public float SystemLevel => _system?.Level ?? 0;
 
-    public IReadOnlyList<RecordedTrack> Start(string directory)
+    public IReadOnlyList<RecordedTrack> Start(string directory, string? micDeviceId = null)
     {
         lock (_gate)
         {
@@ -67,18 +71,40 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
             _clock.Restart();
             var tracks = new List<RecordedTrack>();
 
-            _mic = new CaptureTrack(TrackKind.Me, Path.Combine(directory, MicFileName), options.MicDevice, loopback: false, () => _clock.Elapsed);
-            _mic.Start();
+            var micSelector = string.IsNullOrWhiteSpace(options.MicDevice) ? micDeviceId : options.MicDevice;
+            _mic = new CaptureTrack(TrackKind.Me, Path.Combine(directory, MicFileName), micSelector, loopback: false, () => _clock.Elapsed);
+            try
+            {
+                _mic.Start();
+            }
+            catch
+            {
+                _mic.Dispose();
+                _mic = null;
+                throw;
+            }
+
             tracks.Add(new RecordedTrack(TrackKind.Me, MicFileName));
 
             if (options.CaptureSystemAudio)
             {
-                _system = new CaptureTrack(TrackKind.Others, Path.Combine(directory, SystemFileName), options.SystemDevice, loopback: true, () => _clock.Elapsed);
-                _system.Start();
-                tracks.Add(new RecordedTrack(TrackKind.Others, SystemFileName));
+                var system = new CaptureTrack(TrackKind.Others, Path.Combine(directory, SystemFileName), options.SystemDevice, loopback: true, () => _clock.Elapsed);
+                try
+                {
+                    system.Start();
+                    _system = system;
+                    tracks.Add(new RecordedTrack(TrackKind.Others, SystemFileName));
 
-                // Loopback is silent (no callbacks) while nothing plays: keep its file growing.
-                _padTimer = new Timer(_ => _system?.PadToClock(), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+                    // Loopback is silent (no callbacks) while nothing plays: keep its file growing.
+                    _padTimer = new Timer(_ => _system?.PadToClock(), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+                }
+                catch (Exception ex)
+                {
+                    // No output device (or it is busy): still record the microphone.
+                    system.Dispose();
+                    TryDelete(Path.Combine(directory, SystemFileName));
+                    Log.Warning($"System audio capture unavailable, recording the microphone only: {ex.Message}");
+                }
             }
 
             IsRecording = true;
@@ -109,6 +135,20 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
     }
 
     public void Dispose() => Stop();
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
 
     private sealed class CaptureTrack(TrackKind kind, string path, string? deviceSelector, bool loopback, Func<TimeSpan> clock) : IDisposable
     {

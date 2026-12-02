@@ -33,6 +33,9 @@ public sealed class MicActivityTracker
     /// <summary>The application that started the current session.</summary>
     public string? CurrentApp { get; private set; }
 
+    /// <summary>The microphone that application captures from, when known.</summary>
+    public string? CurrentDeviceId { get; private set; }
+
     public bool IsRelevant(MicUsage usage)
     {
         if (_ownExecutable is not null && usage.ExecutablePath is { } path &&
@@ -60,6 +63,7 @@ public sealed class MicActivityTracker
             {
                 IsActive = true;
                 CurrentApp = relevant[0].AppName;
+                CurrentDeviceId = relevant.Select(u => u.DeviceId).FirstOrDefault(id => id is not null);
                 return MicActivityEvent.Started;
             }
 
@@ -70,6 +74,7 @@ public sealed class MicActivityTracker
         {
             IsActive = false;
             CurrentApp = null;
+            CurrentDeviceId = null;
             _lastSeen = null;
             return MicActivityEvent.Ended;
         }

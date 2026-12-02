@@ -158,7 +158,7 @@ public class RecordingEngineTests
     }
 
     [Fact]
-    public async Task Continuous_mode_records_without_the_mic_trigger()
+    public async Task Continuous_mode_records_without_the_mic_trigger_and_does_not_block_updates()
     {
         using var temp = new TempDirectory();
         var engine = new RecordingEngine(Options(temp, TriggerMode.Continuous), new FakeMicSource(), () => new FakeRecorder(), () => new FakeTranscriber());
@@ -167,6 +167,23 @@ public class RecordingEngineTests
         var run = engine.RunAsync(cts.Token);
         await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
         Assert.Equal("continuous", engine.Status.CurrentApp);
+        Assert.False(engine.IsBusy);
+        await cts.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Records_from_the_microphone_the_meeting_app_uses()
+    {
+        using var temp = new TempDirectory();
+        var mic = new FakeMicSource { Active = [MicUsage.FromRegistryKey("C:#x#zoom.exe", false) with { DeviceId = "{headset}" }] };
+        FakeRecorder? recorder = null;
+        var engine = new RecordingEngine(Options(temp), mic, () => recorder = new FakeRecorder(), () => new FakeTranscriber());
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        Assert.Equal("{headset}", recorder?.LastMicDeviceId);
         await cts.CancelAsync();
         await run;
     }
@@ -215,13 +232,16 @@ public class RecordingEngineTests
 
         public float SystemLevel => 0.1f;
 
-        public IReadOnlyList<RecordedTrack> Start(string directory)
+        public string? LastMicDeviceId { get; private set; }
+
+        public IReadOnlyList<RecordedTrack> Start(string directory, string? micDeviceId = null)
         {
             if (fail)
             {
                 throw new InvalidOperationException("no microphone");
             }
 
+            LastMicDeviceId = micDeviceId;
             _directory = directory;
             _clock.Start();
             IsRecording = true;

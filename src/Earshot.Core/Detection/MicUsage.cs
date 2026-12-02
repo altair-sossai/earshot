@@ -6,6 +6,9 @@ namespace Earshot.Core.Detection;
 /// <param name="IsPackaged">True for Store/MSIX apps.</param>
 public sealed record MicUsage(string Key, string AppName, bool IsPackaged)
 {
+    /// <summary>Id of the microphone the app captures from, when known (WASAPI detection).</summary>
+    public string? DeviceId { get; init; }
+
     public static MicUsage FromRegistryKey(string key, bool isPackaged)
     {
         string name;

@@ -62,7 +62,7 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
 
                 if (Describe(processId) is { } usage)
                 {
-                    result[processId] = usage;
+                    result[processId] = usage with { DeviceId = device.ID };
                 }
             }
         }

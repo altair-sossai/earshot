@@ -127,6 +127,16 @@ public class MicActivityTrackerTests
     }
 
     [Fact]
+    public void Remembers_the_device_of_the_triggering_app()
+    {
+        var tracker = Create();
+        tracker.Update(T0, [Handy with { DeviceId = "{dictation}" }, Chrome with { DeviceId = "{usb-headset}" }]);
+        Assert.Equal("{usb-headset}", tracker.CurrentDeviceId);
+        tracker.Update(T0.AddMinutes(1), []);
+        Assert.Null(tracker.CurrentDeviceId);
+    }
+
+    [Fact]
     public void Zero_grace_ends_immediately()
     {
         var tracker = Create(grace: TimeSpan.Zero);

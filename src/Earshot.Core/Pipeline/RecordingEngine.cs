@@ -75,14 +75,18 @@ public sealed class RecordingEngine
     /// <summary>Raised after a transcript file is written.</summary>
     public event Action<string>? TranscriptWritten;
 
-    /// <summary>True while recording or while sessions wait for / undergo transcription.</summary>
+    /// <summary>
+    /// True while a meeting is being recorded or sessions wait for / undergo transcription.
+    /// Continuous chunks do not count as busy (the mode never stops recording), so updates can
+    /// still be applied between transcriptions; the interrupted chunk is resumed after restart.
+    /// </summary>
     public bool IsBusy
     {
         get
         {
             lock (_gate)
             {
-                return _current is not null || _transcribing is not null || Volatile.Read(ref _queued) > 0;
+                return _current is { Continuous: false } || _transcribing is not null || Volatile.Read(ref _queued) > 0;
             }
         }
     }
@@ -170,7 +174,7 @@ public sealed class RecordingEngine
             {
                 case MicActivityEvent.Started:
                     Log.Info($"Microphone in use by '{tracker.CurrentApp}'. Starting session.");
-                    StartSession(tracker.CurrentApp ?? "unknown", continuous: false);
+                    StartSession(tracker.CurrentApp ?? "unknown", continuous: false, tracker.CurrentDeviceId);
                     break;
                 case MicActivityEvent.Ended:
                     Log.Info("Microphone released. Ending session.");
@@ -178,7 +182,7 @@ public sealed class RecordingEngine
                     break;
                 case MicActivityEvent.None when tracker.IsActive && _current is null && now - _lastStartFailure >= RetryDelay:
                     // A previous start failed (e.g. device busy): try again.
-                    StartSession(tracker.CurrentApp ?? "unknown", continuous: false);
+                    StartSession(tracker.CurrentApp ?? "unknown", continuous: false, tracker.CurrentDeviceId);
                     break;
             }
         }
@@ -204,7 +208,7 @@ public sealed class RecordingEngine
         while (await timer.WaitForNextTickAsync(cancellationToken));
     }
 
-    private void StartSession(string app, bool continuous)
+    private void StartSession(string app, bool continuous, string? micDeviceId = null)
     {
         lock (_gate)
         {
@@ -219,7 +223,7 @@ public sealed class RecordingEngine
             {
                 session = _store.Create(app, _time.GetLocalNow(), continuous);
                 recorder = _recorderFactory();
-                var tracks = recorder.Start(session.Directory);
+                var tracks = recorder.Start(session.Directory, micDeviceId);
                 session.Tracks.AddRange(tracks.Select(t => new SessionTrack(t.Kind, t.FileName)));
                 _store.Save(session);
                 _current = session;
