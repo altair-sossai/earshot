@@ -122,6 +122,22 @@ earshot config set Transcription.Diarization true
 earshot config set Output.SpeakerLabelTemplate "Pessoa {n}"
 ```
 
+## Da transcrição às tarefas (skill do Claude)
+
+O Earshot vem com uma [skill](skills/analyze-meeting/SKILL.md) para o [Claude Code](https://claude.com/claude-code)
+que lê a transcrição dentro do seu projeto e devolve: resumo, decisões, requisitos (com o minuto da
+reunião), onde cada requisito cai no código (existe / parcial / não existe), tarefas sugeridas, prazos e
+as dúvidas para confirmar com o cliente. Ela entende os erros típicos do reconhecimento de voz e responde
+em português quando você escreve em português.
+
+```powershell
+earshot skill install                    # para todos os projetos (~/.claude/skills)
+earshot skill install --project .        # versionada junto com um projeto (.claude/skills)
+```
+
+Depois, no Claude Code, dentro do projeto: *"Tive uma reunião com o cliente, analise este arquivo:
+E:\Earshot\2026-12-02\1430-ms-teams.md"* (ou `/analyze-meeting <arquivo>`).
+
 ## Configuração
 
 O arquivo fica em `%APPDATA%\Earshot\config.json`. Edite com `earshot config`,

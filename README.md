@@ -140,6 +140,22 @@ produce no file.
 - **In-person meetings** (everyone in the room, one microphone): enable
   `Transcription.DiarizeMicrophone`.
 
+## From transcript to tasks (Claude skill)
+
+Earshot ships an [agent skill](skills/analyze-meeting/SKILL.md) for [Claude Code](https://claude.com/claude-code)
+that reads a transcript inside your project and returns: summary, decisions, requirements (with
+timestamps), where each requirement lands in the code (exists / partial / missing), suggested tasks,
+deadlines and the open questions to confirm with the client. It understands speech-recognition
+mistakes and answers in your language.
+
+```powershell
+earshot skill install                    # for every project (~/.claude/skills)
+earshot skill install --project .        # versioned with one project (.claude/skills)
+```
+
+Then, in Claude Code inside your project: *"I had a meeting with the client, analyze this file:
+E:\Earshot\2026-12-02\1430-ms-teams.md"* (or `/analyze-meeting <file>`).
+
 ## Configuration
 
 Settings live in `%APPDATA%\Earshot\config.json`. Edit them with `earshot config`,

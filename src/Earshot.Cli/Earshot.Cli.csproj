@@ -26,6 +26,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Claude skill that turns transcripts into project tasks; "earshot skill install" writes it out. -->
+    <EmbeddedResource Include="..\..\skills\analyze-meeting\SKILL.md" LogicalName="Earshot.Skills.analyze-meeting.SKILL.md" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Earshot.Tests" />
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />

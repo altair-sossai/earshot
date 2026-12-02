@@ -80,6 +80,15 @@ app.Configure(config =>
         branch.AddCommand<StartupStatusCommand>("status").WithDescription("Show whether start-up is enabled.");
     });
     config.AddCommand<UpdateCommand>("update").WithDescription("Check for and install a new version.");
+    config.AddBranch("skill", branch =>
+    {
+        branch.SetDescription("Claude skill that turns a transcript into the work to do in your project.");
+        branch.SetDefaultCommand<SkillInstallCommand>();
+        branch.AddCommand<SkillInstallCommand>("install")
+            .WithDescription("Install the 'analyze-meeting' skill for Claude Code (user profile, or --project).")
+            .WithExample("skill", "install")
+            .WithExample("skill", "install", "--project", @"D:\Projects\client-api");
+    });
     config.AddCommand<CleanupCommand>("cleanup")
         .WithDescription("Delete transcripts and recordings older than Retention.Days (runs automatically while 'run' is active).")
         .WithExample("cleanup", "--dry-run");
