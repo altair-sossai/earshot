@@ -38,6 +38,26 @@ public static class ConfigValidator
             errors.Add("Transcription.Language must be 'auto' or an ISO 639-1 code such as 'pt' or 'en'.");
         }
 
+        if (options.Transcription.Speakers is < 0 or > 20)
+        {
+            errors.Add("Transcription.Speakers must be between 0 (automatic) and 20.");
+        }
+
+        if (options.Transcription.DiarizationThreshold is <= 0 or >= 2)
+        {
+            errors.Add("Transcription.DiarizationThreshold must be between 0 and 2 (default 0.5).");
+        }
+
+        if (!options.Output.SpeakerLabelTemplate.Contains("{n}", StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add("Output.SpeakerLabelTemplate must contain {n}, e.g. \"Speaker {n}\".");
+        }
+
+        if (options.Retention.Days is < 0 or > 3650)
+        {
+            errors.Add("Retention.Days must be between 0 (keep forever) and 3650.");
+        }
+
         if (options.Trigger.PollSeconds is < 1 or > 60)
         {
             errors.Add("Trigger.PollSeconds must be between 1 and 60.");

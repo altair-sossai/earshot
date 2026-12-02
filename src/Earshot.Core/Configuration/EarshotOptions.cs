@@ -11,6 +11,19 @@ public sealed class EarshotOptions
     public AudioOptions Audio { get; set; } = new();
     public OutputOptions Output { get; set; } = new();
     public UpdateOptions Updates { get; set; } = new();
+    public RetentionOptions Retention { get; set; } = new();
+}
+
+public sealed class RetentionOptions
+{
+    /// <summary>Delete data older than this many days. 0 = keep everything forever.</summary>
+    public int Days { get; set; } = 7;
+
+    /// <summary>Delete old transcripts (only files written by Earshot).</summary>
+    public bool DeleteTranscripts { get; set; } = true;
+
+    /// <summary>Delete old recordings (sessions already transcribed or failed; pending ones are always kept).</summary>
+    public bool DeleteAudio { get; set; } = true;
 }
 
 public sealed class ModelOptions
@@ -46,6 +59,18 @@ public sealed class TranscriptionOptions
 
     /// <summary>Drops "me" lines that are just the speakers' sound picked up by the microphone (no headphones).</summary>
     public bool RemoveEcho { get; set; } = true;
+
+    /// <summary>Tell apart the other participants ("Speaker 1", "Speaker 2"...) with local speaker diarization.</summary>
+    public bool Diarization { get; set; }
+
+    /// <summary>Also diarize the microphone track (in-person meetings where everyone shares one microphone).</summary>
+    public bool DiarizeMicrophone { get; set; }
+
+    /// <summary>Expected number of other speakers; 0 = detect automatically.</summary>
+    public int Speakers { get; set; }
+
+    /// <summary>Clustering threshold for automatic detection: higher = fewer speakers.</summary>
+    public float DiarizationThreshold { get; set; } = 0.5f;
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<TriggerMode>))]
@@ -116,6 +141,9 @@ public sealed class OutputOptions
     public string MeLabel { get; set; } = "Me";
 
     public string OthersLabel { get; set; } = "Others";
+
+    /// <summary>Label of diarized speakers; "{n}" is the speaker number (e.g. "Pessoa {n}").</summary>
+    public string SpeakerLabelTemplate { get; set; } = "Speaker {n}";
 }
 
 public sealed class UpdateOptions

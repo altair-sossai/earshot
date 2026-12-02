@@ -41,6 +41,35 @@ public static class ModelDownloader
         Log.Info($"Model {model.Name} saved.");
     }
 
+    /// <summary>Downloads the speaker-diarization models (segmentation + speaker embedding, ~32 MB).</summary>
+    public static async Task DownloadDiarizationModelsAsync(CancellationToken cancellationToken)
+    {
+        foreach (var (uri, path) in new[]
+                 {
+                     (ModelCatalog.SegmentationUri, ModelCatalog.SegmentationPath),
+                     (ModelCatalog.SpeakerEmbeddingUri, ModelCatalog.SpeakerEmbeddingPath),
+                 })
+        {
+            if (File.Exists(path))
+            {
+                continue;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var partial = path + ".partial";
+            Log.Info($"Downloading diarization model {Path.GetFileName(path)}.");
+            using (var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
+            {
+                response.EnsureSuccessStatusCode();
+                await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
+                await using var target = File.Create(partial);
+                await source.CopyToAsync(target, cancellationToken);
+            }
+
+            File.Move(partial, path, overwrite: true);
+        }
+    }
+
     /// <summary>Downloads the small Silero voice-activity-detection model used to skip silence.</summary>
     public static async Task DownloadVadAsync(string destination, CancellationToken cancellationToken)
     {

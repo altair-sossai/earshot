@@ -85,6 +85,16 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
 
         options.Audio.CaptureSystemAudio = AnsiConsole.Confirm("Also record what the computer plays (the other participants)?", options.Audio.CaptureSystemAudio);
 
+        options.Transcription.Diarization = AnsiConsole.Confirm(
+            "Tell the other participants apart (\"Speaker 1\", \"Speaker 2\"...)? Downloads ~32 MB of models.",
+            options.Transcription.Diarization);
+        if (options.Transcription.Diarization)
+        {
+            options.Output.SpeakerLabelTemplate = AnsiConsole.Prompt(new TextPrompt<string>("Speaker label ({n} = number):")
+                .DefaultValue(options.Output.SpeakerLabelTemplate)
+                .Validate(t => t.Contains("{n}", StringComparison.OrdinalIgnoreCase) ? ValidationResult.Success() : ValidationResult.Error("Must contain {n}")));
+        }
+
         options.Output.TranscriptsDir = AnsiConsole.Prompt(new TextPrompt<string>("Folder for [green]transcripts[/]:")
             .DefaultValue(options.Output.TranscriptsDir)
             .Validate(path => string.IsNullOrWhiteSpace(path) ? ValidationResult.Error("Required") : ValidationResult.Success()));

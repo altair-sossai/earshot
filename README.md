@@ -1,24 +1,22 @@
 # Earshot
 
-**Automatic, private meeting transcription for Windows.** Earshot runs in the background, notices when
-an app (Teams, Google Meet, Zoom, Slack, Discord…) starts using your microphone, records both sides of
-the call and transcribes it locally with [Whisper](https://github.com/openai/whisper) (via
-[whisper.cpp](https://github.com/ggml-org/whisper.cpp) / [Whisper.net](https://github.com/sandrohanea/whisper.net)).
-You get one Markdown file per meeting in the folder you choose: ready to read, search or hand to an AI
-assistant to turn into notes.
+[![CI](https://github.com/altair-sossai/earshot/actions/workflows/ci.yml/badge.svg)](https://github.com/altair-sossai/earshot/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/altair-sossai/earshot)](https://github.com/altair-sossai/earshot/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-informational)
+
+**Automatic, private meeting transcription for Windows.**
+
+Earshot runs quietly in the background. When an app such as Teams, Google Meet, Zoom, Slack or Discord
+starts using your microphone, it records **both sides of the call**, transcribes it **on your own
+computer** with [Whisper](https://github.com/openai/whisper), and saves one Markdown file per meeting in
+the folder you choose. No bots join your calls, nothing is uploaded, and you never have to remember to
+press "record".
+
+Use the transcripts as they are, search them, or hand them to an AI assistant to turn into meeting notes,
+action items or a requirements document.
 
 [Leia em português](README.pt-BR.md)
-
-- **Nothing to remember.** Recording starts and stops by itself.
-- **Both sides of the call.** Your microphone ("Me") and what the computer plays ("Others") are recorded
-  as separate tracks and merged into a single, time-ordered transcript.
-- **100% local.** Audio never leaves your machine. No account, no telemetry, no cloud.
-- **GPU accelerated.** CUDA, Vulkan or CPU, picked automatically.
-- **Silence and echo aware.** Silero voice-activity detection skips silence; speaker echo picked up by the
-  microphone (no headphones) is removed.
-- **Crash safe.** Audio is written to disk while recording; interrupted sessions are transcribed on the
-  next start.
-- **Self-updating** from GitHub Releases.
 
 ```markdown
 ---
@@ -32,28 +30,53 @@ model: large-v3-q5_0
 
 # Transcript 2026-12-02 14:00 (ms-teams)
 
-**[00:00:05] Others:** Good morning. Can we start with the payments integration?
+**[00:00:05] Speaker 1:** Good morning. Can we start with the payments integration?
 
 **[00:00:11] Me:** Sure. The API needs to be ready by the end of January.
+
+**[00:00:19] Speaker 2:** We also need refunds and a daily settlement report.
 ```
 
-## Install
+## Features
 
-1. Download `earshot-win-x64.exe` from the [latest release](https://github.com/altair-sossai/earshot/releases/latest).
-2. Put it in a folder of your choice, for example `%LOCALAPPDATA%\Programs\Earshot\`.
-3. Run it. The first start asks a few questions (language, model, transcripts folder…), downloads the
-   Whisper model and offers to start Earshot with Windows.
+| | |
+|---|---|
+| **Hands-free** | Detects meetings by watching which apps use the microphone; starts and stops by itself. |
+| **Both sides of the call** | Your microphone (*Me*) and the computer's sound (*Others*) are recorded as separate tracks and merged in time order. |
+| **Who said what** | Optional speaker diarization tells the other participants apart: *Speaker 1*, *Speaker 2*… |
+| **100% local** | Whisper (whisper.cpp) and the diarization models run on your machine. No account, no telemetry, no cloud. |
+| **GPU accelerated** | CUDA, Vulkan or CPU, chosen automatically. Any GPU with Vulkan drivers works out of the box. |
+| **Clean output** | Voice-activity detection skips silence; echo from speakers and common Whisper hallucinations are removed. |
+| **Automatic cleanup** | Old transcripts and recordings are deleted after a configurable period (7 days by default). |
+| **Crash safe** | Audio is written to disk while recording; interrupted sessions are transcribed on the next start. |
+| **Always up to date** | Updates itself from GitHub Releases (SHA-256 verified), only when no meeting is in progress. |
+| **One file** | A single `earshot.exe`, no installer, no admin rights. |
 
-Requirements: Windows 10/11 x64. A GPU is optional but recommended for the large models (any GPU with
-Vulkan support works; for CUDA see [Building](#building)).
+## Quick start
 
-## Usage
+1. Download **`earshot-win-x64.exe`** from the [latest release](https://github.com/altair-sossai/earshot/releases/latest)
+   and save it as `earshot.exe` in a folder of your choice, e.g. `%LOCALAPPDATA%\Programs\Earshot\`.
+2. Double-click it. A short setup asks for the meeting language, the Whisper model, where to save
+   transcripts and whether to start with Windows. The model is downloaded once (about 1 GB for the default).
+3. Join a meeting. The window shows **● Recording**; a few seconds after the call ends the transcript
+   appears in your folder.
+
+That's it. If you enabled *start with Windows*, Earshot starts minimized every time you log on.
+
+> Windows SmartScreen may warn about an unknown publisher the first time (the executable is not code-signed).
+> Click **More info → Run anyway**, or build it yourself from source.
+
+**Requirements:** Windows 10/11 x64. A GPU is recommended for the large models; without one, choose
+`large-v3-turbo-q5_0`.
+
+## Commands
 
 ```powershell
 earshot                       # same as "earshot run": watch the microphone, record and transcribe
 earshot run --minimized       # what "start with Windows" uses
-earshot record                # record right now (in-person meetings); Enter stops
-earshot transcribe call.m4a   # transcribe an existing audio file
+earshot record                # record right now, e.g. an in-person meeting (Enter stops)
+earshot transcribe call.m4a   # transcribe an existing audio file (wav, mp3, m4a, ...)
+earshot transcribe call.m4a --diarize --speakers 3
 earshot status                # configuration, pending sessions, recent transcripts
 earshot config                # interactive setup
 earshot config show           # every setting
@@ -61,7 +84,8 @@ earshot config set Transcription.Language en
 earshot devices               # microphones and speakers
 earshot models list           # available Whisper models
 earshot models download large-v3-turbo-q5_0 --use
-earshot startup enable        # start minimized when you log on (disable / status)
+earshot startup enable        # start minimized at logon (also: disable, status)
+earshot cleanup --dry-run     # what the retention policy would delete
 earshot update                # check for and install a new version
 ```
 
@@ -70,79 +94,114 @@ on the next start.
 
 ## How it works
 
+```
+ microphone ──► me.wav ─────┐
+                            ├─► VAD ─► Whisper ─► echo filter ─► diarization ─► merge ─► transcript.md
+ speakers ───► others.wav ──┘
+```
+
 1. **Detection.** Every few seconds Earshot asks Windows which processes hold an active capture session
-   on any microphone (the same data the volume mixer shows). When a relevant app appears, a session starts.
-   Short drops (mute, device switch) do not split the meeting; the session ends after `GraceSeconds`
-   without any app using the microphone. Dictation tools are ignored by default (`Trigger.IgnoredApps`).
+   on any microphone (the same information the volume mixer shows). When a relevant app appears, a
+   session starts, recording from the same microphone that app uses. Short drops (mute, device switch)
+   do not split the meeting; the session ends after `GraceSeconds` without any app using the
+   microphone. Dictation tools and the like are ignored (`Trigger.IgnoredApps`).
 2. **Recording.** The microphone and a WASAPI loopback of your output device are recorded as two
-   16 kHz mono WAV files on a shared clock, so they stay aligned even when the call is silent.
-3. **Transcription.** Each track goes through voice-activity detection and Whisper. Segments are merged
-   by time, consecutive lines of the same speaker are joined, echo and known Whisper hallucinations are
-   dropped, and the transcript is written using `Output.FileNameTemplate`.
-4. **Cleanup.** Audio is deleted after a successful transcription unless `Audio.KeepAudio` is true.
+   16 kHz mono WAV files on a shared clock, so they stay aligned even while nobody talks.
+3. **Transcription.** Each track goes through Silero voice-activity detection and Whisper. *Me* lines
+   that merely repeat what came out of the speakers are dropped (echo).
+4. **Speakers.** With diarization on, the *Others* track is split by voice (pyannote segmentation +
+   speaker embeddings + clustering) and each line gets the speaker that talked during it.
+5. **Output.** Lines are ordered by time, consecutive lines of the same speaker are joined, and the
+   transcript is written using `Output.FileNameTemplate`.
+6. **Housekeeping.** Audio is deleted after transcription unless `Audio.KeepAudio` is on; transcripts and
+   kept recordings older than `Retention.Days` are deleted every hour.
 
 `Trigger.Mode = Continuous` records all the time in chunks (`ChunkMinutes`) instead; silent chunks
 produce no file.
 
+### Who is speaking?
+
+- **You vs. everyone else** is always reliable: your microphone and the computer's sound are different
+  tracks.
+- **Telling the others apart** (`Transcription.Diarization = true`) labels each remote voice as
+  *Speaker 1*, *Speaker 2*… (rename with `Output.SpeakerLabelTemplate`, e.g. `Participant {n}`).
+  It works well with clear audio; overlapping speech and very similar voices can be mixed up. Set
+  `Transcription.Speakers` when you know how many people will talk.
+- **Real names** are not guessed. When you hand a transcript to an AI assistant, tell it who attended;
+  it can usually infer who is who from the conversation.
+- **In-person meetings** (everyone in the room, one microphone): enable
+  `Transcription.DiarizeMicrophone`.
+
 ## Configuration
 
-Settings live in `%APPDATA%\Earshot\config.json` (outside of any repository). Edit it with
-`earshot config`, `earshot config set <key> <value>` or by hand; [`config.example.json`](config.example.json)
-shows every key. Restart Earshot after changing it.
+Settings live in `%APPDATA%\Earshot\config.json`. Edit them with `earshot config`,
+`earshot config set <key> <value>` or by hand ([`config.example.json`](config.example.json) lists every
+key). Restart Earshot after a change.
 
 | Key | Default | Description |
 |---|---|---|
-| `Model.Name` | `large-v3-q5_0` | Whisper model (see `earshot models list`). |
+| `Model.Name` | `large-v3-q5_0` | Whisper model (`earshot models list`). |
 | `Model.Path` | | Use a custom ggml model file instead. |
 | `Model.Runtimes` | `Cuda, Vulkan, Cpu` | Native runtimes to try, in order. |
 | `Model.UseVad` | `true` | Skip silence with the Silero VAD model. |
-| `Transcription.Language` | `auto` | `auto` or an ISO code such as `en`, `pt`, `es`. |
+| `Transcription.Language` | `auto` | `auto` or an ISO code such as `en`, `pt`, `es`. A fixed language is more accurate. |
 | `Transcription.InitialPrompt` | | Vocabulary hint: names, products, jargon. |
-| `Transcription.RemoveEcho` | `true` | Drop "Me" lines that are just the speakers' sound. |
+| `Transcription.RemoveEcho` | `true` | Drop *Me* lines that are just the speakers' sound. |
+| `Transcription.Diarization` | `false` | Tell the other participants apart. |
+| `Transcription.DiarizeMicrophone` | `false` | Also tell apart people sharing your microphone (in-person). |
+| `Transcription.Speakers` | `0` | Expected number of other speakers (`0` = automatic). |
+| `Transcription.DiarizationThreshold` | `0.5` | Automatic detection: higher = fewer speakers. |
 | `Trigger.Mode` | `MicActivity` | `MicActivity` or `Continuous`. |
 | `Trigger.GraceSeconds` | `20` | Microphone silence before a session ends. |
 | `Trigger.MinSessionSeconds` | `60` | Shorter sessions are discarded. |
-| `Trigger.IgnoredApps` | dictation tools | Apps that never start a session (substring match). |
+| `Trigger.IgnoredApps` | dictation tools | Apps that never start a session (matches name or path). |
 | `Trigger.OnlyApps` | | When set, only these apps start a session. |
-| `Audio.MicDevice` | Windows default | Microphone name (part of it) or id. |
+| `Audio.MicDevice` | meeting app's | Pin a microphone (name or id). |
 | `Audio.CaptureSystemAudio` | `true` | Record the other participants. |
 | `Audio.KeepAudio` | `false` | Keep WAV files after transcription. |
 | `Output.TranscriptsDir` | `Documents\Earshot\Transcripts` | Where transcripts go. |
 | `Output.FileNameTemplate` | `{date:yyyy-MM-dd}/{time:HHmm}-{app}` | Tokens: `{date}`, `{time}`, `{app}`. |
 | `Output.Format` | `Markdown` | `Markdown` or `Text`. |
-| `Output.MeLabel` / `OthersLabel` | `Me` / `Others` | Speaker labels. |
+| `Output.MeLabel` / `OthersLabel` | `Me` / `Others` | Track labels. |
+| `Output.SpeakerLabelTemplate` | `Speaker {n}` | Label of diarized speakers. |
+| `Retention.Days` | `7` | Delete data older than this (`0` = keep forever). |
+| `Retention.DeleteTranscripts` / `DeleteAudio` | `true` / `true` | What retention applies to. |
 | `Updates.AutoCheck` / `AutoInstall` | `true` / `true` | Self-update from GitHub Releases. |
 
-Environment variables: `EARSHOT_CONFIG` (configuration file path) and `EARSHOT_HOME` (put all data in one
-folder: portable mode).
+Retention only deletes transcript files written by Earshot (it checks a marker inside the file), never
+other files you keep in the same folder, and never recordings that were not transcribed yet.
 
-Data folders: models, logs and in-progress recordings live in `%LOCALAPPDATA%\Earshot`.
+Environment variables: `EARSHOT_CONFIG` (configuration file path) and `EARSHOT_HOME` (keep all data in
+one folder: portable mode). Models, logs and in-progress recordings live in `%LOCALAPPDATA%\Earshot`.
 
 ## Privacy and consent
 
-Earshot records conversations. **Always tell the other participants that the meeting is being recorded
-and transcribed**, and follow the laws that apply to you (GDPR, LGPD, one/two-party consent rules…).
+Earshot records conversations. **Tell the other participants that the meeting is being recorded and
+transcribed**, and follow the laws that apply to you (GDPR, LGPD, one/two-party consent rules…).
 
-By design:
+- Audio and transcripts stay on your computer.
+- The only network access is downloading models (Hugging Face, GitHub) and checking for updates
+  (GitHub), which you can turn off with `Updates.AutoCheck = false`.
+- Logs (`%LOCALAPPDATA%\Earshot\logs`) contain operational metadata only, never what was said.
 
-- audio and transcripts stay on your computer;
-- the only network access is downloading models (Hugging Face) and checking/downloading updates
-  (GitHub), which you can disable with `Updates.AutoCheck = false`;
-- logs (`%LOCALAPPDATA%\Earshot\logs`) contain operational metadata only, never transcript text.
+## Troubleshooting
 
-## Tips
+| Problem | What to do |
+|---|---|
+| A game or voice chat starts recordings | Add it to `Trigger.IgnoredApps` (e.g. `steam` covers every Steam game), or list your meeting apps in `Trigger.OnlyApps`. |
+| Every line appears twice (*Me* and *Others*) | You are using speakers: keep `Transcription.RemoveEcho = true` or use headphones. |
+| Wrong words for names and jargon | Put them in `Transcription.InitialPrompt`; set `Transcription.Language` instead of `auto`. |
+| Transcription is slow | Use `large-v3-turbo-q5_0`; check `earshot status` / the transcript's `runtime:` line for GPU use. |
+| Nothing is recorded | Run `earshot devices`; make sure the meeting app is not in `IgnoredApps`; check `%LOCALAPPDATA%\Earshot\logs`. |
+| Too many / too few speakers | Set `Transcription.Speakers`, or tune `Transcription.DiarizationThreshold` (higher = fewer). |
 
-- **Use headphones** for the cleanest result. Without them the echo filter removes most duplicated lines.
-- Put names of people, clients and products in `Transcription.InitialPrompt`.
-- On a machine without a GPU, use `large-v3-turbo-q5_0`: much faster with similar accuracy.
-- Games and voice-chat apps also use the microphone; add them to `Trigger.IgnoredApps`
-  (for example `steam, discord`) or use `Trigger.OnlyApps`.
-
-## Building
+## Building from source
 
 Requires the [.NET 11 SDK](https://dotnet.microsoft.com/download).
 
 ```powershell
+git clone https://github.com/altair-sossai/earshot.git
+cd earshot
 dotnet test
 dotnet run --project src/Earshot.Cli -- status
 dotnet publish src/Earshot.Cli -c Release -r win-x64 --self-contained -o publish   # single earshot.exe
@@ -151,19 +210,24 @@ dotnet publish src/Earshot.Cli -c Release -r win-x64 --self-contained -o publish
 Add `-p:EarshotCuda=true` to bundle the CUDA runtime (requires the
 [CUDA Toolkit](https://developer.nvidia.com/cuda-downloads) on the target machine).
 
-### Project layout
-
 ```
-src/Earshot.Core    detection, audio capture, transcription, pipeline, updates (no UI)
-src/Earshot.Cli     console app (Spectre.Console): commands and live dashboard
-tests/Earshot.Tests unit and integration tests (synthetic audio only)
+src/Earshot.Core     detection, audio, transcription, diarization, pipeline, retention, updates (no UI)
+src/Earshot.Cli      console app (Spectre.Console): commands and live dashboard
+tests/Earshot.Tests  unit and integration tests (synthetic audio only)
 ```
 
-### Releases
-
-Every push to `main` runs CI. When CI passes, `auto-release` tags the next patch version (`v0.1.x`) and
-`release` publishes `earshot-win-x64.exe` plus its SHA-256 checksum. To bump the minor/major version, push a
+**Releases:** every push to `main` runs CI; when it passes, the next patch version is tagged and
+`earshot-win-x64.exe` (plus its SHA-256) is published automatically. For a minor/major version push a
 tag (`git tag v0.2.0 && git push origin v0.2.0`) or run the *Release* workflow manually.
+
+Contributions are welcome: open an issue or a pull request.
+
+## Credits
+
+- [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [Whisper.net](https://github.com/sandrohanea/whisper.net) (MIT); OpenAI Whisper models (MIT).
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0); [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0) (MIT);
+  [WeSpeaker](https://github.com/wenet-e2e/wespeaker) ResNet34 VoxCeleb speaker model (CC BY 4.0).
+- Silero VAD (MIT), [NAudio](https://github.com/naudio/NAudio) (MIT), [Spectre.Console](https://spectreconsole.net) (MIT).
 
 ## License
 

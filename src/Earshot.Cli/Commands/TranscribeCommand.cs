@@ -3,6 +3,7 @@ using System.Diagnostics;
 using Earshot.Cli.Infrastructure;
 using Earshot.Core.Audio;
 using Earshot.Core.Configuration;
+using Earshot.Core.Diarization;
 using Earshot.Core.Output;
 using Earshot.Core.Transcription;
 using Spectre.Console;
@@ -32,8 +33,23 @@ public sealed class TranscribeSettings : CommandSettings
     [Description("Also print the transcript to the console.")]
     public bool Print { get; init; }
 
-    public override ValidationResult Validate() =>
-        System.IO.File.Exists(File) ? ValidationResult.Success() : ValidationResult.Error($"File not found: {File}");
+    [CommandOption("--diarize")]
+    [Description("Tell speakers apart (Speaker 1, Speaker 2...).")]
+    public bool Diarize { get; init; }
+
+    [CommandOption("--speakers <COUNT>")]
+    [Description("Expected number of speakers (implies --diarize; default: automatic).")]
+    public int? Speakers { get; init; }
+
+    public override ValidationResult Validate()
+    {
+        if (!System.IO.File.Exists(File))
+        {
+            return ValidationResult.Error($"File not found: {File}");
+        }
+
+        return Speakers is < 1 or > 20 ? ValidationResult.Error("--speakers must be between 1 and 20.") : ValidationResult.Success();
+    }
 }
 
 public sealed class TranscribeCommand : AsyncCommand<TranscribeSettings>
@@ -55,6 +71,17 @@ public sealed class TranscribeCommand : AsyncCommand<TranscribeSettings>
         {
             options.Model.Name = settings.Model;
             options.Model.Path = null;
+        }
+
+        var diarize = settings.Diarize || settings.Speakers is not null;
+        if (settings.Speakers is { } speakers)
+        {
+            options.Transcription.Speakers = speakers;
+        }
+
+        if (diarize)
+        {
+            options.Transcription.Diarization = true;
         }
 
         using var cts = Ui.CancelOnCtrlC(cancellationToken);
@@ -85,6 +112,14 @@ public sealed class TranscribeCommand : AsyncCommand<TranscribeSettings>
                     segments = await transcriber.TranscribeTrackAsync(wav, settings.Speaker ?? options.Output.OthersLabel, new Progress<double>(p => task.Value = p), cts.Token);
                     task.Value = 1;
                 });
+
+            if (diarize && segments.Count > 0)
+            {
+                using var diarizer = new SherpaSpeakerDiarizer(options.Transcription);
+                var turns = await AnsiConsole.Status().StartAsync("Identifying speakers...", _ =>
+                    Task.Run(() => diarizer.Diarize(wav, cts.Token), cts.Token));
+                segments = SpeakerAssigner.Assign(segments, turns, options.Output.SpeakerLabelTemplate);
+            }
 
             var merged = TranscriptMerger.Merge(segments, TimeSpan.FromSeconds(2));
             var start = new DateTimeOffset(System.IO.File.GetLastWriteTime(input));

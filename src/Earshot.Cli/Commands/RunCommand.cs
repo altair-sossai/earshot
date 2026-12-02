@@ -7,6 +7,7 @@ using Earshot.Core.Configuration;
 using Earshot.Core.Detection;
 using Earshot.Core.Diagnostics;
 using Earshot.Core.Pipeline;
+using Earshot.Core.Retention;
 using Earshot.Core.Transcription;
 using Earshot.Core.Updates;
 using Spectre.Console;
@@ -87,6 +88,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
 
         var engineTask = engine.RunAsync(cts.Token);
         var updateTask = UpdateLoopAsync(options, engine, cts);
+        var retentionTask = RetentionLoopAsync(options, cts.Token);
 
         try
         {
@@ -119,6 +121,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
 
             await engineTask;
             await updateTask;
+            await retentionTask;
         }
         finally
         {
@@ -199,6 +202,35 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
         Core.Diagnostics.LogLevel.Warning => "[yellow]",
         _ => "[white]",
     };
+
+    /// <summary>Deletes data older than Retention.Days at start-up and then every hour.</summary>
+    private static async Task RetentionLoopAsync(EarshotOptions options, CancellationToken cancellationToken)
+    {
+        if (options.Retention.Days <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                try
+                {
+                    await Task.Run(() => RetentionService.Run(options, DateTimeOffset.Now), cancellationToken);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Log.Warning($"Retention cleanup failed: {ex.Message}");
+                }
+
+                await Task.Delay(TimeSpan.FromHours(1), cancellationToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
 
     /// <summary>Periodically checks GitHub Releases; installs only when nothing is being recorded or transcribed.</summary>
     private static async Task UpdateLoopAsync(EarshotOptions options, RecordingEngine engine, CancellationTokenSource cts)

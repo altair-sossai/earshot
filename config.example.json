@@ -13,7 +13,11 @@
     "Language": "auto",
     "InitialPrompt": null,
     "FilterHallucinations": true,
-    "RemoveEcho": true
+    "RemoveEcho": true,
+    "Diarization": false,
+    "DiarizeMicrophone": false,
+    "Speakers": 0,
+    "DiarizationThreshold": 0.5
   },
   "Trigger": {
     "Mode": "MicActivity",
@@ -36,7 +40,8 @@
     "FileNameTemplate": "{date:yyyy-MM-dd}/{time:HHmm}-{app}",
     "Format": "Markdown",
     "MeLabel": "Me",
-    "OthersLabel": "Others"
+    "OthersLabel": "Others",
+    "SpeakerLabelTemplate": "Speaker {n}"
   },
   "Updates": {
     "AutoCheck": true,
@@ -44,5 +49,10 @@
     "CheckIntervalHours": 6,
     "IncludePrereleases": false,
     "Repository": "altair-sossai/earshot"
+  },
+  "Retention": {
+    "Days": 7,
+    "DeleteTranscripts": true,
+    "DeleteAudio": true
   }
 }

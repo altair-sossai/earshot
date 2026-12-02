@@ -44,4 +44,18 @@ public static class ModelCatalog
     }
 
     public static string VadPath => Path.Combine(EarshotPaths.ModelsDir, VadFileName);
+
+    // Speaker diarization (sherpa-onnx): pyannote segmentation 3.0 (MIT) and a WeSpeaker
+    // ResNet34 speaker-embedding model trained on VoxCeleb (CC BY 4.0). Downloaded on demand.
+    public const string SegmentationFileName = "pyannote-segmentation-3-0.onnx";
+    public const string SpeakerEmbeddingFileName = "wespeaker_en_voxceleb_resnet34.onnx";
+
+    public static readonly Uri SegmentationUri = new("https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/main/model.onnx");
+    public static readonly Uri SpeakerEmbeddingUri = new("https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34.onnx");
+
+    public static string SegmentationPath => Path.Combine(EarshotPaths.ModelsDir, SegmentationFileName);
+
+    public static string SpeakerEmbeddingPath => Path.Combine(EarshotPaths.ModelsDir, SpeakerEmbeddingFileName);
+
+    public static bool DiarizationModelsPresent => File.Exists(SegmentationPath) && File.Exists(SpeakerEmbeddingPath);
 }

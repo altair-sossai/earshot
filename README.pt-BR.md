@@ -1,41 +1,73 @@
 # Earshot
 
-**Transcrição automática e privada de reuniões no Windows.** O Earshot roda em segundo plano, percebe
-quando um app (Teams, Google Meet, Zoom, Slack, Discord…) começa a usar o microfone, grava os dois lados
-da chamada e transcreve tudo localmente com o [Whisper](https://github.com/openai/whisper). Você recebe um
-arquivo Markdown por reunião, na pasta que escolher, pronto para ler, pesquisar ou entregar a um
-assistente de IA para virar notas.
+[![CI](https://github.com/altair-sossai/earshot/actions/workflows/ci.yml/badge.svg)](https://github.com/altair-sossai/earshot/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/altair-sossai/earshot)](https://github.com/altair-sossai/earshot/releases/latest)
+[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
+![Plataforma](https://img.shields.io/badge/plataforma-Windows%2010%2F11%20x64-informational)
+
+**Transcrição automática e privada de reuniões no Windows.**
+
+O Earshot roda em segundo plano. Quando um app como Teams, Google Meet, Zoom, Slack ou Discord começa a
+usar o microfone, ele grava **os dois lados da chamada**, transcreve **no seu próprio computador** com o
+[Whisper](https://github.com/openai/whisper) e salva um arquivo Markdown por reunião, na pasta que você
+escolher. Nenhum bot entra na chamada, nada é enviado para a nuvem, e você não precisa lembrar de apertar
+"gravar".
+
+Use as transcrições como estão, pesquise nelas ou entregue a um assistente de IA para virar ata, lista de
+tarefas ou documento de requisitos.
 
 [Read in English](README.md)
 
-- **Nada para lembrar.** A gravação começa e termina sozinha.
-- **Os dois lados da chamada.** Seu microfone ("Me") e o que o computador reproduz ("Others") são gravados
-  em trilhas separadas e unidos em uma única transcrição em ordem cronológica.
-- **100% local.** O áudio nunca sai da sua máquina. Sem conta, sem telemetria, sem nuvem.
-- **Acelerado por GPU.** CUDA, Vulkan ou CPU, escolhido automaticamente.
-- **Trata silêncio e eco.** O VAD Silero pula o silêncio, e o eco dos alto-falantes captado pelo microfone
-  (sem fone) é removido.
-- **À prova de falhas.** O áudio vai para o disco durante a gravação, e sessões interrompidas são
-  transcritas na próxima inicialização.
-- **Atualização automática** pelas Releases do GitHub.
+```markdown
+# Transcript 2026-12-02 14:00 (ms-teams)
 
-## Instalação
+**[00:00:05] Pessoa 1:** Bom dia. Podemos começar pela integração de pagamentos?
 
-1. Baixe o `earshot-win-x64.exe` da [última release](https://github.com/altair-sossai/earshot/releases/latest).
-2. Coloque-o em uma pasta, por exemplo `%LOCALAPPDATA%\Programs\Earshot\`.
-3. Execute. Na primeira vez ele faz algumas perguntas (idioma, modelo, pasta das transcrições…), baixa o
-   modelo do Whisper e oferece iniciar junto com o Windows.
+**[00:00:11] Eu:** Claro. A API precisa estar pronta até o fim de janeiro.
 
-Requisitos: Windows 10/11 x64. GPU é opcional, mas recomendada para os modelos grandes (qualquer GPU com
-Vulkan funciona).
+**[00:00:19] Pessoa 2:** Também precisamos de estorno e de um relatório diário de conciliação.
+```
 
-## Uso
+## Recursos
+
+| | |
+|---|---|
+| **Sem as mãos** | Detecta reuniões pelos apps que usam o microfone; começa e termina sozinho. |
+| **Os dois lados** | Seu microfone (*Me*) e o som do computador (*Others*) viram trilhas separadas, unidas em ordem cronológica. |
+| **Quem falou o quê** | Diarização opcional diferencia os outros participantes: *Pessoa 1*, *Pessoa 2*… |
+| **100% local** | Whisper e os modelos de diarização rodam na sua máquina. Sem conta, sem telemetria, sem nuvem. |
+| **Acelerado por GPU** | CUDA, Vulkan ou CPU, escolhido automaticamente. Qualquer GPU com driver Vulkan funciona. |
+| **Saída limpa** | Detecção de voz pula o silêncio; eco dos alto-falantes e alucinações comuns do Whisper são removidos. |
+| **Limpeza automática** | Transcrições e gravações antigas são apagadas após um período configurável (7 dias por padrão). |
+| **À prova de falhas** | O áudio vai para o disco durante a gravação; sessões interrompidas são transcritas na próxima inicialização. |
+| **Sempre atualizado** | Atualiza-se sozinho pelas Releases do GitHub (com SHA-256), só quando não há reunião em andamento. |
+| **Um arquivo só** | Um único `earshot.exe`, sem instalador e sem precisar de administrador. |
+
+## Começando
+
+1. Baixe o **`earshot-win-x64.exe`** da [última release](https://github.com/altair-sossai/earshot/releases/latest)
+   e salve como `earshot.exe` em uma pasta, por exemplo `%LOCALAPPDATA%\Programs\Earshot\`.
+2. Dê dois cliques. Uma configuração rápida pergunta o idioma das reuniões, o modelo do Whisper, onde salvar
+   as transcrições e se deve iniciar com o Windows. O modelo é baixado uma única vez (cerca de 1 GB no padrão).
+3. Entre em uma reunião. A janela mostra **● Recording**; alguns segundos depois do fim da chamada a
+   transcrição aparece na sua pasta.
+
+Pronto. Se você ativou *iniciar com o Windows*, o Earshot abre minimizado a cada logon.
+
+> Na primeira execução o SmartScreen do Windows pode alertar sobre editor desconhecido (o executável não é
+> assinado). Clique em **Mais informações → Executar assim mesmo**, ou compile a partir do código.
+
+**Requisitos:** Windows 10/11 x64. GPU recomendada para os modelos grandes; sem GPU, use
+`large-v3-turbo-q5_0`.
+
+## Comandos
 
 ```powershell
 earshot                       # igual a "earshot run": observa o microfone, grava e transcreve
 earshot run --minimized       # usado ao iniciar com o Windows
-earshot record                # grava agora (reuniões presenciais); Enter para parar
-earshot transcribe call.m4a   # transcreve um arquivo de áudio existente
+earshot record                # grava agora, ex.: reunião presencial (Enter para parar)
+earshot transcribe call.m4a   # transcreve um arquivo de áudio (wav, mp3, m4a...)
+earshot transcribe call.m4a --diarize --speakers 3
 earshot status                # configuração, sessões pendentes, transcrições recentes
 earshot config                # configuração interativa
 earshot config show           # todas as configurações
@@ -43,58 +75,80 @@ earshot config set Transcription.Language pt
 earshot devices               # microfones e alto-falantes
 earshot models list           # modelos disponíveis
 earshot models download large-v3-turbo-q5_0 --use
-earshot startup enable        # iniciar minimizado no logon (disable / status)
+earshot startup enable        # iniciar minimizado no logon (também: disable, status)
+earshot cleanup --dry-run     # o que a retenção apagaria
 earshot update                # verifica e instala nova versão
 ```
-
-Fechar a janela ou apertar Ctrl+C encerra com segurança: a gravação atual é finalizada e transcrita na
-próxima inicialização.
 
 ## Como funciona
 
 1. **Detecção.** A cada poucos segundos o Earshot pergunta ao Windows quais processos têm uma sessão de
    captura ativa em algum microfone (a mesma informação do mixer de volume). Quando aparece um app
-   relevante, a sessão começa. Quedas curtas (mute, troca de dispositivo) não dividem a reunião, e a
-   sessão termina após `GraceSeconds` sem nenhum app usando o microfone. Ferramentas de ditado são
-   ignoradas por padrão (`Trigger.IgnoredApps`).
-2. **Gravação.** O microfone e o loopback da saída de áudio são gravados como dois WAV 16 kHz mono com o
-   mesmo relógio, alinhados mesmo quando a chamada fica em silêncio.
-3. **Transcrição.** Cada trilha passa por detecção de voz e pelo Whisper. Os trechos são intercalados por
-   tempo, falas seguidas da mesma pessoa são unidas, eco e alucinações conhecidas do Whisper são
-   descartados, e o arquivo é gravado conforme `Output.FileNameTemplate`.
-4. **Limpeza.** O áudio é apagado depois da transcrição, a menos que `Audio.KeepAudio` seja `true`.
+   relevante, a sessão começa, gravando do mesmo microfone que esse app usa. Quedas curtas (mute, troca de
+   dispositivo) não dividem a reunião.
+2. **Gravação.** Microfone e loopback da saída de áudio viram dois WAV 16 kHz mono com o mesmo relógio.
+3. **Transcrição.** Cada trilha passa por detecção de voz (Silero) e pelo Whisper. Falas de *Me* que só
+   repetem o som dos alto-falantes são descartadas (eco).
+4. **Falantes.** Com a diarização ligada, a trilha *Others* é separada por voz e cada fala recebe o falante
+   correspondente.
+5. **Saída.** As falas são ordenadas por tempo, falas seguidas da mesma pessoa são unidas, e o arquivo é
+   gravado conforme `Output.FileNameTemplate`.
+6. **Manutenção.** O áudio é apagado após a transcrição (a menos que `Audio.KeepAudio` esteja ligado);
+   transcrições e gravações mais antigas que `Retention.Days` são apagadas de hora em hora.
+
+### Quem está falando?
+
+- **Você × todos os outros** é sempre confiável: microfone e som do computador são trilhas diferentes.
+- **Diferenciar os outros** (`Transcription.Diarization = true`) rotula cada voz remota como *Speaker 1*,
+  *Speaker 2*… (troque com `Output.SpeakerLabelTemplate`, ex.: `Pessoa {n}`). Funciona bem com áudio limpo;
+  falas sobrepostas e vozes muito parecidas podem ser confundidas. Use `Transcription.Speakers` quando souber
+  quantas pessoas vão falar.
+- **Nomes reais** não são adivinhados. Ao entregar a transcrição a um assistente de IA, diga quem participou;
+  em geral ele deduz quem é quem pelo contexto.
+- **Reunião presencial** (todos na sala, um microfone): ligue `Transcription.DiarizeMicrophone`.
+
+Para ligar a diarização:
+
+```powershell
+earshot config set Transcription.Diarization true
+earshot config set Output.SpeakerLabelTemplate "Pessoa {n}"
+```
 
 ## Configuração
 
 O arquivo fica em `%APPDATA%\Earshot\config.json`. Edite com `earshot config`,
-`earshot config set <chave> <valor>` ou à mão. O [`config.example.json`](config.example.json) mostra todas
-as chaves, e a tabela completa está no [README em inglês](README.md#configuration). Reinicie o Earshot
-depois de alterar.
+`earshot config set <chave> <valor>` ou à mão. O [`config.example.json`](config.example.json) mostra todas as
+chaves, e a tabela completa está no [README em inglês](README.md#configuration). Reinicie o Earshot depois de
+alterar.
+
+A retenção (`Retention.Days`, padrão 7; `0` = nunca apagar) só apaga transcrições escritas pelo Earshot
+(identificadas por uma marca no arquivo), nunca outros arquivos seus na mesma pasta, e nunca gravações que
+ainda não foram transcritas.
 
 ## Privacidade e consentimento
 
-O Earshot grava conversas. **Sempre avise os participantes que a reunião está sendo gravada e transcrita**
-e siga a legislação aplicável (LGPD, GDPR…).
+O Earshot grava conversas. **Avise os participantes que a reunião está sendo gravada e transcrita** e siga a
+legislação aplicável (LGPD, GDPR…).
 
-Por design:
+- Áudio e transcrições ficam no seu computador.
+- Os únicos acessos à rede são o download de modelos (Hugging Face, GitHub) e a verificação de atualizações
+  (GitHub), que pode ser desligada com `Updates.AutoCheck = false`.
+- Os logs (`%LOCALAPPDATA%\Earshot\logs`) só têm metadados, nunca o que foi dito.
 
-- áudio e transcrições ficam no seu computador;
-- os únicos acessos à rede são o download de modelos (Hugging Face) e a verificação e download de
-  atualizações (GitHub), que pode ser desligada com `Updates.AutoCheck = false`;
-- os logs (`%LOCALAPPDATA%\Earshot\logs`) só têm metadados, nunca o texto transcrito.
+## Solução de problemas
 
-## Dicas
+| Problema | O que fazer |
+|---|---|
+| Um jogo ou chat de voz inicia gravações | Adicione em `Trigger.IgnoredApps` (ex.: `steam` cobre todos os jogos da Steam) ou liste seus apps de reunião em `Trigger.OnlyApps`. |
+| Cada fala aparece duas vezes (*Me* e *Others*) | Você está usando alto-falantes: mantenha `Transcription.RemoveEcho = true` ou use fone. |
+| Nomes e jargões errados | Coloque-os em `Transcription.InitialPrompt` e fixe `Transcription.Language` em vez de `auto`. |
+| Transcrição lenta | Use `large-v3-turbo-q5_0`; veja a linha `runtime:` da transcrição para confirmar o uso da GPU. |
+| Nada é gravado | Rode `earshot devices`; confira se o app não está em `IgnoredApps`; veja `%LOCALAPPDATA%\Earshot\logs`. |
+| Pessoas de mais ou de menos | Defina `Transcription.Speakers` ou ajuste `Transcription.DiarizationThreshold` (maior = menos pessoas). |
 
-- **Use fone de ouvido** para o melhor resultado. Sem fone, o filtro de eco remove a maioria das falas
-  duplicadas.
-- Coloque nomes de pessoas, clientes e produtos em `Transcription.InitialPrompt`.
-- Sem GPU, use `large-v3-turbo-q5_0`: bem mais rápido, com precisão parecida.
-- Jogos e apps de chat de voz também usam o microfone. Adicione-os em `Trigger.IgnoredApps` (por exemplo
-  `steam, discord`) ou use `Trigger.OnlyApps`.
+## Compilando
 
-## Build
-
-Veja a seção [Building](README.md#building) do README em inglês.
+Veja [Building from source](README.md#building-from-source) no README em inglês.
 
 ## Licença
 

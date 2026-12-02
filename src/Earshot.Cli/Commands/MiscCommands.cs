@@ -64,6 +64,10 @@ public sealed class ModelsDownloadSettings : CommandSettings
     [CommandOption("--use")]
     [Description("Also make it the configured model.")]
     public bool Use { get; init; }
+
+    [CommandOption("--diarization")]
+    [Description("Also download the speaker-diarization models.")]
+    public bool Diarization { get; init; }
 }
 
 public sealed class ModelsDownloadCommand : AsyncCommand<ModelsDownloadSettings>
@@ -102,6 +106,12 @@ public sealed class ModelsDownloadCommand : AsyncCommand<ModelsDownloadSettings>
         {
             await AnsiConsole.Status().StartAsync("Downloading voice-activity model...", _ => ModelDownloader.DownloadVadAsync(ModelCatalog.VadPath, cts.Token));
             Ui.Success("Voice-activity model downloaded.");
+        }
+
+        if ((settings.Diarization || options.Transcription.Diarization || options.Transcription.DiarizeMicrophone) && !ModelCatalog.DiarizationModelsPresent)
+        {
+            await AnsiConsole.Status().StartAsync("Downloading speaker-diarization models (~32 MB)...", _ => ModelDownloader.DownloadDiarizationModelsAsync(cts.Token));
+            Ui.Success("Speaker-diarization models downloaded.");
         }
 
         return 0;
@@ -238,6 +248,10 @@ public sealed class StatusCommand : Command<EmptyCommandSettings>
         grid.AddRow("[grey]Model[/]", Markup.Escape(options.Model.Name) + (File.Exists(modelPath) ? " [green](downloaded)[/]" : " [red](missing)[/]"));
         grid.AddRow("[grey]Transcripts[/]", Markup.Escape(options.Output.TranscriptsDir));
         grid.AddRow("[grey]Start with Windows[/]", StartupRegistration.IsEnabled ? "[green]yes[/]" : "no");
+        grid.AddRow("[grey]Speakers[/]", options.Transcription.Diarization
+            ? "told apart" + (ModelCatalog.DiarizationModelsPresent ? "" : " [yellow](models not downloaded yet)[/]")
+            : "Me / Others");
+        grid.AddRow("[grey]Retention[/]", options.Retention.Days > 0 ? $"delete after {options.Retention.Days} day(s)" : "keep forever");
         AnsiConsole.Write(new Panel(grid).Header("Earshot").Border(BoxBorder.Rounded));
 
         var sessions = new SessionStore(Environment.ExpandEnvironmentVariables(options.Output.AudioDir)).All()

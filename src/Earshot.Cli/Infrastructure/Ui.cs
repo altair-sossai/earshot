@@ -79,6 +79,19 @@ internal static class Ui
             }
         }
 
+        if ((options.Transcription.Diarization || options.Transcription.DiarizeMicrophone) && !ModelCatalog.DiarizationModelsPresent)
+        {
+            try
+            {
+                await AnsiConsole.Status().StartAsync("Downloading speaker-diarization models (~32 MB)...", _ =>
+                    ModelDownloader.DownloadDiarizationModelsAsync(cancellationToken));
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException)
+            {
+                Warning($"Could not download the diarization models ({ex.Message}); speakers will not be told apart.");
+            }
+        }
+
         return true;
     }
 

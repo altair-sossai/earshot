@@ -1,15 +1,22 @@
 using Earshot.Core.Audio;
 using Earshot.Core.Configuration;
 using Earshot.Core.Diagnostics;
+using Earshot.Core.Diarization;
 using Earshot.Core.Output;
 using Earshot.Core.Transcription;
 
 namespace Earshot.Core.Pipeline;
 
 /// <summary>Transcribes a finished session: every track, merged, written to the transcripts folder.</summary>
-public sealed class SessionTranscriber(EarshotOptions options, SessionStore store, Func<ITranscriber> transcriberFactory)
+public sealed class SessionTranscriber(
+    EarshotOptions options,
+    SessionStore store,
+    Func<ITranscriber> transcriberFactory,
+    Func<ISpeakerDiarizer>? diarizerFactory = null)
 {
     private static readonly TimeSpan JoinGap = TimeSpan.FromSeconds(2);
+
+    private readonly Func<ISpeakerDiarizer> _diarizerFactory = diarizerFactory ?? (() => new SherpaSpeakerDiarizer(options.Transcription));
 
     /// <summary>Returns the transcript path, or null when nothing was written (empty continuous chunk).</summary>
     public async Task<string?> TranscribeAsync(SessionInfo session, bool writeWhenEmpty, IProgress<double>? progress, CancellationToken cancellationToken)
@@ -45,9 +52,10 @@ public sealed class SessionTranscriber(EarshotOptions options, SessionStore stor
                 runtime = transcriber.LoadedRuntime;
             }
 
-            var cleaned = options.Transcription.RemoveEcho
+            IReadOnlyList<TranscriptSegment> cleaned = options.Transcription.RemoveEcho
                 ? EchoFilter.Remove(segments, options.Output.MeLabel, options.Output.OthersLabel)
                 : segments;
+            cleaned = Diarize(session, tracks, cleaned, cancellationToken);
             var merged = TranscriptMerger.Merge(cleaned, JoinGap);
             string? transcriptPath = null;
             if (merged.Count > 0 || writeWhenEmpty)
@@ -92,5 +100,62 @@ public sealed class SessionTranscriber(EarshotOptions options, SessionStore stor
             Log.Error($"Session {session.Id}: transcription failed (attempt {session.Attempts}).", ex);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Replaces the generic track label of diarized tracks with "Speaker 1", "Speaker 2"...
+    /// A diarization failure never loses the transcript: the generic labels are kept.
+    /// </summary>
+    private IReadOnlyList<TranscriptSegment> Diarize(
+        SessionInfo session,
+        IReadOnlyList<SessionTrack> tracks,
+        IReadOnlyList<TranscriptSegment> segments,
+        CancellationToken cancellationToken)
+    {
+        var transcription = options.Transcription;
+        var targets = tracks
+            .Where(t => (t.Kind == TrackKind.Others && transcription.Diarization) ||
+                        (t.Kind == TrackKind.Me && transcription.DiarizeMicrophone))
+            .ToList();
+        if (targets.Count == 0)
+        {
+            return segments;
+        }
+
+        var result = segments.ToList();
+        try
+        {
+            using var diarizer = _diarizerFactory();
+            foreach (var track in targets)
+            {
+                var label = track.Kind == TrackKind.Me ? options.Output.MeLabel : options.Output.OthersLabel;
+                var indexes = Enumerable.Range(0, result.Count).Where(i => result[i].Speaker == label).ToList();
+                if (indexes.Count == 0)
+                {
+                    continue;
+                }
+
+                var turns = diarizer.Diarize(Path.Combine(session.Directory, track.FileName), cancellationToken);
+                var template = track.Kind == TrackKind.Me && tracks.Count > 1
+                    ? options.Output.MeLabel + " / " + options.Output.SpeakerLabelTemplate
+                    : options.Output.SpeakerLabelTemplate;
+                var labelled = SpeakerAssigner.Assign(indexes.Select(i => result[i]).ToList(), turns, template);
+                for (var k = 0; k < indexes.Count; k++)
+                {
+                    result[indexes[k]] = labelled[k];
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Session {session.Id}: speaker diarization failed; keeping generic labels.", ex);
+            return segments;
+        }
+
+        return result;
     }
 }

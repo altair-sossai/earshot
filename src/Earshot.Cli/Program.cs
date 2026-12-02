@@ -74,6 +74,9 @@ app.Configure(config =>
         branch.AddCommand<StartupStatusCommand>("status").WithDescription("Show whether start-up is enabled.");
     });
     config.AddCommand<UpdateCommand>("update").WithDescription("Check for and install a new version.");
+    config.AddCommand<CleanupCommand>("cleanup")
+        .WithDescription("Delete transcripts and recordings older than Retention.Days (runs automatically while 'run' is active).")
+        .WithExample("cleanup", "--dry-run");
     config.AddCommand<StatusCommand>("status").WithDescription("Show configuration, pending sessions and recent transcripts.");
 });
 
