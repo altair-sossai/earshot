@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/altair-sossai/earshot/actions/workflows/ci.yml/badge.svg)](https://github.com/altair-sossai/earshot/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/altair-sossai/earshot)](https://github.com/altair-sossai/earshot/releases/latest)
-[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
+[![Licença: MIT-0](https://img.shields.io/badge/licen%C3%A7a-MIT--0-blue.svg)](LICENSE)
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%2010%2F11%20x64-informational)
 
 **Transcrição automática e privada de reuniões no Windows.**
@@ -159,6 +159,18 @@ legislação aplicável (LGPD, GDPR…).
 
 Veja [Building from source](README.md#building-from-source) no README em inglês.
 
+## Créditos
+
+Bibliotecas e modelos: veja [Credits](README.md#credits). Ícone:
+[Escrever mensagem](https://www.flaticon.com/br/icone-gratis/escrever-mensagem_5911097), criado por
+[Secret Studio](https://www.flaticon.com/br/autores/secret-studio) - [Flaticon](https://www.flaticon.com).
+
 ## Licença
 
-[MIT](LICENSE)
+O Earshot é distribuído sob a licença [MIT No Attribution (MIT-0)](LICENSE): faça o que quiser com ele (usar,
+copiar, modificar, vender, relicenciar), sem precisar dar crédito.
+
+Componentes de terceiros mantêm suas próprias licenças: as bibliotecas e modelos listados nos créditos (MIT,
+Apache 2.0, CC BY 4.0) e o ícone, usado sob a [licença do Flaticon](https://www.flaticon.com/legal) (gratuito
+com atribuição). Quem redistribuir o Earshot e não quiser essa atribuição pode trocar
+`src/Earshot.Cli/favicon.ico` e `assets/favicon.png`.

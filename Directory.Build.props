@@ -13,7 +13,7 @@
     <Authors>Earshot contributors</Authors>
     <Product>Earshot</Product>
     <Copyright>Copyright (c) Earshot contributors</Copyright>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageLicenseExpression>MIT-0</PackageLicenseExpression>
     <Version>0.1.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- Normalizes source paths embedded in binaries (no local folder names in releases). -->

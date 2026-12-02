@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/altair-sossai/earshot/actions/workflows/ci.yml/badge.svg)](https://github.com/altair-sossai/earshot/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/altair-sossai/earshot)](https://github.com/altair-sossai/earshot/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT-0](https://img.shields.io/badge/license-MIT--0-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-informational)
 
 **Automatic, private meeting transcription for Windows.**
@@ -236,8 +236,15 @@ Contributions are welcome: open an issue or a pull request.
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0); [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0) (MIT);
   [WeSpeaker](https://github.com/wenet-e2e/wespeaker) ResNet34 VoxCeleb speaker model (CC BY 4.0).
 - Silero VAD (MIT), [NAudio](https://github.com/naudio/NAudio) (MIT), [Spectre.Console](https://spectreconsole.net) (MIT).
-- Application icon: "escrever mensagem" (message-writing) icon chosen by the project author.
+- Application icon: [Escrever mensagem](https://www.flaticon.com/br/icone-gratis/escrever-mensagem_5911097) icon created by
+  [Secret Studio](https://www.flaticon.com/br/autores/secret-studio) - [Flaticon](https://www.flaticon.com).
 
 ## License
 
-[MIT](LICENSE)
+Earshot is released under [MIT No Attribution (MIT-0)](LICENSE): do whatever you want with it (use, copy,
+modify, sell, relicense), no attribution required.
+
+Third-party components keep their own licenses: the libraries and models listed in [Credits](#credits)
+(MIT, Apache 2.0, CC BY 4.0) and the application icon, which is used under the
+[Flaticon license](https://www.flaticon.com/legal) (free with attribution). If you redistribute Earshot
+and do not want that attribution, replace `src/Earshot.Cli/favicon.ico` and `assets/favicon.png`.
