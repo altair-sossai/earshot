@@ -19,6 +19,10 @@ if (previousProcessId is not null)
     new UpdateService().CleanUpAfterUpdate(previousProcessId);
     Log.Info($"Updated to {AppInfo.Version}.");
 }
+else
+{
+    new UpdateService().CleanUpOldVersion();
+}
 
 var app = new CommandApp();
 app.SetDefaultCommand<RunCommand>();

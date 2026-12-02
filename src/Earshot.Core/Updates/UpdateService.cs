@@ -248,6 +248,15 @@ public sealed class UpdateService
         }
     }
 
+    /// <summary>Removes the previous executable left by an update (safe to call on every start).</summary>
+    public void CleanUpOldVersion()
+    {
+        if (_executablePath is not null)
+        {
+            DeleteQuietly(_executablePath + ".old");
+        }
+    }
+
     internal static string? ParseChecksum(string text)
     {
         var token = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();

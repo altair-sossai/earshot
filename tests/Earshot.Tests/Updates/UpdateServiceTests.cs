@@ -103,6 +103,22 @@ public class UpdateServiceTests
     }
 
     [Fact]
+    public void Startup_cleanup_removes_only_the_previous_version()
+    {
+        using var temp = new TempDirectory();
+        var exe = temp.Combine("earshot.exe");
+        File.WriteAllText(exe, "current");
+        File.WriteAllText(exe + ".old", "previous");
+        File.WriteAllText(exe + ".new", "downloading");
+
+        new UpdateService(new HttpClient(), exe).CleanUpOldVersion();
+
+        Assert.False(File.Exists(exe + ".old"));
+        Assert.True(File.Exists(exe + ".new"));
+        Assert.True(File.Exists(exe));
+    }
+
+    [Fact]
     public void Running_from_source_cannot_self_update()
     {
         var service = new UpdateService(new HttpClient(), executablePath: null);
