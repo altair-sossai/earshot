@@ -56,5 +56,11 @@
     "Days": 7,
     "DeleteTranscripts": true,
     "DeleteAudio": true
+  },
+  "Screenshots": {
+    "Enabled": true,
+    "Hotkey": "Shift+Win+X",
+    "Sound": true,
+    "Flash": true
   }
 }

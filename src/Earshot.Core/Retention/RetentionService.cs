@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Earshot.Core.Configuration;
 using Earshot.Core.Diagnostics;
 using Earshot.Core.Output;
@@ -15,7 +16,7 @@ public sealed record RetentionResult(IReadOnlyList<string> Transcripts, IReadOnl
 /// only transcript files that carry Earshot's marker are touched (anything else in the folder is
 /// left alone), and recordings that were not transcribed yet are never deleted.
 /// </summary>
-public static class RetentionService
+public static partial class RetentionService
 {
     public static RetentionResult Run(EarshotOptions options, DateTimeOffset now, bool dryRun = false)
     {
@@ -39,7 +40,7 @@ public static class RetentionService
                 if (dryRun || TryDelete(() => file.Delete()))
                 {
                     transcripts.Add(file.FullName);
-                    bytes += size;
+                    bytes += size + DeleteScreenshots(file.FullName, dryRun);
                 }
             }
 
@@ -123,6 +124,39 @@ public static class RetentionService
             .Where(f => f.Extension is ".md" or ".txt" && f.LastWriteTimeUtc < cutoff.UtcDateTime && IsEarshotTranscript(f.FullName))
             .ToList();
     }
+
+    /// <summary>
+    /// Deletes the screenshots that belong to a transcript ("1400-teams/00-12-34.png" next to "1400-teams.md").
+    /// Only PNG files named after a timestamp are touched; the folder goes only when it ends up empty.
+    /// </summary>
+    private static long DeleteScreenshots(string transcriptPath, bool dryRun)
+    {
+        var directory = TranscriptWriter.ImagesDirectory(transcriptPath);
+        if (!Directory.Exists(directory))
+        {
+            return 0;
+        }
+
+        long bytes = 0;
+        foreach (var image in new DirectoryInfo(directory).EnumerateFiles("*.png").Where(f => ScreenshotName().IsMatch(f.Name)).ToList())
+        {
+            var size = image.Length;
+            if (dryRun || TryDelete(image.Delete))
+            {
+                bytes += size;
+            }
+        }
+
+        if (!dryRun && !Directory.EnumerateFileSystemEntries(directory).Any())
+        {
+            TryDelete(() => Directory.Delete(directory));
+        }
+
+        return bytes;
+    }
+
+    [GeneratedRegex(@"^\d{2,}-\d{2}-\d{2}(-\d+)?\.png$", RegexOptions.IgnoreCase)]
+    private static partial Regex ScreenshotName();
 
     private static void RemoveEmptyDirectories(string root)
     {

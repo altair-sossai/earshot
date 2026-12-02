@@ -44,6 +44,7 @@ tarefas ou documento de requisitos.
 | **À prova de falhas** | O áudio vai para o disco durante a gravação; sessões interrompidas são transcritas na próxima inicialização. |
 | **Sempre atualizado** | Atualiza-se sozinho pelas Releases do GitHub (com SHA-256), só quando não há reunião em andamento. |
 | **Fica na bandeja** | Roda como ícone perto do relógio (ponto vermelho ao gravar); o painel abre quando você quiser. |
+| **Prints da tela** | Aperte `Shift+Win+X` durante a reunião para capturar a janela em primeiro plano; a imagem entra na transcrição naquele minuto. |
 | **Um arquivo só** | Um único `earshot.exe`, sem instalador e sem precisar de administrador. |
 
 ## Começando
@@ -121,6 +122,38 @@ Para ligar a diarização:
 earshot config set Transcription.Diarization true
 earshot config set Output.SpeakerLabelTemplate "Pessoa {n}"
 ```
+
+## Prints durante a reunião
+
+Enquanto uma reunião está sendo gravada, aperte **`Shift+Win+X`** para capturar a janela em primeiro plano
+(a tela compartilhada, um documento, um quadro...). Não há nada para clicar: um "tique" curto e baixo e um
+contorno azul rápido em volta da janela confirmam que o print foi salvo. Um som mais grave e um contorno
+vermelho (mais uma notificação na bandeja) indicam que não foi salvo, por exemplo porque nenhuma reunião
+está sendo gravada.
+
+Cada print é inserido na transcrição no momento em que foi tirado, e as imagens ficam numa pasta com o
+mesmo nome da transcrição:
+
+```text
+2026-12-02/1400-ms-teams.md
+2026-12-02/1400-ms-teams/00-12-34.png
+```
+
+```markdown
+**[00:12:30] Pessoa 1:** Essa é a tela de conciliação, com os estornos do dia...
+
+![Screenshot 00:12:34 - Conciliação - Google Chrome](1400-ms-teams/00-12-34.png)
+
+**[00:12:41] Me:** Então o filtro por data fica aqui em cima?
+```
+
+Para trocar o atalho: `earshot config set Screenshots.Hotkey "Ctrl+Alt+S"` (modificadores `Ctrl`, `Alt`,
+`Shift`, `Win`; teclas `A`-`Z`, `0`-`9`, `F1`-`F24`, `PrintScreen`...) e reinicie o Earshot. O som e o
+contorno podem ser desligados com `Screenshots.Sound` e `Screenshots.Flash`. Se a área de trabalho ou a
+barra de tarefas estiver em primeiro plano, o monitor inteiro sob o mouse é capturado. Para outra janela ou
+um recorte, continue usando sua ferramenta de print de sempre. A retenção apaga os prints junto com a
+transcrição. O "tique" sai nos seus alto-falantes: se você compartilhar a tela *com o som do computador*, os
+outros podem ouvi-lo.
 
 ## Da transcrição às tarefas (skill do Claude)
 

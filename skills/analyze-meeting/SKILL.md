@@ -22,6 +22,14 @@ Portuguese, including headings), regardless of the language of this skill.
   `duration`, `language`) followed by lines like `**[00:12:31] Speaker 1:** text`.
 - If several files are given (e.g. two meetings, or a transcript plus the user's own notes), read all
   of them and treat later information as superseding earlier information.
+- Transcripts may contain screenshots the user took during the meeting, as Markdown images such as
+  `![Screenshot 00:12:34 - <window title>](1400-ms-teams/00-12-34.png)` (relative to the transcript's
+  folder; in text transcripts, lines like `[00:12:34] Screenshot: 1400-ms-teams/00-12-34.png`). Open
+  every one of them: they show what was on screen when it was taken (the system being discussed, a
+  mockup, a spreadsheet, an error message) and are often what "this field", "that screen" or "here"
+  refer to in the lines around them. Read each image together with the speech just before and after it,
+  and use what it shows (screen names, labels, fields, values) to find the matching code. If an image
+  file is missing, say so and continue with the text.
 
 ## 2. Understand who is speaking
 
@@ -101,7 +109,7 @@ Ordered so that dependencies come first; split anything bigger than a few days.
 Guidelines:
 
 - Every decision and requirement cites its timestamp so the user can go back to the transcript; keep
-  quotes short.
+  quotes short. When a screenshot supports it, cite it too (e.g. "print 00:12:34") and say what it shows.
 - Prefer precise, verifiable statements ("`OrderStatus` has no `PartiallyRefunded` value
   (src/Orders/OrderStatus.cs)") over generic advice.
 - Size estimates are relative and should be labelled as estimates.

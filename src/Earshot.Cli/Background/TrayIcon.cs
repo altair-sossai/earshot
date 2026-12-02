@@ -132,6 +132,23 @@ internal sealed class TrayIcon : IDisposable
         _lastError = status.LastError;
     }
 
+    /// <summary>Shows a warning balloon from any thread (ignored when notifications are off).</summary>
+    public void ShowWarning(string title, string text)
+    {
+        if (!_notifications || _invoker is not { IsHandleCreated: true } invoker)
+        {
+            return;
+        }
+
+        try
+        {
+            invoker.BeginInvoke(() => Notify(title, text, null, ToolTipIcon.Warning));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
+        {
+        }
+    }
+
     private void Notify(string title, string text, string? file, ToolTipIcon kind)
     {
         _balloonFile = file;

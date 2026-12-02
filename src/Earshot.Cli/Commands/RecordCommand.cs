@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Earshot.Cli.Infrastructure;
+using Earshot.Cli.Screenshots;
 using Earshot.Core.Audio;
 using Earshot.Core.Configuration;
 using Earshot.Core.Pipeline;
@@ -66,6 +67,15 @@ public sealed class RecordCommand : AsyncCommand<RecordSettings>
             }
 
             store.Save(session);
+            var gate = new Lock();
+            var recording = true;
+            using var screenshots = ScreenshotHotkey.Start(options.Screenshots, (png, window) =>
+            {
+                lock (gate)
+                {
+                    return recording ? store.AddScreenshot(session, recorder.Elapsed, png, window) : null;
+                }
+            }, notify: null);
             var stopOnEnter = Ui.Interactive
                 ? Task.Run(() => Console.ReadLine(), CancellationToken.None)
                 : Task.Delay(Timeout.Infinite, cts.Token);
@@ -93,6 +103,11 @@ public sealed class RecordCommand : AsyncCommand<RecordSettings>
                 {
                     await Task.Delay(200, CancellationToken.None);
                 }
+            }
+
+            lock (gate)
+            {
+                recording = false;
             }
 
             recorder.Stop();

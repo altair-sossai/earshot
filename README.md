@@ -53,6 +53,7 @@ model: large-v3-q5_0
 | **Crash safe** | Audio is written to disk while recording; interrupted sessions are transcribed on the next start. |
 | **Always up to date** | Updates itself from GitHub Releases (SHA-256 verified), only when no meeting is in progress. |
 | **Lives in the tray** | Runs as an icon near the clock (red dot while recording); a dashboard window opens on demand. |
+| **Screenshots** | Press `Shift+Win+X` during a meeting to capture the window in front; the image lands in the transcript at that moment. |
 | **One file** | A single `earshot.exe`, no installer, no admin rights. |
 
 ## Quick start
@@ -140,6 +141,36 @@ produce no file.
 - **In-person meetings** (everyone in the room, one microphone): enable
   `Transcription.DiarizeMicrophone`.
 
+## Screenshots during a meeting
+
+While a meeting is being recorded, press **`Shift+Win+X`** to capture the window in front of you (the
+shared screen, a document, a board...). There is nothing to click: a short, quiet tick and a brief blue
+outline around the window confirm it was saved. A lower tone and a red outline (plus a tray notification)
+mean it was not saved, for example because no meeting is being recorded.
+
+Each screenshot is inserted into the transcript at the moment it was taken, and the images are saved in a
+folder named after the transcript:
+
+```text
+2026-12-02/1400-ms-teams.md
+2026-12-02/1400-ms-teams/00-12-34.png
+```
+
+```markdown
+**[00:12:30] Speaker 1:** This is the reconciliation screen with today's refunds...
+
+![Screenshot 00:12:34 - Reconciliation - Google Chrome](1400-ms-teams/00-12-34.png)
+
+**[00:12:41] Me:** So the date filter goes up here?
+```
+
+Change the shortcut with `earshot config set Screenshots.Hotkey "Ctrl+Alt+S"` (modifiers `Ctrl`, `Alt`,
+`Shift`, `Win`; keys `A`-`Z`, `0`-`9`, `F1`-`F24`, `PrintScreen`...) and restart Earshot. If the desktop
+or the taskbar is in front, the whole monitor under the mouse is captured instead. For any other window or
+a region, keep using your usual screenshot tool. Retention deletes the screenshots together with their
+transcript. The tick plays on your speakers: if you share your screen *with computer sound*, the others may
+hear it (turn it off with `Screenshots.Sound = false`).
+
 ## From transcript to tasks (Claude skill)
 
 Earshot ships an [agent skill](skills/analyze-meeting/SKILL.md) for [Claude Code](https://claude.com/claude-code)
@@ -192,6 +223,9 @@ key). Restart Earshot after a change.
 | `Output.Notifications` | `true` | Windows notifications from the tray icon (recording started, transcript ready). |
 | `Retention.Days` | `7` | Delete data older than this (`0` = keep forever). |
 | `Retention.DeleteTranscripts` / `DeleteAudio` | `true` / `true` | What retention applies to. |
+| `Screenshots.Enabled` | `true` | Capture the foreground window with the shortcut during a meeting. |
+| `Screenshots.Hotkey` | `Shift+Win+X` | Global shortcut, e.g. `Ctrl+Alt+S`. |
+| `Screenshots.Sound` / `Flash` | `true` / `true` | Quiet sound / brief outline confirming each screenshot. |
 | `Updates.AutoCheck` / `AutoInstall` | `true` / `true` | Self-update from GitHub Releases. |
 
 Retention only deletes transcript files written by Earshot (it checks a marker inside the file), never

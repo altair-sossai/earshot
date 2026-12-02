@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.ComponentModel;
 using Earshot.Cli.Background;
 using Earshot.Cli.Infrastructure;
+using Earshot.Cli.Screenshots;
 using Earshot.Core;
 using Earshot.Core.Audio;
 using Earshot.Core.Configuration;
@@ -201,6 +202,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
         var statusTask = PublishStatusAsync(Snapshot, engineTask);
         using var trayIcon = tray ? new TrayIcon(() => StatusFile.Read(), options.Output.Notifications, () => cts.Cancel()) : null;
         trayIcon?.Start();
+        using var screenshots = ScreenshotHotkey.Start(options.Screenshots, engine.SaveScreenshot, trayIcon is null ? null : trayIcon.ShowWarning);
 
         try
         {

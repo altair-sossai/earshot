@@ -1,6 +1,7 @@
 using Earshot.Core.Audio;
 using Earshot.Core.Configuration;
 using Earshot.Core.Detection;
+using Earshot.Core.Output;
 using Earshot.Core.Pipeline;
 using Earshot.Core.Transcription;
 using Earshot.Tests.Support;
@@ -28,6 +29,26 @@ public class SessionStoreTests
 
         SessionStore.Delete(a);
         Assert.Empty(store.FindUnfinished());
+    }
+
+    [Fact]
+    public void Screenshots_are_named_after_the_recording_time_and_persisted()
+    {
+        using var temp = new TempDirectory();
+        var store = new SessionStore(temp.Path);
+        var session = store.Create("teams", DateTimeOffset.Now);
+
+        var first = store.AddScreenshot(session, TimeSpan.FromSeconds(754.6), [1], "  Sprint board  ");
+        var second = store.AddScreenshot(session, TimeSpan.FromSeconds(754.9), [2], "");
+
+        Assert.Equal("screenshots/00-12-34.png", first.FileName);
+        Assert.Equal("screenshots/00-12-34-2.png", second.FileName);
+        Assert.Equal("Sprint board", first.Window);
+        Assert.Null(second.Window);
+        Assert.Equal([2], File.ReadAllBytes(Path.Combine(session.Directory, second.FileName)));
+
+        var loaded = store.Load(session.Directory)!;
+        Assert.Equal([first, second], loaded.Screenshots);
     }
 
     [Fact]
@@ -89,6 +110,39 @@ public class RecordingEngineTests
         await cts.CancelAsync();
         await run;
         Assert.Equal(EngineState.Stopped, engine.Status.State);
+    }
+
+    [Fact]
+    public async Task Screenshots_are_saved_only_while_recording_and_embedded_in_the_transcript()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var mic = new FakeMicSource();
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber());
+        var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.TranscriptWritten += path => written.TrySetResult(path);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        Assert.Null(engine.SaveScreenshot([1, 2, 3], "Before the meeting"));
+
+        mic.Active = [MicUsage.FromRegistryKey("MSTeams_8wekyb3d8bbwe", true)];
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        var screenshot = engine.SaveScreenshot([1, 2, 3], "Sprint board");
+        Assert.NotNull(screenshot);
+        Assert.StartsWith("screenshots/00-00-0", screenshot.FileName, StringComparison.Ordinal);
+
+        mic.Active = [];
+        var path = await written.Task.WaitAsync(cts.Token);
+
+        var text = await File.ReadAllTextAsync(path, cts.Token);
+        var image = Path.GetFileNameWithoutExtension(path) + "/" + Path.GetFileName(screenshot.FileName);
+        Assert.Contains($"![Screenshot {TranscriptWriter.FormatTime(screenshot.Offset)} - Sprint board]({image})", text, StringComparison.Ordinal);
+        Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(Path.Combine(Path.GetDirectoryName(path)!, image), cts.Token));
+
+        await WaitUntil(() => !engine.IsBusy, cts.Token);
+        await cts.CancelAsync();
+        await run;
     }
 
     [Fact]

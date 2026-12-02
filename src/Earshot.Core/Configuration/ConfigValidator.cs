@@ -104,6 +104,11 @@ public static class ConfigValidator
             }
         }
 
+        if (options.Screenshots.Enabled && !Platform.Hotkey.TryParse(options.Screenshots.Hotkey, out _, out var hotkeyError))
+        {
+            errors.Add($"Screenshots.Hotkey is invalid: {hotkeyError}.");
+        }
+
         if (options.Updates.CheckIntervalHours is < 1 or > 24 * 30)
         {
             errors.Add("Updates.CheckIntervalHours must be between 1 and 720.");

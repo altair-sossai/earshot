@@ -113,6 +113,25 @@ public sealed class RecordingEngine
         }
     }
 
+    /// <summary>
+    /// Attaches a screenshot (PNG) to the meeting being recorded, at the current recording time.
+    /// Returns null when nothing is being recorded.
+    /// </summary>
+    public SessionScreenshot? SaveScreenshot(byte[] png, string? window)
+    {
+        lock (_gate)
+        {
+            if (_current is null || _recorder is null)
+            {
+                return null;
+            }
+
+            var screenshot = _store.AddScreenshot(_current, _recorder.Elapsed, png, window);
+            Log.Info($"Screenshot saved at {Output.TranscriptWriter.FormatTime(screenshot.Offset)}.");
+            return screenshot;
+        }
+    }
+
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(_store.AudioDir);

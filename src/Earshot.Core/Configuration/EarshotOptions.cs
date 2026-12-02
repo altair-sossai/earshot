@@ -12,6 +12,22 @@ public sealed class EarshotOptions
     public OutputOptions Output { get; set; } = new();
     public UpdateOptions Updates { get; set; } = new();
     public RetentionOptions Retention { get; set; } = new();
+    public ScreenshotOptions Screenshots { get; set; } = new();
+}
+
+public sealed class ScreenshotOptions
+{
+    /// <summary>Capture the foreground window with <see cref="Hotkey"/> while a meeting is being recorded.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Global shortcut, e.g. "Shift+Win+X" or "Ctrl+Alt+S" (modifiers: Ctrl, Alt, Shift, Win).</summary>
+    public string Hotkey { get; set; } = "Shift+Win+X";
+
+    /// <summary>Play a short, quiet sound when a screenshot is saved (and a different one when it fails).</summary>
+    public bool Sound { get; set; } = true;
+
+    /// <summary>Briefly outline the captured window (blue when saved, red when it failed).</summary>
+    public bool Flash { get; set; } = true;
 }
 
 public sealed class RetentionOptions

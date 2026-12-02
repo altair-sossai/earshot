@@ -57,8 +57,12 @@ public sealed class SessionTranscriber(
                 : segments;
             cleaned = Diarize(session, tracks, cleaned, cancellationToken);
             var merged = TranscriptMerger.Merge(cleaned, JoinGap);
+            var images = session.Screenshots
+                .Select(s => new TranscriptImage(s.Offset, Path.Combine(session.Directory, s.FileName), s.Window))
+                .Where(i => File.Exists(i.Source))
+                .ToList();
             string? transcriptPath = null;
-            if (merged.Count > 0 || writeWhenEmpty)
+            if (merged.Count > 0 || images.Count > 0 || writeWhenEmpty)
             {
                 var metadata = new TranscriptMetadata(
                     session.App,
@@ -67,7 +71,7 @@ public sealed class SessionTranscriber(
                     options.Transcription.Language,
                     string.IsNullOrWhiteSpace(options.Model.Path) ? options.Model.Name : Path.GetFileName(options.Model.Path),
                     runtime);
-                transcriptPath = TranscriptWriter.Write(options.Output, metadata, merged);
+                transcriptPath = TranscriptWriter.Write(options.Output, metadata, merged, images);
             }
 
             session.Status = SessionStatus.Done;
@@ -75,7 +79,7 @@ public sealed class SessionTranscriber(
             store.Save(session);
             Log.Info(transcriptPath is null
                 ? $"Session {session.Id}: no speech, nothing written."
-                : $"Session {session.Id}: transcript written ({merged.Count} paragraphs).");
+                : $"Session {session.Id}: transcript written ({merged.Count} paragraphs, {images.Count} screenshot(s)).");
 
             if (!options.Audio.KeepAudio)
             {
