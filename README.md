@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/favicon.png" alt="Earshot" width="96"></p>
+
 # Earshot
 
 [![CI](https://github.com/altair-sossai/earshot/actions/workflows/ci.yml/badge.svg)](https://github.com/altair-sossai/earshot/actions/workflows/ci.yml)
@@ -84,6 +86,7 @@ earshot config set Transcription.Language en
 earshot devices               # microphones and speakers
 earshot models list           # available Whisper models
 earshot models download large-v3-turbo-q5_0 --use
+earshot models move E:\Earshot\models   # keep the (large) models on another drive
 earshot startup enable        # start minimized at logon (also: disable, status)
 earshot cleanup --dry-run     # what the retention policy would delete
 earshot update                # check for and install a new version
@@ -142,6 +145,7 @@ key). Restart Earshot after a change.
 |---|---|---|
 | `Model.Name` | `large-v3-q5_0` | Whisper model (`earshot models list`). |
 | `Model.Path` | | Use a custom ggml model file instead. |
+| `Model.Directory` | `%LOCALAPPDATA%\Earshot\models` | Where models are stored (~1 GB). Change it with `earshot models move <folder>`, which also moves the files. |
 | `Model.Runtimes` | `Cuda, Vulkan, Cpu` | Native runtimes to try, in order. |
 | `Model.UseVad` | `true` | Skip silence with the Silero VAD model. |
 | `Transcription.Language` | `auto` | `auto` or an ISO code such as `en`, `pt`, `es`. A fixed language is more accurate. |
@@ -172,7 +176,11 @@ Retention only deletes transcript files written by Earshot (it checks a marker i
 other files you keep in the same folder, and never recordings that were not transcribed yet.
 
 Environment variables: `EARSHOT_CONFIG` (configuration file path) and `EARSHOT_HOME` (keep all data in
-one folder: portable mode). Models, logs and in-progress recordings live in `%LOCALAPPDATA%\Earshot`.
+one folder: portable mode). Logs and in-progress recordings live in `%LOCALAPPDATA%\Earshot`; models too,
+unless `Model.Directory` points elsewhere.
+
+Only one Earshot can watch and record at a time: a second `earshot` (or `earshot record`) started while
+one is running just reports that it is already running.
 
 ## Privacy and consent
 
@@ -228,6 +236,7 @@ Contributions are welcome: open an issue or a pull request.
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0); [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0) (MIT);
   [WeSpeaker](https://github.com/wenet-e2e/wespeaker) ResNet34 VoxCeleb speaker model (CC BY 4.0).
 - Silero VAD (MIT), [NAudio](https://github.com/naudio/NAudio) (MIT), [Spectre.Console](https://spectreconsole.net) (MIT).
+- Application icon: "escrever mensagem" (message-writing) icon chosen by the project author.
 
 ## License
 

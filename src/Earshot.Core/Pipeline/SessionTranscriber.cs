@@ -16,7 +16,7 @@ public sealed class SessionTranscriber(
 {
     private static readonly TimeSpan JoinGap = TimeSpan.FromSeconds(2);
 
-    private readonly Func<ISpeakerDiarizer> _diarizerFactory = diarizerFactory ?? (() => new SherpaSpeakerDiarizer(options.Transcription));
+    private readonly Func<ISpeakerDiarizer> _diarizerFactory = diarizerFactory ?? (() => new SherpaSpeakerDiarizer(options.Model, options.Transcription));
 
     /// <summary>Returns the transcript path, or null when nothing was written (empty continuous chunk).</summary>
     public async Task<string?> TranscribeAsync(SessionInfo session, bool writeWhenEmpty, IProgress<double>? progress, CancellationToken cancellationToken)

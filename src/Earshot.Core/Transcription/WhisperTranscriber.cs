@@ -152,7 +152,7 @@ public sealed class WhisperTranscriber : ITranscriber
         {
             if (_vadFactory is null)
             {
-                var vadPath = ModelCatalog.VadPath;
+                var vadPath = ModelCatalog.VadPath(_model);
                 if (!File.Exists(vadPath))
                 {
                     Log.Warning("Silero VAD model not found; using the energy-based detector. Run 'earshot models download' to fetch it.");

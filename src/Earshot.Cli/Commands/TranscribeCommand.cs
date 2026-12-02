@@ -115,7 +115,7 @@ public sealed class TranscribeCommand : AsyncCommand<TranscribeSettings>
 
             if (diarize && segments.Count > 0)
             {
-                using var diarizer = new SherpaSpeakerDiarizer(options.Transcription);
+                using var diarizer = new SherpaSpeakerDiarizer(options.Model, options.Transcription);
                 var turns = await AnsiConsole.Status().StartAsync("Identifying speakers...", _ =>
                     Task.Run(() => diarizer.Diarize(wav, cts.Token), cts.Token));
                 segments = SpeakerAssigner.Assign(segments, turns, options.Output.SpeakerLabelTemplate);

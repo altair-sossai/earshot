@@ -66,12 +66,12 @@ internal static class Ui
             await DownloadModelAsync(model, modelPath, cancellationToken);
         }
 
-        if (options.Model.UseVad && !File.Exists(ModelCatalog.VadPath))
+        if (options.Model.UseVad && !File.Exists(ModelCatalog.VadPath(options.Model)))
         {
             try
             {
                 await AnsiConsole.Status().StartAsync("Downloading voice-activity model...", _ =>
-                    ModelDownloader.DownloadVadAsync(ModelCatalog.VadPath, cancellationToken));
+                    ModelDownloader.DownloadVadAsync(ModelCatalog.VadPath(options.Model), cancellationToken));
             }
             catch (Exception ex) when (ex is HttpRequestException or IOException)
             {
@@ -79,12 +79,12 @@ internal static class Ui
             }
         }
 
-        if ((options.Transcription.Diarization || options.Transcription.DiarizeMicrophone) && !ModelCatalog.DiarizationModelsPresent)
+        if ((options.Transcription.Diarization || options.Transcription.DiarizeMicrophone) && !ModelCatalog.DiarizationModelsPresent(options.Model))
         {
             try
             {
                 await AnsiConsole.Status().StartAsync("Downloading speaker-diarization models (~32 MB)...", _ =>
-                    ModelDownloader.DownloadDiarizationModelsAsync(cancellationToken));
+                    ModelDownloader.DownloadDiarizationModelsAsync(options.Model, cancellationToken));
             }
             catch (Exception ex) when (ex is HttpRequestException or IOException)
             {

@@ -1,0 +1,66 @@
+using Earshot.Core.Diagnostics;
+
+namespace Earshot.Core.Transcription;
+
+public sealed record MovedModel(string FileName, long Bytes);
+
+/// <summary>Moves downloaded models to another folder (e.g. a bigger drive).</summary>
+public static class ModelMover
+{
+    /// <summary>
+    /// Moves every Earshot model file from <paramref name="from"/> to <paramref name="to"/>.
+    /// Unrelated files and unfinished downloads (*.partial) are left alone. When the destination
+    /// already has an identical-size copy, the source copy is just removed.
+    /// </summary>
+    public static IReadOnlyList<MovedModel> Move(string from, string to, Action<string>? onFile = null)
+    {
+        var source = Path.GetFullPath(from);
+        var target = Path.GetFullPath(to);
+        if (string.Equals(source.TrimEnd('\\'), target.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+        {
+            return [];
+        }
+
+        Directory.CreateDirectory(target);
+        if (!Directory.Exists(source))
+        {
+            return [];
+        }
+
+        var moved = new List<MovedModel>();
+        foreach (var file in new DirectoryInfo(source).EnumerateFiles().Where(f => ModelCatalog.IsModelFile(f.Name)))
+        {
+            onFile?.Invoke(file.Name);
+            var destination = Path.Combine(target, file.Name);
+            var size = file.Length;
+            if (File.Exists(destination) && new FileInfo(destination).Length == size)
+            {
+                file.Delete();
+            }
+            else
+            {
+                // Copy to a temporary name first so an interrupted move never leaves a truncated model.
+                var temp = destination + ".moving";
+                File.Copy(file.FullName, temp, overwrite: true);
+                File.Move(temp, destination, overwrite: true);
+                file.Delete();
+            }
+
+            moved.Add(new MovedModel(file.Name, size));
+        }
+
+        if (!Directory.EnumerateFileSystemEntries(source).Any())
+        {
+            try
+            {
+                Directory.Delete(source);
+            }
+            catch (IOException)
+            {
+            }
+        }
+
+        Log.Info($"Moved {moved.Count} model file(s) to the new models folder.");
+        return moved;
+    }
+}

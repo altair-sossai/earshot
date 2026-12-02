@@ -40,7 +40,7 @@ public sealed class ModelsListCommand : Command<EmptyCommandSettings>
         var table = new Table().Border(TableBorder.Rounded).AddColumn("Name").AddColumn("Size").AddColumn("Status").AddColumn("Description");
         foreach (var model in ModelCatalog.Models)
         {
-            var downloaded = File.Exists(Path.Combine(EarshotPaths.ModelsDir, model.FileName));
+            var downloaded = File.Exists(ModelCatalog.FilePath(options.Model, model));
             var active = string.IsNullOrWhiteSpace(options.Model.Path) && model.Name.Equals(options.Model.Name, StringComparison.OrdinalIgnoreCase);
             table.AddRow(
                 active ? $"[bold green]{model.Name}[/]" : model.Name,
@@ -50,7 +50,7 @@ public sealed class ModelsListCommand : Command<EmptyCommandSettings>
         }
 
         AnsiConsole.Write(table);
-        AnsiConsole.MarkupLine($"[grey]Models folder: {Markup.Escape(EarshotPaths.ModelsDir)}[/]");
+        AnsiConsole.MarkupLine($"[grey]Models folder: {Markup.Escape(ModelCatalog.Directory(options.Model))}[/]");
         return 0;
     }
 }
@@ -84,7 +84,7 @@ public sealed class ModelsDownloadCommand : AsyncCommand<ModelsDownloadSettings>
         }
 
         using var cts = Ui.CancelOnCtrlC(cancellationToken);
-        var path = Path.Combine(EarshotPaths.ModelsDir, model.FileName);
+        var path = ModelCatalog.FilePath(options.Model, model);
         if (File.Exists(path))
         {
             Ui.Info($"{model.Name} is already downloaded.");
@@ -102,18 +102,70 @@ public sealed class ModelsDownloadCommand : AsyncCommand<ModelsDownloadSettings>
             Ui.Success($"Now using {model.Name}.");
         }
 
-        if (!File.Exists(ModelCatalog.VadPath))
+        if (!File.Exists(ModelCatalog.VadPath(options.Model)))
         {
-            await AnsiConsole.Status().StartAsync("Downloading voice-activity model...", _ => ModelDownloader.DownloadVadAsync(ModelCatalog.VadPath, cts.Token));
+            await AnsiConsole.Status().StartAsync("Downloading voice-activity model...", _ => ModelDownloader.DownloadVadAsync(ModelCatalog.VadPath(options.Model), cts.Token));
             Ui.Success("Voice-activity model downloaded.");
         }
 
-        if ((settings.Diarization || options.Transcription.Diarization || options.Transcription.DiarizeMicrophone) && !ModelCatalog.DiarizationModelsPresent)
+        if ((settings.Diarization || options.Transcription.Diarization || options.Transcription.DiarizeMicrophone) && !ModelCatalog.DiarizationModelsPresent(options.Model))
         {
-            await AnsiConsole.Status().StartAsync("Downloading speaker-diarization models (~32 MB)...", _ => ModelDownloader.DownloadDiarizationModelsAsync(cts.Token));
+            await AnsiConsole.Status().StartAsync("Downloading speaker-diarization models (~32 MB)...", _ => ModelDownloader.DownloadDiarizationModelsAsync(options.Model, cts.Token));
             Ui.Success("Speaker-diarization models downloaded.");
         }
 
+        return 0;
+    }
+}
+
+public sealed class ModelsMoveSettings : CommandSettings
+{
+    [CommandArgument(0, "<FOLDER>")]
+    [Description("New models folder, e.g. E:\\Earshot\\models. Environment variables are allowed.")]
+    public string Folder { get; init; } = "";
+}
+
+public sealed class ModelsMoveCommand : Command<ModelsMoveSettings>
+{
+    public override int Execute(CommandContext context, ModelsMoveSettings settings, CancellationToken cancellationToken)
+    {
+        if (SingleInstance.IsRunningElsewhere())
+        {
+            Ui.Error("Close Earshot first (the models may be in use), then run this command again.");
+            return 1;
+        }
+
+        var store = new ConfigStore();
+        var options = Ui.LoadValidConfig(store);
+        if (options is null)
+        {
+            return 1;
+        }
+
+        var from = ModelCatalog.Directory(options.Model);
+        var to = Path.GetFullPath(Environment.ExpandEnvironmentVariables(settings.Folder));
+        IReadOnlyList<MovedModel> moved = [];
+        try
+        {
+            AnsiConsole.Status().Start("Moving models...", status =>
+            {
+                moved = ModelMover.Move(from, to, file => status.Status($"Moving {Markup.Escape(file)}..."));
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Ui.Error($"Could not move the models: {ex.Message}");
+            return 1;
+        }
+
+        options.Model.Directory = settings.Folder;
+        store.Save(options);
+        foreach (var model in moved)
+        {
+            AnsiConsole.MarkupLine($"  [grey]moved[/] {Markup.Escape(model.FileName)} [grey]({model.Bytes / (1024d * 1024):0} MB)[/]");
+        }
+
+        Ui.Success($"Models folder is now {to} ({moved.Count} file(s) moved, {moved.Sum(m => m.Bytes) / (1024d * 1024 * 1024):0.00} GB).");
         return 0;
     }
 }
@@ -249,7 +301,7 @@ public sealed class StatusCommand : Command<EmptyCommandSettings>
         grid.AddRow("[grey]Transcripts[/]", Markup.Escape(options.Output.TranscriptsDir));
         grid.AddRow("[grey]Start with Windows[/]", StartupRegistration.IsEnabled ? "[green]yes[/]" : "no");
         grid.AddRow("[grey]Speakers[/]", options.Transcription.Diarization
-            ? "told apart" + (ModelCatalog.DiarizationModelsPresent ? "" : " [yellow](models not downloaded yet)[/]")
+            ? "told apart" + (ModelCatalog.DiarizationModelsPresent(options.Model) ? "" : " [yellow](models not downloaded yet)[/]")
             : "Me / Others");
         grid.AddRow("[grey]Retention[/]", options.Retention.Days > 0 ? $"delete after {options.Retention.Days} day(s)" : "keep forever");
         AnsiConsole.Write(new Panel(grid).Header("Earshot").Border(BoxBorder.Rounded));

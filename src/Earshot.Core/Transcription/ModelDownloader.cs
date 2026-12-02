@@ -42,12 +42,12 @@ public static class ModelDownloader
     }
 
     /// <summary>Downloads the speaker-diarization models (segmentation + speaker embedding, ~32 MB).</summary>
-    public static async Task DownloadDiarizationModelsAsync(CancellationToken cancellationToken)
+    public static async Task DownloadDiarizationModelsAsync(Earshot.Core.Configuration.ModelOptions model, CancellationToken cancellationToken)
     {
         foreach (var (uri, path) in new[]
                  {
-                     (ModelCatalog.SegmentationUri, ModelCatalog.SegmentationPath),
-                     (ModelCatalog.SpeakerEmbeddingUri, ModelCatalog.SpeakerEmbeddingPath),
+                     (ModelCatalog.SegmentationUri, ModelCatalog.SegmentationPath(model)),
+                     (ModelCatalog.SpeakerEmbeddingUri, ModelCatalog.SpeakerEmbeddingPath(model)),
                  })
         {
             if (File.Exists(path))

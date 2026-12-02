@@ -21,11 +21,13 @@ public interface ISpeakerDiarizer : IDisposable
 /// </summary>
 public sealed class SherpaSpeakerDiarizer : ISpeakerDiarizer
 {
+    private readonly ModelOptions _model;
     private readonly TranscriptionOptions _options;
     private OfflineSpeakerDiarization? _diarization;
 
-    public SherpaSpeakerDiarizer(TranscriptionOptions options)
+    public SherpaSpeakerDiarizer(ModelOptions model, TranscriptionOptions options)
     {
+        _model = model;
         _options = options;
     }
 
@@ -57,7 +59,9 @@ public sealed class SherpaSpeakerDiarizer : ISpeakerDiarizer
 
     private OfflineSpeakerDiarization Create()
     {
-        foreach (var file in new[] { ModelCatalog.SegmentationPath, ModelCatalog.SpeakerEmbeddingPath })
+        var segmentation = ModelCatalog.SegmentationPath(_model);
+        var embedding = ModelCatalog.SpeakerEmbeddingPath(_model);
+        foreach (var file in new[] { segmentation, embedding })
         {
             if (!File.Exists(file))
             {
@@ -67,10 +71,10 @@ public sealed class SherpaSpeakerDiarizer : ISpeakerDiarizer
 
         var threads = Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
         var config = new OfflineSpeakerDiarizationConfig();
-        config.Segmentation.Pyannote.Model = ModelCatalog.SegmentationPath;
+        config.Segmentation.Pyannote.Model = segmentation;
         config.Segmentation.NumThreads = threads;
         config.Segmentation.Provider = "cpu";
-        config.Embedding.Model = ModelCatalog.SpeakerEmbeddingPath;
+        config.Embedding.Model = embedding;
         config.Embedding.NumThreads = threads;
         config.Embedding.Provider = "cpu";
         config.Clustering.NumClusters = _options.Speakers > 0 ? _options.Speakers : -1;

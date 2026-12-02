@@ -34,6 +34,9 @@ public sealed class ModelOptions
     /// <summary>Optional explicit path to a ggml model file. When empty, the catalog name is resolved inside the models folder.</summary>
     public string? Path { get; set; }
 
+    /// <summary>Folder for downloaded models (Whisper, VAD, diarization; ~1 GB+). Empty = %LOCALAPPDATA%\Earshot\models.</summary>
+    public string? Directory { get; set; }
+
     /// <summary>Native runtimes to try, in order. Valid values: Cuda, Cuda12, Vulkan, Cpu, CpuNoAvx.</summary>
     public List<string> Runtimes { get; set; } = ["Cuda", "Vulkan", "Cpu"];
 

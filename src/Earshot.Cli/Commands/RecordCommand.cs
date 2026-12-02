@@ -31,6 +31,13 @@ public sealed class RecordCommand : AsyncCommand<RecordSettings>
 {
     public override async Task<int> ExecuteAsync(CommandContext context, RecordSettings settings, CancellationToken cancellationToken)
     {
+        // Same single-instance lock as "run": two recorders would capture the same meeting twice.
+        if (!SingleInstance.TryAcquire())
+        {
+            Ui.Warning("Earshot is already running and records meetings automatically. Close it to record manually.");
+            return 1;
+        }
+
         var options = Ui.LoadValidConfig(new ConfigStore());
         if (options is null)
         {

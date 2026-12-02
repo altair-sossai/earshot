@@ -64,6 +64,9 @@ app.Configure(config =>
         branch.SetDefaultCommand<ModelsListCommand>();
         branch.AddCommand<ModelsListCommand>("list").WithDescription("List available models.");
         branch.AddCommand<ModelsDownloadCommand>("download").WithDescription("Download a model (default: the configured one).");
+        branch.AddCommand<ModelsMoveCommand>("move")
+            .WithDescription("Move downloaded models to another folder and use it from now on.")
+            .WithExample("models", "move", @"E:\Earshot\models");
     });
     config.AddBranch("startup", branch =>
     {

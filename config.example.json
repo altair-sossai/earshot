@@ -4,6 +4,7 @@
   "Model": {
     "Name": "large-v3-q5_0",
     "Path": null,
+    "Directory": null,
     "Runtimes": [ "Cuda", "Vulkan", "Cpu" ],
     "UseGpu": true,
     "Threads": 0,

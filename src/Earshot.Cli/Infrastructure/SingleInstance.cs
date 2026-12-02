@@ -3,11 +3,29 @@ namespace Earshot.Cli.Infrastructure;
 /// <summary>Prevents two "run" instances from recording the same meeting twice.</summary>
 internal static class SingleInstance
 {
+    private const string Name = @"Local\Earshot.Run";
     private static Mutex? _mutex;
+
+    /// <summary>True when another Earshot process is recording/watching (holds the mutex).</summary>
+    public static bool IsRunningElsewhere()
+    {
+        if (_mutex is not null)
+        {
+            return false;
+        }
+
+        if (!Mutex.TryOpenExisting(Name, out var existing))
+        {
+            return false;
+        }
+
+        existing.Dispose();
+        return true;
+    }
 
     public static bool TryAcquire()
     {
-        _mutex = new Mutex(initiallyOwned: true, @"Local\Earshot.Run", out var createdNew);
+        _mutex = new Mutex(initiallyOwned: true, Name, out var createdNew);
         if (!createdNew)
         {
             _mutex.Dispose();

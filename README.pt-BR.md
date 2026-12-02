@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/favicon.png" alt="Earshot" width="96"></p>
+
 # Earshot
 
 [![CI](https://github.com/altair-sossai/earshot/actions/workflows/ci.yml/badge.svg)](https://github.com/altair-sossai/earshot/actions/workflows/ci.yml)
@@ -75,6 +77,7 @@ earshot config set Transcription.Language pt
 earshot devices               # microfones e alto-falantes
 earshot models list           # modelos disponíveis
 earshot models download large-v3-turbo-q5_0 --use
+earshot models move E:\Earshot\models   # guarda os modelos (grandes) em outro disco
 earshot startup enable        # iniciar minimizado no logon (também: disable, status)
 earshot cleanup --dry-run     # o que a retenção apagaria
 earshot update                # verifica e instala nova versão
@@ -120,6 +123,12 @@ O arquivo fica em `%APPDATA%\Earshot\config.json`. Edite com `earshot config`,
 `earshot config set <chave> <valor>` ou à mão. O [`config.example.json`](config.example.json) mostra todas as
 chaves, e a tabela completa está no [README em inglês](README.md#configuration). Reinicie o Earshot depois de
 alterar.
+
+Os modelos (~1 GB) ficam em `%LOCALAPPDATA%\Earshot\models` por padrão. Para guardá-los em outro disco,
+use `earshot models move E:\Earshot\models`: os arquivos são movidos e `Model.Directory` é atualizado.
+
+Só um Earshot observa e grava por vez: abrir outro (ou `earshot record`) com um já rodando apenas avisa que
+ele já está em execução.
 
 A retenção (`Retention.Days`, padrão 7; `0` = nunca apagar) só apaga transcrições escritas pelo Earshot
 (identificadas por uma marca no arquivo), nunca outros arquivos seus na mesma pasta, e nunca gravações que

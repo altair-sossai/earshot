@@ -31,6 +31,12 @@ public static class ModelCatalog
         Models.FirstOrDefault(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
                                    m.FileName.Equals(name, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Folder that holds the models: <see cref="ModelOptions.Directory"/> or the default under %LOCALAPPDATA%.</summary>
+    public static string Directory(ModelOptions options) =>
+        string.IsNullOrWhiteSpace(options.Directory)
+            ? EarshotPaths.ModelsDir
+            : Path.GetFullPath(Environment.ExpandEnvironmentVariables(options.Directory));
+
     /// <summary>Path of the model file to load: explicit <see cref="ModelOptions.Path"/> or the catalog file in the models folder.</summary>
     public static string ResolvePath(ModelOptions options)
     {
@@ -40,10 +46,12 @@ public static class ModelCatalog
         }
 
         var fileName = Find(options.Name)?.FileName ?? $"ggml-{options.Name}.bin";
-        return Path.Combine(EarshotPaths.ModelsDir, fileName);
+        return Path.Combine(Directory(options), fileName);
     }
 
-    public static string VadPath => Path.Combine(EarshotPaths.ModelsDir, VadFileName);
+    public static string FilePath(ModelOptions options, ModelInfo model) => Path.Combine(Directory(options), model.FileName);
+
+    public static string VadPath(ModelOptions options) => Path.Combine(Directory(options), VadFileName);
 
     // Speaker diarization (sherpa-onnx): pyannote segmentation 3.0 (MIT) and a WeSpeaker
     // ResNet34 speaker-embedding model trained on VoxCeleb (CC BY 4.0). Downloaded on demand.
@@ -53,9 +61,18 @@ public static class ModelCatalog
     public static readonly Uri SegmentationUri = new("https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/main/model.onnx");
     public static readonly Uri SpeakerEmbeddingUri = new("https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34.onnx");
 
-    public static string SegmentationPath => Path.Combine(EarshotPaths.ModelsDir, SegmentationFileName);
+    public static string SegmentationPath(ModelOptions options) => Path.Combine(Directory(options), SegmentationFileName);
 
-    public static string SpeakerEmbeddingPath => Path.Combine(EarshotPaths.ModelsDir, SpeakerEmbeddingFileName);
+    public static string SpeakerEmbeddingPath(ModelOptions options) => Path.Combine(Directory(options), SpeakerEmbeddingFileName);
 
-    public static bool DiarizationModelsPresent => File.Exists(SegmentationPath) && File.Exists(SpeakerEmbeddingPath);
+    public static bool DiarizationModelsPresent(ModelOptions options) =>
+        File.Exists(SegmentationPath(options)) && File.Exists(SpeakerEmbeddingPath(options));
+
+    /// <summary>Every file Earshot downloads into the models folder (Whisper models, VAD, diarization).</summary>
+    public static bool IsModelFile(string fileName) =>
+        Models.Any(m => m.FileName.Equals(fileName, StringComparison.OrdinalIgnoreCase)) ||
+        fileName.Equals(VadFileName, StringComparison.OrdinalIgnoreCase) ||
+        fileName.Equals(SegmentationFileName, StringComparison.OrdinalIgnoreCase) ||
+        fileName.Equals(SpeakerEmbeddingFileName, StringComparison.OrdinalIgnoreCase) ||
+        (fileName.StartsWith("ggml-", StringComparison.OrdinalIgnoreCase) && fileName.EndsWith(".bin", StringComparison.OrdinalIgnoreCase));
 }

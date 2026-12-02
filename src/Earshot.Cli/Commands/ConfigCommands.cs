@@ -63,9 +63,32 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
             .PageSize(12)
             .AddChoices(ModelCatalog.Models.OrderByDescending(m => m.Name == options.Model.Name))
             .UseConverter(m => $"{m.Name,-20} {m.Size,8}  {m.Description}" +
-                               (File.Exists(Path.Combine(EarshotPaths.ModelsDir, m.FileName)) ? " [downloaded]" : "")));
+                               (File.Exists(ModelCatalog.FilePath(options.Model, m)) ? " [downloaded]" : "")));
         options.Model.Name = model.Name;
         options.Model.Path = null;
+
+        var currentModels = ModelCatalog.Directory(options.Model);
+        var modelsFolder = AnsiConsole.Prompt(new TextPrompt<string>("Folder for [green]models[/] (~1 GB; pick a drive with free space):")
+            .DefaultValue(currentModels)
+            .Validate(path => string.IsNullOrWhiteSpace(path) ? ValidationResult.Error("Required") : ValidationResult.Success()));
+        if (!string.Equals(Path.GetFullPath(Environment.ExpandEnvironmentVariables(modelsFolder)), currentModels, StringComparison.OrdinalIgnoreCase))
+        {
+            if (Directory.Exists(currentModels) && Directory.EnumerateFiles(currentModels).Any(f => ModelCatalog.IsModelFile(Path.GetFileName(f))))
+            {
+                if (SingleInstance.IsRunningElsewhere())
+                {
+                    Ui.Warning("Earshot is running; move the existing models later with 'earshot models move'.");
+                }
+                else
+                {
+                    var moved = AnsiConsole.Status().Start("Moving existing models...", _ =>
+                        ModelMover.Move(currentModels, Environment.ExpandEnvironmentVariables(modelsFolder)));
+                    Ui.Success($"Moved {moved.Count} model file(s).");
+                }
+            }
+
+            options.Model.Directory = modelsFolder;
+        }
 
         options.Trigger.Mode = AnsiConsole.Prompt(new SelectionPrompt<TriggerMode>()
             .Title("When should Earshot [green]record[/]?")
