@@ -284,7 +284,7 @@ tests/Earshot.Tests  unit and integration tests (synthetic audio only)
 `earshot-win-x64.exe` (plus its SHA-256) is published automatically. For a minor/major version push a
 tag (`git tag v0.2.0 && git push origin v0.2.0`) or run the *Release* workflow manually.
 
-Contributions are welcome: open an issue or a pull request.
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.md).
 
 ## Credits
 

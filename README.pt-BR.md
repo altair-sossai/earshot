@@ -211,7 +211,8 @@ legislação aplicável (LGPD, GDPR…).
 
 ## Compilando
 
-Veja [Building from source](README.md#building-from-source) no README em inglês.
+Veja [Building from source](README.md#building-from-source) no README em inglês. Contribuições são bem-vindas:
+veja o [CONTRIBUTING.md](CONTRIBUTING.md); problemas de segurança, o [SECURITY.md](SECURITY.md).
 
 ## Créditos
 
