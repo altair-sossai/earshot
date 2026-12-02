@@ -148,8 +148,9 @@ shared screen, a document, a board...). There is nothing to click: a short, quie
 outline around the window confirm it was saved. A lower tone and a red outline (plus a tray notification)
 mean it was not saved, for example because no meeting is being recorded.
 
-Each screenshot is inserted into the transcript at the moment it was taken, and the images are saved in a
-folder named after the transcript:
+Each screenshot is saved right away in the transcripts folder (`Output.TranscriptsDir`), in a folder named
+after the meeting's transcript, and is inserted into the transcript at the moment it was taken. A meeting with
+screenshots is always kept, even if it is shorter than `Trigger.MinSessionSeconds`:
 
 ```text
 2026-12-02/1400-ms-teams.md

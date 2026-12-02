@@ -131,8 +131,9 @@ contorno azul rápido em volta da janela confirmam que o print foi salvo. Um som
 vermelho (mais uma notificação na bandeja) indicam que não foi salvo, por exemplo porque nenhuma reunião
 está sendo gravada.
 
-Cada print é inserido na transcrição no momento em que foi tirado, e as imagens ficam numa pasta com o
-mesmo nome da transcrição:
+Cada print é salvo na hora na pasta das transcrições (`Output.TranscriptsDir`), numa pasta com o mesmo nome
+da transcrição da reunião, e entra na transcrição no momento em que foi tirado. Uma reunião com prints
+nunca é descartada, mesmo se for mais curta que `Trigger.MinSessionSeconds`:
 
 ```text
 2026-12-02/1400-ms-teams.md

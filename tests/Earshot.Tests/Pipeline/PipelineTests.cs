@@ -32,23 +32,38 @@ public class SessionStoreTests
     }
 
     [Fact]
-    public void Screenshots_are_named_after_the_recording_time_and_persisted()
+    public void Screenshots_go_straight_to_the_transcripts_folder_and_are_persisted()
     {
         using var temp = new TempDirectory();
-        var store = new SessionStore(temp.Path);
-        var session = store.Create("teams", DateTimeOffset.Now);
+        var store = new SessionStore(temp.Combine("audio"));
+        var output = new OutputOptions { TranscriptsDir = temp.Combine("transcripts") };
+        var session = store.Create("teams", new DateTimeOffset(2026, 12, 2, 15, 10, 0, TimeSpan.Zero));
 
-        var first = store.AddScreenshot(session, TimeSpan.FromSeconds(754.6), [1], "  Sprint board  ");
-        var second = store.AddScreenshot(session, TimeSpan.FromSeconds(754.9), [2], "");
+        // A transcript of an earlier meeting with the same name already exists: the folder gets "-2".
+        Directory.CreateDirectory(temp.Combine("transcripts", "2026-12-02"));
+        File.WriteAllText(temp.Combine("transcripts", "2026-12-02", "1510-teams.md"), "earlier");
 
-        Assert.Equal("screenshots/00-12-34.png", first.FileName);
-        Assert.Equal("screenshots/00-12-34-2.png", second.FileName);
+        var first = store.AddScreenshot(session, output, TimeSpan.FromSeconds(754.6), [1], "  Sprint board  ");
+        var second = store.AddScreenshot(session, output, TimeSpan.FromSeconds(754.9), [2], "");
+
+        var folder = temp.Combine("transcripts", "2026-12-02", "1510-teams-2");
+        Assert.Equal(folder, session.OutputBase);
+        Assert.Equal(Path.Combine(folder, "00-12-34.png"), first.FullPath(session));
+        Assert.Equal(Path.Combine(folder, "00-12-34-2.png"), second.FullPath(session));
         Assert.Equal("Sprint board", first.Window);
         Assert.Null(second.Window);
-        Assert.Equal([2], File.ReadAllBytes(Path.Combine(session.Directory, second.FileName)));
+        Assert.Equal([2], File.ReadAllBytes(second.FullPath(session)));
 
         var loaded = store.Load(session.Directory)!;
         Assert.Equal([first, second], loaded.Screenshots);
+        Assert.Equal(folder, loaded.OutputBase);
+    }
+
+    [Fact]
+    public void Screenshots_saved_by_0_1_10_are_relative_to_the_session()
+    {
+        var session = new SessionInfo { Id = "x", App = "teams", Directory = @"C:\rec\x" };
+        Assert.Equal(@"C:\rec\x\screenshots\00-00-11.png", new SessionScreenshot(TimeSpan.Zero, "screenshots/00-00-11.png", null).FullPath(session).Replace('/', '\\'));
     }
 
     [Fact]
@@ -113,10 +128,10 @@ public class RecordingEngineTests
     }
 
     [Fact]
-    public async Task Screenshots_are_saved_only_while_recording_and_embedded_in_the_transcript()
+    public async Task Screenshots_are_saved_in_the_transcripts_folder_while_recording_and_keep_short_meetings()
     {
         using var temp = new TempDirectory();
-        var options = Options(temp);
+        var options = Options(temp, minSession: 3600); // would be discarded without the screenshot
         var mic = new FakeMicSource();
         var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber());
         var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -130,7 +145,8 @@ public class RecordingEngineTests
         await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
         var screenshot = engine.SaveScreenshot([1, 2, 3], "Sprint board");
         Assert.NotNull(screenshot);
-        Assert.StartsWith("screenshots/00-00-0", screenshot.FileName, StringComparison.Ordinal);
+        Assert.StartsWith(temp.Combine("transcripts", "MSTeams-"), screenshot.FileName, StringComparison.Ordinal);
+        Assert.True(File.Exists(screenshot.FileName), "saved right away, before the meeting ends");
 
         mic.Active = [];
         var path = await written.Task.WaitAsync(cts.Token);
@@ -139,6 +155,8 @@ public class RecordingEngineTests
         var image = Path.GetFileNameWithoutExtension(path) + "/" + Path.GetFileName(screenshot.FileName);
         Assert.Contains($"![Screenshot {TranscriptWriter.FormatTime(screenshot.Offset)} - Sprint board]({image})", text, StringComparison.Ordinal);
         Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(Path.Combine(Path.GetDirectoryName(path)!, image), cts.Token));
+        Assert.Equal(Path.GetDirectoryName(screenshot.FileName) + ".md", path); // written next to the folder
+        Assert.Single(Directory.GetFiles(Path.GetDirectoryName(screenshot.FileName)!)); // linked, not copied
 
         await WaitUntil(() => !engine.IsBusy, cts.Token);
         await cts.CancelAsync();

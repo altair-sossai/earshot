@@ -30,19 +30,47 @@ public static class TranscriptWriter
     /// Writes the transcript under <see cref="OutputOptions.TranscriptsDir"/> and returns the file path.
     /// Screenshots are copied to a folder named after the transcript ("1400-teams.md" -> "1400-teams/").
     /// </summary>
-    public static string Write(OutputOptions output, TranscriptMetadata metadata, IReadOnlyList<TranscriptSegment> segments, IReadOnlyList<TranscriptImage>? images = null)
+    /// <param name="basePath">Path without extension reserved earlier with <see cref="ReserveBasePath"/>, if any.</param>
+    public static string Write(OutputOptions output, TranscriptMetadata metadata, IReadOnlyList<TranscriptSegment> segments, IReadOnlyList<TranscriptImage>? images = null, string? basePath = null)
     {
-        var relative = FileNameTemplate.Render(output.FileNameTemplate, metadata.Start, FileNameTemplate.SanitizeSegment(metadata.App));
-        var basePath = Path.Combine(Environment.ExpandEnvironmentVariables(output.TranscriptsDir), relative);
-        Directory.CreateDirectory(Path.GetDirectoryName(basePath)!);
-
         var extension = output.Format == OutputFormat.Markdown ? ".md" : ".txt";
-        var path = FileNameTemplate.MakeUnique(basePath, extension);
+        var path = basePath is null
+            ? UniqueBase(BasePath(output, metadata.App, metadata.Start)) + extension
+            : FileNameTemplate.MakeUnique(basePath, extension);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var links = CopyImages(path, images ?? []);
         var content = output.Format == OutputFormat.Markdown ? RenderMarkdown(metadata, segments, links) : RenderText(metadata, segments, links);
         File.WriteAllText(path, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         return path;
     }
+
+    /// <summary>
+    /// Picks the transcript path (without extension) of a meeting still being recorded and creates its
+    /// screenshots folder, adding "-2", "-3"... when a transcript or folder of that name already exists.
+    /// </summary>
+    public static string ReserveBasePath(OutputOptions output, string app, DateTimeOffset start)
+    {
+        var basePath = UniqueBase(BasePath(output, app, start));
+        Directory.CreateDirectory(basePath);
+        return basePath;
+    }
+
+    /// <summary>A free name: no transcript and no screenshots folder (possibly another meeting's) uses it yet.</summary>
+    private static string UniqueBase(string basePath)
+    {
+        var candidate = basePath;
+        for (var i = 2; File.Exists(candidate + ".md") || File.Exists(candidate + ".txt") || Directory.Exists(candidate); i++)
+        {
+            candidate = $"{basePath}-{i}";
+        }
+
+        return candidate;
+    }
+
+    private static string BasePath(OutputOptions output, string app, DateTimeOffset start) =>
+        Path.Combine(
+            Environment.ExpandEnvironmentVariables(output.TranscriptsDir),
+            FileNameTemplate.Render(output.FileNameTemplate, start, FileNameTemplate.SanitizeSegment(app)));
 
     /// <summary>Folder that holds the screenshots of a transcript: its path without the extension.</summary>
     public static string ImagesDirectory(string transcriptPath) =>
@@ -61,6 +89,13 @@ public static class TranscriptWriter
         Directory.CreateDirectory(directory);
         foreach (var image in available)
         {
+            if (string.Equals(Path.GetFullPath(Path.GetDirectoryName(image.Source)!), Path.GetFullPath(directory), StringComparison.OrdinalIgnoreCase))
+            {
+                // Saved there while recording: just link it.
+                links.Add(image with { Source = Path.GetFileName(directory) + "/" + Path.GetFileName(image.Source) });
+                continue;
+            }
+
             var target = FileNameTemplate.MakeUnique(
                 Path.Combine(directory, Path.GetFileNameWithoutExtension(image.Source)),
                 Path.GetExtension(image.Source));

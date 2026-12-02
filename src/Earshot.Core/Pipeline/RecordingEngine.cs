@@ -126,7 +126,7 @@ public sealed class RecordingEngine
                 return null;
             }
 
-            var screenshot = _store.AddScreenshot(_current, _recorder.Elapsed, png, window);
+            var screenshot = _store.AddScreenshot(_current, _options.Output, _recorder.Elapsed, png, window);
             Log.Info($"Screenshot saved at {Output.TranscriptWriter.FormatTime(screenshot.Offset)}.");
             return screenshot;
         }
@@ -297,7 +297,8 @@ public sealed class RecordingEngine
         }
 
         session.EndedAt = _time.GetLocalNow();
-        if (discardIfShort && session.Duration < TimeSpan.FromSeconds(_options.Trigger.MinSessionSeconds))
+        // A meeting with screenshots is kept however short it was: the user asked for them.
+        if (discardIfShort && session.Screenshots.Count == 0 && session.Duration < TimeSpan.FromSeconds(_options.Trigger.MinSessionSeconds))
         {
             Log.Info($"Session {session.Id} lasted {session.Duration.TotalSeconds:0}s (< {_options.Trigger.MinSessionSeconds}s): discarded.");
             SessionStore.Delete(session);

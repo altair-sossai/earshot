@@ -73,7 +73,7 @@ public sealed class RecordCommand : AsyncCommand<RecordSettings>
             {
                 lock (gate)
                 {
-                    return recording ? store.AddScreenshot(session, recorder.Elapsed, png, window) : null;
+                    return recording ? store.AddScreenshot(session, options.Output, recorder.Elapsed, png, window) : null;
                 }
             }, notify: null);
             var stopOnEnter = Ui.Interactive

@@ -58,7 +58,7 @@ public sealed class SessionTranscriber(
             cleaned = Diarize(session, tracks, cleaned, cancellationToken);
             var merged = TranscriptMerger.Merge(cleaned, JoinGap);
             var images = session.Screenshots
-                .Select(s => new TranscriptImage(s.Offset, Path.Combine(session.Directory, s.FileName), s.Window))
+                .Select(s => new TranscriptImage(s.Offset, s.FullPath(session), s.Window))
                 .Where(i => File.Exists(i.Source))
                 .ToList();
             string? transcriptPath = null;
@@ -71,7 +71,7 @@ public sealed class SessionTranscriber(
                     options.Transcription.Language,
                     string.IsNullOrWhiteSpace(options.Model.Path) ? options.Model.Name : Path.GetFileName(options.Model.Path),
                     runtime);
-                transcriptPath = TranscriptWriter.Write(options.Output, metadata, merged, images);
+                transcriptPath = TranscriptWriter.Write(options.Output, metadata, merged, images, session.OutputBase);
             }
 
             session.Status = SessionStatus.Done;

@@ -36,8 +36,14 @@ public sealed class SessionInfo
 
     public List<SessionTrack> Tracks { get; init; } = [];
 
-    /// <summary>Screenshots taken during the recording (files under <see cref="SessionStore.ScreenshotsFolder"/>).</summary>
+    /// <summary>Screenshots taken during the recording.</summary>
     public List<SessionScreenshot> Screenshots { get; init; } = [];
+
+    /// <summary>
+    /// Transcript path without extension, reserved in the transcripts folder by the first screenshot:
+    /// screenshots go straight to the folder of that name and the transcript is written next to it.
+    /// </summary>
+    public string? OutputBase { get; set; }
 
     public string? TranscriptPath { get; set; }
 
@@ -55,14 +61,16 @@ public sealed record SessionTrack(
     string FileName);
 
 /// <summary>A screenshot taken <paramref name="Offset"/> into the recording (same clock as the transcript times).</summary>
-/// <param name="FileName">Path relative to the session directory, e.g. "screenshots/00-12-34.png".</param>
+/// <param name="FileName">Full path of the image (in the transcripts folder); relative to the session directory in 0.1.10.</param>
 /// <param name="Window">Title of the captured window, when known.</param>
-public sealed record SessionScreenshot(TimeSpan Offset, string FileName, string? Window);
+public sealed record SessionScreenshot(TimeSpan Offset, string FileName, string? Window)
+{
+    public string FullPath(SessionInfo session) => Path.IsPathRooted(FileName) ? FileName : Path.Combine(session.Directory, FileName);
+}
 
 public sealed class SessionStore(string audioDir)
 {
     public const string FileName = "session.json";
-    public const string ScreenshotsFolder = "screenshots";
     public const int MaxAttempts = 3;
 
     public string AudioDir { get; } = audioDir;
@@ -99,16 +107,19 @@ public sealed class SessionStore(string audioDir)
         File.Move(temp, path, overwrite: true);
     }
 
-    /// <summary>Saves a PNG taken <paramref name="offset"/> into the recording and records it in the session metadata.</summary>
-    public SessionScreenshot AddScreenshot(SessionInfo session, TimeSpan offset, byte[] png, string? window)
+    /// <summary>
+    /// Saves a PNG taken <paramref name="offset"/> into the recording straight to the transcripts folder
+    /// (e.g. "2026-12-02/1510-chrome/00-12-34.png", next to the future "1510-chrome.md").
+    /// </summary>
+    public SessionScreenshot AddScreenshot(SessionInfo session, OutputOptions output, TimeSpan offset, byte[] png, string? window)
     {
-        var directory = Path.Combine(session.Directory, ScreenshotsFolder);
-        System.IO.Directory.CreateDirectory(directory);
-        var basePath = Path.Combine(directory, ScreenshotFileName(offset));
+        session.OutputBase ??= Output.TranscriptWriter.ReserveBasePath(output, session.App, session.StartedAt);
+        System.IO.Directory.CreateDirectory(session.OutputBase);
+        var basePath = Path.Combine(session.OutputBase, ScreenshotFileName(offset));
         var path = FileNameTemplate.MakeUnique(basePath, ".png");
         File.WriteAllBytes(path, png);
 
-        var screenshot = new SessionScreenshot(offset, ScreenshotsFolder + "/" + Path.GetFileName(path), string.IsNullOrWhiteSpace(window) ? null : window.Trim());
+        var screenshot = new SessionScreenshot(offset, path, string.IsNullOrWhiteSpace(window) ? null : window.Trim());
         session.Screenshots.Add(screenshot);
         Save(session);
         return screenshot;
