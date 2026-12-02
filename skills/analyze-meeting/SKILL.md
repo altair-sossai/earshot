@@ -1,6 +1,6 @@
 ---
 name: analyze-meeting
-description: Turns a meeting transcript (e.g. an Earshot Markdown transcript with "Me", "Others" or "Speaker N" lines) into an actionable analysis for the software project open in the current workspace - what was discussed and decided, the requirements, where each one lands in the code, the tasks to do, and the open questions for the client. Use this skill whenever the user shares or points to a meeting/call transcript, minutes or notes and wants to know what to do with it in the project, even if they only say things like "tive uma reunião com o cliente, analise este arquivo", "o que precisa ser feito a partir dessa reunião?", "levante os requisitos dessa transcrição", "faça a ata", "what came out of this meeting?" or just drop a transcript file path. Works in any language; answers in the user's language (Portuguese in, Portuguese out).
+description: Turns meeting transcripts (Earshot Markdown files with "Me", "Others" or "Speaker N" lines and screenshots) into an actionable analysis for the project open in the workspace - decisions, requirements, where each lands in the code, tasks and open questions. Use it when the user shares a meeting transcript or asks e.g. "analise a reunião de hoje", "o que precisa ser feito a partir dessa reunião?", "faça a ata" or "what came out of this meeting?". Replies in the user's language.
 ---
 
 # Analyze a meeting transcript against the project
@@ -14,10 +14,19 @@ Portuguese, including headings), regardless of the language of this skill.
 
 ## 1. Find and read the transcript
 
-- Use the file the user gave you. If they did not give one, look for the most recent transcript in
-  the Earshot transcripts folder (`Output.TranscriptsDir` in `%APPDATA%\Earshot\config.json`, default
-  `Documents\Earshot\Transcripts`), tell the user which file you picked and check it is the right one
-  before a long analysis.
+- Use the file the user gave you. If they did not give one, look in the Earshot transcripts folder
+  (`Output.TranscriptsDir` in `%APPDATA%\Earshot\config.json`, default `Documents\Earshot\Transcripts`;
+  `earshot config show` prints it). Transcripts are grouped by day, e.g.
+  `<TranscriptsDir>\2026-12-02\1400-ms-teams.md`, with each meeting's screenshots in the folder of the
+  same name next to it (`1400-ms-teams\`).
+  - "the last meeting" / "a reunião": the most recent transcript.
+  - "today's meetings" / "as reuniões de hoje" / a date: every transcript of that day's folder.
+  Tell the user which file(s) you picked and check they are the right ones before a long analysis.
+- When the request covers several meetings (e.g. the end of a working day), list them first (time,
+  app, duration, one-line topic), skip the ones with no substance, analyze each relevant meeting in
+  its own section, and finish with one consolidated list of tasks and open questions, merging what
+  the meetings repeat. Ask which project each meeting belongs to if they clearly concern different
+  codebases and only one is open.
 - Read the whole file. Earshot transcripts start with YAML front matter (`app`, `start`, `end`,
   `duration`, `language`) followed by lines like `**[00:12:31] Speaker 1:** text`.
 - If several files are given (e.g. two meetings, or a transcript plus the user's own notes), read all

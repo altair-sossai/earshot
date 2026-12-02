@@ -32,7 +32,7 @@ dotnet run --project src/Earshot.Cli -- run --foreground
 | `src/Earshot.Core` | Detection, audio, transcription, diarization, pipeline, retention, updates (no UI) |
 | `src/Earshot.Cli` | Console app (Spectre.Console): commands, live dashboard, tray icon, screenshot shortcut |
 | `tests/Earshot.Tests` | Unit and integration tests (synthetic audio only) |
-| `skills/analyze-meeting` | The Claude skill installed by `earshot skill install` |
+| `skills/analyze-meeting` | The agent skill (Claude Code, Codex, Copilot...) installed by `earshot skill install` |
 
 Guidelines:
 

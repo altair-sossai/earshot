@@ -21,12 +21,44 @@
     <NoWarn>$(NoWarn);NETSDK1244</NoWarn>
   </PropertyGroup>
 
+  <!-- Opt-in trimming (-p:EarshotTrim=true, ~56 MB instead of ~84 MB) until the tray, shortcut and
+       recording paths are verified on a trimmed build. Conservative: "partial" removes unused code only
+       from .NET's own assemblies (which are annotated for it); Earshot, Spectre, NAudio, Whisper.net and sherpa-onnx are kept whole, so the
+       reflection they use (JSON settings, command-line binding, COM audio interfaces) keeps working.
+       Windows Forms (tray icon, screenshot shortcut) is not annotated for trimming: its error is
+       acknowledged here and it is rooted whole. -->
+  <PropertyGroup Condition="'$(EarshotTrim)' == 'true'">
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <_SuppressWinFormsTrimError>true</_SuppressWinFormsTrimError>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(EarshotTrim)' == 'true'">
+    <TrimmerRootAssembly Include="System.Windows.Forms" />
+    <TrimmerRootAssembly Include="System.Windows.Forms.Primitives" />
+    <TrimmerRootAssembly Include="System.Private.Windows.Core" />
+    <TrimmerRootAssembly Include="System.Drawing.Common" />
+  </ItemGroup>
+
+  <!-- The Whisper.net runtime packages ship native libraries for every platform as content files
+       (Vulkan for Linux alone is ~59 MB). Only win-x64 runs here: keep the others out of the release. -->
+  <Target Name="EarshotDropForeignNatives" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <_EarshotForeignNative Include="@(ResolvedFileToPublish)"
+                             Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').StartsWith('runtimes/')) And !$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').Contains('/win-x64/'))" />
+      <ResolvedFileToPublish Remove="@(_EarshotForeignNative)" />
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <ProjectReference Include="..\Earshot.Core\Earshot.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Claude skill that turns transcripts into project tasks; "earshot skill install" writes it out. -->
+    <!-- Agent skill (SKILL.md) that turns transcripts into project tasks; "earshot skill install" writes it out. -->
     <EmbeddedResource Include="..\..\skills\analyze-meeting\SKILL.md" LogicalName="Earshot.Skills.analyze-meeting.SKILL.md" />
   </ItemGroup>
 

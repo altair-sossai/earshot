@@ -15,8 +15,11 @@ usar o microfone, ele grava **os dois lados da chamada**, transcreve **no seu pr
 escolher. Nenhum bot entra na chamada, nada é enviado para a nuvem, e você não precisa lembrar de apertar
 "gravar".
 
-Use as transcrições como estão, pesquise nelas ou entregue a um assistente de IA para virar ata, lista de
-tarefas ou documento de requisitos.
+A rotina pensada é esta: deixe o Earshot rodando o dia todo e, quando uma reunião acabar (ou no fim do dia),
+entregue as transcrições ao seu agente de IA de programação (Claude Code, Codex, GitHub Copilot, Gemini CLI,
+Cursor, Antigravity) ou a qualquer assistente de chat. Você recebe a ata, as decisões, as tarefas
+relacionadas ao seu código e as dúvidas para confirmar com o cliente. Veja o
+[fluxo de trabalho no dia a dia](#fluxo-de-trabalho-no-dia-a-dia).
 
 [Read in English](README.md)
 
@@ -34,7 +37,7 @@ tarefas ou documento de requisitos.
 
 | | |
 |---|---|
-| **Sem as mãos** | Detecta reuniões pelos apps que usam o microfone; começa e termina sozinho. |
+| **Sem as mãos** | Detecta reuniões pelos apps que usam o microfone; começa e termina sozinho, uma transcrição por reunião mesmo quando uma emenda na outra. |
 | **Os dois lados** | Seu microfone (*Me*) e o som do computador (*Others*) viram trilhas separadas, unidas em ordem cronológica. |
 | **Quem falou o quê** | Diarização opcional diferencia os outros participantes: *Pessoa 1*, *Pessoa 2*… |
 | **100% local** | Whisper e os modelos de diarização rodam na sua máquina. Sem conta, sem telemetria, sem nuvem. |
@@ -45,7 +48,8 @@ tarefas ou documento de requisitos.
 | **Sempre atualizado** | Atualiza-se sozinho pelas Releases do GitHub (com SHA-256), só quando não há reunião em andamento. |
 | **Fica na bandeja** | Roda como ícone perto do relógio (ponto vermelho ao gravar); o painel abre quando você quiser. |
 | **Prints da tela** | Aperte `Shift+Win+X` durante a reunião para capturar a janela em primeiro plano; a imagem entra na transcrição naquele minuto. |
-| **Um arquivo só** | Um único `earshot.exe`, sem instalador e sem precisar de administrador. |
+| **Pronto para o seu agente de IA** | Uma skill incluída transforma transcrições em decisões, requisitos, tarefas e dúvidas dentro do seu projeto, para Claude Code, Codex, Copilot, Gemini CLI, Cursor e Antigravity. |
+| **Um arquivo só** | Um único `earshot.exe` (cerca de 85 MB) com o .NET embutido: sem instalador, sem instalar mais nada e sem precisar de administrador. |
 
 ## Começando
 
@@ -63,8 +67,34 @@ Clique com o botão direito no ícone para **Show status**, **Open transcripts f
 > Na primeira execução o SmartScreen do Windows pode alertar sobre editor desconhecido (o executável não é
 > assinado). Clique em **Mais informações → Executar assim mesmo**, ou compile a partir do código.
 
-**Requisitos:** Windows 10/11 x64. GPU recomendada para os modelos grandes; sem GPU, use
-`large-v3-turbo-q5_0`.
+**Requisitos:** Windows 10/11 x64; o .NET já vem dentro do executável. GPU recomendada para os modelos
+grandes; sem GPU, use `large-v3-turbo-q5_0`.
+
+## Fluxo de trabalho no dia a dia
+
+O Earshot não atrapalha durante o dia e entrega tudo quando você quiser agir.
+
+1. **Uma vez só:** instale o Earshot (acima) e a skill de reuniões para os agentes que você usa:
+   `earshot skill install` (veja [Da transcrição às tarefas](#da-transcrição-às-tarefas-agentes-de-ia)).
+2. **Durante o dia:** deixe o Earshot aberto (*iniciar com o Windows*). Entre nas reuniões normalmente
+   (navegador, Teams, Zoom...): cada uma é gravada e vira a sua própria transcrição alguns segundos depois
+   de terminar, mesmo quando você sai de uma chamada e entra direto em outra. Quando aparecer na tela algo
+   que valha guardar, aperte `Shift+Win+X`.
+3. **Depois da reunião, ou no fim do dia:** abra o projeto no seu agente de programação e peça, do seu
+   jeito:
+   - *"Analise as reuniões de hoje"*
+   - *"O que eu preciso fazer depois da reunião das 14h?"*
+   - *"Tive uma reunião com o cliente, analise este arquivo e faça a ata: E:\Earshot\2026-12-02\1400-ms-teams.md"*
+
+   O agente lê as transcrições e os prints, olha o seu código e devolve um resumo, as decisões, os
+   requisitos com o minuto da reunião, onde cada um cai no código, as tarefas em ordem, os prazos e as
+   dúvidas para confirmar com o cliente.
+4. **Mãos à obra:** peça ao agente para salvar o relatório no projeto (ex.: `docs/meetings/`), abrir
+   issues, rascunhar o e-mail de retorno com as dúvidas ou começar pela primeira tarefa.
+
+As transcrições ficam agrupadas por dia (`<TranscriptsDir>\2026-12-02\1400-ms-teams.md`), então "as
+reuniões de hoje" são uma única pasta. Não usa agente de programação? Anexe a transcrição em qualquer
+assistente de chat; veja [Usando outro assistente](#usando-outro-assistente).
 
 ## Comandos
 
@@ -87,6 +117,7 @@ earshot models move E:\Earshot\models   # guarda os modelos (grandes) em outro d
 earshot startup enable        # iniciar minimizado no logon (também: disable, status)
 earshot cleanup --dry-run     # o que a retenção apagaria
 earshot update                # verifica e instala nova versão
+earshot skill install         # skill de reuniões para os seus agentes de IA (também: --agent all, --project .)
 ```
 
 ## Como funciona
@@ -158,21 +189,45 @@ um recorte, continue usando sua ferramenta de print de sempre. A retenção apag
 transcrição. O "tique" sai nos seus alto-falantes: se você compartilhar a tela *com o som do computador*, os
 outros podem ouvi-lo.
 
-## Da transcrição às tarefas (skill do Claude)
+## Da transcrição às tarefas (agentes de IA)
 
-O Earshot vem com uma [skill](skills/analyze-meeting/SKILL.md) para o [Claude Code](https://claude.com/claude-code)
-que lê a transcrição dentro do seu projeto e devolve: resumo, decisões, requisitos (com o minuto da
-reunião), onde cada requisito cai no código (existe / parcial / não existe), tarefas sugeridas, prazos e
-as dúvidas para confirmar com o cliente. Ela entende os erros típicos do reconhecimento de voz e responde
-em português quando você escreve em português.
+O Earshot vem com a skill [`analyze-meeting`](skills/analyze-meeting/SKILL.md), no formato aberto
+[Agent Skills](https://agentskills.io) (`SKILL.md`), que a maioria dos agentes de programação entende. Dentro
+do seu projeto, ela lê uma transcrição, ou um dia inteiro delas, e devolve: resumo, participantes, decisões,
+requisitos (com o minuto da reunião), onde cada requisito cai no código (existe / parcial / não existe),
+tarefas sugeridas, prazos e as dúvidas para confirmar com o cliente. Ela olha os prints, entende os erros
+típicos do reconhecimento de voz e responde em português quando você escreve em português.
 
 ```powershell
-earshot skill install                    # para todos os projetos (~/.claude/skills)
-earshot skill install --project .        # versionada junto com um projeto (.claude/skills)
+earshot skill install                        # para os agentes encontrados neste computador
+earshot skill install --agent codex,claude   # agentes específicos, ou --agent all
+earshot skill install --project .            # versionada junto com um projeto
 ```
 
-Depois, no Claude Code, dentro do projeto: *"Tive uma reunião com o cliente, analise este arquivo:
-E:\Earshot\2026-12-02\1430-ms-teams.md"* (ou `/analyze-meeting <arquivo>`).
+| Agente | Para todos os projetos | Com `--project` |
+|---|---|---|
+| Claude Code | `~/.claude/skills` | `.claude/skills` |
+| OpenAI Codex, GitHub Copilot (CLI e VS Code), Gemini CLI, Cursor | `~/.agents/skills` | `.agents/skills` |
+| Google Antigravity | `~/.gemini/config/skills` | `.agents/skills` |
+
+Sem `--agent`, o Earshot instala para os agentes que encontrar no seu perfil (`.claude`, `.codex`,
+`.copilot`, `.gemini`, `.cursor`...). Rode o comando de novo depois de atualizar o Earshot para pegar a
+versão mais nova da skill. Depois é só pedir com as suas palavras, como no
+[fluxo do dia a dia](#fluxo-de-trabalho-no-dia-a-dia), ou chamar pelo nome (ex.: `/analyze-meeting <arquivo>`
+no Claude Code).
+
+### Usando outro assistente
+
+Qualquer assistente de chat (ChatGPT, Claude, Gemini, Copilot...) faz o mesmo com a transcrição anexada.
+Anexe o arquivo `.md` (e as imagens da pasta de mesmo nome) e peça algo como:
+
+> Esta é a transcrição de uma reunião sobre *&lt;projeto&gt;*, gravada e transcrita automaticamente, então
+> pode haver erros de reconhecimento de voz. "Me" sou eu; "Others" e "Pessoa N" são os outros participantes.
+> Me dê um resumo curto, as decisões, os requisitos com o minuto em que aparecem, as tarefas que preciso
+> fazer, os prazos e as dúvidas que devo confirmar com o cliente.
+
+Para as instruções completas, `earshot skill install --print` mostra a skill: cole como instruções do
+assistente (instruções personalizadas, um projeto, um Gem...).
 
 ## Configuração
 
@@ -200,6 +255,9 @@ legislação aplicável (LGPD, GDPR…).
 - Os únicos acessos à rede são o download de modelos (Hugging Face, GitHub) e a verificação de atualizações
   (GitHub), que pode ser desligada com `Updates.AutoCheck = false`.
 - Os logs (`%LOCALAPPDATA%\Earshot\logs`) só têm metadados, nunca o que foi dito.
+- Entregar uma transcrição a um agente ou assistente de IA que roda na nuvem envia o conteúdo para fora do
+  seu computador. Essa decisão é sua, transcrição por transcrição: confira o que a sua empresa e o cliente
+  permitem.
 
 ## Solução de problemas
 
@@ -214,7 +272,8 @@ legislação aplicável (LGPD, GDPR…).
 
 ## Compilando
 
-Veja [Building from source](README.md#building-from-source) no README em inglês. Contribuições são bem-vindas:
+Veja [Building from source](README.md#building-from-source) no README em inglês. O `earshot.exe` publicado já
+traz o .NET (nada para instalar), é um arquivo único compactado e leva só as bibliotecas nativas do Windows x64. Contribuições são bem-vindas:
 veja o [CONTRIBUTING.md](CONTRIBUTING.md); problemas de segurança, o [SECURITY.md](SECURITY.md).
 
 ## Créditos
