@@ -62,6 +62,22 @@ public class MicUsageSourceTests
     public void Unknown_process_ids_are_skipped() => Assert.Null(AudioSessionMicUsageSource.Describe(int.MaxValue));
 
     [Fact]
+    public void Finds_the_parent_process()
+    {
+        var parent = AudioSessionMicUsageSource.GetParentProcessId(Environment.ProcessId);
+        Assert.NotNull(parent);
+        Assert.True(parent > 0);
+        Assert.NotEqual(Environment.ProcessId, parent);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Program Files (x86)\Microsoft\EdgeWebView\Application\131.0\msedgewebview2.exe", true)]
+    [InlineData(@"C:\Program Files\WindowsApps\WhatsApp\WhatsApp.Root.exe", false)]
+    [InlineData(@"C:\Program Files\Google\Chrome\Application\chrome.exe", false)]
+    public void Recognizes_generic_webview_hosts(string path, bool expected) =>
+        Assert.Equal(expected, AudioSessionMicUsageSource.IsGenericHost(path));
+
+    [Fact]
     public void Resolves_executable_path_with_limited_access()
     {
         Assert.Equal(Environment.ProcessPath, AudioSessionMicUsageSource.GetExecutablePath(Environment.ProcessId), ignoreCase: true);

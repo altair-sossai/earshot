@@ -81,6 +81,14 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
             // Process.MainModule needs full access and fails for protected processes (games with
             // anti-cheat, elevated apps); QueryFullProcessImageName only needs limited access.
             var path = GetExecutablePath(processId) ?? process.ProcessName + ".exe";
+
+            // Apps built on WebView2 (new WhatsApp, new Teams, ...) capture audio from a shared
+            // msedgewebview2.exe process: report the app that owns it instead.
+            if (IsGenericHost(path) && FindOwnerApp(processId) is { } owner)
+            {
+                path = owner;
+            }
+
             return MicUsage.FromRegistryKey(path.Replace('\\', '#'), isPackaged: false);
         }
         catch (ArgumentException)
@@ -92,6 +100,75 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
             return null;
         }
     }
+
+    private static readonly string[] GenericHosts = ["msedgewebview2.exe"];
+
+    internal static bool IsGenericHost(string path) =>
+        GenericHosts.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Walks up the parent chain until a process that is not a generic host is found.</summary>
+    internal static string? FindOwnerApp(int processId)
+    {
+        var current = processId;
+        for (var depth = 0; depth < 8; depth++)
+        {
+            var parent = GetParentProcessId(current);
+            if (parent is not { } parentId || parentId == 0 || parentId == current)
+            {
+                return null;
+            }
+
+            var path = GetExecutablePath(parentId);
+            if (path is null)
+            {
+                return null;
+            }
+
+            if (!IsGenericHost(path))
+            {
+                return path;
+            }
+
+            current = parentId;
+        }
+
+        return null;
+    }
+
+    internal static int? GetParentProcessId(int processId)
+    {
+        const uint ProcessQueryLimitedInformation = 0x1000;
+        var handle = OpenProcess(ProcessQueryLimitedInformation, false, processId);
+        if (handle == IntPtr.Zero)
+        {
+            return null;
+        }
+
+        try
+        {
+            var info = new ProcessBasicInformation();
+            var status = NtQueryInformationProcess(handle, 0, ref info, Marshal.SizeOf<ProcessBasicInformation>(), out _);
+            return status == 0 ? (int)info.InheritedFromUniqueProcessId : null;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessBasicInformation
+    {
+        public IntPtr ExitStatus;
+        public IntPtr PebBaseAddress;
+        public IntPtr AffinityMask;
+        public IntPtr BasePriority;
+        public IntPtr UniqueProcessId;
+        public IntPtr InheritedFromUniqueProcessId;
+    }
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQueryInformationProcess(IntPtr process, int informationClass, ref ProcessBasicInformation information, int length, out int returnLength);
 
     internal static string? GetExecutablePath(int processId)
     {
