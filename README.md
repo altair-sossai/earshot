@@ -57,7 +57,7 @@ model: large-v3-q5_0
 | **Lives in the tray** | Runs as an icon near the clock (red dot while recording); a dashboard window opens on demand. |
 | **Screenshots** | Press `Shift+Win+X` during a meeting to capture the window in front; the image lands in the transcript at that moment. |
 | **Ready for your AI agent** | A bundled skill turns transcripts into decisions, requirements, tasks and open questions inside your project, for Claude Code, Codex, Copilot, Gemini CLI, Cursor and Antigravity. |
-| **One file** | A single `earshot.exe` (about 85 MB) with .NET built in: no installer, nothing else to install, no admin rights. |
+| **One file** | A single `earshot.exe` (about 55 MB) with .NET built in: no installer, nothing else to install, no admin rights. |
 
 ## Quick start
 
@@ -330,10 +330,9 @@ dotnet publish src/Earshot.Cli -c Release -r win-x64 --self-contained -o publish
 ```
 
 The published `earshot.exe` is self-contained (.NET included, nothing to install), a single compressed
-file, and bundles only the win-x64 native libraries. `-p:EarshotTrim=true` also trims unused parts of .NET
-(`TrimMode=partial`, about 56 MB instead of 84 MB; experimental until the tray, shortcut and recording are
-verified on it). Add `-p:EarshotCuda=true` to bundle the CUDA
-runtime (requires the [CUDA Toolkit](https://developer.nvidia.com/cuda-downloads) on the target machine).
+file, bundles only the win-x64 native libraries and is trimmed: unused parts of .NET are removed
+(`TrimMode=partial`; Earshot and its libraries are kept whole), about 56 MB instead of 84 MB. Add
+`-p:EarshotTrim=false` for an untrimmed build, and `-p:EarshotCuda=true` to bundle the CUDA runtime (requires the [CUDA Toolkit](https://developer.nvidia.com/cuda-downloads) on the target machine).
 
 ```
 src/Earshot.Core     detection, audio, transcription, diarization, pipeline, retention, updates (no UI)
