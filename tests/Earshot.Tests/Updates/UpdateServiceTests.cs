@@ -119,6 +119,38 @@ public class UpdateServiceTests
     }
 
     [Fact]
+    public void A_second_update_without_restart_works_while_the_previous_old_file_is_in_use()
+    {
+        using var temp = new TempDirectory();
+        var exe = temp.Combine("earshot.exe");
+        File.WriteAllText(exe, "v2 (installed, not running)");
+        File.WriteAllText(exe + ".old", "v1 (still running)");
+        File.WriteAllText(exe + ".new", "v3");
+        var service = new UpdateService(new HttpClient(), exe);
+
+        // Like the image of a running process: it cannot be deleted.
+        using (new FileStream(exe + ".old", FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.Equal(InstallResult.Installed, service.Install(exe + ".new"));
+            Assert.Equal("v3", File.ReadAllText(exe));
+            Assert.Equal("v1 (still running)", File.ReadAllText(exe + ".old"));
+            Assert.Equal("v2 (installed, not running)", File.ReadAllText(exe + ".old2"));
+
+            service.CleanUpOldVersion();
+            Assert.True(File.Exists(exe + ".old")); // still in use: left for the next start
+            Assert.False(File.Exists(exe + ".old2"));
+        }
+
+        File.WriteAllText(exe + ".old3", "older");
+        File.WriteAllText(exe + ".older", "not ours");
+        service.CleanUpOldVersion();
+        Assert.False(File.Exists(exe + ".old"));
+        Assert.False(File.Exists(exe + ".old3"));
+        Assert.True(File.Exists(exe + ".older"));
+        Assert.True(File.Exists(exe));
+    }
+
+    [Fact]
     public void Running_from_source_cannot_self_update()
     {
         var service = new UpdateService(new HttpClient(), executablePath: null);

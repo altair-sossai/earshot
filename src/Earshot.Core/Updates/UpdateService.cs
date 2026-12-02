@@ -20,7 +20,8 @@ public enum InstallResult
 /// <summary>
 /// Self-update from GitHub Releases. The release must contain <see cref="AssetName"/> (the
 /// single-file executable) and optionally <see cref="ChecksumAssetName"/> ("&lt;sha256&gt;  file").
-/// Installation renames the running executable to ".old" (allowed by Windows), moves the new one
+/// Installation renames the running executable to ".old" (allowed by Windows; ".old2"... when an
+/// earlier ".old" still runs), moves the new one
 /// into place and rolls back on any failure.
 /// </summary>
 public sealed class UpdateService
@@ -167,7 +168,6 @@ public sealed class UpdateService
         }
 
         var exe = _executablePath;
-        var old = exe + ".old";
         try
         {
             if (new FileInfo(exe).LinkTarget is not null || new FileInfo(newExecutable).LinkTarget is not null)
@@ -176,7 +176,7 @@ public sealed class UpdateService
             }
 
             WaitUntilReadable(newExecutable); // antivirus scanners may hold the fresh file briefly
-            DeleteQuietly(old);
+            var old = FreeOldPath(exe);
             File.Move(exe, old);
             try
             {
@@ -253,7 +253,7 @@ public sealed class UpdateService
 
         if (_executablePath is not null)
         {
-            DeleteQuietly(_executablePath + ".old");
+            DeleteOldVersions(_executablePath);
             DeleteQuietly(_executablePath + ".new");
         }
     }
@@ -263,7 +263,7 @@ public sealed class UpdateService
     {
         if (_executablePath is not null)
         {
-            DeleteQuietly(_executablePath + ".old");
+            DeleteOldVersions(_executablePath);
         }
     }
 
@@ -283,6 +283,39 @@ public sealed class UpdateService
 
         // A framework-dependent build has earshot.dll next to the exe; only single-file builds self-update.
         return File.Exists(Path.ChangeExtension(path, ".dll")) ? null : path;
+    }
+
+    /// <summary>
+    /// A free name for the executable being replaced: ".old", or ".old2", ".old3"... when an earlier
+    /// ".old" is still the image of a running process (updated twice without a restart), which
+    /// Windows lets nobody delete.
+    /// </summary>
+    private static string FreeOldPath(string exe)
+    {
+        for (var i = 1; ; i++)
+        {
+            var candidate = exe + ".old" + (i == 1 ? "" : i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            DeleteQuietly(candidate);
+            if (!File.Exists(candidate) || i >= 50)
+            {
+                return candidate;
+            }
+        }
+    }
+
+    /// <summary>Deletes ".old", ".old2"... (those still in use by a running process stay for the next start).</summary>
+    private static void DeleteOldVersions(string exe)
+    {
+        var directory = Path.GetDirectoryName(exe)!;
+        var prefix = Path.GetFileName(exe) + ".old";
+        foreach (var path in Directory.EnumerateFiles(directory, prefix + "*"))
+        {
+            var suffix = Path.GetFileName(path)[prefix.Length..];
+            if (suffix.Length == 0 || suffix.All(char.IsAsciiDigit))
+            {
+                DeleteQuietly(path);
+            }
+        }
     }
 
     private static void WaitUntilReadable(string path)
