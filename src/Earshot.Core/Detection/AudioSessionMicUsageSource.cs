@@ -77,18 +77,11 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
         try
         {
             using var process = Process.GetProcessById(processId);
-            string? path = null;
-            try
-            {
-                path = process.MainModule?.FileName;
-            }
-            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-            {
-                // Elevated or protected process: fall back to its name.
-            }
 
-            var key = (path ?? process.ProcessName + ".exe").Replace('\\', '#');
-            return MicUsage.FromRegistryKey(key, isPackaged: false);
+            // Process.MainModule needs full access and fails for protected processes (games with
+            // anti-cheat, elevated apps); QueryFullProcessImageName only needs limited access.
+            var path = GetExecutablePath(processId) ?? process.ProcessName + ".exe";
+            return MicUsage.FromRegistryKey(path.Replace('\\', '#'), isPackaged: false);
         }
         catch (ArgumentException)
         {
@@ -99,6 +92,38 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
             return null;
         }
     }
+
+    internal static string? GetExecutablePath(int processId)
+    {
+        const uint ProcessQueryLimitedInformation = 0x1000;
+        var handle = OpenProcess(ProcessQueryLimitedInformation, false, processId);
+        if (handle == IntPtr.Zero)
+        {
+            return null;
+        }
+
+        try
+        {
+            var buffer = new char[32768];
+            var size = (uint)buffer.Length;
+            return QueryFullProcessImageName(handle, 0, buffer, ref size) ? new string(buffer, 0, (int)size) : null;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inheritHandle, int processId);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "QueryFullProcessImageNameW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryFullProcessImageName(IntPtr process, uint flags, [Out] char[] name, ref uint size);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr handle);
 
     private void LogThrottled(string message)
     {

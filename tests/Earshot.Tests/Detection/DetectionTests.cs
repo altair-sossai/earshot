@@ -62,6 +62,13 @@ public class MicUsageSourceTests
     public void Unknown_process_ids_are_skipped() => Assert.Null(AudioSessionMicUsageSource.Describe(int.MaxValue));
 
     [Fact]
+    public void Resolves_executable_path_with_limited_access()
+    {
+        Assert.Equal(Environment.ProcessPath, AudioSessionMicUsageSource.GetExecutablePath(Environment.ProcessId), ignoreCase: true);
+        Assert.Null(AudioSessionMicUsageSource.GetExecutablePath(int.MaxValue));
+    }
+
+    [Fact]
     public void Audio_session_enumeration_does_not_throw() =>
         Assert.NotNull(new AudioSessionMicUsageSource().GetActive());
 }
