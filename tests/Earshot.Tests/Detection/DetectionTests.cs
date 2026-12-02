@@ -166,4 +166,66 @@ public class MicActivityTrackerTests
         tracker.Update(T0, [Chrome]);
         Assert.Equal(MicActivityEvent.Ended, tracker.Update(T0.AddSeconds(1), []));
     }
+
+    [Fact]
+    public void Steam_in_the_ignore_list_does_not_hide_teams()
+    {
+        var newTeams = MicUsage.FromRegistryKey(@"C:#Program Files#WindowsApps#MSTeams_26304.1210.5430.7982_x64__8wekyb3d8bbwe#ms-teams.exe", false);
+        var game = MicUsage.FromRegistryKey(@"E:#Steam#steamapps#common#Left 4 Dead 2#left4dead2.exe", false);
+        var steamHelper = MicUsage.FromRegistryKey(@"C:#Program Files (x86)#Steam#bin#cef#cef.win64#steamwebhelper.exe", false);
+        var tracker = new MicActivityTracker(["steam", "whatsapp"], [], TimeSpan.FromSeconds(20), null);
+
+        Assert.True(tracker.IsRelevant(newTeams));
+        Assert.True(tracker.IsRelevant(Teams));
+        Assert.False(tracker.IsRelevant(game));
+        Assert.False(tracker.IsRelevant(steamHelper));
+        Assert.False(tracker.IsRelevant(MicUsage.FromRegistryKey("5319275A.WhatsAppDesktop_cv1g1gvanyjgm", true)));
+    }
+
+    [Theory]
+    [InlineData("MSTeams", "teams", true)]
+    [InlineData("MSTeams", "steam", false)]
+    [InlineData("ms-teams", "teams", true)]
+    [InlineData("WindowsSoundRecorder", "SoundRecorder", true)]
+    [InlineData("WindowsSoundRecorder", "Windows", true)]
+    [InlineData("steamwebhelper", "steam", true)]
+    [InlineData("left4dead2", "dead", true)]
+    [InlineData("Discord", "cord", false)]
+    [InlineData("zoom", "ZOOM", true)]
+    public void Patterns_match_at_the_start_of_a_word(string text, string pattern, bool expected) =>
+        Assert.Equal(expected, MicActivityTracker.ContainsWord(text, pattern));
+
+    [Fact]
+    public void Leaving_one_meeting_and_joining_another_starts_a_new_session()
+    {
+        var tracker = Create();
+        Assert.Equal(MicActivityEvent.Started, tracker.Update(T0, [Chrome]));
+
+        // Teams opens the mic (pre-join) while the browser meeting is still on: same session.
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(2), [Chrome, Teams]));
+        Assert.Equal("chrome", tracker.CurrentApp);
+
+        // The browser lets go; within the grace period it could still be a mic drop.
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(4), [Teams]));
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(20), [Teams]));
+
+        Assert.Equal(MicActivityEvent.Switched, tracker.Update(T0.AddSeconds(22), [Teams with { DeviceId = "{headset}" }]));
+        Assert.Equal("MSTeams", tracker.CurrentApp);
+        Assert.Equal("{headset}", tracker.CurrentDeviceId);
+        Assert.True(tracker.IsActive);
+
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(24), [Teams]));
+        Assert.Equal(MicActivityEvent.Ended, tracker.Update(T0.AddSeconds(50), []));
+    }
+
+    [Fact]
+    public void A_short_drop_of_the_meeting_app_while_another_app_uses_the_mic_does_not_switch()
+    {
+        var tracker = Create();
+        tracker.Update(T0, [Chrome, Teams]);
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(10), [Teams]));
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(15), [Chrome, Teams]));
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(30), [Teams]));
+        Assert.Equal("chrome", tracker.CurrentApp);
+    }
 }

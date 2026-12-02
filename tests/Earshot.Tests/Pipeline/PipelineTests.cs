@@ -128,6 +128,34 @@ public class RecordingEngineTests
     }
 
     [Fact]
+    public async Task Switching_from_one_meeting_app_to_another_writes_two_transcripts()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var mic = new FakeMicSource();
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber());
+        var written = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        engine.TranscriptWritten += written.Enqueue;
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+
+        mic.Active = [MicUsage.FromRegistryKey("C:#Program Files#Google#Chrome#Application#chrome.exe", false)];
+        await WaitUntil(() => engine.Status.CurrentApp == "chrome", cts.Token);
+
+        mic.Active = [MicUsage.FromRegistryKey("MSTeams_8wekyb3d8bbwe", true)];
+        await WaitUntil(() => engine.Status.CurrentApp == "MSTeams", cts.Token);
+        Assert.Equal(EngineState.Recording, engine.Status.State);
+
+        mic.Active = [];
+        await WaitUntil(() => written.Count == 2, cts.Token);
+        Assert.Equal(["MSTeams", "chrome"], written.Select(p => Path.GetFileName(p).Split('-')[0]).Order(StringComparer.Ordinal));
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    [Fact]
     public async Task Screenshots_are_saved_in_the_transcripts_folder_while_recording_and_keep_short_meetings()
     {
         using var temp = new TempDirectory();

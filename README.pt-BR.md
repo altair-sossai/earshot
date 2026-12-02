@@ -94,7 +94,9 @@ earshot update                # verifica e instala nova versão
 1. **Detecção.** A cada poucos segundos o Earshot pergunta ao Windows quais processos têm uma sessão de
    captura ativa em algum microfone (a mesma informação do mixer de volume). Quando aparece um app
    relevante, a sessão começa, gravando do mesmo microfone que esse app usa. Quedas curtas (mute, troca de
-   dispositivo) não dividem a reunião.
+   dispositivo) não dividem a reunião. Se o app que iniciou a sessão solta o microfone enquanto outro o
+   usa (você saiu de uma reunião no navegador e entrou em outra no Teams), a nova reunião ganha a sua
+   própria sessão após `GraceSeconds`.
 2. **Gravação.** Microfone e loopback da saída de áudio viram dois WAV 16 kHz mono com o mesmo relógio.
 3. **Transcrição.** Cada trilha passa por detecção de voz (Silero) e pelo Whisper. Falas de *Me* que só
    repetem o som dos alto-falantes são descartadas (eco).

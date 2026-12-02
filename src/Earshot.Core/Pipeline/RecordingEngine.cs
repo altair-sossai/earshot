@@ -199,6 +199,11 @@ public sealed class RecordingEngine
                     Log.Info("Microphone released. Ending session.");
                     StopSession(discardIfShort: true);
                     break;
+                case MicActivityEvent.Switched:
+                    Log.Info($"Microphone now in use by '{tracker.CurrentApp}' only. Ending the session and starting a new one.");
+                    StopSession(discardIfShort: true);
+                    StartSession(tracker.CurrentApp ?? "unknown", continuous: false, tracker.CurrentDeviceId);
+                    break;
                 case MicActivityEvent.None when tracker.IsActive && _current is null && now - _lastStartFailure >= RetryDelay:
                     // A previous start failed (e.g. device busy): try again.
                     StartSession(tracker.CurrentApp ?? "unknown", continuous: false, tracker.CurrentDeviceId);

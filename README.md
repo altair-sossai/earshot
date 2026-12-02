@@ -113,7 +113,9 @@ stops safely: an ongoing recording is finalized and transcribed on the next star
    on any microphone (the same information the volume mixer shows). When a relevant app appears, a
    session starts, recording from the same microphone that app uses. Short drops (mute, device switch)
    do not split the meeting; the session ends after `GraceSeconds` without any app using the
-   microphone. Dictation tools and the like are ignored (`Trigger.IgnoredApps`).
+   microphone. When the app that started the session lets go of the microphone while another app holds
+   it (you left a browser meeting and joined one in Teams), that meeting gets its own session after
+   `GraceSeconds`. Dictation tools and the like are ignored (`Trigger.IgnoredApps`).
 2. **Recording.** The microphone and a WASAPI loopback of your output device are recorded as two
    16 kHz mono WAV files on a shared clock, so they stay aligned even while nobody talks.
 3. **Transcription.** Each track goes through Silero voice-activity detection and Whisper. *Me* lines
@@ -211,7 +213,7 @@ key). Restart Earshot after a change.
 | `Trigger.Mode` | `MicActivity` | `MicActivity` or `Continuous`. |
 | `Trigger.GraceSeconds` | `20` | Microphone silence before a session ends. |
 | `Trigger.MinSessionSeconds` | `60` | Shorter sessions are discarded. |
-| `Trigger.IgnoredApps` | dictation tools | Apps that never start a session (matches name or path). |
+| `Trigger.IgnoredApps` | dictation tools | Apps that never start a session. Each entry must start a word of the app name or path: `steam` matches `Steam\steamapps\...` and `steamwebhelper.exe` but not `MSTeams`. |
 | `Trigger.OnlyApps` | | When set, only these apps start a session. |
 | `Audio.MicDevice` | meeting app's | Pin a microphone (name or id). |
 | `Audio.CaptureSystemAudio` | `true` | Record the other participants. |

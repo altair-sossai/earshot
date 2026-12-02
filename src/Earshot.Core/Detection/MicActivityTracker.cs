@@ -5,6 +5,9 @@ public enum MicActivityEvent
     None,
     Started,
     Ended,
+
+    /// <summary>The app that started the session let go of the mic while another one holds it: a new meeting.</summary>
+    Switched,
 }
 
 /// <summary>
@@ -19,11 +22,12 @@ public sealed class MicActivityTracker
     private readonly TimeSpan _grace;
     private readonly string? _ownExecutable;
     private DateTimeOffset? _lastSeen;
+    private DateTimeOffset? _currentLastSeen;
 
     public MicActivityTracker(IEnumerable<string> ignoredApps, IEnumerable<string> onlyApps, TimeSpan grace, string? ownExecutable)
     {
-        _ignored = ignoredApps.Where(a => !string.IsNullOrWhiteSpace(a)).ToList();
-        _only = onlyApps.Where(a => !string.IsNullOrWhiteSpace(a)).ToList();
+        _ignored = ignoredApps.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).ToList();
+        _only = onlyApps.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).ToList();
         _grace = grace;
         _ownExecutable = ownExecutable;
     }
@@ -62,9 +66,22 @@ public sealed class MicActivityTracker
             if (!IsActive)
             {
                 IsActive = true;
-                CurrentApp = relevant[0].AppName;
-                CurrentDeviceId = relevant.Select(u => u.DeviceId).FirstOrDefault(id => id is not null);
+                Follow(relevant, now);
                 return MicActivityEvent.Started;
+            }
+
+            if (relevant.Any(u => string.Equals(u.AppName, CurrentApp, StringComparison.OrdinalIgnoreCase)))
+            {
+                _currentLastSeen = now;
+                return MicActivityEvent.None;
+            }
+
+            // Only other apps hold the mic. Within the grace period it may still be a mic drop of the
+            // current app; after it, the user left that meeting and joined another one.
+            if (_currentLastSeen is { } currentLastSeen && now - currentLastSeen >= _grace)
+            {
+                Follow(relevant, now);
+                return MicActivityEvent.Switched;
             }
 
             return MicActivityEvent.None;
@@ -76,13 +93,56 @@ public sealed class MicActivityTracker
             CurrentApp = null;
             CurrentDeviceId = null;
             _lastSeen = null;
+            _currentLastSeen = null;
             return MicActivityEvent.Ended;
         }
 
         return MicActivityEvent.None;
     }
 
-    private static bool Matches(MicUsage usage, string pattern) =>
-        usage.AppName.Contains(pattern, StringComparison.OrdinalIgnoreCase) ||
-        usage.Key.Contains(pattern, StringComparison.OrdinalIgnoreCase);
+    private void Follow(IReadOnlyList<MicUsage> relevant, DateTimeOffset now)
+    {
+        CurrentApp = relevant[0].AppName;
+        CurrentDeviceId = relevant.Select(u => u.DeviceId).FirstOrDefault(id => id is not null);
+        _currentLastSeen = now;
+    }
+
+    /// <summary>
+    /// The pattern must start a word of the app name or path, so "steam" matches "Steam\steamapps\game.exe"
+    /// and "steamwebhelper.exe" but not "MSTeams" (which "teams" does match).
+    /// </summary>
+    internal static bool Matches(MicUsage usage, string pattern) =>
+        ContainsWord(usage.AppName, pattern) || ContainsWord(usage.Key, pattern);
+
+    internal static bool ContainsWord(string text, string pattern)
+    {
+        for (var i = text.IndexOf(pattern, StringComparison.OrdinalIgnoreCase); i >= 0; i = text.IndexOf(pattern, i + 1, StringComparison.OrdinalIgnoreCase))
+        {
+            if (IsWordStart(text, i))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Start of the text, after a separator or digit/letter change, or a camel-case hump ("MS|Teams", "Whats|App").</summary>
+    private static bool IsWordStart(string text, int index)
+    {
+        if (index == 0)
+        {
+            return true;
+        }
+
+        var previous = text[index - 1];
+        var current = text[index];
+        if (!char.IsLetterOrDigit(previous) || !char.IsLetterOrDigit(current) || char.IsDigit(previous) != char.IsDigit(current))
+        {
+            return true;
+        }
+
+        return char.IsUpper(current) &&
+               (char.IsLower(previous) || (index + 1 < text.Length && char.IsLower(text[index + 1])));
+    }
 }
