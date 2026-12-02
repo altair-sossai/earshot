@@ -301,7 +301,7 @@ legislação aplicável (LGPD, GDPR…).
 Veja [Building from source](README.md#building-from-source) no README em inglês. O `earshot.exe` publicado já
 traz o .NET (nada para instalar), é um arquivo único compactado, leva só as bibliotecas nativas do Windows x64 e passa por *trimming*
 (partes não usadas do .NET são removidas), ficando com cerca de 55 MB. Contribuições são bem-vindas:
-veja o [CONTRIBUTING.md](CONTRIBUTING.md); problemas de segurança, o [SECURITY.md](SECURITY.md).
+veja o [CONTRIBUTING.md](CONTRIBUTING.md) e o [código de conduta](CODE_OF_CONDUCT.md); problemas de segurança, o [SECURITY.md](SECURITY.md).
 
 ## Créditos
 

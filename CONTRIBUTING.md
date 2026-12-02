@@ -17,6 +17,8 @@ was said, but file paths may include your user name.
 
 Security problems: see [SECURITY.md](SECURITY.md) instead of opening a public issue.
 
+Everyone taking part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Development
 
 Requires Windows 10/11 x64 and the [.NET 11 SDK](https://dotnet.microsoft.com/download).
