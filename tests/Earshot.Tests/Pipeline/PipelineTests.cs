@@ -152,6 +152,10 @@ public class RecordingEngineTests
         Assert.True(File.Exists(Path.Combine(session, "others.wav")));
         var text = await File.ReadAllTextAsync(path, CancellationToken.None);
         Assert.Contains("audio: \"" + session.Replace("\\", "\\\\") + "\"", text, StringComparison.Ordinal);
+        var mp3 = Path.ChangeExtension(path, ".mp3");
+        Assert.True(new FileInfo(mp3).Length > 0, "the meeting's audio is saved next to the transcript");
+        Assert.Contains($"audio_files: [{Path.GetFileName(mp3)}]", text, StringComparison.Ordinal);
+        Assert.Contains($"Audio: [{Path.GetFileName(mp3)}]({Path.GetFileName(mp3)})", text, StringComparison.Ordinal);
     }
 
     [Fact]

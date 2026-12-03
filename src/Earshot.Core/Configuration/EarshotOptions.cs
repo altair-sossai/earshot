@@ -169,6 +169,32 @@ public sealed class OutputOptions
 
     /// <summary>Show Windows notifications from the tray icon (recording started, transcript ready).</summary>
     public bool Notifications { get; set; } = true;
+
+    /// <summary>
+    /// Audio saved next to each transcript, named after it: "Meeting" (both sides mixed, "0902-teams.mp3"),
+    /// "Me" ("0902-teams.me.mp3") and "Others" ("0902-teams.others.mp3"). Empty = none.
+    /// </summary>
+    public List<string> TranscriptAudio { get; set; } = [TranscriptAudioKinds.Meeting];
+
+    /// <summary>Format of the audio saved next to the transcript: Mp3 (about 20 MB per hour) or Wav (about 115 MB per hour).</summary>
+    public AudioFileFormat TranscriptAudioFormat { get; set; } = AudioFileFormat.Mp3;
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<AudioFileFormat>))]
+public enum AudioFileFormat
+{
+    Mp3,
+    Wav,
+}
+
+/// <summary>Values of <see cref="OutputOptions.TranscriptAudio"/>.</summary>
+public static class TranscriptAudioKinds
+{
+    public const string Meeting = "Meeting";
+    public const string Me = "Me";
+    public const string Others = "Others";
+
+    public static readonly IReadOnlyList<string> All = [Meeting, Me, Others];
 }
 
 public sealed class UpdateOptions

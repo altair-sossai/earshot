@@ -6,6 +6,7 @@ using Earshot.Core.Transcription;
 namespace Earshot.Core.Output;
 
 /// <param name="Audio">Folder with the meeting's recordings (me.wav, others.wav) when they are kept.</param>
+/// <param name="AudioFiles">Names of the audio files saved next to the transcript ("0902-teams.mp3").</param>
 public sealed record TranscriptMetadata(
     string App,
     DateTimeOffset Start,
@@ -13,7 +14,8 @@ public sealed record TranscriptMetadata(
     string Language,
     string Model,
     string? Runtime,
-    string? Audio = null);
+    string? Audio = null,
+    IReadOnlyList<string>? AudioFiles = null);
 
 /// <summary>A screenshot embedded in the transcript at <paramref name="Offset"/>.</summary>
 /// <param name="Source">The image file to copy (for <see cref="TranscriptWriter.Write"/>) or the link to render.</param>
@@ -33,7 +35,17 @@ public static class TranscriptWriter
     /// Screenshots are copied to a folder named after the transcript ("1400-teams.md" -> "1400-teams/").
     /// </summary>
     /// <param name="basePath">Path without extension reserved earlier with <see cref="ReserveBasePath"/>, if any.</param>
-    public static string Write(OutputOptions output, TranscriptMetadata metadata, IReadOnlyList<TranscriptSegment> segments, IReadOnlyList<TranscriptImage>? images = null, string? basePath = null)
+    /// <param name="writeAudio">
+    /// Saves the meeting's audio next to the transcript, given the transcript's final path without extension,
+    /// and returns the files written; the transcript links them.
+    /// </param>
+    public static string Write(
+        OutputOptions output,
+        TranscriptMetadata metadata,
+        IReadOnlyList<TranscriptSegment> segments,
+        IReadOnlyList<TranscriptImage>? images = null,
+        string? basePath = null,
+        Func<string, IReadOnlyList<string>>? writeAudio = null)
     {
         var extension = output.Format == OutputFormat.Markdown ? ".md" : ".txt";
         var path = basePath is null
@@ -41,6 +53,15 @@ public static class TranscriptWriter
             : FileNameTemplate.MakeUnique(basePath, extension);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var links = CopyImages(path, images ?? []);
+        if (writeAudio is not null)
+        {
+            var audio = writeAudio(Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path)));
+            if (audio.Count > 0)
+            {
+                metadata = metadata with { AudioFiles = audio.Select(f => Path.GetFileName(f)).ToList() };
+            }
+        }
+
         var content = output.Format == OutputFormat.Markdown ? RenderMarkdown(metadata, segments, links) : RenderText(metadata, segments, links);
         File.WriteAllText(path, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         return path;
@@ -128,11 +149,21 @@ public static class TranscriptWriter
             builder.AppendLine(CultureInfo.InvariantCulture, $"audio: {Yaml(metadata.Audio)}");
         }
 
+        if (metadata.AudioFiles is { Count: > 0 })
+        {
+            builder.AppendLine(AudioFilesYaml(metadata.AudioFiles));
+        }
+
         builder.AppendLine(CultureInfo.InvariantCulture, $"{MarkdownMarker} {AppInfo.Version}");
         builder.AppendLine("---");
         builder.AppendLine();
         builder.AppendLine(CultureInfo.InvariantCulture, $"# Transcript {metadata.Start:yyyy-MM-dd HH:mm} ({metadata.App})");
         builder.AppendLine();
+        if (metadata.AudioFiles is { Count: > 0 })
+        {
+            builder.AppendLine(AudioFilesMarkdown(metadata.AudioFiles));
+            builder.AppendLine();
+        }
 
         if (segments.Count == 0)
         {
@@ -169,6 +200,11 @@ public static class TranscriptWriter
         if (metadata.Audio is not null)
         {
             builder.AppendLine(CultureInfo.InvariantCulture, $"Audio: {metadata.Audio}");
+        }
+
+        if (metadata.AudioFiles is { Count: > 0 })
+        {
+            builder.AppendLine(AudioFilesText(metadata.AudioFiles));
         }
 
         builder.AppendLine();
@@ -220,6 +256,56 @@ public static class TranscriptWriter
             File.WriteAllText(transcriptPath, updated, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         }
     }
+
+    /// <summary>
+    /// Links audio files saved later (by "earshot recordings export") from a transcript written by Earshot.
+    /// Returns false when the transcript is not Earshot's or already links audio files.
+    /// </summary>
+    public static bool LinkAudioFiles(string transcriptPath, IReadOnlyList<string> audioFiles)
+    {
+        if (audioFiles.Count == 0 || !File.Exists(transcriptPath))
+        {
+            return false;
+        }
+
+        var content = File.ReadAllText(transcriptPath);
+        var newLine = content.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var lines = content.Split(newLine).ToList();
+        var names = audioFiles.Select(f => Path.GetFileName(f)).ToList();
+        if (lines[0] == "---")
+        {
+            var marker = lines.FindIndex(l => l.StartsWith(MarkdownMarker, StringComparison.Ordinal));
+            var heading = lines.FindIndex(l => l.StartsWith("# Transcript ", StringComparison.Ordinal));
+            if (marker < 0 || heading < marker || lines.Any(l => l.StartsWith("audio_files:", StringComparison.Ordinal)))
+            {
+                return false;
+            }
+
+            lines.InsertRange(heading + 1, ["", AudioFilesMarkdown(names)]);
+            lines.Insert(marker, AudioFilesYaml(names));
+        }
+        else
+        {
+            if (!content.Contains(TextMarker, StringComparison.Ordinal) || lines.Any(l => l.StartsWith("Audio files:", StringComparison.Ordinal)))
+            {
+                return false;
+            }
+
+            var after = lines.Count > 1 && lines[1].StartsWith("Audio: ", StringComparison.Ordinal) ? 2 : 1;
+            lines.Insert(after, AudioFilesText(names));
+        }
+
+        File.WriteAllText(transcriptPath, string.Join(newLine, lines), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        return true;
+    }
+
+    private static string AudioFilesYaml(IReadOnlyList<string> files) =>
+        "audio_files: [" + string.Join(", ", files.Select(Yaml)) + "]";
+
+    private static string AudioFilesMarkdown(IReadOnlyList<string> files) =>
+        "Audio: " + string.Join(" · ", files.Select(f => $"[{f}]({MarkdownLink(f)})"));
+
+    private static string AudioFilesText(IReadOnlyList<string> files) => "Audio files: " + string.Join(", ", files);
 
     /// <summary>Parses a position in a recording: "754" (seconds), "12:34" (mm:ss) or "1:02:34" (hh:mm:ss).</summary>
     public static bool TryParseTime(string? text, out TimeSpan time)

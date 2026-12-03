@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Earshot.Core.Audio;
 using Earshot.Core.Configuration;
 using Earshot.Core.Diagnostics;
 using Earshot.Core.Output;
@@ -40,7 +41,7 @@ public static partial class RetentionService
                 if (dryRun || TryDelete(() => file.Delete()))
                 {
                     transcripts.Add(file.FullName);
-                    bytes += size + DeleteScreenshots(file.FullName, dryRun);
+                    bytes += size + DeleteScreenshots(file.FullName, dryRun) + DeleteAudioFiles(file.FullName, dryRun);
                 }
             }
 
@@ -150,6 +151,22 @@ public static partial class RetentionService
         if (!dryRun && !Directory.EnumerateFileSystemEntries(directory).Any())
         {
             TryDelete(() => Directory.Delete(directory));
+        }
+
+        return bytes;
+    }
+
+    /// <summary>Deletes the audio saved next to a transcript ("1400-teams.mp3", "1400-teams.me.mp3"...).</summary>
+    private static long DeleteAudioFiles(string transcriptPath, bool dryRun)
+    {
+        long bytes = 0;
+        foreach (var audio in MeetingAudioExporter.FilesOf(transcriptPath).Select(f => new FileInfo(f)).ToList())
+        {
+            var size = audio.Length;
+            if (dryRun || TryDelete(audio.Delete))
+            {
+                bytes += size;
+            }
         }
 
         return bytes;

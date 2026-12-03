@@ -52,7 +52,7 @@ audio: "E:\\Earshot\\recordings\\20261202-140000-ms-teams"
 | **100% local** | Whisper (whisper.cpp) and the diarization models run on your machine. No account, no telemetry, no cloud. |
 | **GPU accelerated** | CUDA, Vulkan or CPU, chosen automatically. Any GPU with Vulkan drivers works out of the box. |
 | **Clean output** | Voice-activity detection skips silence; echo from speakers and common Whisper hallucinations are removed. |
-| **Audio kept, then cleaned up** | Transcripts, screenshots and the audio are kept for 30 days (configurable), so a doubtful passage can be heard or transcribed again, then deleted automatically. |
+| **Audio alongside, then cleaned up** | Each transcript gets the meeting's audio (`.mp3`, same name) to play back a doubtful passage; transcripts, screenshots and audio are kept for 30 days (configurable), then deleted automatically. |
 | **Crash safe** | Audio is written to disk while recording; interrupted sessions are transcribed on the next start. |
 | **Always up to date** | Updates itself from GitHub Releases (SHA-256 verified), only when no meeting is in progress. |
 | **Lives in the tray** | Runs as an icon near the clock (red dot while recording); a dashboard window opens on demand. |
@@ -126,6 +126,7 @@ earshot models list           # available Whisper models
 earshot models download large-v3-turbo-q5_0 --use
 earshot models move E:\Earshot\models   # keep the (large) models on another drive
 earshot recordings move E:\Earshot\recordings   # record on another drive (moves existing recordings too)
+earshot recordings export     # save the audio of earlier meetings next to their transcripts
 earshot startup enable        # start minimized at logon (also: disable, status)
 earshot cleanup --dry-run     # what the retention policy would delete
 earshot update                # check for and install a new version
@@ -158,7 +159,7 @@ stops safely: an ongoing recording is finalized and transcribed on the next star
 4. **Speakers.** With diarization on, the *Others* track is split by voice (pyannote segmentation +
    speaker embeddings + clustering) and each line gets the speaker that talked during it.
 5. **Output.** Lines are ordered by time, consecutive lines of the same speaker are joined, and the
-   transcript is written using `Output.FileNameTemplate`.
+   transcript is written using `Output.FileNameTemplate`, with the meeting's audio next to it (`.mp3`).
 6. **Housekeeping.** The audio is kept (the transcript's `audio:` line points to it) unless
    `Audio.KeepAudio` is off; transcripts, screenshots and recordings older than `Retention.Days` (30) are
    deleted every hour.
@@ -212,11 +213,18 @@ hear it (turn it off with `Screenshots.Sound = false`).
 
 ## Going back to the audio
 
-Speech recognition gets names, numbers and jargon wrong now and then, so the audio of each meeting is
-kept for 30 days (`Retention.Days`) next to the other recordings, in `Output.AudioDir`. The transcript's
-`audio:` line points to the meeting's folder: `me.wav` is your microphone, `others.wav` everyone else,
-both on the transcript's clock (`[00:12:31]` is 12 min 31 s into either file). To check a passage, play
-it, or transcribe just that stretch again, which prints it with the meeting's timestamps:
+Speech recognition gets names, numbers and jargon wrong now and then, so each transcript gets the
+meeting's audio right next to it, with the same name: `0902-ms-teams.md` and `0902-ms-teams.mp3`, both
+sides mixed, about 21 MB per hour. The transcript links it at the top (`Audio: [0902-ms-teams.mp3]`), so
+you can open the transcript and press play. `Output.TranscriptAudio` chooses what goes there: `Meeting`
+(the default), `Me` (`0902-ms-teams.me.mp3`, your microphone) and `Others` (`0902-ms-teams.others.mp3`),
+in any combination, or nothing; `Output.TranscriptAudioFormat` is `Mp3` or `Wav`. For meetings
+transcribed before this existed, `earshot recordings export` saves their audio the same way.
+
+The original recordings are kept for 30 days (`Retention.Days`) too, in `Output.AudioDir`. The
+transcript's `audio:` line points to the meeting's folder: `me.wav` is your microphone, `others.wav`
+everyone else, both on the transcript's clock (`[00:12:31]` is 12 min 31 s into either file). To check a
+passage, play it, or transcribe just that stretch again, which prints it with the meeting's timestamps:
 
 ```powershell
 earshot transcribe "E:\Earshot\recordings\20261202-140000-ms-teams\others.wav" --from 12:20 --to 13:10 --no-save
@@ -225,8 +233,9 @@ earshot transcribe "E:\Earshot\recordings\20261202-140000-ms-teams\others.wav" -
 The [meeting skill](#from-transcript-to-tasks-ai-agents) does this by itself when a point that matters is
 unclear. To record and keep the audio on another drive, for example next to the transcripts, run
 `earshot recordings move E:\Earshot\recordings` with Earshot closed: it moves the existing recordings,
-including any still waiting to be transcribed, and records there from then on. The audio takes about
-230 MB per hour of meeting (two 16 kHz tracks); turn it off with `Audio.KeepAudio = false`.
+including any still waiting to be transcribed, and records there from then on. The recordings take about
+230 MB per hour of meeting (two 16 kHz tracks); turn them off with `Audio.KeepAudio = false` (the audio
+next to the transcript stays). Retention deletes the audio next to a transcript together with it.
 
 ## From transcript to tasks (AI agents)
 
@@ -295,7 +304,7 @@ key). Restart Earshot after a change.
 | `Trigger.OnlyApps` | | When set, only these apps start a session. |
 | `Audio.MicDevice` | meeting app's | Pin a microphone (name or id). |
 | `Audio.CaptureSystemAudio` | `true` | Record the other participants. |
-| `Audio.KeepAudio` | `true` | Keep the WAV files after transcription (until `Retention.Days`), linked from the transcript. |
+| `Audio.KeepAudio` | `true` | Keep the original recordings (`me.wav`, `others.wav`) after transcription (until `Retention.Days`), linked from the transcript. |
 | `Output.TranscriptsDir` | `Documents\Earshot\Transcripts` | Where transcripts go. |
 | `Output.AudioDir` | `%LOCALAPPDATA%\Earshot\recordings` | Where the audio is recorded and kept. Change it with `earshot recordings move <folder>`, which also moves the existing recordings. |
 | `Output.FileNameTemplate` | `{date:yyyy-MM-dd}/{time:HHmm}-{app}` | Tokens: `{date}`, `{time}`, `{app}`. |
@@ -303,6 +312,8 @@ key). Restart Earshot after a change.
 | `Output.MeLabel` / `OthersLabel` | `Me` / `Others` | Track labels. |
 | `Output.SpeakerLabelTemplate` | `Speaker {n}` | Label of diarized speakers. |
 | `Output.Notifications` | `true` | Windows notifications from the tray icon (recording started, transcript ready). |
+| `Output.TranscriptAudio` | `["Meeting"]` | Audio saved next to each transcript, same name: `Meeting` (both sides mixed, `.mp3`), `Me` (`.me.mp3`), `Others` (`.others.mp3`); `[]` = none. |
+| `Output.TranscriptAudioFormat` | `Mp3` | `Mp3` (about 21 MB/hour) or `Wav` (about 115 MB/hour). |
 | `Retention.Days` | `30` | Delete transcripts, screenshots and recordings older than this (`0` = keep forever). |
 | `Retention.DeleteTranscripts` / `DeleteAudio` | `true` / `true` | What retention applies to. |
 | `Screenshots.Enabled` | `true` | Capture the foreground window with the shortcut during a meeting. |

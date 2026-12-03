@@ -72,7 +72,13 @@ public sealed class SessionTranscriber(
                     string.IsNullOrWhiteSpace(options.Model.Path) ? options.Model.Name : Path.GetFileName(options.Model.Path),
                     runtime,
                     options.Audio.KeepAudio ? session.Directory : null);
-                transcriptPath = TranscriptWriter.Write(options.Output, metadata, merged, images, session.OutputBase);
+                transcriptPath = TranscriptWriter.Write(
+                    options.Output,
+                    metadata,
+                    merged,
+                    images,
+                    session.OutputBase,
+                    basePath => MeetingAudioExporter.Export(session, basePath, options.Output.TranscriptAudio, options.Output.TranscriptAudioFormat));
             }
 
             session.Status = SessionStatus.Done;

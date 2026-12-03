@@ -53,6 +53,14 @@ public static class ConfigValidator
             errors.Add("Output.SpeakerLabelTemplate must contain {n}, e.g. \"Speaker {n}\".");
         }
 
+        foreach (var kind in options.Output.TranscriptAudio)
+        {
+            if (!TranscriptAudioKinds.All.Contains(kind, StringComparer.OrdinalIgnoreCase))
+            {
+                errors.Add($"Output.TranscriptAudio: unknown audio '{kind}'. Valid: {string.Join(", ", TranscriptAudioKinds.All)} (or empty for none).");
+            }
+        }
+
         if (options.Retention.Days is < 0 or > 3650)
         {
             errors.Add("Retention.Days must be between 0 (keep forever) and 3650.");

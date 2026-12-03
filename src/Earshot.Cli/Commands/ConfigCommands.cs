@@ -132,7 +132,15 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
             .HideDefaultValue());
         options.Transcription.InitialPrompt = string.IsNullOrWhiteSpace(prompt) ? null : prompt.Trim();
 
-        options.Audio.KeepAudio = AnsiConsole.Confirm("Keep the audio after transcribing (to listen to or re-transcribe a passage)?", options.Audio.KeepAudio);
+        var audio = AnsiConsole.Prompt(new TextPrompt<string>("Audio to save [green]next to each transcript[/], same name (Meeting = both sides mixed, Me, Others; comma-separated, empty = none):")
+            .DefaultValue(string.Join(",", options.Output.TranscriptAudio))
+            .AllowEmpty()
+            .Validate(text => text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .All(k => TranscriptAudioKinds.All.Contains(k, StringComparer.OrdinalIgnoreCase))
+                    ? ValidationResult.Success()
+                    : ValidationResult.Error("Use Meeting, Me and/or Others")));
+        options.Output.TranscriptAudio = audio.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+        options.Audio.KeepAudio = AnsiConsole.Confirm("Also keep the original recordings (me.wav, others.wav) to re-transcribe a passage?", options.Audio.KeepAudio);
         options.Retention.Days = AnsiConsole.Prompt(new TextPrompt<int>("Delete transcripts and recordings after how many [green]days[/]? (0 = never)")
             .DefaultValue(options.Retention.Days)
             .Validate(days => days >= 0 ? ValidationResult.Success() : ValidationResult.Error("Use 0 or more")));

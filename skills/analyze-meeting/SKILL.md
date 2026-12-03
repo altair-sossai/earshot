@@ -39,7 +39,12 @@ Portuguese, including headings), regardless of the language of this skill.
   refer to in the lines around them. Read each image together with the speech just before and after it,
   and use what it shows (screen names, labels, fields, values) to find the matching code. If an image
   file is missing, say so and continue with the text.
-- The meeting's **audio** is usually kept too (30 days by default). The transcript's front matter
+- The meeting's **audio** is usually right next to the transcript, with the same name:
+  `0902-teams.mp3` (both sides mixed), and possibly `0902-teams.me.mp3` / `0902-teams.others.mp3`
+  (`.wav` instead of `.mp3` in some setups). The front matter lists them as `audio_files: [...]`
+  (text transcripts: `Audio files:`). Same clock as the transcript: `[00:12:31]` is 12 min 31 s in.
+  When pointing the user to a passage, give the file and the time so they can play it.
+- The original recordings are usually kept too (30 days by default). The transcript's front matter
   line `audio: <folder>` (text transcripts: `Audio: <folder>`) points to a folder with `me.wav` (the
   user's microphone) and `others.wav` (everyone else, i.e. the computer's sound): 16 kHz mono WAV on
   the same clock as the transcript, so `[00:12:31]` is 12 min 31 s into both files. Older transcripts
@@ -52,10 +57,12 @@ Portuguese, including headings), regardless of the language of this skill.
 When something that matters is unclear in the text (a garbled sentence, a name, a number, an amount,
 a date, who said it), go back to the audio for that stretch instead of guessing:
 
-- If you can listen to audio files, listen to that stretch of `others.wav` or `me.wav`.
+- If you can listen to audio files, listen to that stretch of the `.mp3` next to the transcript, or of
+  `others.wav` / `me.wav`.
 - Otherwise transcribe just that stretch again, which prints it with the meeting's timestamps and
   writes no file:
   `earshot transcribe "<audio folder>\others.wav" --from 12:20 --to 13:10 --no-save`
+  If the recordings folder is gone, use the `.mp3` next to the transcript instead of `others.wav`.
   Add `--speaker Me` for `me.wav`, `--diarize` to tell voices apart, or try `--language en` (or
   another language) when the passage was in another language or mixed. Keep the window to a few
   minutes: transcribing a whole meeting again takes long, so do it only when the user asks.

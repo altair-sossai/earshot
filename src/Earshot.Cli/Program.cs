@@ -77,6 +77,10 @@ app.Configure(config =>
         branch.AddCommand<RecordingsMoveCommand>("move")
             .WithDescription("Move the recordings to another folder and record there from now on.")
             .WithExample("recordings", "move", @"E:\Earshot\recordings");
+        branch.AddCommand<RecordingsExportCommand>("export")
+            .WithDescription("Save the audio of meetings transcribed earlier next to their transcripts (as new meetings get it).")
+            .WithExample("recordings", "export")
+            .WithExample("recordings", "export", "--audio", "Meeting,Me,Others", "--format", "Wav");
     });
     config.AddBranch("startup", branch =>
     {

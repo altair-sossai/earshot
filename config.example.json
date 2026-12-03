@@ -43,7 +43,9 @@
     "MeLabel": "Me",
     "OthersLabel": "Others",
     "SpeakerLabelTemplate": "Speaker {n}",
-    "Notifications": true
+    "Notifications": true,
+    "TranscriptAudio": [ "Meeting" ],
+    "TranscriptAudioFormat": "Mp3"
   },
   "Updates": {
     "AutoCheck": true,
