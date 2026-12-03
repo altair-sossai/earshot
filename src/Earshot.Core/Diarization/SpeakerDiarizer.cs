@@ -11,8 +11,8 @@ public readonly record struct SpeakerTurn(TimeSpan Start, TimeSpan End, int Spea
 
 public interface ISpeakerDiarizer : IDisposable
 {
-    /// <summary>Finds who spoke when in a 16 kHz mono WAV track.</summary>
-    IReadOnlyList<SpeakerTurn> Diarize(string wavPath, CancellationToken cancellationToken);
+    /// <summary>Finds who spoke when in a 16 kHz mono WAV track, reporting progress from 0 to 1.</summary>
+    IReadOnlyList<SpeakerTurn> Diarize(string wavPath, IProgress<double>? progress, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -31,7 +31,7 @@ public sealed class SherpaSpeakerDiarizer : ISpeakerDiarizer
         _options = options;
     }
 
-    public IReadOnlyList<SpeakerTurn> Diarize(string wavPath, CancellationToken cancellationToken)
+    public IReadOnlyList<SpeakerTurn> Diarize(string wavPath, IProgress<double>? progress, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var reader = new PcmTrackReader(wavPath);
@@ -47,7 +47,19 @@ public sealed class SherpaSpeakerDiarizer : ISpeakerDiarizer
 
         var samples = reader.Read(0, (int)reader.SampleCount);
         var diarization = _diarization ??= Create();
-        var segments = diarization.Process(samples);
+        // Called from the native side after each chunk; returning 0 lets it continue.
+        OfflineSpeakerDiarizationProgressCallback callback = (processed, total, _) =>
+        {
+            if (total > 0)
+            {
+                progress?.Report(Math.Clamp((double)processed / total, 0, 1));
+            }
+
+            return 0;
+        };
+        var segments = diarization.ProcessWithCallback(samples, callback, IntPtr.Zero);
+        GC.KeepAlive(callback);
+        progress?.Report(1);
         cancellationToken.ThrowIfCancellationRequested();
 
         var turns = segments

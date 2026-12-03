@@ -27,7 +27,8 @@ public sealed record EngineStatus(
     string? TranscribingSession,
     double TranscribingProgress,
     string? LastTranscript,
-    string? LastError);
+    string? LastError,
+    IReadOnlyList<QueueEntry>? Queue = null);
 
 /// <summary>
 /// The always-on loop: watches the microphone (or records continuously), records sessions to disk
@@ -54,6 +55,10 @@ public sealed class RecordingEngine
     private EngineState _state = EngineState.Starting;
     private string? _transcribing;
     private double _progress;
+    private SessionInfo? _transcribingSession;
+    private TranscriptionProgress? _phase;
+    private DateTimeOffset? _phaseStartedAt;
+    private readonly List<SessionInfo> _waiting = [];
     private string? _lastTranscript;
     private string? _lastError;
 
@@ -108,9 +113,27 @@ public sealed class RecordingEngine
                     _transcribing,
                     _progress,
                     _lastTranscript,
-                    _lastError);
+                    _lastError,
+                    QueueEntries());
             }
         }
+    }
+
+    /// <summary>The meeting being transcribed (with its phase), then the ones waiting, oldest first.</summary>
+    private List<QueueEntry> QueueEntries()
+    {
+        var entries = new List<QueueEntry>();
+        if (_transcribingSession is { } current)
+        {
+            var phase = _phase ?? new TranscriptionProgress(TranscriptionPhase.Transcribing, 0);
+            entries.Add(Entry(current, phase.Phase, phase.Value, phase.Step, phase.Steps, _phaseStartedAt));
+        }
+
+        entries.AddRange(_waiting.Select(s => Entry(s, TranscriptionPhase.Waiting, 0, 0, 0, null)));
+        return entries;
+
+        static QueueEntry Entry(SessionInfo s, TranscriptionPhase phase, double value, int step, int steps, DateTimeOffset? since) =>
+            new(s.Id, s.App, s.StartedAt, ((s.EndedAt ?? s.StartedAt) - s.StartedAt).TotalSeconds, phase, value, step, steps, since);
     }
 
     /// <summary>
@@ -340,10 +363,19 @@ public sealed class RecordingEngine
 
     private void Enqueue(SessionInfo session)
     {
+        lock (_gate)
+        {
+            _waiting.Add(session);
+        }
+
         Interlocked.Increment(ref _queued);
         if (!_queue.Writer.TryWrite(session))
         {
             Interlocked.Decrement(ref _queued);
+            lock (_gate)
+            {
+                _waiting.Remove(session);
+            }
         }
     }
 
@@ -352,6 +384,11 @@ public sealed class RecordingEngine
         await foreach (var session in _queue.Reader.ReadAllAsync(CancellationToken.None))
         {
             Interlocked.Decrement(ref _queued);
+            lock (_gate)
+            {
+                _waiting.Remove(session);
+            }
+
             if (cancellationToken.IsCancellationRequested)
             {
                 continue; // stays Pending on disk; resumed on next start
@@ -360,16 +397,25 @@ public sealed class RecordingEngine
             lock (_gate)
             {
                 _transcribing = session.Id;
+                _transcribingSession = session;
                 _progress = 0;
+                _phase = null;
+                _phaseStartedAt = _time.GetUtcNow();
             }
 
             try
             {
-                var progress = new Progress<double>(p =>
+                var progress = new InlineProgress<TranscriptionProgress>(p =>
                 {
                     lock (_gate)
                     {
-                        _progress = p;
+                        if (p.Phase != _phase?.Phase)
+                        {
+                            _phaseStartedAt = _time.GetUtcNow();
+                        }
+
+                        _phase = p;
+                        _progress = p.Overall;
                     }
                 });
                 var path = await _transcriber.TranscribeAsync(session, writeWhenEmpty: !session.Continuous, progress, cancellationToken);
@@ -403,6 +449,9 @@ public sealed class RecordingEngine
                 lock (_gate)
                 {
                     _transcribing = null;
+                    _transcribingSession = null;
+                    _phase = null;
+                    _phaseStartedAt = null;
                     _progress = 0;
                 }
             }

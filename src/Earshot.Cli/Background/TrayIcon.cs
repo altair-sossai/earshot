@@ -218,7 +218,7 @@ internal sealed class TrayIcon : IDisposable
         var transcribing = status.TranscribingSession is not null;
         var waiting = status.QueueLength > 0 ? $", +{status.QueueLength} waiting" : "";
         var transcribingText = transcribing
-            ? $"transcribing {status.TranscribingProgress.ToString("P0", System.Globalization.CultureInfo.InvariantCulture)}{waiting}"
+            ? $"transcribing {status.TranscribingProgress.ToString("P0", System.Globalization.CultureInfo.InvariantCulture)}{PhaseNote(status)}{waiting}"
             : status.QueueLength > 0 ? $"{status.QueueLength} meeting(s) waiting to be transcribed" : null;
 
         if (status.State == EngineState.Recording)
@@ -235,6 +235,12 @@ internal sealed class TrayIcon : IDisposable
 
         return (TrayBadge.None, 0, "Earshot - listening");
     }
+
+    /// <summary>" (identifying speakers)" while diarizing; nothing during plain transcription or for an older recorder.</summary>
+    private static string PhaseNote(StatusSnapshot status) =>
+        status.Queue?.FirstOrDefault(e => e.Phase != TranscriptionPhase.Waiting) is { Phase: not TranscriptionPhase.Transcribing } current
+            ? $" ({TranscriptionProgress.Describe(current.Phase).ToLowerInvariant()})"
+            : "";
 
     /// <summary>The app icon with a red "recording" dot in the bottom-right corner.</summary>
     private static Icon WithRecordingDot(Icon icon) => WithBadge(icon, g =>

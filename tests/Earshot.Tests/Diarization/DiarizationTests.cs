@@ -76,7 +76,7 @@ public class SessionDiarizationTests
     {
         public List<string> Calls { get; } = [];
 
-        public IReadOnlyList<SpeakerTurn> Diarize(string wavPath, CancellationToken cancellationToken)
+        public IReadOnlyList<SpeakerTurn> Diarize(string wavPath, IProgress<double>? progress, CancellationToken cancellationToken)
         {
             Calls.Add(Path.GetFileName(wavPath));
             if (fail)
@@ -84,6 +84,7 @@ public class SessionDiarizationTests
                 throw new InvalidOperationException("model broken");
             }
 
+            progress?.Report(0.5);
             return [new(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(5.5), 4), new(TimeSpan.FromSeconds(5.5), TimeSpan.FromSeconds(8), 9)];
         }
 

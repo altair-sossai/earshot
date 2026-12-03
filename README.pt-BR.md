@@ -46,7 +46,7 @@ relacionadas ao seu código e as dúvidas para confirmar com o cliente. Veja o
 | **Áudio ao lado, depois limpo** | Cada transcrição ganha o áudio da reunião (`.mp3`, mesmo nome) para dar play num trecho duvidoso; transcrições, prints e áudio ficam 30 dias (configurável) e depois são apagados sozinhos. |
 | **À prova de falhas** | O áudio vai para o disco durante a gravação; sessões interrompidas são transcritas na próxima inicialização. |
 | **Sempre atualizado** | Atualiza-se sozinho pelas Releases do GitHub (com SHA-256), só quando não há reunião em andamento. |
-| **Fica na bandeja** | Roda como ícone perto do relógio (ponto vermelho ao gravar, selo laranja que vai enchendo ao transcrever); o painel abre quando você quiser. |
+| **Fica na bandeja** | Roda como ícone perto do relógio (ponto vermelho ao gravar, selo laranja que vai enchendo ao transcrever); o painel abre quando você quiser, com uma barra de progresso para cada reunião na fila de transcrição. |
 | **Prints da tela** | Aperte `Shift+Win+X` durante a reunião para capturar a janela em primeiro plano; a imagem entra na transcrição naquele minuto. |
 | **Pronto para o seu agente de IA** | Uma skill incluída transforma transcrições em decisões, requisitos, tarefas e dúvidas dentro do seu projeto, para Claude Code, Codex, Copilot, Gemini CLI, Cursor e Antigravity. |
 | **Um arquivo só** | Um único `earshot.exe` (cerca de 55 MB) com o .NET embutido: sem instalador, sem instalar mais nada e sem precisar de administrador. |

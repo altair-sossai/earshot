@@ -19,7 +19,7 @@ public sealed class SessionTranscriber(
     private readonly Func<ISpeakerDiarizer> _diarizerFactory = diarizerFactory ?? (() => new SherpaSpeakerDiarizer(options.Model, options.Transcription));
 
     /// <summary>Returns the transcript path, or null when nothing was written (empty continuous chunk).</summary>
-    public async Task<string?> TranscribeAsync(SessionInfo session, bool writeWhenEmpty, IProgress<double>? progress, CancellationToken cancellationToken)
+    public async Task<string?> TranscribeAsync(SessionInfo session, bool writeWhenEmpty, IProgress<TranscriptionProgress>? progress, CancellationToken cancellationToken)
     {
         session.Status = SessionStatus.Transcribing;
         session.Attempts++;
@@ -31,6 +31,8 @@ public sealed class SessionTranscriber(
             var segments = new List<TranscriptSegment>();
             string? runtime;
             var tracks = session.Tracks.Where(t => File.Exists(Path.Combine(session.Directory, t.FileName))).ToList();
+            var steps = DiarizationTargets(tracks).Count > 0 ? 2 : 1;
+            progress?.Report(new TranscriptionProgress(TranscriptionPhase.Transcribing, 0, 1, steps));
 
             using (var transcriber = transcriberFactory())
             {
@@ -45,7 +47,7 @@ public sealed class SessionTranscriber(
 
                     var speaker = track.Kind == TrackKind.Me ? options.Output.MeLabel : options.Output.OthersLabel;
                     var index = i;
-                    var trackProgress = progress is null ? null : new Progress<double>(p => progress.Report((index + p) / tracks.Count));
+                    var trackProgress = progress is null ? null : new InlineProgress<double>(p => progress.Report(new TranscriptionProgress(TranscriptionPhase.Transcribing, (index + p) / tracks.Count, 1, steps)));
                     segments.AddRange(await transcriber.TranscribeTrackAsync(path, speaker, trackProgress, cancellationToken));
                 }
 
@@ -55,7 +57,8 @@ public sealed class SessionTranscriber(
             IReadOnlyList<TranscriptSegment> cleaned = options.Transcription.RemoveEcho
                 ? EchoFilter.Remove(segments, options.Output.MeLabel, options.Output.OthersLabel)
                 : segments;
-            cleaned = Diarize(session, tracks, cleaned, cancellationToken);
+            cleaned = Diarize(session, tracks, cleaned, progress, cancellationToken);
+            progress?.Report(new TranscriptionProgress(TranscriptionPhase.Saving, 0, steps, steps));
             var merged = TranscriptMerger.Merge(cleaned, JoinGap);
             var images = session.Screenshots
                 .Select(s => new TranscriptImage(s.Offset, s.FullPath(session), s.Window))
@@ -113,6 +116,11 @@ public sealed class SessionTranscriber(
         }
     }
 
+    private List<SessionTrack> DiarizationTargets(IReadOnlyList<SessionTrack> tracks) => tracks
+        .Where(t => (t.Kind == TrackKind.Others && options.Transcription.Diarization) ||
+                    (t.Kind == TrackKind.Me && options.Transcription.DiarizeMicrophone))
+        .ToList();
+
     /// <summary>
     /// Replaces the generic track label of diarized tracks with "Speaker 1", "Speaker 2"...
     /// A diarization failure never loses the transcript: the generic labels are kept.
@@ -121,13 +129,10 @@ public sealed class SessionTranscriber(
         SessionInfo session,
         IReadOnlyList<SessionTrack> tracks,
         IReadOnlyList<TranscriptSegment> segments,
+        IProgress<TranscriptionProgress>? progress,
         CancellationToken cancellationToken)
     {
-        var transcription = options.Transcription;
-        var targets = tracks
-            .Where(t => (t.Kind == TrackKind.Others && transcription.Diarization) ||
-                        (t.Kind == TrackKind.Me && transcription.DiarizeMicrophone))
-            .ToList();
+        var targets = DiarizationTargets(tracks);
         if (targets.Count == 0)
         {
             return segments;
@@ -136,9 +141,11 @@ public sealed class SessionTranscriber(
         var result = segments.ToList();
         try
         {
+            progress?.Report(new TranscriptionProgress(TranscriptionPhase.Diarizing, 0, 2, 2));
             using var diarizer = _diarizerFactory();
-            foreach (var track in targets)
+            for (var t = 0; t < targets.Count; t++)
             {
+                var track = targets[t];
                 var label = track.Kind == TrackKind.Me ? options.Output.MeLabel : options.Output.OthersLabel;
                 var indexes = Enumerable.Range(0, result.Count).Where(i => result[i].Speaker == label).ToList();
                 if (indexes.Count == 0)
@@ -146,7 +153,10 @@ public sealed class SessionTranscriber(
                     continue;
                 }
 
-                var turns = diarizer.Diarize(Path.Combine(session.Directory, track.FileName), cancellationToken);
+                var index = t;
+                var trackProgress = progress is null ? null : new InlineProgress<double>(p =>
+                    progress.Report(new TranscriptionProgress(TranscriptionPhase.Diarizing, (index + p) / targets.Count, 2, 2)));
+                var turns = diarizer.Diarize(Path.Combine(session.Directory, track.FileName), trackProgress, cancellationToken);
                 var template = track.Kind == TrackKind.Me && tracks.Count > 1
                     ? options.Output.MeLabel + " / " + options.Output.SpeakerLabelTemplate
                     : options.Output.SpeakerLabelTemplate;

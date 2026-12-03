@@ -131,7 +131,12 @@ public sealed class RecordCommand : AsyncCommand<RecordSettings>
             .StartAsync(async progressContext =>
             {
                 var task = progressContext.AddTask("Transcribing", maxValue: 1);
-                path = await transcriber.TranscribeAsync(session, writeWhenEmpty: true, new Progress<double>(p => task.Value = p), cancellationToken);
+                var report = new InlineProgress<TranscriptionProgress>(p =>
+                {
+                    task.Description = TranscriptionProgress.Describe(p.Phase);
+                    task.Value = p.Overall;
+                });
+                path = await transcriber.TranscribeAsync(session, writeWhenEmpty: true, report, cancellationToken);
                 task.Value = 1;
             });
 

@@ -280,70 +280,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             ? $"● REC {Ui.FormatDuration(status.RecordingElapsed)} - Earshot"
             : $"Earshot {AppInfo.Version}";
 
-    internal static IRenderable RenderSnapshot(StatusSnapshot? status, string footer)
-    {
-        if (status is null || status.IsStale(DateTimeOffset.Now))
-        {
-            return new Rows(
-                new Panel(new Markup("[yellow]Earshot is not running.[/]\n[grey]Start it with 'earshot' or 'earshot run --background'.[/]"))
-                    .Header("[bold]Earshot[/]")
-                    .Border(BoxBorder.Rounded)
-                    .Expand(),
-                new Markup(footer));
-        }
-
-        var grid = new Grid().AddColumn(new GridColumn().NoWrap().PadRight(2)).AddColumn();
-        var state = status.State switch
-        {
-            EngineState.Recording => $"[red bold]● Recording[/] {Markup.Escape(status.CurrentApp ?? "")} [bold]{Ui.FormatDuration(status.RecordingElapsed)}[/]",
-            EngineState.Listening => status.Mode == TriggerMode.MicActivity
-                ? "[green]● Listening[/] [grey](waiting for an app to use the microphone)[/]"
-                : "[green]● Listening[/]",
-            EngineState.Stopped => "[grey]■ Stopped[/]",
-            _ => "[grey]… Starting[/]",
-        };
-        grid.AddRow(new Markup("[grey]State[/]"), new Markup(state));
-
-        if (status.State == EngineState.Recording)
-        {
-            grid.AddRow(new Markup("[grey]Levels[/]"), new Markup($"Me {Ui.Meter(status.MicLevel)}  Others {Ui.Meter(status.SystemLevel)}"));
-        }
-
-        var queue = status.TranscribingSession is not null
-            ? $"Transcribing [bold]{Markup.Escape(status.TranscribingSession)}[/] {status.TranscribingProgress:P0}" + (status.QueueLength > 0 ? $" (+{status.QueueLength} waiting)" : "")
-            : status.QueueLength > 0 ? $"{status.QueueLength} session(s) waiting" : "[grey]idle[/]";
-        grid.AddRow(new Markup("[grey]Transcription[/]"), new Markup(queue));
-        grid.AddRow(new Markup("[grey]Model[/]"), new Markup(Markup.Escape($"{status.Model} · language {status.Language}")));
-        grid.AddRow(new Markup("[grey]Transcripts[/]"), new Markup($"[link]{Markup.Escape(status.TranscriptsDir)}[/]"));
-
-        if (status.LastTranscript is not null)
-        {
-            grid.AddRow(new Markup("[grey]Last[/]"), new Markup($"[green]{Markup.Escape(status.LastTranscript)}[/]"));
-        }
-
-        if (status.LastError is not null)
-        {
-            grid.AddRow(new Markup("[grey]Error[/]"), new Markup($"[red]{Markup.Escape(status.LastError)}[/]"));
-        }
-
-        var events = new Rows(status.Events.Select(e => new Markup(
-            $"[grey]{e.Time:HH:mm:ss}[/] {LevelColor(e.Level)}{Markup.Escape(e.Message)}[/]")).DefaultIfEmpty(new Markup("[grey]No events yet.[/]")));
-
-        return new Rows(
-            new Panel(grid)
-                .Header($"[bold]Earshot[/] [grey]{Markup.Escape(status.Version)} · {status.Mode}[/]")
-                .Border(BoxBorder.Rounded)
-                .Expand(),
-            new Panel(events).Header("[grey]Events[/]").Border(BoxBorder.Rounded).Expand(),
-            new Markup(footer));
-    }
-
-    private static string LevelColor(Core.Diagnostics.LogLevel level) => level switch
-    {
-        Core.Diagnostics.LogLevel.Error => "[red]",
-        Core.Diagnostics.LogLevel.Warning => "[yellow]",
-        _ => "[white]",
-    };
+    internal static IRenderable RenderSnapshot(StatusSnapshot? status, string footer) => Dashboard.Render(status, footer, DateTimeOffset.Now);
 
     /// <summary>
     /// Rereads the vocabulary and prompt before each transcription, so "earshot vocabulary add" applies to the
