@@ -59,6 +59,46 @@ internal static partial class ConsoleWindow
         SetConsoleCtrlHandler(_closeHandler, true);
     }
 
+    /// <summary>
+    /// Brings this console window to the front (restoring it if minimized). In Windows Terminal the console
+    /// window is a hidden stand-in owned by the terminal window, so the owner is the one raised.
+    /// </summary>
+    public static void BringToFront()
+    {
+        var console = GetConsoleWindow();
+        if (console == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var owner = GetWindow(console, 4); // GW_OWNER
+        var window = owner != IntPtr.Zero ? owner : console;
+        if (IsIconic(window))
+        {
+            ShowWindow(window, 9); // SW_RESTORE
+        }
+
+        SetForegroundWindow(window);
+    }
+
+    /// <summary>Lets the process we are about to signal take the foreground (we got it from the user's click).</summary>
+    public static void AllowAnyToTakeForeground() => AllowSetForegroundWindow(-1); // ASFW_ANY
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr window, uint command);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(IntPtr window);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr window);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AllowSetForegroundWindow(int processId);
+
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr GetStdHandle(int handle);
 

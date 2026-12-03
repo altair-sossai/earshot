@@ -44,6 +44,7 @@ public sealed class RunSettings : CommandSettings
 public sealed class RunCommand : AsyncCommand<RunSettings>
 {
     private const int EventLines = 8;
+    private const string DashboardHandoverVariable = "EARSHOT_DASHBOARD_HANDOVER";
     private static readonly TimeSpan FirstUpdateCheckDelay = TimeSpan.FromMinutes(1);
 
     private readonly ConcurrentQueue<LogEntry> _events = new();
@@ -96,7 +97,15 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             }
         }
 
+        // One dashboard window: if one is open, bring it to the front instead of opening another.
+        var handover = Environment.GetEnvironmentVariable(DashboardHandoverVariable) == "1";
+        if (!DashboardWindow.TryClaim(handover ? TimeSpan.FromSeconds(10) : TimeSpan.Zero))
+        {
+            return 0;
+        }
+
         await DashboardAsync(cts.Token);
+        DashboardWindow.Release();
         return 0;
     }
 
@@ -134,6 +143,14 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
                 while (!cancellationToken.IsCancellationRequested)
                 {
                     var snapshot = StatusFile.Read();
+                    if (snapshot is not null && !snapshot.IsStale(DateTimeOffset.Now) && DashboardWindow.IsOutdated(snapshot.Version))
+                    {
+                        // Earshot was updated and restarted while this window stayed open: reopen as the new version.
+                        Environment.SetEnvironmentVariable(DashboardHandoverVariable, "1");
+                        DashboardWindow.ReopenWithNewVersion();
+                        return;
+                    }
+
                     live.UpdateTarget(RenderSnapshot(snapshot, footer));
                     UpdateTitle(snapshot);
                     try
