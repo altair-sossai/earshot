@@ -192,7 +192,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             options,
             new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
             () => new DualTrackRecorder(options.Audio),
-            () => new WhisperTranscriber(options.Model, options.Transcription));
+            () => new WhisperTranscriber(options.Model, WithCurrentVocabulary(options.Transcription)));
 
         StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now);
 
@@ -344,6 +344,26 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
         Core.Diagnostics.LogLevel.Warning => "[yellow]",
         _ => "[white]",
     };
+
+    /// <summary>
+    /// Rereads the vocabulary and prompt before each transcription, so "earshot vocabulary add" applies to the
+    /// next meeting without restarting. The other settings keep the values read at start-up.
+    /// </summary>
+    private static TranscriptionOptions WithCurrentVocabulary(TranscriptionOptions transcription)
+    {
+        try
+        {
+            var current = new ConfigStore().Load().Transcription;
+            transcription.Vocabulary = current.Vocabulary;
+            transcription.InitialPrompt = current.InitialPrompt;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            Log.Warning($"Could not reread the vocabulary ({ex.Message}); using the one read at start-up.");
+        }
+
+        return transcription;
+    }
 
     /// <summary>Deletes data older than Retention.Days at start-up and then every hour.</summary>
     private static async Task RetentionLoopAsync(EarshotOptions options, CancellationToken cancellationToken)

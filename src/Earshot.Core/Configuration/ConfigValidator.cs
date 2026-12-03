@@ -31,6 +31,16 @@ public static class ConfigValidator
             errors.Add("Model.Threads must be 0 (auto) or positive.");
         }
 
+        if (options.Model.GpuDevice < -1)
+        {
+            errors.Add("Model.GpuDevice must be -1 (automatic) or a GPU index (0, 1...).");
+        }
+
+        if (options.Transcription.BeamSize is < 1 or > 10)
+        {
+            errors.Add("Transcription.BeamSize must be between 1 (greedy, default) and 10.");
+        }
+
         var language = options.Transcription.Language;
         if (string.IsNullOrWhiteSpace(language) ||
             (!language.Equals("auto", StringComparison.OrdinalIgnoreCase) && (language.Length is < 2 or > 3 || !language.All(char.IsAsciiLetter))))

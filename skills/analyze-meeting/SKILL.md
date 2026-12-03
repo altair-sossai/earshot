@@ -142,6 +142,10 @@ Ordered so that dependencies come first; split anything bigger than a few days.
 - <question> (por quê: ambiguidade, contradição, termo incerto na transcrição, impacto no esforço)
 
 ## Riscos e observações
+
+## Vocabulário para o Earshot
+- "<term as it should be written>" — saiu como "<misrecognized form>" [hh:mm:ss]
+`earshot vocabulary add "<term 1>" "<term 2>"`
 ```
 
 Guidelines:
@@ -156,6 +160,14 @@ Guidelines:
   make sense together.
 - If the transcript has little substance (small talk, an aborted call, "No speech detected"), say so
   briefly instead of inflating a report.
+- **Vocabulary for Earshot**: list names and terms that speech recognition got wrong and will keep
+  getting wrong - clients, people, systems, modules, acronyms - with the correct spelling taken from the
+  project's code or docs, the form that came out and a timestamp. Include a term new to this project
+  (a new module, client or system) even if it came out right once. Run `earshot vocabulary` first and
+  leave out what is already there; skip common words. End with the ready-to-run
+  `earshot vocabulary add ...` command, but do not run it: the user decides what goes in (the list must
+  stay short, about 600 characters, so suggest only terms that matter). Drop the section when there is
+  nothing to add.
 
 ## 6. Offer next steps
 

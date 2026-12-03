@@ -50,7 +50,7 @@ audio: "E:\\Earshot\\recordings\\20261202-140000-ms-teams"
 | **Both sides of the call** | Your microphone (*Me*) and the computer's sound (*Others*) are recorded as separate tracks and merged in time order. |
 | **Who said what** | Optional speaker diarization tells the other participants apart: *Speaker 1*, *Speaker 2*… |
 | **100% local** | Whisper (whisper.cpp) and the diarization models run on your machine. No account, no telemetry, no cloud. |
-| **GPU accelerated** | CUDA, Vulkan or CPU, chosen automatically. Any GPU with Vulkan drivers works out of the box. |
+| **GPU accelerated** | Vulkan on any GPU out of the box, preferring the dedicated one; optional CUDA for NVIDIA (`earshot gpu install`), or CPU. |
 | **Clean output** | Voice-activity detection skips silence; echo from speakers and common Whisper hallucinations are removed. |
 | **Audio alongside, then cleaned up** | Each transcript gets the meeting's audio (`.mp3`, same name) to play back a doubtful passage; transcripts, screenshots and audio are kept for 30 days (configurable), then deleted automatically. |
 | **Crash safe** | Audio is written to disk while recording; interrupted sessions are transcribed on the next start. |
@@ -127,6 +127,8 @@ earshot models download large-v3-turbo-q5_0 --use
 earshot models move E:\Earshot\models   # keep the (large) models on another drive
 earshot recordings move E:\Earshot\recordings   # record on another drive (moves existing recordings too)
 earshot recordings export     # save the audio of earlier meetings next to their transcripts
+earshot vocabulary add Braskem "Nota do Milhão"   # names Whisper should spell exactly
+earshot gpu                   # GPU and runtime in use; "earshot gpu install" adds CUDA (NVIDIA)
 earshot startup enable        # start minimized at logon (also: disable, status)
 earshot cleanup --dry-run     # what the retention policy would delete
 earshot update                # check for and install a new version
@@ -237,6 +239,43 @@ including any still waiting to be transcribed, and records there from then on. T
 230 MB per hour of meeting (two 16 kHz tracks); turn them off with `Audio.KeepAudio = false` (the audio
 next to the transcript stays). Retention deletes the audio next to a transcript together with it.
 
+## Accuracy and speed
+
+**Vocabulary.** Whisper spells common words well but guesses at names: clients, systems, acronyms, people.
+Give it the list and it gets them right (in testing, "C-Fim" and "Cefim" became "SEFIN", and "lote do
+milhão" became "Nota do Milhão"):
+
+```powershell
+earshot vocabulary add Braskem SEFIN "Nota do Milhão" NFS-e
+earshot vocabulary                 # list, and how much of Whisper's prompt it takes
+earshot vocabulary remove Braskem
+```
+
+It applies from the next meeting, with no restart. Keep the list to words Whisper actually gets wrong,
+spelled exactly as they should appear. Whisper reads only about 600 characters of prompt, and a long list
+of unrelated words can leak into short, unclear passages. The [meeting skill](#from-transcript-to-tasks-ai-agents)
+suggests new terms when it spots names that came out wrong.
+
+**GPU.** Earshot picks the dedicated GPU even when Windows lists the integrated one first (common on
+laptops); the log line `Loaded model ... on runtime Vulkan (NVIDIA GeForce RTX 3070 Laptop GPU)` shows which
+one. On NVIDIA GPUs, `earshot gpu install` adds the CUDA runtime, about twice as fast as Vulkan. It
+downloads about 550 MB once into the models folder: whisper.cpp's CUDA build from NuGet, and NVIDIA's CUDA
+runtime and cuBLAS from NVIDIA, under NVIDIA's license, checked against pinned SHA-256 hashes. No CUDA
+Toolkit is needed, only an up-to-date NVIDIA driver. `earshot gpu` shows the GPU and runtime used last.
+
+Measured on one 8-minute meeting (two tracks) with `large-v3-q5_0`:
+
+| Setup | Time |
+|---|---|
+| Integrated GPU (Intel UHD, Vulkan) | ~9 min |
+| RTX 3070 Laptop, Vulkan | 71 s |
+| RTX 3070 Laptop, CUDA | 37 s |
+
+**What did not help.** Beam search (`Transcription.BeamSize = 5`) was about 40% slower with no better text,
+and now and then it dropped a phrase, so the default is `1` (greedy). The unquantized `large-v3` (3.1 GB)
+wrote almost the same text as `large-v3-q5_0`, more slowly. Both remain available for your own tests:
+`earshot transcribe <file> --model large-v3 --from 10:00 --to 12:00 --no-save`.
+
 ## From transcript to tasks (AI agents)
 
 Earshot ships the [`analyze-meeting`](skills/analyze-meeting/SKILL.md) skill in the open
@@ -288,10 +327,14 @@ key). Restart Earshot after a change.
 | `Model.Name` | `large-v3-q5_0` | Whisper model (`earshot models list`). |
 | `Model.Path` | | Use a custom ggml model file instead. |
 | `Model.Directory` | `%LOCALAPPDATA%\Earshot\models` | Where models are stored (~1 GB). Change it with `earshot models move <folder>`, which also moves the files. |
-| `Model.Runtimes` | `Cuda, Vulkan, Cpu` | Native runtimes to try, in order. |
+| `Model.Runtimes` | `Cuda, Vulkan, Cpu` | Native runtimes to try, in order (`Cuda` needs `earshot gpu install`). |
+| `Model.GpuDevice` | `-1` | GPU index; `-1` = automatic, preferring a dedicated GPU over an integrated one. |
+| `Model.FlashAttention` | `true` | Faster GPU attention, same text. |
 | `Model.UseVad` | `true` | Skip silence with the Silero VAD model. |
 | `Transcription.Language` | `auto` | `auto` or an ISO code such as `en`, `pt`, `es`. A fixed language is more accurate. |
-| `Transcription.InitialPrompt` | | Vocabulary hint: names, products, jargon. |
+| `Transcription.InitialPrompt` | | Free-text hint for Whisper (context, style). |
+| `Transcription.Vocabulary` | `[]` | Names and terms to spell exactly; manage with `earshot vocabulary`. |
+| `Transcription.BeamSize` | `1` | Beam-search width; `1` = greedy (see [Accuracy and speed](#accuracy-and-speed)). |
 | `Transcription.RemoveEcho` | `true` | Drop *Me* lines that are just the speakers' sound. |
 | `Transcription.Diarization` | `false` | Tell the other participants apart. |
 | `Transcription.DiarizeMicrophone` | `false` | Also tell apart people sharing your microphone (in-person). |
@@ -349,8 +392,8 @@ transcribed**, and follow the laws that apply to you (GDPR, LGPD, one/two-party 
 |---|---|
 | A game or voice chat starts recordings | Add it to `Trigger.IgnoredApps` (e.g. `steam` covers every Steam game), or list your meeting apps in `Trigger.OnlyApps`. |
 | Every line appears twice (*Me* and *Others*) | You are using speakers: keep `Transcription.RemoveEcho = true` or use headphones. |
-| Wrong words for names and jargon | Put them in `Transcription.InitialPrompt`; set `Transcription.Language` instead of `auto`. |
-| Transcription is slow | Use `large-v3-turbo-q5_0`; check `earshot status` / the transcript's `runtime:` line for GPU use. |
+| Wrong words for names and jargon | `earshot vocabulary add <terms>`; set `Transcription.Language` instead of `auto`. |
+| Transcription is slow | Run `earshot gpu` to see the GPU used; on NVIDIA, `earshot gpu install`; without a GPU, use `large-v3-turbo-q5_0`. Set `EARSHOT_LOG_LEVEL=Debug` to log why a runtime was skipped. |
 | Nothing is recorded | Run `earshot devices`; make sure the meeting app is not in `IgnoredApps`; check `%LOCALAPPDATA%\Earshot\logs`. |
 | Too many / too few speakers | Set `Transcription.Speakers`, or tune `Transcription.DiarizationThreshold` (higher = fewer). |
 
@@ -369,7 +412,7 @@ dotnet publish src/Earshot.Cli -c Release -r win-x64 --self-contained -o publish
 The published `earshot.exe` is self-contained (.NET included, nothing to install), a single compressed
 file, bundles only the win-x64 native libraries and is trimmed: unused parts of .NET are removed
 (`TrimMode=partial`; Earshot and its libraries are kept whole), about 56 MB instead of 84 MB. Add
-`-p:EarshotTrim=false` for an untrimmed build, and `-p:EarshotCuda=true` to bundle the CUDA runtime (requires the [CUDA Toolkit](https://developer.nvidia.com/cuda-downloads) on the target machine).
+`-p:EarshotTrim=false` for an untrimmed build, and `-p:EarshotCuda=true` to bundle the CUDA runtime (requires the [CUDA Toolkit](https://developer.nvidia.com/cuda-downloads) on the target machine; usually unnecessary, since `earshot gpu install` downloads it).
 
 ```
 src/Earshot.Core     detection, audio, transcription, diarization, pipeline, retention, updates (no UI)

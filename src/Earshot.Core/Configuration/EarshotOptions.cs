@@ -58,6 +58,15 @@ public sealed class ModelOptions
 
     public bool UseGpu { get; set; } = true;
 
+    /// <summary>
+    /// GPU to use when there are several (e.g. an Intel integrated GPU and an NVIDIA one): its index as listed in the
+    /// log. -1 = automatic, which prefers a dedicated GPU over an integrated one.
+    /// </summary>
+    public int GpuDevice { get; set; } = -1;
+
+    /// <summary>Flash attention on the GPU: faster, same text.</summary>
+    public bool FlashAttention { get; set; } = true;
+
     /// <summary>CPU threads used by Whisper. 0 = automatic.</summary>
     public int Threads { get; set; }
 
@@ -72,6 +81,19 @@ public sealed class TranscriptionOptions
 
     /// <summary>Optional text that primes Whisper with vocabulary (names, products, jargon).</summary>
     public string? InitialPrompt { get; set; }
+
+    /// <summary>
+    /// Words Whisper should spell exactly like this: names, clients, systems, acronyms (e.g. "Braskem", "NFS-e").
+    /// They are added to the prompt; Whisper reads about 220 tokens of it, so keep the list to the words it gets wrong.
+    /// Manage it with "earshot vocabulary".
+    /// </summary>
+    public List<string> Vocabulary { get; set; } = [];
+
+    /// <summary>
+    /// Beam-search width: Whisper weighs this many alternatives before picking each word. 1 = greedy (fastest, the
+    /// default): on real meetings 5 was ~40% slower without being more accurate, and now and then dropped a phrase.
+    /// </summary>
+    public int BeamSize { get; set; } = 1;
 
     /// <summary>Drops well-known Whisper hallucinations such as "Thanks for watching".</summary>
     public bool FilterHallucinations { get; set; } = true;

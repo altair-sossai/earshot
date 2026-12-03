@@ -24,7 +24,9 @@ public static class Log
 
     public static event Action<LogEntry>? Written;
 
-    public static LogLevel MinimumLevel { get; set; } = LogLevel.Info;
+    /// <summary>Info by default; set EARSHOT_LOG_LEVEL=Debug to troubleshoot (e.g. why a GPU runtime was skipped).</summary>
+    public static LogLevel MinimumLevel { get; set; } =
+        Enum.TryParse<LogLevel>(Environment.GetEnvironmentVariable("EARSHOT_LOG_LEVEL"), ignoreCase: true, out var level) ? level : LogLevel.Info;
 
     public static string Directory => _directory ??= EarshotPaths.LogsDir;
 

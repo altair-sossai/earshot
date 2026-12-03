@@ -7,12 +7,16 @@
     "Directory": null,
     "Runtimes": [ "Cuda", "Vulkan", "Cpu" ],
     "UseGpu": true,
+    "GpuDevice": -1,
+    "FlashAttention": true,
     "Threads": 0,
     "UseVad": true
   },
   "Transcription": {
     "Language": "auto",
     "InitialPrompt": null,
+    "Vocabulary": [],
+    "BeamSize": 1,
     "FilterHallucinations": true,
     "RemoveEcho": true,
     "Diarization": false,

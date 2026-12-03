@@ -101,6 +101,26 @@ app.Configure(config =>
             .WithExample("skill", "install", "--agent", "all")
             .WithExample("skill", "install", "--project", @"D:\Projects\client-api");
     });
+    config.AddBranch("vocabulary", branch =>
+    {
+        branch.SetDescription("Names and terms Whisper should spell exactly (clients, systems, acronyms).");
+        branch.SetDefaultCommand<VocabularyListCommand>();
+        branch.AddCommand<VocabularyListCommand>("list").WithDescription("Show the vocabulary.");
+        branch.AddCommand<VocabularyAddCommand>("add")
+            .WithDescription("Add terms (applies from the next meeting).")
+            .WithExample("vocabulary", "add", "Braskem", "\"Nota do Milhão\"", "NFS-e");
+        branch.AddCommand<VocabularyRemoveCommand>("remove")
+            .WithDescription("Remove terms.")
+            .WithExample("vocabulary", "remove", "Braskem");
+    });
+    config.AddBranch("gpu", branch =>
+    {
+        branch.SetDescription("Which GPU transcribes, and the optional CUDA runtime for NVIDIA GPUs.");
+        branch.SetDefaultCommand<GpuStatusCommand>();
+        branch.AddCommand<GpuStatusCommand>("status").WithDescription("Show the GPU, the runtime used and whether CUDA is installed.");
+        branch.AddCommand<GpuInstallCommand>("install").WithDescription("Download the CUDA runtime (~600 MB, NVIDIA GPUs): about twice as fast as Vulkan.");
+        branch.AddCommand<GpuRemoveCommand>("remove").WithDescription("Delete the CUDA runtime.");
+    });
     config.AddCommand<CleanupCommand>("cleanup")
         .WithDescription("Delete transcripts and recordings older than Retention.Days (runs automatically while 'run' is active).")
         .WithExample("cleanup", "--dry-run");

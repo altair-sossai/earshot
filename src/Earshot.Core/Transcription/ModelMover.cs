@@ -49,6 +49,28 @@ public static class ModelMover
             moved.Add(new MovedModel(file.Name, size));
         }
 
+        // The optional CUDA runtime ("earshot gpu install") lives in the models folder too.
+        var cudaSource = Path.Combine(source, CudaRuntime.FolderName);
+        if (CudaRuntime.IsInstalled(cudaSource))
+        {
+            var library = CudaRuntime.LibraryDirectory(cudaSource);
+            var libraryTarget = CudaRuntime.LibraryDirectory(Path.Combine(target, CudaRuntime.FolderName));
+            Directory.CreateDirectory(libraryTarget);
+            long size = 0;
+            foreach (var name in CudaRuntime.Files)
+            {
+                onFile?.Invoke(name);
+                var file = new FileInfo(Path.Combine(library, name));
+                size += file.Length;
+                var temp = Path.Combine(libraryTarget, name + ".moving");
+                File.Copy(file.FullName, temp, overwrite: true);
+                File.Move(temp, Path.Combine(libraryTarget, name), overwrite: true);
+            }
+
+            Directory.Delete(cudaSource, recursive: true);
+            moved.Add(new MovedModel(CudaRuntime.FolderName, size));
+        }
+
         if (!Directory.EnumerateFileSystemEntries(source).Any())
         {
             try

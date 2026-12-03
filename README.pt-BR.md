@@ -41,7 +41,7 @@ relacionadas ao seu código e as dúvidas para confirmar com o cliente. Veja o
 | **Os dois lados** | Seu microfone (*Me*) e o som do computador (*Others*) viram trilhas separadas, unidas em ordem cronológica. |
 | **Quem falou o quê** | Diarização opcional diferencia os outros participantes: *Pessoa 1*, *Pessoa 2*… |
 | **100% local** | Whisper e os modelos de diarização rodam na sua máquina. Sem conta, sem telemetria, sem nuvem. |
-| **Acelerado por GPU** | CUDA, Vulkan ou CPU, escolhido automaticamente. Qualquer GPU com driver Vulkan funciona. |
+| **Acelerado por GPU** | Vulkan em qualquer GPU, preferindo a dedicada; CUDA opcional para NVIDIA (`earshot gpu install`), ou CPU. |
 | **Saída limpa** | Detecção de voz pula o silêncio; eco dos alto-falantes e alucinações comuns do Whisper são removidos. |
 | **Áudio ao lado, depois limpo** | Cada transcrição ganha o áudio da reunião (`.mp3`, mesmo nome) para dar play num trecho duvidoso; transcrições, prints e áudio ficam 30 dias (configurável) e depois são apagados sozinhos. |
 | **À prova de falhas** | O áudio vai para o disco durante a gravação; sessões interrompidas são transcritas na próxima inicialização. |
@@ -118,6 +118,8 @@ earshot models download large-v3-turbo-q5_0 --use
 earshot models move E:\Earshot\models   # guarda os modelos (grandes) em outro disco
 earshot recordings move E:\Earshot\recordings   # grava em outro disco (move também as gravações existentes)
 earshot recordings export     # salva o áudio de reuniões anteriores ao lado das transcrições
+earshot vocabulary add Braskem "Nota do Milhão"   # nomes que o Whisper deve escrever exatamente
+earshot gpu                   # GPU e runtime em uso; "earshot gpu install" adiciona CUDA (NVIDIA)
 earshot startup enable        # iniciar minimizado no logon (também: disable, status)
 earshot cleanup --dry-run     # o que a retenção apagaria
 earshot update                # verifica e instala nova versão
@@ -221,6 +223,43 @@ inclusive as que ainda esperam transcrição, e as próximas já são gravadas l
 230 MB por hora de reunião (duas trilhas de 16 kHz); desligue com `Audio.KeepAudio = false` (o áudio ao
 lado da transcrição continua). A retenção apaga o áudio ao lado da transcrição junto com ela.
 
+## Precisão e velocidade
+
+**Vocabulário.** O Whisper escreve bem as palavras comuns, mas chuta os nomes: clientes, sistemas, siglas,
+pessoas. Dê a lista a ele e ele acerta (nos testes, "C-Fim" e "Cefim" viraram "SEFIN", e "lote do milhão"
+virou "Nota do Milhão"):
+
+```powershell
+earshot vocabulary add Braskem SEFIN "Nota do Milhão" NFS-e
+earshot vocabulary                 # lista, e quanto do prompt do Whisper ela ocupa
+earshot vocabulary remove Braskem
+```
+
+Vale a partir da próxima reunião, sem reiniciar. Coloque só as palavras que o Whisper de fato erra, escritas
+exatamente como devem sair: ele lê só uns 600 caracteres de prompt, e uma lista longa de palavras sem relação
+pode vazar para trechos curtos e pouco claros. A [skill de reuniões](#da-transcrição-às-tarefas-agentes-de-ia)
+sugere termos novos quando encontra nomes que saíram errados.
+
+**GPU.** O Earshot escolhe a GPU dedicada mesmo quando o Windows lista a integrada primeiro (comum em
+notebooks); a linha `Loaded model ... on runtime Vulkan (NVIDIA GeForce RTX 3070 Laptop GPU)` do log mostra
+qual. Em GPUs NVIDIA, `earshot gpu install` adiciona o runtime CUDA, cerca de duas vezes mais rápido que o
+Vulkan: baixa uns 550 MB uma única vez para a pasta dos modelos (o build CUDA do whisper.cpp pelo NuGet e o
+runtime CUDA e o cuBLAS da NVIDIA, sob a licença da NVIDIA, conferidos por SHA-256). Não precisa do CUDA
+Toolkit, só do driver NVIDIA atualizado. `earshot gpu` mostra a GPU e o runtime usados por último.
+
+Medido numa reunião de 8 minutos (duas trilhas) com `large-v3-q5_0`:
+
+| Configuração | Tempo |
+|---|---|
+| GPU integrada (Intel UHD, Vulkan) | ~9 min |
+| RTX 3070 Laptop, Vulkan | 71 s |
+| RTX 3070 Laptop, CUDA | 37 s |
+
+**O que não ajudou.** A busca em feixe (`Transcription.BeamSize = 5`) ficou uns 40% mais lenta sem texto
+melhor e às vezes perdia uma frase, então o padrão é `1` (greedy). O `large-v3` sem quantização (3,1 GB)
+escreveu quase o mesmo texto que o `large-v3-q5_0`, mais devagar. Os dois continuam disponíveis para os seus
+testes: `earshot transcribe <arquivo> --model large-v3 --from 10:00 --to 12:00 --no-save`.
+
 ## Da transcrição às tarefas (agentes de IA)
 
 O Earshot vem com a skill [`analyze-meeting`](skills/analyze-meeting/SKILL.md), no formato aberto
@@ -300,8 +339,8 @@ legislação aplicável (LGPD, GDPR…).
 |---|---|
 | Um jogo ou chat de voz inicia gravações | Adicione em `Trigger.IgnoredApps` (ex.: `steam` cobre todos os jogos da Steam) ou liste seus apps de reunião em `Trigger.OnlyApps`. |
 | Cada fala aparece duas vezes (*Me* e *Others*) | Você está usando alto-falantes: mantenha `Transcription.RemoveEcho = true` ou use fone. |
-| Nomes e jargões errados | Coloque-os em `Transcription.InitialPrompt` e fixe `Transcription.Language` em vez de `auto`. |
-| Transcrição lenta | Use `large-v3-turbo-q5_0`; veja a linha `runtime:` da transcrição para confirmar o uso da GPU. |
+| Nomes e jargões errados | `earshot vocabulary add <termos>` e fixe `Transcription.Language` em vez de `auto`. |
+| Transcrição lenta | Rode `earshot gpu` para ver a GPU usada; com NVIDIA, `earshot gpu install`; sem GPU, use `large-v3-turbo-q5_0`. `EARSHOT_LOG_LEVEL=Debug` registra por que um runtime foi pulado. |
 | Nada é gravado | Rode `earshot devices`; confira se o app não está em `IgnoredApps`; veja `%LOCALAPPDATA%\Earshot\logs`. |
 | Pessoas de mais ou de menos | Defina `Transcription.Speakers` ou ajuste `Transcription.DiarizationThreshold` (maior = menos pessoas). |
 

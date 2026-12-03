@@ -57,9 +57,15 @@ public sealed class WhisperTranscriber : ITranscriber
         builder = string.Equals(_transcription.Language, "auto", StringComparison.OrdinalIgnoreCase)
             ? builder.WithLanguageDetection()
             : builder.WithLanguage(_transcription.Language.ToLowerInvariant());
-        if (!string.IsNullOrWhiteSpace(_transcription.InitialPrompt))
+        var prompt = BuildPrompt(_transcription);
+        if (prompt is not null)
         {
-            builder = builder.WithPrompt(_transcription.InitialPrompt);
+            builder = builder.WithPrompt(prompt);
+        }
+
+        if (_transcription.BeamSize > 1)
+        {
+            builder = builder.WithBeamSearchSamplingStrategy(beam => beam.WithBeamSize(_transcription.BeamSize));
         }
 
         if (_model.Threads > 0)
@@ -178,6 +184,27 @@ public sealed class WhisperTranscriber : ITranscriber
         }
     }
 
+    /// <summary>
+    /// The prompt Whisper is primed with: <see cref="TranscriptionOptions.InitialPrompt"/>, then the vocabulary.
+    /// Whisper keeps only the end of a long prompt, so the vocabulary goes last.
+    /// </summary>
+    public static string? BuildPrompt(TranscriptionOptions transcription)
+    {
+        var words = transcription.Vocabulary.Select(w => w.Trim()).Where(w => w.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(transcription.InitialPrompt))
+        {
+            parts.Add(transcription.InitialPrompt.Trim());
+        }
+
+        if (words.Count > 0)
+        {
+            parts.Add(string.Join(", ", words) + ".");
+        }
+
+        return parts.Count == 0 ? null : string.Join(" ", parts);
+    }
+
     private void EnsureLoaded()
     {
         if (_factory is not null)
@@ -191,13 +218,45 @@ public sealed class WhisperTranscriber : ITranscriber
             throw new FileNotFoundException($"Whisper model not found at '{path}'. Run 'earshot models download {_model.Name}'.", path);
         }
 
-        ConfigureRuntime(_model.Runtimes);
-        _factory = WhisperFactory.FromPath(path, new WhisperFactoryOptions { UseGpu = _model.UseGpu });
+        ConfigureRuntime(_model);
+        var device = _model.GpuDevice >= 0 ? _model.GpuDevice : _autoGpuDevice ?? 0;
+        _factory = WhisperFactory.FromPath(path, FactoryOptions(device));
         LoadedRuntime = RuntimeOptions.LoadedLibrary?.ToString() ?? "unknown";
-        Log.Info($"Loaded model '{Path.GetFileName(path)}' on runtime {LoadedRuntime}.");
+
+        // Laptops often list the integrated GPU first; whisper.cpp would then run on it, several times slower.
+        if (_model.UseGpu && _model.GpuDevice < 0 && _autoGpuDevice is null)
+        {
+            _autoGpuDevice = GpuDevices.PreferredIndex(GpuDevices.Snapshot()) ?? 0;
+            if (_autoGpuDevice != device)
+            {
+                _factory.Dispose();
+                device = _autoGpuDevice.Value;
+                _factory = WhisperFactory.FromPath(path, FactoryOptions(device));
+            }
+        }
+
+        var gpu = _model.UseGpu ? GpuDevices.Name(device) : null;
+        Log.Info($"Loaded model '{Path.GetFileName(path)}' on runtime {LoadedRuntime}{(gpu is null ? "" : $" ({gpu})")}.");
+        if (_model.UseGpu && LoadedRuntime != "Cuda" && !_cudaHintShown &&
+            _model.Runtimes.Contains("Cuda", StringComparer.OrdinalIgnoreCase) && !CudaRuntime.IsInstalled(_model) && CudaRuntime.HasNvidiaDriver())
+        {
+            _cudaHintShown = true;
+            Log.Info("NVIDIA GPU found: 'earshot gpu install' adds the CUDA runtime, about twice as fast as Vulkan.");
+        }
     }
 
-    private static void ConfigureRuntime(IEnumerable<string> runtimes)
+    private static bool _cudaHintShown;
+
+    private WhisperFactoryOptions FactoryOptions(int device) => new()
+    {
+        UseGpu = _model.UseGpu,
+        GpuDevice = device,
+        UseFlashAttention = _model.UseGpu && _model.FlashAttention,
+    };
+
+    private static int? _autoGpuDevice;
+
+    private static void ConfigureRuntime(ModelOptions model)
     {
         lock (RuntimeGate)
         {
@@ -207,7 +266,12 @@ public sealed class WhisperTranscriber : ITranscriber
                 return;
             }
 
-            var order = runtimes
+            if (model.Runtimes.Contains("Cuda", StringComparer.OrdinalIgnoreCase) && CudaRuntime.Prepare(model))
+            {
+                RuntimeOptions.LibraryPath = CudaRuntime.LoaderPath(model);
+            }
+
+            var order = model.Runtimes
                 .Select(r => Enum.TryParse<RuntimeLibrary>(r, ignoreCase: true, out var lib) ? lib : (RuntimeLibrary?)null)
                 .OfType<RuntimeLibrary>()
                 .Distinct()
@@ -218,6 +282,18 @@ public sealed class WhisperTranscriber : ITranscriber
             }
 
             RuntimeOptions.RuntimeLibraryOrder = order;
+
+            // whisper.cpp and the library loader explain here why a runtime (e.g. CUDA) was skipped.
+            Whisper.net.Logger.LogProvider.AddLogger((level, message) =>
+            {
+                if (!string.IsNullOrWhiteSpace(message))
+                {
+                    GpuDevices.Observe(message);
+                    var name = level.ToString();
+                    var important = name.Contains("Error", StringComparison.OrdinalIgnoreCase) || name.Contains("Warn", StringComparison.OrdinalIgnoreCase);
+                    Log.Write(important ? LogLevel.Warning : LogLevel.Debug, "whisper: " + message.Trim());
+                }
+            });
             _runtimeConfigured = true;
         }
     }
