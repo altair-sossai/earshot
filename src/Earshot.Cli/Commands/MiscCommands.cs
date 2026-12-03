@@ -445,7 +445,7 @@ public sealed class StatusCommand : Command<EmptyCommandSettings>
         if (Directory.Exists(transcriptsDir))
         {
             var recent = new DirectoryInfo(transcriptsDir).EnumerateFiles("*.*", SearchOption.AllDirectories)
-                .Where(f => f.Extension is ".md" or ".txt")
+                .Where(f => f.Extension is ".md" or ".txt" && !MeetingSummary.IsSummary(f.Name))
                 .OrderByDescending(f => f.LastWriteTime)
                 .Take(5)
                 .ToList();

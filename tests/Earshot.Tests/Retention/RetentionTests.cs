@@ -120,5 +120,28 @@ public class RetentionTests
     }
 
     [Fact]
+    public void The_summary_an_agent_wrote_goes_with_its_transcript_and_is_never_one_itself()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var old = WriteTranscript(options, Now.AddDays(-10));
+        var oldSummary = MeetingSummary.PathOf(old);
+        Assert.Equal(Path.ChangeExtension(old, null) + ".summary.md", oldSummary);
+        File.WriteAllText(oldSummary, "---\ngenerator: Earshot 0.1.20\n---\n# Resumo"); // copied front matter
+        File.SetLastWriteTimeUtc(oldSummary, Now.AddDays(-10).UtcDateTime);
+
+        var recent = WriteTranscript(options, Now.AddDays(-2));
+        var recentSummary = MeetingSummary.PathOf(recent);
+        File.WriteAllText(recentSummary, "# Resumo");
+        Assert.False(RetentionService.IsEarshotTranscript(oldSummary));
+
+        var result = RetentionService.Run(options, Now);
+
+        Assert.Equal([old], result.Transcripts);
+        Assert.False(File.Exists(oldSummary));
+        Assert.True(File.Exists(recentSummary));
+    }
+
+    [Fact]
     public void Default_retention_is_thirty_days() => Assert.Equal(30, new EarshotOptions().Retention.Days);
 }

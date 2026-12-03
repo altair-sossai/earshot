@@ -98,7 +98,8 @@ Earshot stays out of your way during the day and hands everything over when you 
    The agent reads the transcripts and screenshots (and goes back to the audio when a passage is
    unclear), looks at your code and returns a summary, the
    decisions, the requirements with timestamps, where each one lands in the code, the tasks in order,
-   the deadlines and the questions to confirm with the client.
+   the deadlines and the questions to confirm with the client. It also leaves a readable summary of each
+   meeting next to its transcript (`1400-ms-teams.summary.md`).
 4. **Act on it:** ask the agent to save the report in the project (e.g. `docs/meetings/`), open issues,
    draft the follow-up e-mail with the open questions, or start on the first task.
 
@@ -284,7 +285,9 @@ project it reads one transcript, or a whole day of them, and returns: summary, p
 requirements (with timestamps), where each requirement lands in the code (exists / partial / missing),
 suggested tasks, deadlines and the open questions to confirm with the client. It checks doubtful passages
 against the audio, looks at the screenshots,
-copes with speech-recognition mistakes and answers in your language.
+copes with speech-recognition mistakes and answers in your language. It also saves a plain-language summary
+of each meeting next to its transcript (`1400-ms-teams.md` gets `1400-ms-teams.summary.md`), to read later
+or pass on to someone who was not there.
 
 ```powershell
 earshot skill install                        # for the agents found on this computer
@@ -364,7 +367,8 @@ key). Restart Earshot after a change.
 | `Screenshots.Sound` / `Flash` | `true` / `true` | Quiet sound / brief outline confirming each screenshot. |
 | `Updates.AutoCheck` / `AutoInstall` | `true` / `true` | Self-update from GitHub Releases. |
 
-Retention only deletes transcript files written by Earshot (it checks a marker inside the file), never
+Retention only deletes transcript files written by Earshot (it checks a marker inside the file), along with
+their screenshots, audio and `.summary.md`, never
 other files you keep in the same folder, and never recordings that were not transcribed yet.
 
 Environment variables: `EARSHOT_CONFIG` (configuration file path) and `EARSHOT_HOME` (keep all data in

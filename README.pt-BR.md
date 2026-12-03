@@ -90,7 +90,8 @@ O Earshot não atrapalha durante o dia e entrega tudo quando você quiser agir.
    O agente lê as transcrições e os prints (e volta ao áudio quando um trecho não está claro), olha o
    seu código e devolve um resumo, as decisões, os
    requisitos com o minuto da reunião, onde cada um cai no código, as tarefas em ordem, os prazos e as
-   dúvidas para confirmar com o cliente.
+   dúvidas para confirmar com o cliente. Também deixa um resumo legível de cada reunião ao lado da
+   transcrição (`1400-ms-teams.summary.md`).
 4. **Mãos à obra:** peça ao agente para salvar o relatório no projeto (ex.: `docs/meetings/`), abrir
    issues, rascunhar o e-mail de retorno com as dúvidas ou começar pela primeira tarefa.
 
@@ -269,7 +270,9 @@ do seu projeto, ela lê uma transcrição, ou um dia inteiro delas, e devolve: r
 requisitos (com o minuto da reunião), onde cada requisito cai no código (existe / parcial / não existe),
 tarefas sugeridas, prazos e as dúvidas para confirmar com o cliente. Ela confere no áudio os trechos
 duvidosos, olha os prints, entende os erros
-típicos do reconhecimento de voz e responde em português quando você escreve em português.
+típicos do reconhecimento de voz e responde em português quando você escreve em português. Ela também salva
+um resumo em linguagem simples de cada reunião ao lado da transcrição (`1400-ms-teams.md` ganha
+`1400-ms-teams.summary.md`), para ler depois ou repassar a quem não estava lá.
 
 ```powershell
 earshot skill install                        # para os agentes encontrados neste computador
@@ -317,7 +320,8 @@ Do mesmo jeito, o áudio é gravado em `Output.AudioDir` (padrão `%LOCALAPPDATA
 Só um Earshot observa e grava por vez: abrir outro (ou `earshot record`) com um já rodando apenas avisa que
 ele já está em execução.
 
-A retenção (`Retention.Days`, padrão 30; `0` = nunca apagar) só apaga transcrições escritas pelo Earshot
+A retenção (`Retention.Days`, padrão 30; `0` = nunca apagar) só apaga transcrições escritas pelo Earshot,
+junto com os prints, o áudio e o `.summary.md` delas
 (identificadas por uma marca no arquivo), nunca outros arquivos seus na mesma pasta, e nunca gravações que
 ainda não foram transcritas.
 

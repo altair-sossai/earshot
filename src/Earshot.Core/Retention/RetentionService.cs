@@ -41,7 +41,7 @@ public static partial class RetentionService
                 if (dryRun || TryDelete(() => file.Delete()))
                 {
                     transcripts.Add(file.FullName);
-                    bytes += size + DeleteScreenshots(file.FullName, dryRun) + DeleteAudioFiles(file.FullName, dryRun);
+                    bytes += size + DeleteScreenshots(file.FullName, dryRun) + DeleteAudioFiles(file.FullName, dryRun) + DeleteSummary(file.FullName, dryRun);
                 }
             }
 
@@ -83,9 +83,14 @@ public static partial class RetentionService
         return new RetentionResult(transcripts, sessions, bytes);
     }
 
-    /// <summary>True when the file was written by Earshot (front matter or footer marker).</summary>
+    /// <summary>True when the file was written by Earshot (front matter or footer marker); never a meeting summary.</summary>
     public static bool IsEarshotTranscript(string path)
     {
+        if (MeetingSummary.IsSummary(path))
+        {
+            return false; // an agent may copy the transcript's front matter into it
+        }
+
         try
         {
             using var reader = new StreamReader(path);
@@ -170,6 +175,19 @@ public static partial class RetentionService
         }
 
         return bytes;
+    }
+
+    /// <summary>Deletes the summary an agent wrote next to a transcript ("1400-teams.summary.md").</summary>
+    private static long DeleteSummary(string transcriptPath, bool dryRun)
+    {
+        var summary = new FileInfo(MeetingSummary.PathOf(transcriptPath));
+        if (!summary.Exists)
+        {
+            return 0;
+        }
+
+        var size = summary.Length;
+        return dryRun || TryDelete(summary.Delete) ? size : 0;
     }
 
     [GeneratedRegex(@"^\d{2,}-\d{2}-\d{2}(-\d+)?\.png$", RegexOptions.IgnoreCase)]

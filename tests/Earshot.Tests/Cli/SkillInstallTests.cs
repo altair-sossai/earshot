@@ -16,6 +16,14 @@ public class SkillInstallTests
     }
 
     [Fact]
+    public void Skill_saves_the_summary_where_earshot_expects_it()
+    {
+        var skill = SkillInstallCommand.ReadSkill();
+        Assert.Contains("1400-ms-teams" + Earshot.Core.Output.MeetingSummary.Suffix, skill, StringComparison.Ordinal);
+        Assert.Contains("Save a summary of the meeting next to the transcript", skill, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Install_writes_skill_md_and_overwrites_older_versions()
     {
         using var temp = new TempDirectory();

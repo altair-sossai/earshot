@@ -1,6 +1,6 @@
 ---
 name: analyze-meeting
-description: Turns meeting transcripts (Earshot Markdown files with "Me", "Others" or "Speaker N" lines, screenshots and audio) into an actionable analysis for the project open in the workspace - decisions, requirements, where each lands in the code, tasks and open questions. Use it when the user shares a meeting transcript or asks e.g. "analise a reunião de hoje", "o que precisa ser feito a partir dessa reunião?", "faça a ata" or "what came out of this meeting?". Replies in the user's language.
+description: Turns Earshot meeting transcripts (Markdown with "Me", "Others" or "Speaker N" lines, screenshots, audio) into an analysis for the project in the workspace - decisions, requirements, where each lands in the code, tasks, open questions - and saves a plain-language summary next to the transcript (<name>.summary.md). Use it when the user shares a transcript or asks e.g. "analise a reunião de hoje", "faça a ata" or "what came out of this meeting?". Replies in the user's language.
 ---
 
 # Analyze a meeting transcript against the project
@@ -22,6 +22,9 @@ Portuguese, including headings), regardless of the language of this skill.
   - "the last meeting" / "a reunião": the most recent transcript.
   - "today's meetings" / "as reuniões de hoje" / a date: every transcript of that day's folder.
   Tell the user which file(s) you picked and check they are the right ones before a long analysis.
+  Files ending in `.summary.md` (e.g. `1400-ms-teams.summary.md`) are not transcripts: they are the
+  summaries written by earlier analyses (section 6). Never pick one as "the last meeting"; the
+  transcript next to it is the source of truth.
 - When the request covers several meetings (e.g. the end of a working day), list them first (time,
   app, duration, one-line topic), skip the ones with no substance, analyze each relevant meeting in
   its own section, and finish with one consolidated list of tasks and open questions, merging what
@@ -169,7 +172,54 @@ Guidelines:
   stay short, about 600 characters, so suggest only terms that matter). Drop the section when there is
   nothing to add.
 
-## 6. Offer next steps
+## 6. Save a summary of the meeting next to the transcript
+
+Every time you analyze a transcript, also write a summary of that meeting **for a person to read**,
+next to the transcript, with the same name and the extension `.summary.md`:
+`<TranscriptsDir>\2026-12-02\1400-ms-teams.md` gets `1400-ms-teams.summary.md` in the same folder.
+One summary per meeting (analyzing a whole day writes one per relevant meeting). If the file already
+exists, rewrite it with what you know now. Do this without being asked; the user wants a summary
+file for every meeting an agent analyzes. Write it as UTF-8 Markdown, in the user's language, and tell
+the user its path at the end of your answer. If the folder cannot be written, say so instead.
+
+The report above is for doing the work; the summary is for remembering the meeting, weeks later, or
+for someone who was not there. Write it like a colleague's notes, in plain sentences:
+
+```markdown
+# <Assunto da reunião> - <dd/mm/aaaa>, <hh:mm>-<hh:mm> (<duração>)
+
+**Participantes:** <names or roles, as inferred in section 2>
+**Transcrição:** [1400-ms-teams.md](1400-ms-teams.md) · **Áudio:** [1400-ms-teams.mp3](1400-ms-teams.mp3)
+
+## Em poucas palavras
+Two to four sentences: why the meeting happened and what came out of it.
+
+## O que foi conversado
+One short paragraph per topic, in the order they came up: what was discussed, the arguments and
+concerns raised, and where the conversation landed.
+
+## O que ficou decidido
+- <decision>
+
+## Próximos passos
+- <who> - <what> - <when, if said>
+
+## Pontos em aberto
+- <what is still undecided or must be confirmed>
+```
+
+- Plain language: no file paths, class names, requirement IDs, tables or size estimates (those belong
+  in the report). Explain jargon the first time it shows up when it helps.
+- Use the right spelling of names and terms, silently fixing what speech recognition got wrong; when
+  something stays uncertain, say so ("aparentemente", "a confirmar") instead of guessing.
+- Only what was actually said: no invented names, dates or commitments. Add a timestamp in
+  parentheses only where going back to that moment is useful, e.g. "(00:12:31)".
+- Length follows the meeting: about half a page for a short call, up to two pages for a long workshop.
+  For a meeting with no substance, a few lines saying so are enough.
+- Drop the audio link when there is no audio file, and drop sections that would be empty.
+- The summary stays next to the transcript: do not copy it into the repository unless the user asks.
+
+## 7. Offer next steps
 
 After the report, offer what would help next - for example saving it as
 `docs/meetings/<yyyy-mm-dd>-<topic>.md` in the project, turning the tasks into issues, drafting a
