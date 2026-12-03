@@ -46,7 +46,7 @@ relacionadas ao seu código e as dúvidas para confirmar com o cliente. Veja o
 | **Áudio ao lado, depois limpo** | Cada transcrição ganha o áudio da reunião (`.mp3`, mesmo nome) para dar play num trecho duvidoso; transcrições, prints e áudio ficam 30 dias (configurável) e depois são apagados sozinhos. |
 | **À prova de falhas** | O áudio vai para o disco durante a gravação; sessões interrompidas são transcritas na próxima inicialização. |
 | **Sempre atualizado** | Atualiza-se sozinho pelas Releases do GitHub (com SHA-256), só quando não há reunião em andamento. |
-| **Fica na bandeja** | Roda como ícone perto do relógio (ponto vermelho ao gravar); o painel abre quando você quiser. |
+| **Fica na bandeja** | Roda como ícone perto do relógio (ponto vermelho ao gravar, selo laranja que vai enchendo ao transcrever); o painel abre quando você quiser. |
 | **Prints da tela** | Aperte `Shift+Win+X` durante a reunião para capturar a janela em primeiro plano; a imagem entra na transcrição naquele minuto. |
 | **Pronto para o seu agente de IA** | Uma skill incluída transforma transcrições em decisões, requisitos, tarefas e dúvidas dentro do seu projeto, para Claude Code, Codex, Copilot, Gemini CLI, Cursor e Antigravity. |
 | **Um arquivo só** | Um único `earshot.exe` (cerca de 55 MB) com o .NET embutido: sem instalador, sem instalar mais nada e sem precisar de administrador. |
@@ -59,7 +59,8 @@ relacionadas ao seu código e as dúvidas para confirmar com o cliente. Veja o
    as transcrições e se deve iniciar com o Windows. O modelo é baixado uma única vez (cerca de 1 GB no padrão).
 3. O Earshot passa a rodar como **ícone perto do relógio** e a janela mostra o painel ao vivo. Feche ou
    minimize a janela quando quiser: a gravação continua. Entre em uma reunião: o ícone ganha um ponto
-   vermelho e, alguns segundos depois do fim da chamada, a transcrição aparece na sua pasta.
+   vermelho; depois da chamada, um selo laranja vai enchendo durante a transcrição e então ela aparece na
+   sua pasta.
 
 Pronto. Se você ativou *iniciar com o Windows*, o Earshot abre em segundo plano (só o ícone) a cada logon.
 Clique com o botão direito no ícone para **Show status**, **Open transcripts folder** e **Exit Earshot**.

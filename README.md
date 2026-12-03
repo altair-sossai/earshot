@@ -55,7 +55,7 @@ audio: "E:\\Earshot\\recordings\\20261202-140000-ms-teams"
 | **Audio alongside, then cleaned up** | Each transcript gets the meeting's audio (`.mp3`, same name) to play back a doubtful passage; transcripts, screenshots and audio are kept for 30 days (configurable), then deleted automatically. |
 | **Crash safe** | Audio is written to disk while recording; interrupted sessions are transcribed on the next start. |
 | **Always up to date** | Updates itself from GitHub Releases (SHA-256 verified), only when no meeting is in progress. |
-| **Lives in the tray** | Runs as an icon near the clock (red dot while recording); a dashboard window opens on demand. |
+| **Lives in the tray** | Runs as an icon near the clock (red dot while recording, orange badge that fills up while transcribing); a dashboard window opens on demand. |
 | **Screenshots** | Press `Shift+Win+X` during a meeting to capture the window in front; the image lands in the transcript at that moment. |
 | **Ready for your AI agent** | A bundled skill turns transcripts into decisions, requirements, tasks and open questions inside your project, for Claude Code, Codex, Copilot, Gemini CLI, Cursor and Antigravity. |
 | **One file** | A single `earshot.exe` (about 55 MB) with .NET built in: no installer, nothing else to install, no admin rights. |
@@ -67,8 +67,8 @@ audio: "E:\\Earshot\\recordings\\20261202-140000-ms-teams"
 2. Double-click it. A short setup asks for the meeting language, the Whisper model, where to save
    transcripts and whether to start with Windows. The model is downloaded once (about 1 GB for the default).
 3. Earshot now runs as an **icon near the clock** and the window shows its live dashboard. Close or
-   minimize the window anytime: recording keeps working. Join a meeting: the icon gets a red dot, and a
-   few seconds after the call ends the transcript appears in your folder.
+   minimize the window anytime: recording keeps working. Join a meeting: the icon gets a red dot; after the call
+   an orange badge fills up while it is transcribed, and then the transcript appears in your folder.
 
 That's it. If you enabled *start with Windows*, Earshot starts in the background (just the icon) every
 time you log on. Right-click the icon for **Show status**, **Open transcripts folder** and **Exit Earshot**.

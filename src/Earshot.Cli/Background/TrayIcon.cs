@@ -11,7 +11,7 @@ namespace Earshot.Cli.Background;
 
 /// <summary>
 /// The notification-area icon of the background process: shows the state in its tooltip,
-/// turns red while recording, notifies when a recording starts or a transcript is ready,
+/// shows a red dot while recording and an orange progress badge while transcribing, notifies when a recording starts or a transcript is ready,
 /// and offers a small menu (show status, open transcripts folder, exit).
 /// </summary>
 internal sealed class TrayIcon : IDisposable
@@ -26,6 +26,7 @@ internal sealed class TrayIcon : IDisposable
     private NotifyIcon? _icon;
     private Icon? _idleIcon;
     private Icon? _recordingIcon;
+    private readonly Icon?[] _transcribingIcons = new Icon?[ProgressSteps + 1];
     private EngineState? _lastState;
     private string? _lastTranscript;
     private string? _lastError;
@@ -102,12 +103,14 @@ internal sealed class TrayIcon : IDisposable
         }
 
         var recording = status.State == EngineState.Recording;
-        _icon.Icon = recording ? _recordingIcon : _idleIcon;
-        _icon.Text = Truncate(recording
-            ? $"Earshot - recording {status.CurrentApp} ({Ui.FormatDuration(status.RecordingElapsed)})"
-            : status.TranscribingSession is not null
-                ? $"Earshot - transcribing ({status.TranscribingProgress:P0})"
-                : "Earshot - listening");
+        var look = Describe(status);
+        _icon.Icon = look.Badge switch
+        {
+            TrayBadge.Recording => _recordingIcon,
+            TrayBadge.Transcribing => _transcribingIcons[look.Step] ??= WithTranscribingBadge(_idleIcon!, look.Step),
+            _ => _idleIcon,
+        };
+        _icon.Text = Truncate(look.Text);
 
         if (_notifications)
         {
@@ -203,17 +206,74 @@ internal sealed class TrayIcon : IDisposable
         return (Icon)SystemIcons.Application.Clone();
     }
 
+    /// <summary>Progress is shown in eighths, so at most 9 transcribing icons are ever drawn.</summary>
+    internal const int ProgressSteps = 8;
+
+    /// <summary>
+    /// What the icon shows for a status: recording wins (red dot), then transcribing (an orange badge that fills
+    /// with the progress, also while sessions wait in the queue), otherwise the plain icon.
+    /// </summary>
+    internal static (TrayBadge Badge, int Step, string Text) Describe(StatusSnapshot status)
+    {
+        var transcribing = status.TranscribingSession is not null;
+        var waiting = status.QueueLength > 0 ? $", +{status.QueueLength} waiting" : "";
+        var transcribingText = transcribing
+            ? $"transcribing {status.TranscribingProgress.ToString("P0", System.Globalization.CultureInfo.InvariantCulture)}{waiting}"
+            : status.QueueLength > 0 ? $"{status.QueueLength} meeting(s) waiting to be transcribed" : null;
+
+        if (status.State == EngineState.Recording)
+        {
+            var text = $"Earshot - recording {status.CurrentApp} ({Ui.FormatDuration(status.RecordingElapsed)})";
+            return (TrayBadge.Recording, 0, transcribingText is null ? text : $"{text}; {transcribingText}");
+        }
+
+        if (transcribingText is not null)
+        {
+            var step = transcribing ? (int)Math.Floor(Math.Clamp(status.TranscribingProgress, 0, 1) * ProgressSteps) : 0;
+            return (TrayBadge.Transcribing, step, $"Earshot - {transcribingText}");
+        }
+
+        return (TrayBadge.None, 0, "Earshot - listening");
+    }
+
     /// <summary>The app icon with a red "recording" dot in the bottom-right corner.</summary>
-    private static Icon WithRecordingDot(Icon icon)
+    private static Icon WithRecordingDot(Icon icon) => WithBadge(icon, g =>
+    {
+        using var red = new SolidBrush(Color.FromArgb(230, 32, 32));
+        g.FillEllipse(red, 17, 17, 13, 13);
+    });
+
+    /// <summary>The app icon with an orange "transcribing" badge whose white pie grows with the progress.</summary>
+    private static Icon WithTranscribingBadge(Icon icon, int step) => WithBadge(icon, g =>
+    {
+        using var orange = new SolidBrush(Color.FromArgb(240, 120, 0));
+        g.FillEllipse(orange, 17, 17, 13, 13);
+        var sweep = 360f * step / ProgressSteps;
+        if (sweep >= 360)
+        {
+            g.FillEllipse(Brushes.White, 19, 19, 9, 9);
+        }
+        else if (sweep > 0)
+        {
+            g.FillPie(Brushes.White, 19, 19, 9, 9, -90, sweep);
+        }
+        else
+        {
+            g.FillEllipse(Brushes.White, 22, 22, 3, 3); // just started: a dot, so the badge never looks empty
+        }
+    });
+
+    private static Icon WithBadge(Icon icon, Action<Graphics> badge)
     {
         using var bitmap = new Bitmap(32, 32);
         using (var g = Graphics.FromImage(bitmap))
+        using (var sized = new Icon(icon, 32, 32))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.DrawIcon(new Icon(icon, 32, 32), new Rectangle(0, 0, 32, 32));
+            g.DrawIcon(sized, new Rectangle(0, 0, 32, 32));
             g.FillEllipse(Brushes.White, 15, 15, 17, 17);
-            g.FillEllipse(new SolidBrush(Color.FromArgb(230, 32, 32)), 17, 17, 13, 13);
+            badge(g);
         }
 
         return Icon.FromHandle(bitmap.GetHicon());
@@ -237,4 +297,11 @@ internal sealed class TrayIcon : IDisposable
         _thread.Join(TimeSpan.FromSeconds(3));
         _ready.Dispose();
     }
+}
+
+internal enum TrayBadge
+{
+    None,
+    Recording,
+    Transcribing,
 }
