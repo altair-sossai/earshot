@@ -120,6 +120,25 @@ public class TrackWriterTests
 public class WavFileTests
 {
     [Fact]
+    public void Truncate_keeps_only_the_start_of_the_track()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Combine("others.wav");
+        AudioFactory.WriteSilentWav(path, TimeSpan.FromSeconds(10));
+
+        Assert.True(WavFile.Truncate(path, TimeSpan.FromSeconds(4)));
+        using (var reader = new WaveFileReader(path))
+        {
+            Assert.Equal(4, reader.TotalTime.TotalSeconds, 2);
+        }
+
+        Assert.False(WavFile.Truncate(path, TimeSpan.FromSeconds(20)));
+        var notWav = temp.Combine("not-a-wav.wav");
+        File.WriteAllText(notWav, "this is not audio");
+        Assert.False(WavFile.Truncate(notWav, TimeSpan.Zero));
+    }
+
+    [Fact]
     public void Repairs_a_header_left_unfinished_by_a_crash()
     {
         using var temp = new TempDirectory();

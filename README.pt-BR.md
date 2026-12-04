@@ -141,7 +141,9 @@ earshot skill install         # skill de reuniões para os seus agentes de IA (t
    gravados direto em `Output.AudioDir` (uma pasta por reunião), onde ficam; nada é movido depois.
    Trocar de dispositivo no meio da reunião não perde nada: quando o Windows muda a saída padrão (um fone
    Bluetooth conecta) o loopback passa para ela, e quando o app da reunião muda de microfone a gravação vai
-   junto (a menos que `Audio.SystemDevice` / `Audio.MicDevice` fixem um dispositivo).
+   junto (a menos que `Audio.SystemDevice` / `Audio.MicDevice` fixem um dispositivo). Se o computador
+   suspender ou hibernar durante a chamada, a reunião termina onde a pausa começou (sem horas de silêncio),
+   e uma nova começa ao acordar se a chamada continuar.
 3. **Transcrição.** Cada trilha passa por detecção de voz (Silero) e pelo Whisper. Falas de *Me* que só
    repetem o som dos alto-falantes são descartadas (eco).
 4. **Falantes.** Com a diarização ligada, a trilha *Others* é separada por voz e cada fala recebe o falante

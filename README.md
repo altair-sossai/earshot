@@ -160,7 +160,9 @@ stops safely: an ongoing recording is finalized and transcribed on the next star
    written straight to `Output.AudioDir` (one folder per meeting) and stay there; nothing is moved later.
    Switching devices mid-meeting is followed: when Windows changes the default output (a Bluetooth
    headset connects) the loopback moves to it, and when the meeting app moves to another microphone
-   the recording moves with it (unless `Audio.SystemDevice` / `Audio.MicDevice` pin a device).
+   the recording moves with it (unless `Audio.SystemDevice` / `Audio.MicDevice` pin a device). If the
+   computer sleeps or hibernates during a call, the meeting ends where the pause began (no hours of
+   silence), and a new one starts on wake-up if the call is still going.
 3. **Transcription.** Each track goes through Silero voice-activity detection and Whisper. *Me* lines
    that merely repeat what came out of the speakers are dropped (echo).
 4. **Speakers.** With diarization on, the *Others* track is split by voice (pyannote segmentation +

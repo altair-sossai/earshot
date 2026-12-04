@@ -60,6 +60,77 @@ public static class WavFile
     }
 
     /// <summary>Converts any audio file Windows can decode (wav, mp3, m4a, ...) into 16 kHz mono 16-bit WAV.</summary>
+    /// <summary>
+    /// Cuts a PCM WAV file down to its first <paramref name="duration"/> (no-op when it is already shorter).
+    /// Returns true when the file was shortened.
+    /// </summary>
+    public static bool Truncate(string path, TimeSpan duration)
+    {
+        long newLength;
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            if (stream.Length < 44)
+            {
+                return false;
+            }
+
+            Span<byte> header = stackalloc byte[12];
+            stream.ReadExactly(header);
+            if (!header[..4].SequenceEqual("RIFF"u8) || !header[8..12].SequenceEqual("WAVE"u8))
+            {
+                return false;
+            }
+
+            uint byteRate = 0;
+            int blockAlign = 0;
+            Span<byte> chunk = stackalloc byte[8];
+            Span<byte> format = stackalloc byte[16];
+            while (true)
+            {
+                if (stream.Position + 8 > stream.Length)
+                {
+                    return false;
+                }
+
+                var chunkStart = stream.Position;
+                stream.ReadExactly(chunk);
+                var id = Encoding.ASCII.GetString(chunk[..4]);
+                var size = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
+                if (id == "fmt " && size >= 16)
+                {
+                    stream.ReadExactly(format);
+                    byteRate = BinaryPrimitives.ReadUInt32LittleEndian(format[8..12]);
+                    blockAlign = BinaryPrimitives.ReadUInt16LittleEndian(format[12..14]);
+                }
+                else if (id == "data")
+                {
+                    if (byteRate == 0 || blockAlign == 0)
+                    {
+                        return false;
+                    }
+
+                    var dataStart = chunkStart + 8;
+                    var keep = (long)(duration.TotalSeconds * byteRate);
+                    keep -= keep % blockAlign;
+                    if (dataStart + keep >= stream.Length)
+                    {
+                        return false;
+                    }
+
+                    newLength = dataStart + Math.Max(0, keep);
+                    break;
+                }
+
+                stream.Position = chunkStart + 8 + size + (size % 2);
+            }
+
+            stream.SetLength(newLength);
+        }
+
+        RepairHeader(path);
+        return true;
+    }
+
     public static void ConvertToWhisperFormat(string input, string output)
     {
         // WAV is decoded directly; other formats (mp3, m4a, ...) need Windows Media Foundation.

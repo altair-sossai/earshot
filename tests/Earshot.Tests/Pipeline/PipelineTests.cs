@@ -396,6 +396,44 @@ public class RecordingEngineTests
         await run;
     }
 
+    [Fact]
+    public async Task Sleep_ends_the_meeting_where_the_pause_began_and_a_new_one_starts_after_it()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var zoom = MicUsage.FromRegistryKey("C:#x#zoom.exe", false);
+        var mic = new FakeMicSource { Active = [zoom] };
+        var time = new JumpingTime();
+        var starts = 0;
+        var engine = new RecordingEngine(options, mic, () => { Interlocked.Increment(ref starts); return new FakeRecorder(); }, () => new FakeTranscriber(), time);
+        var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.TranscriptWritten += path => written.TrySetResult(path);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        await Task.Delay(1500, cts.Token);
+        var beforeSleep = time.GetLocalNow();
+
+        time.Offset = TimeSpan.FromMinutes(45); // the laptop lid was closed for 45 minutes
+        await WaitUntil(() => Volatile.Read(ref starts) == 2, cts.Token);
+        await written.Task.WaitAsync(cts.Token);
+
+        var first = new SessionStore(options.Output.AudioDir).All().First(s => s.Status == SessionStatus.Done);
+        Assert.True(first.EndedAt <= beforeSleep.AddSeconds(2), $"ended {first.EndedAt}, slept at {beforeSleep}");
+        Assert.Equal(EngineState.Recording, engine.Status.State);
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    private sealed class JumpingTime : TimeProvider
+    {
+        public TimeSpan Offset { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Offset;
+    }
+
     private static SessionInfo StoredSession(SessionStore store, SessionStatus status, int attempts)
     {
         var session = store.Create("zoom", DateTimeOffset.Now.AddHours(-1));

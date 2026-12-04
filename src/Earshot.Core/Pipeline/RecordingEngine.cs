@@ -40,6 +40,12 @@ public sealed class RecordingEngine
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// A longer gap between two checks means the computer slept or hibernated (or Earshot was frozen):
+    /// nothing was recorded meanwhile, so the meeting ends where the gap began.
+    /// </summary>
+    internal static readonly TimeSpan PauseThreshold = TimeSpan.FromSeconds(60);
+
     private readonly EarshotOptions _options;
     private readonly IMicUsageSource _micSource;
     private readonly Func<IAudioRecorder> _recorderFactory;
@@ -52,6 +58,8 @@ public sealed class RecordingEngine
     private IAudioRecorder? _recorder;
     private SessionInfo? _current;
     private string? _micDeviceId;
+    private DateTimeOffset? _lastTick;
+    private TimeSpan _lastTickElapsed;
     private DateTimeOffset _lastStartFailure = DateTimeOffset.MinValue;
     private int _queued;
     private EngineState _state = EngineState.Starting;
@@ -219,6 +227,7 @@ public sealed class RecordingEngine
         do
         {
             var now = _time.GetLocalNow();
+            EndSessionAfterPause(now);
             var change = tracker.Update(now, _micSource.GetActive());
             switch (change)
             {
@@ -243,6 +252,8 @@ public sealed class RecordingEngine
                     FollowMicrophone(deviceId);
                     break;
             }
+
+            RememberTick(now);
         }
         while (await timer.WaitForNextTickAsync(cancellationToken));
     }
@@ -253,7 +264,9 @@ public sealed class RecordingEngine
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), _time);
         do
         {
-            if (_current is null && _time.GetLocalNow() - _lastStartFailure >= RetryDelay)
+            var now = _time.GetLocalNow();
+            EndSessionAfterPause(now);
+            if (_current is null && now - _lastStartFailure >= RetryDelay)
             {
                 StartSession("continuous", continuous: true);
             }
@@ -262,6 +275,8 @@ public sealed class RecordingEngine
                 StopSession(discardIfShort: false);
                 StartSession("continuous", continuous: true);
             }
+
+            RememberTick(now);
         }
         while (await timer.WaitForNextTickAsync(cancellationToken));
     }
@@ -327,7 +342,40 @@ public sealed class RecordingEngine
         }
     }
 
-    private void StopSession(bool discardIfShort)
+    private void RememberTick(DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            _lastTick = now;
+            _lastTickElapsed = _recorder?.Elapsed ?? TimeSpan.Zero;
+        }
+    }
+
+    /// <summary>
+    /// After sleep/hibernation the recording clock jumped ahead and the tracks were padded with the whole
+    /// pause in silence. End the meeting where the pause began and cut that silence off; if the meeting app
+    /// still holds the microphone, the next check starts a new session.
+    /// </summary>
+    private void EndSessionAfterPause(DateTimeOffset now)
+    {
+        DateTimeOffset lastTick;
+        TimeSpan recorded;
+        lock (_gate)
+        {
+            if (_lastTick is not { } last || now - last < PauseThreshold || _current is null)
+            {
+                return;
+            }
+
+            lastTick = last;
+            recorded = _lastTickElapsed;
+        }
+
+        Log.Info($"No check for {(now - lastTick).TotalMinutes:0.#} min (the computer slept or Earshot was paused): the meeting ends at {lastTick:HH:mm:ss}; if the microphone is still in use, a new one starts now.");
+        StopSession(discardIfShort: true, endedAt: lastTick, trimTo: recorded);
+    }
+
+    private void StopSession(bool discardIfShort, DateTimeOffset? endedAt = null, TimeSpan? trimTo = null)
     {
         SessionInfo session;
         lock (_gate)
@@ -359,7 +407,26 @@ public sealed class RecordingEngine
             }
         }
 
-        session.EndedAt = _time.GetLocalNow();
+        session.EndedAt = endedAt ?? _time.GetLocalNow();
+        if (trimTo is { } keep)
+        {
+            foreach (var track in session.Tracks)
+            {
+                var path = Path.Combine(session.Directory, track.FileName);
+                try
+                {
+                    if (File.Exists(path) && WavFile.Truncate(path, keep))
+                    {
+                        Log.Info($"Cut {session.Id}/{track.FileName} to {keep:hh\\:mm\\:ss} (silence of the pause removed).");
+                    }
+                }
+                catch (IOException ex)
+                {
+                    Log.Warning($"Could not cut the pause from {session.Id}/{track.FileName}: {ex.Message}");
+                }
+            }
+        }
+
         // A meeting with screenshots is kept however short it was: the user asked for them.
         if (discardIfShort && session.Screenshots.Count == 0 && session.Duration < TimeSpan.FromSeconds(_options.Trigger.MinSessionSeconds))
         {
