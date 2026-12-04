@@ -25,11 +25,16 @@ SetCompressor /SOLID lzma
 !define APP "Earshot"
 !define REPO "https://github.com/altair-sossai/earshot"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Earshot"
-!ifndef RUN_KEY ; overridable so a test build never touches the real start-with-Windows entry
+; Overridable so a test build never touches the real start-with-Windows entry or PATH.
+!ifndef RUN_KEY
   !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
+!endif
+!ifndef ENV_KEY
+  !define ENV_KEY "Environment"
 !endif
 
 !include "MUI2.nsh"
+!include "WinMessages.nsh"
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
 !include "StrFunc.nsh"
@@ -50,7 +55,7 @@ VIAddVersionKey /LANG=0 "ProductVersion" "${VERSION}"
 VIAddVersionKey /LANG=0 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=0 "FileDescription" "${APP} setup"
 VIAddVersionKey /LANG=0 "CompanyName" "Earshot contributors"
-VIAddVersionKey /LANG=0 "LegalCopyright" "MIT License"
+VIAddVersionKey /LANG=0 "LegalCopyright" "MIT No Attribution (MIT-0)"
 
 !define MUI_ICON "..\src\Earshot.Cli\favicon.ico"
 !define MUI_UNICON "..\src\Earshot.Cli\favicon.ico"
@@ -111,6 +116,16 @@ Var WasRunning
   ${EndIf}
 !macroend
 
+; Adds or removes the install folder in the user's PATH, so "earshot ..." works in any new terminal. Done by
+; path.ps1: NSIS strings are cut at 1024 characters, which would truncate a long PATH.
+!macro UserPath ACTION
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\path.ps1" "path.ps1"
+  nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\path.ps1" ${ACTION} "$INSTDIR" "${ENV_KEY}"'
+  Pop $0
+  SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=5000
+!macroend
+
 Section "-Install"
   SetOutPath "$INSTDIR"
   !insertmacro StopEarshot ""
@@ -122,6 +137,7 @@ Section "-Install"
   Rename "$INSTDIR\earshot.exe" "$INSTDIR\earshot.exe.old"
   File "/oname=earshot.exe" "${EXE}"
   WriteUninstaller "$INSTDIR\uninstall.exe"
+  !insertmacro UserPath add
 
   CreateDirectory "$SMPROGRAMS\${APP}"
   CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\earshot.exe" "" "$INSTDIR\earshot.exe" 0
@@ -184,6 +200,7 @@ Section "-un.Program"
   Delete "$SMPROGRAMS\${APP}\*.url"
   RMDir "$SMPROGRAMS\${APP}"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
+  !insertmacro UserPath remove
 SectionEnd
 
 ; Unticked by default (and in a silent uninstall). Transcripts are never deleted: they may be anywhere.

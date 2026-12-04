@@ -1,11 +1,12 @@
-# Builds earshot-setup.exe from a published earshot.exe, then installs it silently into a temporary folder,
-# checks the installed executable and uninstalls it. Used by CI and the release workflow.
+# Builds earshot-setup.exe from a published earshot.exe. On CI (or with -Test) it then installs it silently
+# into a temporary folder, checks the installed executable, the uninstall entry and the PATH, and uninstalls it.
 #
-#   ./installer/build.ps1 -Exe publish/earshot.exe -Version 1.2.3 -Out artifacts/earshot-setup.exe
+#   ./installer/build.ps1 -Exe publish/earshot.exe -Version 1.2.3 -Out artifacts/earshot-setup.exe [-Test]
 param(
     [Parameter(Mandatory)] [string] $Exe,
     [Parameter(Mandatory)] [string] $Version,
-    [Parameter(Mandatory)] [string] $Out
+    [Parameter(Mandatory)] [string] $Out,
+    [switch] $Test
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,15 +25,19 @@ New-Item -ItemType Directory -Force (Split-Path -Parent $Out) | Out-Null
 $outPath = Join-Path (Resolve-Path (Split-Path -Parent $Out)).Path (Split-Path -Leaf $Out)
 & $makensis -V2 "-DVERSION=$Version" "-DEXE=$exePath" "-DOUTFILE=$outPath" (Join-Path $PSScriptRoot 'earshot.nsi')
 if ($LASTEXITCODE -ne 0) { throw "makensis failed ($LASTEXITCODE)" }
+Write-Host "Built $outPath ($([math]::Round((Get-Item $outPath).Length / 1MB)) MB)"
 
-# Smoke test, isolated from any real installation: own folder, own data folder. Skipped where Earshot is
-# installed with this installer, whose uninstall entry and shortcuts the test would replace and remove.
+# The install test writes the uninstall entry, Start menu shortcuts and a PATH entry of the current user (and
+# removes them): only on CI runners, or when asked, and never where Earshot is installed with this installer.
+if (-not ($Test -or $env:CI -eq 'true')) { return }
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Earshot'
 if (Test-Path $key) {
-    Write-Warning "Earshot is installed on this machine: skipping the install test. Built $outPath"
+    Write-Warning 'Earshot is installed with this installer on this machine: skipping the install test.'
     return
 }
 
+function Get-UserPath { [string][Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames') }
+$pathBefore = Get-UserPath
 $dir = Join-Path ([IO.Path]::GetTempPath()) "earshot-setup-test-$([guid]::NewGuid().ToString('N'))"
 $env:EARSHOT_HOME = "$dir-home"
 $install = Start-Process $outPath -ArgumentList '/S', "/D=$dir" -Wait -PassThru
@@ -40,10 +45,12 @@ if ($install.ExitCode -ne 0) { throw "Silent install failed ($($install.ExitCode
 $reported = (& "$dir\earshot.exe" --version).Trim()
 if ($reported -ne $Version) { throw "Installed executable reports '$reported', expected '$Version'" }
 if ((Get-ItemProperty $key).DisplayVersion -ne $Version) { throw 'Uninstall entry missing or wrong' }
+if (-not ((Get-UserPath) -split ';' -contains $dir)) { throw 'The install folder was not added to PATH' }
 
 Start-Process "$dir\uninstall.exe" -ArgumentList '/S' | Out-Null
 for ($i = 0; $i -lt 60 -and (Test-Path "$dir\earshot.exe"); $i++) { Start-Sleep 1 }
-Start-Sleep 2
+Start-Sleep 3
 if ((Test-Path "$dir\earshot.exe") -or (Test-Path $key)) { throw 'Uninstall left files or its registry entry behind' }
+if ((Get-UserPath) -cne $pathBefore) { throw 'Uninstall did not restore PATH' }
 Remove-Item -Recurse -Force $dir, $env:EARSHOT_HOME -ErrorAction SilentlyContinue
-Write-Host "Built and tested $outPath ($([math]::Round((Get-Item $outPath).Length / 1MB)) MB)"
+Write-Host 'Install, version, uninstall entry, PATH and uninstall checked.'
