@@ -48,6 +48,9 @@ internal static class Dashboard
             EngineState.Listening => status.Mode == TriggerMode.MicActivity
                 ? "[green]● Listening[/] [grey](waiting for an app to use the microphone)[/]"
                 : "[green]● Listening[/]",
+            EngineState.Paused => status.PausedUntil is { } until
+                ? $"[yellow]❚❚ Paused[/] [grey]until {until:HH:mm}: meetings are not recorded (tray icon → Resume recording)[/]"
+                : "[yellow]❚❚ Paused[/]",
             EngineState.Stopped => "[grey]■ Stopped[/]",
             _ => "[grey]… Starting[/]",
         };
@@ -74,6 +77,14 @@ internal static class Dashboard
         if (status.LastError is not null)
         {
             grid.AddRow(new Markup("[grey]Error[/]"), new Markup($"[red]{Markup.Escape(status.LastError)}[/]"));
+        }
+
+        if (status.Failed is { Count: > 0 } failed)
+        {
+            var meetings = string.Join(", ", failed.Select(f => $"{f.StartedAt:dd/MM HH:mm} {f.App}"));
+            grid.AddRow(
+                new Markup("[grey]Failed[/]"),
+                new Markup($"[red]{failed.Count} meeting(s) not transcribed[/] [grey]({Markup.Escape(meetings)}); audio kept, run 'earshot retry'[/]"));
         }
 
         return new Panel(grid)

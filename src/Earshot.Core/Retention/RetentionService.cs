@@ -56,8 +56,9 @@ public static partial class RetentionService
             var store = new SessionStore(Environment.ExpandEnvironmentVariables(options.Output.AudioDir));
             foreach (var session in store.All())
             {
-                var finished = session.Status is SessionStatus.Done or SessionStatus.Failed;
-                if (!finished || (session.EndedAt ?? session.StartedAt) >= cutoff)
+                // Failed meetings have no transcript yet: their audio is all there is, so it waits for a retry
+                // ("earshot retry") or an explicit discard ("earshot retry --discard").
+                if (session.Status != SessionStatus.Done || (session.EndedAt ?? session.StartedAt) >= cutoff)
                 {
                     continue;
                 }

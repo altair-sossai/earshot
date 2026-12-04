@@ -53,7 +53,7 @@ audio: "E:\\Earshot\\recordings\\20261202-140000-ms-teams"
 | **GPU accelerated** | Vulkan on any GPU out of the box, preferring the dedicated one; optional CUDA for NVIDIA (`earshot gpu install`), or CPU. |
 | **Clean output** | Voice-activity detection skips silence; echo from speakers and common Whisper hallucinations are removed. |
 | **Audio alongside, then cleaned up** | Each transcript gets the meeting's audio (`.mp3`, same name) to play back a doubtful passage; transcripts, screenshots and audio are kept for 30 days (configurable), then deleted automatically. |
-| **Crash safe** | Audio is written to disk while recording; interrupted sessions are transcribed on the next start. |
+| **Crash safe** | Audio is written to disk while recording; interrupted sessions are transcribed on the next start. A meeting that cannot be transcribed keeps its audio and is flagged in the tray, ready for `earshot retry`. |
 | **Always up to date** | Updates itself from GitHub Releases (SHA-256 verified), only when no meeting is in progress. |
 | **Lives in the tray** | Runs as an icon near the clock (red dot while recording, orange badge that fills up while transcribing); a dashboard window opens on demand, with a progress bar for each meeting waiting to be transcribed. |
 | **Screenshots** | Press `Shift+Win+X` during a meeting to capture the window in front; the image lands in the transcript at that moment. |
@@ -71,7 +71,10 @@ audio: "E:\\Earshot\\recordings\\20261202-140000-ms-teams"
    an orange badge fills up while it is transcribed, and then the transcript appears in your folder.
 
 That's it. If you enabled *start with Windows*, Earshot starts in the background (just the icon) every
-time you log on. Right-click the icon for **Show status**, **Open transcripts folder** and **Exit Earshot**.
+time you log on. Right-click the icon for **Show status**, **Open last transcript**, **Open transcripts folder**,
+**Don't record this meeting** (stops and deletes the meeting being recorded, after asking), **Pause recording
+for 1 hour** / **Resume recording** (the icon shows a grey pause badge meanwhile, and the pause survives a
+restart) and **Exit Earshot**.
 
 > Windows SmartScreen may warn about an unknown publisher the first time (the executable is not code-signed).
 > Click **More info → Run anyway**, or build it yourself from source.
@@ -114,11 +117,17 @@ earshot                       # start the background recorder (tray icon) and sh
 earshot run --background      # only the tray icon (what "start with Windows" uses)
 earshot run --foreground      # record inside this console window instead
 earshot stop                  # stop the background recorder
+earshot pause --minutes 30    # record no meetings for a while (also: earshot resume)
+earshot skip                  # stop recording the current meeting and delete it
 earshot record                # record right now, e.g. an in-person meeting (Enter stops)
 earshot transcribe call.m4a   # transcribe an existing audio file (wav, mp3, m4a, ...)
 earshot transcribe call.m4a --diarize --speakers 3
 earshot transcribe others.wav --from 12:20 --to 13:10 --no-save   # only a stretch, printed with its timestamps
 earshot status                # configuration, pending sessions, recent transcripts
+earshot retry                 # transcribe again the meetings whose transcription failed (--discard deletes them)
+earshot search deploy "nota fiscal" --since 7d   # what was said in past meetings (accents and case ignored)
+earshot mcp                   # how to let AI agents search and read your meetings (MCP server)
+earshot voices add Ana --transcript 1400-ms-teams.md --speaker "Speaker 2"   # name a voice in future meetings
 earshot config                # interactive setup
 earshot config show           # every setting
 earshot config set Transcription.Language en
@@ -157,12 +166,24 @@ stops safely: an ongoing recording is finalized and transcribed on the next star
 2. **Recording.** The microphone and a WASAPI loopback of your output device are recorded as two
    16 kHz mono WAV files on a shared clock, so they stay aligned even while nobody talks. They are
    written straight to `Output.AudioDir` (one folder per meeting) and stay there; nothing is moved later.
+   Switching devices mid-meeting is followed: when Windows changes the default output (a Bluetooth
+   headset connects) the loopback moves to it, and when the meeting app moves to another microphone
+   the recording moves with it (unless `Audio.SystemDevice` / `Audio.MicDevice` pin a device). If the
+   computer sleeps or hibernates during a call, the meeting ends where the pause began (no hours of
+   silence), and a new one starts on wake-up if the call is still going.
 3. **Transcription.** Each track goes through Silero voice-activity detection and Whisper. *Me* lines
-   that merely repeat what came out of the speakers are dropped (echo).
+   that merely repeat what came out of the speakers are dropped (echo). A long meeting is transcribed
+   while it is recorded, a couple of minutes behind (`Transcription.WhileRecording`): when it ends, only
+   its last minutes are left, so the transcript is ready soon after. What was transcribed during the
+   meeting is kept beside the audio (`*.chunks.json`) and reused only when it matches exactly, so the
+   transcript is the same as one made after the meeting.
 4. **Speakers.** With diarization on, the *Others* track is split by voice (pyannote segmentation +
    speaker embeddings + clustering) and each line gets the speaker that talked during it.
 5. **Output.** Lines are ordered by time, consecutive lines of the same speaker are joined, and the
    transcript is written using `Output.FileNameTemplate`, with the meeting's audio next to it (`.mp3`).
+   When the meeting app shows the meeting's name in its window (a Teams meeting window, a Google Meet or
+   Teams tab), it goes into the file name and the transcript (`1400-ms-teams-sprint-review.md`,
+   `title: "Sprint Review"`); chats, app pages and other browser tabs are never used.
 6. **Housekeeping.** The audio is kept (the transcript's `audio:` line points to it) unless
    `Audio.KeepAudio` is off; transcripts, screenshots and recordings older than `Retention.Days` (30) are
    deleted every hour.
@@ -178,8 +199,20 @@ produce no file.
   *Speaker 1*, *Speaker 2*… (rename with `Output.SpeakerLabelTemplate`, e.g. `Participant {n}`).
   It works well with clear audio; overlapping speech and very similar voices can be mixed up. Set
   `Transcription.Speakers` when you know how many people will talk.
-- **Real names** are not guessed. When you hand a transcript to an AI assistant, tell it who attended;
-  it can usually infer who is who from the conversation.
+- **Real names** come from voices you teach Earshot. Once a person is known, meetings with diarization
+  name them instead of *Speaker N* (the others keep their numbers). Teach a voice from a past meeting whose
+  audio is kept, or from a recording of only that person:
+
+  ```powershell
+  earshot voices add Ana --transcript E:\Earshot\2026-12-04\1400-ms-teams.md --speaker "Speaker 2"
+  earshot voices add Ana --audio ana.m4a     # 20 s or more of that person
+  earshot voices                             # who is known (also: earshot voices remove Ana)
+  ```
+
+  Add a second sample from another meeting for a more reliable match. Only voice prints (numbers that
+  describe a voice) are kept, in `%LOCALAPPDATA%\Earshot\voices.json`, never audio, and nothing leaves the
+  computer. `Transcription.VoiceThreshold` sets how alike a voice must be (higher = fewer, safer names).
+  Without known voices, an AI assistant can usually infer who is who when you tell it who attended.
 - **In-person meetings** (everyone in the room, one microphone): enable
   `Transcription.DiarizeMicrophone`.
 
@@ -306,6 +339,30 @@ Without `--agent`, Earshot installs for the agents it finds in your profile (`.c
 version of the skill. Then ask in plain language, as in the [daily workflow](#daily-workflow), or invoke
 it by name (e.g. `/analyze-meeting <file>` in Claude Code).
 
+### Letting agents search your meetings (MCP)
+
+`earshot mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server: an agent that has it can
+answer "what did we decide about the invoice last week?" or "when did the client mention the deadline?" on its
+own, by searching and reading your meetings. It only reads the transcripts folder (and their summaries), runs
+on your computer and sends nothing anywhere; the agent sees what it asks for. Run `earshot mcp` in a terminal
+for the command with your path, e.g. for Claude Code:
+
+```powershell
+claude mcp add earshot --scope user -- "$env:LOCALAPPDATA\Programs\Earshot\earshot.exe" mcp
+```
+
+Claude Desktop, Cursor, VS Code and others take the same in their MCP JSON configuration:
+`"earshot": { "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Earshot\\earshot.exe", "args": ["mcp"] }`.
+
+| Tool | What it does |
+|---|---|
+| `search_meetings` | Meetings that mention every term of a query (`"quoted phrases"` stay whole), newest first, with the best matching lines and their time. Filters: `since`, `until` (`2026-12-01`, `today`, `7d`, `3m`), `app` (app or meeting title). |
+| `list_meetings` | Meetings in a period: start, app, title, duration, language, transcript and summary paths. |
+| `read_meeting` | A whole transcript, plus its summary when there is one. |
+| `recording_status` | Whether Earshot is recording (which app, for how long), paused or transcribing. |
+
+The same search works in the terminal: `earshot search deploy "nota fiscal" --since 7d --app teams`.
+
 ### Using any other assistant
 
 Any chat assistant (ChatGPT, Claude, Gemini, Copilot...) can do the same with the transcript attached.
@@ -323,7 +380,10 @@ assistant's instructions (custom instructions, a project, a Gem...).
 
 Settings live in `%APPDATA%\Earshot\config.json`. Edit them with `earshot config`,
 `earshot config set <key> <value>` or by hand ([`config.example.json`](config.example.json) lists every
-key). Restart Earshot after a change.
+key). A running Earshot picks up a saved change within a few seconds and applies it from the next meeting or
+transcription. A change to `Trigger.Mode`, `Trigger.PollSeconds`, `Trigger.ChunkMinutes`, `Output.AudioDir`,
+`Screenshots` or `Updates` waits for a restart (`earshot config set` and the log say so). A file that does
+not parse or validate is ignored, and the running settings stay as they were.
 
 | Key | Default | Description |
 |---|---|---|
@@ -335,15 +395,17 @@ key). Restart Earshot after a change.
 | `Model.FlashAttention` | `true` | Faster GPU attention, same text. |
 | `Model.UseVad` | `true` | Skip silence with the Silero VAD model. |
 | `Transcription.Enabled` | `true` | `false` = record only: no Whisper and no model needed. The `Output.TranscriptAudio` files are saved in the session folder (`meeting.me.mp3`...) for another tool or machine to transcribe; with `Audio.KeepAudio = false` the WAVs are then deleted. |
-| `Transcription.Language` | `auto` | `auto` or an ISO code such as `en`, `pt`, `es`. A fixed language is more accurate. |
+| `Transcription.Language` | `auto` | `auto` or an ISO code such as `en`, `pt`, `es`. A fixed language is more accurate. With `auto`, the transcript's `language:` line gives the language detected. |
 | `Transcription.InitialPrompt` | | Free-text hint for Whisper (context, style). |
 | `Transcription.Vocabulary` | `[]` | Names and terms to spell exactly; manage with `earshot vocabulary`. |
 | `Transcription.BeamSize` | `1` | Beam-search width; `1` = greedy (see [Accuracy and speed](#accuracy-and-speed)). |
 | `Transcription.RemoveEcho` | `true` | Drop *Me* lines that are just the speakers' sound. |
+| `Transcription.WhileRecording` | `true` | Transcribe long meetings while they are recorded, so the transcript is ready soon after the end. Turn it off if a PC without a GPU struggles during calls. |
 | `Transcription.Diarization` | `false` | Tell the other participants apart. |
 | `Transcription.DiarizeMicrophone` | `false` | Also tell apart people sharing your microphone (in-person). |
 | `Transcription.Speakers` | `0` | Expected number of other speakers (`0` = automatic). |
 | `Transcription.DiarizationThreshold` | `0.5` | Automatic detection: higher = fewer speakers. |
+| `Transcription.VoiceThreshold` | `0.95` | How alike (0-1) a voice must be to one taught with `earshot voices add` to get that name. Lower it (e.g. `0.9`) if known people stay *Speaker N*; raise it if someone gets a wrong name. |
 | `Trigger.Mode` | `MicActivity` | `MicActivity` or `Continuous`. |
 | `Trigger.StartSeconds` | `0` | Start a session only after an app has held the microphone this long, so mic tests and short voice messages don't start one. The first seconds are not recorded. |
 | `Trigger.GraceSeconds` | `20` | Microphone silence before a session ends. |
@@ -355,7 +417,7 @@ key). Restart Earshot after a change.
 | `Audio.KeepAudio` | `true` | Keep the original recordings (`me.wav`, `others.wav`) after transcription (until `Retention.Days`), linked from the transcript. |
 | `Output.TranscriptsDir` | `Documents\Earshot\Transcripts` | Where transcripts go. |
 | `Output.AudioDir` | `%LOCALAPPDATA%\Earshot\recordings` | Where the audio is recorded and kept. Change it with `earshot recordings move <folder>`, which also moves the existing recordings. |
-| `Output.FileNameTemplate` | `{date:yyyy-MM-dd}/{time:HHmm}-{app}` | Tokens: `{date}`, `{time}`, `{app}`. |
+| `Output.FileNameTemplate` | `{date:yyyy-MM-dd}/{time:HHmm}-{app}-{title}` | Tokens: `{date}`, `{time}`, `{app}`, `{title}` (the meeting's name, see below; left out with its dash when unknown). |
 | `Output.Format` | `Markdown` | `Markdown` or `Text`. |
 | `Output.MeLabel` / `OthersLabel` | `Me` / `Others` | Track labels. |
 | `Output.SpeakerLabelTemplate` | `Speaker {n}` | Label of diarized speakers. |
@@ -372,7 +434,8 @@ key). Restart Earshot after a change.
 
 Retention only deletes transcript files written by Earshot (it checks a marker inside the file), along with
 their screenshots, audio and `.summary.md`, never
-other files you keep in the same folder, and never recordings that were not transcribed yet.
+other files you keep in the same folder, and never recordings that were not transcribed yet, including the
+ones whose transcription failed: those wait for `earshot retry` (or `earshot retry --discard`).
 
 ### Handing a meeting to another tool
 
@@ -402,7 +465,9 @@ one folder: portable mode). Logs and in-progress recordings live in `%LOCALAPPDA
 unless `Model.Directory` points elsewhere.
 
 Only one Earshot can watch and record at a time: a second `earshot` (or `earshot record`) started while
-one is running just reports that it is already running.
+one is running just reports that it is already running. A copy started with its own `EARSHOT_HOME` is
+separate (its own lock, `earshot stop` and dashboard), so a portable or test copy can run beside the
+installed one.
 
 ## Privacy and consent
 
@@ -422,6 +487,7 @@ transcribed**, and follow the laws that apply to you (GDPR, LGPD, one/two-party 
 
 | Problem | What to do |
 |---|---|
+| "Transcription failed" notification | The meeting's audio is kept. Fix the cause shown in `earshot status` (often the GPU or disk space), then right-click the tray icon → *Retry failed transcriptions*, or run `earshot retry`. |
 | A game or voice chat starts recordings | Add it to `Trigger.IgnoredApps` (e.g. `steam` covers every Steam game), or list your meeting apps in `Trigger.OnlyApps`. |
 | Every line appears twice (*Me* and *Others*) | You are using speakers: keep `Transcription.RemoveEcho = true` or use headphones. |
 | Wrong words for names and jargon | `earshot vocabulary add <terms>`; set `Transcription.Language` instead of `auto`. |

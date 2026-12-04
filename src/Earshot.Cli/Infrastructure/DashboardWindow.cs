@@ -11,7 +11,7 @@ namespace Earshot.Cli.Infrastructure;
 internal static class DashboardWindow
 {
     /// <summary>Kernel object names; tests use their own so a real dashboard does not interfere.</summary>
-    internal static string Name { get; set; } = @"Local\Earshot.Dashboard";
+    internal static string Name { get; set; } = Earshot.Core.Configuration.EarshotPaths.KernelObjectName("Dashboard");
 
     private static string MutexName => Name;
 

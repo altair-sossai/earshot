@@ -320,6 +320,362 @@ public class RecordingEngineTests
     }
 
     [Fact]
+    public async Task Follows_the_meeting_app_to_another_microphone_without_a_new_session()
+    {
+        using var temp = new TempDirectory();
+        var zoom = MicUsage.FromRegistryKey("C:#x#zoom.exe", false);
+        var mic = new FakeMicSource { Active = [zoom with { DeviceId = "{laptop}" }] };
+        FakeRecorder? recorder = null;
+        var starts = 0;
+        var engine = new RecordingEngine(Options(temp), mic, () => { starts++; return recorder = new FakeRecorder(); }, () => new FakeTranscriber());
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+
+        mic.Active = [zoom with { DeviceId = "{headset}" }];
+        await WaitUntil(() => recorder!.Switches.Count > 0, cts.Token);
+        Assert.Equal(["{headset}"], recorder!.Switches);
+        Assert.Equal(1, starts);
+        Assert.Equal(EngineState.Recording, engine.Status.State);
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task A_meeting_that_keeps_crashing_the_transcription_is_marked_failed_instead_of_retried_forever()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var store = new SessionStore(options.Output.AudioDir);
+        var session = StoredSession(store, SessionStatus.Transcribing, attempts: SessionStore.MaxAttempts);
+        var transcriber = new FakeTranscriber();
+        var engine = new RecordingEngine(options, new FakeMicSource(), () => new FakeRecorder(), () => transcriber);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Listening, cts.Token);
+        await Task.Delay(300, cts.Token);
+
+        Assert.Equal(0, transcriber.Calls);
+        Assert.Equal(SessionStatus.Failed, store.Load(session.Directory)!.Status);
+        Assert.Equal(session.Id, Assert.Single(engine.Status.Failed!).Id);
+        Assert.False(engine.IsBusy);
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Retrying_transcribes_failed_meetings_again()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var store = new SessionStore(options.Output.AudioDir);
+        var session = StoredSession(store, SessionStatus.Failed, attempts: SessionStore.MaxAttempts);
+        var engine = new RecordingEngine(options, new FakeMicSource(), () => new FakeRecorder(), () => new FakeTranscriber());
+        var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.TranscriptWritten += path => written.TrySetResult(path);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.Failed is { Count: 1 }, cts.Token);
+
+        Assert.Equal(1, engine.RetryFailed());
+        Assert.Empty(engine.Status.Failed!);
+        var path = await written.Task.WaitAsync(cts.Token);
+
+        Assert.Contains("deployment", await File.ReadAllTextAsync(path, cts.Token), StringComparison.Ordinal);
+        var reloaded = store.Load(session.Directory)!;
+        Assert.Equal(SessionStatus.Done, reloaded.Status);
+        Assert.Equal(1, reloaded.Attempts);
+        Assert.Equal(0, engine.RetryFailed());
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Sleep_ends_the_meeting_where_the_pause_began_and_a_new_one_starts_after_it()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var zoom = MicUsage.FromRegistryKey("C:#x#zoom.exe", false);
+        var mic = new FakeMicSource { Active = [zoom] };
+        var time = new JumpingTime();
+        var starts = 0;
+        var engine = new RecordingEngine(options, mic, () => { Interlocked.Increment(ref starts); return new FakeRecorder(); }, () => new FakeTranscriber(), time);
+        var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.TranscriptWritten += path => written.TrySetResult(path);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        await Task.Delay(1500, cts.Token);
+        var beforeSleep = time.GetLocalNow();
+
+        time.Offset = TimeSpan.FromMinutes(45); // the laptop lid was closed for 45 minutes
+        await WaitUntil(() => Volatile.Read(ref starts) == 2, cts.Token);
+        await written.Task.WaitAsync(cts.Token);
+
+        var first = new SessionStore(options.Output.AudioDir).All().First(s => s.Status == SessionStatus.Done);
+        Assert.True(first.EndedAt <= beforeSleep.AddSeconds(2), $"ended {first.EndedAt}, slept at {beforeSleep}");
+        Assert.Equal(EngineState.Recording, engine.Status.State);
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Discarding_deletes_the_meeting_and_records_nothing_until_the_next_one()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var zoom = MicUsage.FromRegistryKey("C:#x#zoom.exe", false);
+        var mic = new FakeMicSource { Active = [zoom] };
+        var starts = 0;
+        var transcriber = new FakeTranscriber();
+        var engine = new RecordingEngine(options, mic, () => { Interlocked.Increment(ref starts); return new FakeRecorder(); }, () => transcriber);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+
+        Assert.True(engine.DiscardCurrent());
+        Assert.Equal(EngineState.Listening, engine.Status.State);
+        await Task.Delay(2500, cts.Token); // the app still holds the microphone: no new session
+        Assert.Equal(1, Volatile.Read(ref starts));
+        Assert.Empty(new SessionStore(options.Output.AudioDir).All());
+        Assert.False(engine.DiscardCurrent());
+
+        mic.Active = [];
+        await Task.Delay(2500, cts.Token);
+        mic.Active = [zoom]; // the next meeting is recorded again
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        Assert.Equal(2, Volatile.Read(ref starts));
+        Assert.Equal(0, transcriber.Calls);
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Pausing_keeps_what_was_recorded_and_records_nothing_until_resumed()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var mic = new FakeMicSource { Active = [MicUsage.FromRegistryKey("C:#x#zoom.exe", false)] };
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber(), stateDirectory: temp.Path);
+        var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.TranscriptWritten += path => written.TrySetResult(path);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+
+        engine.Pause(TimeSpan.FromHours(1));
+        await written.Task.WaitAsync(cts.Token); // the part before the pause is transcribed
+        await Task.Delay(2500, cts.Token);
+        Assert.Equal(EngineState.Paused, engine.Status.State);
+        Assert.NotNull(engine.Status.PausedUntil);
+        Assert.True(File.Exists(Path.Combine(temp.Path, "pause.json")));
+
+        // A restart (e.g. an update) stays paused.
+        await cts.CancelAsync();
+        await run;
+        var restarted = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber(), stateDirectory: temp.Path);
+        using var cts2 = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run2 = restarted.RunAsync(cts2.Token);
+        await Task.Delay(2500, cts2.Token);
+        Assert.Equal(EngineState.Paused, restarted.Status.State);
+
+        restarted.Resume();
+        await WaitUntil(() => restarted.Status.State == EngineState.Recording, cts2.Token);
+        Assert.Null(restarted.Status.PausedUntil);
+        Assert.False(File.Exists(Path.Combine(temp.Path, "pause.json")));
+
+        await cts2.CancelAsync();
+        await run2;
+    }
+
+    [Fact]
+    public async Task A_pause_ends_by_itself()
+    {
+        using var temp = new TempDirectory();
+        var mic = new FakeMicSource { Active = [MicUsage.FromRegistryKey("C:#x#zoom.exe", false)] };
+        var time = new JumpingTime();
+        var engine = new RecordingEngine(Options(temp), mic, () => new FakeRecorder(), () => new FakeTranscriber(), time);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        engine.Pause(TimeSpan.FromMinutes(30));
+        await Task.Delay(1500, cts.Token);
+        Assert.Equal(EngineState.Paused, engine.Status.State);
+
+        time.Offset = TimeSpan.FromMinutes(31);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Names_the_transcript_after_the_meeting_window()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        options.Output.FileNameTemplate = "{time:HHmm}-{app}-{title}";
+        var mic = new FakeMicSource { Active = [MicUsage.FromRegistryKey("C:#x#ms-teams.exe", false)] };
+        var titles = new FakeTitles { Titles = ["Chat | Microsoft Teams", "Sprint Review | Microsoft Teams"] };
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber(), titleSource: titles);
+        var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.TranscriptWritten += path => written.TrySetResult(path);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        await Task.Delay(1500, cts.Token);
+        mic.Active = [];
+        var path = await written.Task.WaitAsync(cts.Token);
+
+        Assert.EndsWith("-ms-teams-sprint-review.md", path, StringComparison.Ordinal);
+        Assert.Contains("title: \"Sprint Review\"", await File.ReadAllTextAsync(path, cts.Token), StringComparison.Ordinal);
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Transcribes_a_long_meeting_while_recording_and_unloads_before_the_final_pass()
+    {
+        using var temp = new TempDirectory();
+        var mic = new FakeMicSource { Active = [MicUsage.FromRegistryKey("C:#x#zoom.exe", false)] };
+        var recorded = TimeSpan.FromMinutes(3);
+        var events = new List<string>();
+        var created = 0;
+        var engine = new RecordingEngine(
+            Options(temp),
+            mic,
+            () => new FakeRecorder(elapsed: () => recorded),
+            () => new LiveFakeTranscriber(events, Interlocked.Increment(ref created)));
+        var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.TranscriptWritten += path => written.TrySetResult(path);
+        int Live()
+        {
+            lock (events)
+            {
+                return events.Count(e => e.StartsWith("live", StringComparison.Ordinal));
+            }
+        }
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => Live() == 2, cts.Token); // both tracks, right away
+        await Task.Delay(2500, cts.Token);
+        Assert.Equal(2, Live()); // the next pass waits for the interval
+
+        recorded += RecordingEngine.LivePassInterval;
+        await WaitUntil(() => Live() == 4, cts.Token);
+
+        mic.Active = [];
+        await written.Task.WaitAsync(cts.Token);
+        await cts.CancelAsync();
+        await run;
+
+        List<string> order;
+        lock (events)
+        {
+            order = [.. events];
+        }
+
+        Assert.Equal(["live#1 me.wav", "live#1 others.wav", "live#1 me.wav", "live#1 others.wav", "dispose#1"], order.Take(5));
+        Assert.Equal(["final#2 me.wav", "final#2 others.wav", "dispose#2"], order.Skip(5));
+    }
+
+    [Fact]
+    public async Task Does_not_transcribe_while_recording_when_turned_off_or_for_short_meetings()
+    {
+        foreach (var (whileRecording, elapsed) in new[] { (false, TimeSpan.FromMinutes(3)), (true, TimeSpan.FromSeconds(90)) })
+        {
+            using var temp = new TempDirectory();
+            var options = Options(temp);
+            options.Transcription.WhileRecording = whileRecording;
+            var mic = new FakeMicSource { Active = [MicUsage.FromRegistryKey("C:#x#zoom.exe", false)] };
+            var events = new List<string>();
+            var engine = new RecordingEngine(options, mic, () => new FakeRecorder(elapsed: () => elapsed), () => new LiveFakeTranscriber(events, 1));
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var run = engine.RunAsync(cts.Token);
+            await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+            await Task.Delay(2500, cts.Token);
+            await cts.CancelAsync();
+            await run;
+
+            lock (events)
+            {
+                Assert.DoesNotContain(events, e => e.StartsWith("live", StringComparison.Ordinal));
+            }
+        }
+    }
+
+    private sealed class LiveFakeTranscriber(List<string> events, int id) : ITranscriber
+    {
+        public string? LoadedRuntime => "Fake";
+
+        public Task<IReadOnlyList<TranscriptSegment>> TranscribeTrackAsync(string wavPath, string speaker, IProgress<double>? progress, CancellationToken cancellationToken)
+        {
+            Add($"final#{id} {Path.GetFileName(wavPath)}");
+            return Task.FromResult<IReadOnlyList<TranscriptSegment>>([new TranscriptSegment(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), speaker, "Hello.")]);
+        }
+
+        public Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken cancellationToken)
+        {
+            Add($"live#{id} {Path.GetFileName(wavPath)}");
+            return Task.FromResult(TimeSpan.FromMinutes(1));
+        }
+
+        public void Dispose() => Add($"dispose#{id}");
+
+        private void Add(string entry)
+        {
+            lock (events)
+            {
+                events.Add(entry);
+            }
+        }
+    }
+
+    private sealed class FakeTitles : IMeetingTitleSource
+    {
+        public IReadOnlyList<string> Titles { get; set; } = [];
+
+        public IReadOnlyList<string> WindowTitles(MicUsage app) => Titles;
+    }
+
+    private sealed class JumpingTime : TimeProvider
+    {
+        public TimeSpan Offset { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Offset;
+    }
+
+    private static SessionInfo StoredSession(SessionStore store, SessionStatus status, int attempts)
+    {
+        var session = store.Create("zoom", DateTimeOffset.Now.AddHours(-1));
+        session.EndedAt = session.StartedAt.AddMinutes(30);
+        session.Status = status;
+        session.Attempts = attempts;
+        session.Tracks.Add(new SessionTrack(TrackKind.Me, "me.wav"));
+        session.Tracks.Add(new SessionTrack(TrackKind.Others, "others.wav"));
+        AudioFactory.WriteSilentWav(Path.Combine(session.Directory, "me.wav"), TimeSpan.FromSeconds(1));
+        AudioFactory.WriteSilentWav(Path.Combine(session.Directory, "others.wav"), TimeSpan.FromSeconds(1));
+        store.Save(session);
+        return session;
+    }
+
+    [Fact]
     public async Task Recorder_failures_are_reported_without_crashing()
     {
         using var temp = new TempDirectory();
@@ -425,20 +781,24 @@ public class RecordingEngineTests
         public IReadOnlyList<MicUsage> GetActive() => Active;
     }
 
-    private sealed class FakeRecorder(bool fail = false) : IAudioRecorder
+    private sealed class FakeRecorder(bool fail = false, Func<TimeSpan>? elapsed = null) : IAudioRecorder
     {
         private readonly System.Diagnostics.Stopwatch _clock = new();
         private string? _directory;
 
         public bool IsRecording { get; private set; }
 
-        public TimeSpan Elapsed => _clock.Elapsed;
+        public TimeSpan Elapsed => elapsed?.Invoke() ?? _clock.Elapsed;
 
         public float MicLevel => 0.5f;
 
         public float SystemLevel => 0.1f;
 
         public string? LastMicDeviceId { get; private set; }
+
+        public List<string> Switches { get; } = [];
+
+        public void SwitchMicrophone(string micDeviceId) => Switches.Add(micDeviceId);
 
         public IReadOnlyList<RecordedTrack> Start(string directory, string? micDeviceId = null)
         {
@@ -449,6 +809,13 @@ public class RecordingEngineTests
 
             LastMicDeviceId = micDeviceId;
             _directory = directory;
+            if (elapsed is not null)
+            {
+                // A recording that has been going on for a while: its tracks already exist.
+                AudioFactory.WriteSilentWav(Path.Combine(directory, "me.wav"), TimeSpan.FromSeconds(1));
+                AudioFactory.WriteSilentWav(Path.Combine(directory, "others.wav"), TimeSpan.FromSeconds(1));
+            }
+
             _clock.Start();
             IsRecording = true;
             return [new RecordedTrack(TrackKind.Me, "me.wav"), new RecordedTrack(TrackKind.Others, "others.wav")];

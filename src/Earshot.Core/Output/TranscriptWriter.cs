@@ -15,7 +15,8 @@ public sealed record TranscriptMetadata(
     string Model,
     string? Runtime,
     string? Audio = null,
-    IReadOnlyList<string>? AudioFiles = null);
+    IReadOnlyList<string>? AudioFiles = null,
+    string? Title = null);
 
 /// <summary>A screenshot embedded in the transcript at <paramref name="Offset"/>.</summary>
 /// <param name="Source">The image file to copy (for <see cref="TranscriptWriter.Write"/>) or the link to render.</param>
@@ -49,7 +50,7 @@ public static class TranscriptWriter
     {
         var extension = output.Format == OutputFormat.Markdown ? ".md" : ".txt";
         var path = basePath is null
-            ? UniqueBase(BasePath(output, metadata.App, metadata.Start)) + extension
+            ? UniqueBase(BasePath(output, metadata.App, metadata.Start, metadata.Title)) + extension
             : FileNameTemplate.MakeUnique(basePath, extension);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var links = CopyImages(path, images ?? []);
@@ -71,9 +72,9 @@ public static class TranscriptWriter
     /// Picks the transcript path (without extension) of a meeting still being recorded and creates its
     /// screenshots folder, adding "-2", "-3"... when a transcript or folder of that name already exists.
     /// </summary>
-    public static string ReserveBasePath(OutputOptions output, string app, DateTimeOffset start)
+    public static string ReserveBasePath(OutputOptions output, string app, DateTimeOffset start, string? title = null)
     {
-        var basePath = UniqueBase(BasePath(output, app, start));
+        var basePath = UniqueBase(BasePath(output, app, start, title));
         Directory.CreateDirectory(basePath);
         return basePath;
     }
@@ -90,10 +91,10 @@ public static class TranscriptWriter
         return candidate;
     }
 
-    private static string BasePath(OutputOptions output, string app, DateTimeOffset start) =>
+    private static string BasePath(OutputOptions output, string app, DateTimeOffset start, string? title) =>
         Path.Combine(
             Environment.ExpandEnvironmentVariables(output.TranscriptsDir),
-            FileNameTemplate.Render(output.FileNameTemplate, start, FileNameTemplate.SanitizeSegment(app)));
+            FileNameTemplate.Render(output.FileNameTemplate, start, FileNameTemplate.SanitizeSegment(app), title));
 
     /// <summary>Folder that holds the screenshots of a transcript: its path without the extension.</summary>
     public static string ImagesDirectory(string transcriptPath) =>
@@ -134,6 +135,11 @@ public static class TranscriptWriter
         var builder = new StringBuilder();
         builder.AppendLine("---");
         builder.AppendLine(CultureInfo.InvariantCulture, $"app: {Yaml(metadata.App)}");
+        if (metadata.Title is not null)
+        {
+            builder.AppendLine(CultureInfo.InvariantCulture, $"title: {Yaml(metadata.Title)}");
+        }
+
         builder.AppendLine(CultureInfo.InvariantCulture, $"start: {metadata.Start:yyyy-MM-ddTHH:mm:sszzz}");
         builder.AppendLine(CultureInfo.InvariantCulture, $"end: {metadata.End:yyyy-MM-ddTHH:mm:sszzz}");
         builder.AppendLine(CultureInfo.InvariantCulture, $"duration: {FormatTime(metadata.End - metadata.Start)}");
@@ -157,7 +163,7 @@ public static class TranscriptWriter
         builder.AppendLine(CultureInfo.InvariantCulture, $"{MarkdownMarker} {AppInfo.Version}");
         builder.AppendLine("---");
         builder.AppendLine();
-        builder.AppendLine(CultureInfo.InvariantCulture, $"# Transcript {metadata.Start:yyyy-MM-dd HH:mm} ({metadata.App})");
+        builder.AppendLine(CultureInfo.InvariantCulture, $"# Transcript {metadata.Start:yyyy-MM-dd HH:mm} ({metadata.App}){(metadata.Title is null ? "" : ": " + metadata.Title)}");
         builder.AppendLine();
         if (metadata.AudioFiles is { Count: > 0 })
         {
@@ -196,7 +202,7 @@ public static class TranscriptWriter
     public static string RenderText(TranscriptMetadata metadata, IReadOnlyList<TranscriptSegment> segments, IReadOnlyList<TranscriptImage>? images = null)
     {
         var builder = new StringBuilder();
-        builder.AppendLine(CultureInfo.InvariantCulture, $"Transcript {metadata.Start:yyyy-MM-dd HH:mm} - {metadata.End:HH:mm} ({metadata.App}, {metadata.Language}, {metadata.Model})");
+        builder.AppendLine(CultureInfo.InvariantCulture, $"Transcript {metadata.Start:yyyy-MM-dd HH:mm} - {metadata.End:HH:mm} ({metadata.App}, {metadata.Language}, {metadata.Model}){(metadata.Title is null ? "" : ": " + metadata.Title)}");
         if (metadata.Audio is not null)
         {
             builder.AppendLine(CultureInfo.InvariantCulture, $"Audio: {metadata.Audio}");

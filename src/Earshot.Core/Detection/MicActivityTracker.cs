@@ -18,10 +18,10 @@ public enum MicActivityEvent
 /// </summary>
 public sealed class MicActivityTracker
 {
-    private readonly IReadOnlyList<string> _ignored;
-    private readonly IReadOnlyList<string> _only;
-    private readonly TimeSpan _grace;
-    private readonly TimeSpan _start;
+    private IReadOnlyList<string> _ignored = [];
+    private IReadOnlyList<string> _only = [];
+    private TimeSpan _grace;
+    private TimeSpan _start;
     private readonly string? _ownExecutable;
     private DateTimeOffset? _firstSeen;
     private DateTimeOffset? _lastSeen;
@@ -30,11 +30,17 @@ public sealed class MicActivityTracker
     /// <param name="start">How long an app must hold the microphone before a session starts (zero = right away).</param>
     public MicActivityTracker(IEnumerable<string> ignoredApps, IEnumerable<string> onlyApps, TimeSpan grace, string? ownExecutable, TimeSpan start = default)
     {
+        Configure(ignoredApps, onlyApps, grace, start);
+        _ownExecutable = ownExecutable;
+    }
+
+    /// <summary>Changes the filters, the grace period and the start delay (configuration reloaded while running).</summary>
+    public void Configure(IEnumerable<string> ignoredApps, IEnumerable<string> onlyApps, TimeSpan grace, TimeSpan start = default)
+    {
         _ignored = ignoredApps.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).ToList();
         _only = onlyApps.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).ToList();
         _grace = grace;
         _start = start;
-        _ownExecutable = ownExecutable;
     }
 
     public bool IsActive { get; private set; }
@@ -42,7 +48,10 @@ public sealed class MicActivityTracker
     /// <summary>The application that started the current session.</summary>
     public string? CurrentApp { get; private set; }
 
-    /// <summary>The microphone that application captures from, when known.</summary>
+    /// <summary>The application that started the current session, as last seen (to read its window titles).</summary>
+    public MicUsage? CurrentUsage { get; private set; }
+
+    /// <summary>The microphone that application captures from, when known (kept up to date while it is seen).</summary>
     public string? CurrentDeviceId { get; private set; }
 
     public bool IsRelevant(MicUsage usage)
@@ -82,9 +91,17 @@ public sealed class MicActivityTracker
                 return MicActivityEvent.Started;
             }
 
-            if (relevant.Any(u => string.Equals(u.AppName, CurrentApp, StringComparison.OrdinalIgnoreCase)))
+            if (relevant.Where(u => string.Equals(u.AppName, CurrentApp, StringComparison.OrdinalIgnoreCase)).ToList() is { Count: > 0 } current)
             {
                 _currentLastSeen = now;
+                CurrentUsage = current[0];
+
+                // The app may move to another microphone mid-meeting (chosen in its settings, headset connected).
+                if (current.Select(u => u.DeviceId).FirstOrDefault(id => id is not null) is { } deviceId)
+                {
+                    CurrentDeviceId = deviceId;
+                }
+
                 return MicActivityEvent.None;
             }
 
@@ -104,6 +121,7 @@ public sealed class MicActivityTracker
         {
             IsActive = false;
             CurrentApp = null;
+            CurrentUsage = null;
             CurrentDeviceId = null;
             _lastSeen = null;
             _currentLastSeen = null;
@@ -116,6 +134,7 @@ public sealed class MicActivityTracker
     private void Follow(IReadOnlyList<MicUsage> relevant, DateTimeOffset now)
     {
         CurrentApp = relevant[0].AppName;
+        CurrentUsage = relevant[0];
         CurrentDeviceId = relevant.Select(u => u.DeviceId).FirstOrDefault(id => id is not null);
         _currentLastSeen = now;
     }

@@ -30,7 +30,9 @@ public sealed record StatusSnapshot(
     string Language,
     string TranscriptsDir,
     IReadOnlyList<StatusEvent> Events,
-    IReadOnlyList<QueueEntry>? Queue = null)
+    IReadOnlyList<QueueEntry>? Queue = null,
+    IReadOnlyList<FailedEntry>? Failed = null,
+    DateTimeOffset? PausedUntil = null)
 {
     public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(5);
 
@@ -57,7 +59,9 @@ public sealed record StatusSnapshot(
         options.Transcription.Language,
         Environment.ExpandEnvironmentVariables(options.Output.TranscriptsDir),
         events.Select(e => new StatusEvent(e.Time, e.Level, e.Message)).ToList(),
-        status.Queue);
+        status.Queue,
+        status.Failed,
+        status.PausedUntil);
 }
 
 public static class StatusFile

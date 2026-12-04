@@ -23,6 +23,9 @@ public sealed class SessionInfo
 
     public required string App { get; init; }
 
+    /// <summary>The meeting's name, read from the meeting app's window while recording (null when unknown).</summary>
+    public string? Title { get; set; }
+
     public DateTimeOffset StartedAt { get; init; }
 
     public DateTimeOffset? EndedAt { get; set; }
@@ -113,7 +116,7 @@ public sealed class SessionStore(string audioDir)
     /// </summary>
     public SessionScreenshot AddScreenshot(SessionInfo session, OutputOptions output, TimeSpan offset, byte[] png, string? window)
     {
-        session.OutputBase ??= Output.TranscriptWriter.ReserveBasePath(output, session.App, session.StartedAt);
+        session.OutputBase ??= Output.TranscriptWriter.ReserveBasePath(output, session.App, session.StartedAt, session.Title);
         System.IO.Directory.CreateDirectory(session.OutputBase);
         var basePath = Path.Combine(session.OutputBase, ScreenshotFileName(offset));
         var path = FileNameTemplate.MakeUnique(basePath, ".png");

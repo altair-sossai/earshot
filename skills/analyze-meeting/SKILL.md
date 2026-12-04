@@ -18,7 +18,9 @@ Portuguese, including headings), regardless of the language of this skill.
   (`Output.TranscriptsDir` in `%APPDATA%\Earshot\config.json`, default `Documents\Earshot\Transcripts`;
   `earshot config show` prints it). Transcripts are grouped by day, e.g.
   `<TranscriptsDir>\2026-12-02\1400-ms-teams.md`, with each meeting's screenshots in the folder of the
-  same name next to it (`1400-ms-teams\`).
+  same name next to it (`1400-ms-teams\`). When the app showed the meeting's name, it is in the file name
+  and the front matter (`1400-ms-teams-sprint-review.md`, `title: "Sprint Review"`): use it to find
+  "the sprint review" and as the meeting's subject.
   - "the last meeting" / "a reunião": the most recent transcript.
   - "today's meetings" / "as reuniões de hoje" / a date: every transcript of that day's folder.
   Tell the user which file(s) you picked and check they are the right ones before a long analysis.
@@ -76,7 +78,9 @@ a date, who said it), go back to the audio for that stretch instead of guessing:
 - `Me` (or the user's configured label) is the person asking you - usually the developer/consultant.
 - `Others` is everyone on the other side of the call; `Speaker 1`, `Speaker 2`... are individual
   voices when diarization was on. Labels are anonymous and occasionally wrong (two people merged, one
-  person split), so use them as hints, not facts.
+  person split), so use them as hints, not facts. A real name as the label (e.g. `Ana`) means Earshot
+  recognized a voice the user taught it (`earshot voices add`): trust it more than a name you infer, but
+  it can still be wrong when two voices sound alike.
 - Infer names and roles from the conversation ("obrigado, João", "como gerente de TI eu..."). If the
   user told you who attended, use that. Never invent names; when unsure, say "Speaker 2 (provavelmente
   o cliente)" instead of guessing.

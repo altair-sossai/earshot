@@ -1,6 +1,29 @@
 namespace Earshot.Core.Transcription;
 
-public sealed record TranscriptSegment(TimeSpan Start, TimeSpan End, string Speaker, string Text);
+/// <param name="Language">Language Whisper wrote this segment in (ISO code), when known.</param>
+public sealed record TranscriptSegment(TimeSpan Start, TimeSpan End, string Speaker, string Text, string? Language = null);
+
+public static class TranscriptLanguage
+{
+    /// <summary>
+    /// The language of a transcript: the configured one, or with "auto" the language most of the text was
+    /// written in (by characters), so the front matter says "pt" rather than "auto".
+    /// </summary>
+    public static string Resolve(string configured, IEnumerable<TranscriptSegment> segments)
+    {
+        if (!string.Equals(configured, "auto", StringComparison.OrdinalIgnoreCase))
+        {
+            return configured;
+        }
+
+        return segments
+            .Where(s => !string.IsNullOrWhiteSpace(s.Language))
+            .GroupBy(s => s.Language!.Trim().ToLowerInvariant())
+            .OrderByDescending(g => g.Sum(s => s.Text.Length))
+            .Select(g => g.Key)
+            .FirstOrDefault() ?? configured;
+    }
+}
 
 public static class TranscriptMerger
 {

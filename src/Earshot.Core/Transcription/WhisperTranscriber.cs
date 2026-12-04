@@ -11,6 +11,19 @@ public interface ITranscriber : IDisposable
     string? LoadedRuntime { get; }
 
     Task<IReadOnlyList<TranscriptSegment>> TranscribeTrackAsync(string wavPath, string speaker, IProgress<double>? progress, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Like <see cref="TranscribeTrackAsync(string, string, IProgress{double}?, CancellationToken)"/>, reusing (and
+    /// adding to) the chunks of the track's <see cref="ChunkCache"/> when <paramref name="useCache"/> is set.
+    /// </summary>
+    Task<IReadOnlyList<TranscriptSegment>> TranscribeTrackAsync(string wavPath, string speaker, IProgress<double>? progress, bool useCache, CancellationToken cancellationToken) =>
+        TranscribeTrackAsync(wavPath, speaker, progress, cancellationToken);
+
+    /// <summary>
+    /// Transcribes into the track's <see cref="ChunkCache"/> what is already recorded of a track that is still
+    /// growing, leaving out its last seconds (speech there may continue). Returns how far the cache now covers.
+    /// </summary>
+    Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken cancellationToken) => Task.FromResult(TimeSpan.Zero);
 }
 
 /// <summary>Transcribes 16 kHz mono WAV tracks with whisper.cpp (via Whisper.net), skipping silence with VAD.</summary>
@@ -21,6 +34,12 @@ public sealed class WhisperTranscriber : ITranscriber
     private static readonly TimeSpan MaxChunk = TimeSpan.FromSeconds(28);
     private static readonly TimeSpan Padding = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan MinChunk = TimeSpan.FromSeconds(1.2);
+
+    /// <summary>
+    /// While recording, chunks ending this close to what is written are left for later: the speech may go on and
+    /// make the chunk longer. Longer than the gap, padding and chunk length that decide where a chunk ends.
+    /// </summary>
+    internal static readonly TimeSpan LiveMargin = TimeSpan.FromSeconds(30);
     private static readonly Lock RuntimeGate = new();
     private static bool _runtimeConfigured;
 
@@ -40,19 +59,145 @@ public sealed class WhisperTranscriber : ITranscriber
 
     public string ModelPath => ModelCatalog.ResolvePath(_model);
 
-    public async Task<IReadOnlyList<TranscriptSegment>> TranscribeTrackAsync(string wavPath, string speaker, IProgress<double>? progress, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<TranscriptSegment>> TranscribeTrackAsync(string wavPath, string speaker, IProgress<double>? progress, CancellationToken cancellationToken) =>
+        TranscribeTrackAsync(wavPath, speaker, progress, useCache: false, cancellationToken);
+
+    public async Task<IReadOnlyList<TranscriptSegment>> TranscribeTrackAsync(string wavPath, string speaker, IProgress<double>? progress, bool useCache, CancellationToken cancellationToken)
     {
         EnsureLoaded();
+        using var reader = OpenTrack(wavPath);
+        var cache = useCache ? ChunkCache.Load(wavPath, CacheKey()) : null;
+        try
+        {
+            var regions = DetectSpeech(reader, cache);
+            var (segments, reused) = await TranscribeRegionsAsync(reader, regions, speaker, cache, progress, cancellationToken);
+            Log.Info($"Track '{Path.GetFileName(wavPath)}': {reader.Duration:hh\\:mm\\:ss} audio, {regions.Count} speech chunk(s)" +
+                     (reused > 0 ? $", {reused} already transcribed while recording." : "."));
+            return segments;
+        }
+        finally
+        {
+            cache?.Save();
+        }
+    }
 
-        using var reader = new PcmTrackReader(wavPath);
+    public async Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken cancellationToken)
+    {
+        EnsureLoaded();
+        using var reader = OpenTrack(wavPath);
+        var cache = ChunkCache.Load(wavPath, CacheKey());
+        try
+        {
+            var stable = reader.Duration - LiveMargin;
+            var regions = DetectSpeech(reader, cache).Where(r => r.End <= stable).ToList();
+            var (_, reused) = await TranscribeRegionsAsync(reader, regions, "", cache, progress: null, cancellationToken);
+            if (regions.Count > reused)
+            {
+                Log.Debug($"Transcribed {Path.GetFileName(wavPath)} while recording: {regions.Count - reused} new chunk(s), up to {stable:hh\\:mm\\:ss}.");
+            }
+
+            return stable > TimeSpan.Zero ? stable : TimeSpan.Zero;
+        }
+        finally
+        {
+            cache.Save();
+        }
+    }
+
+    private static PcmTrackReader OpenTrack(string wavPath)
+    {
+        var reader = new PcmTrackReader(wavPath);
         if (reader.SampleRate != TrackWriter.SampleRate)
         {
+            reader.Dispose();
             throw new InvalidDataException($"Expected {TrackWriter.SampleRate} Hz audio.");
         }
 
-        var regions = DetectSpeech(reader);
-        Log.Info($"Track '{Path.GetFileName(wavPath)}': {reader.Duration:hh\\:mm\\:ss} audio, {regions.Count} speech chunk(s).");
+        return reader;
+    }
 
+    /// <summary>Everything that changes what a chunk becomes; the cache of other settings is not reused.</summary>
+    private string CacheKey() => ChunkCache.KeyFor(
+        Path.GetFileName(ModelPath),
+        new FileInfo(ModelPath).Length.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        _transcription.Language.ToLowerInvariant(),
+        BuildPrompt(_transcription),
+        _transcription.BeamSize.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        _transcription.FilterHallucinations ? "filter" : "raw",
+        _model.UseVad && File.Exists(ModelCatalog.VadPath(_model)) ? "silero" : "energy");
+
+    private async Task<(List<TranscriptSegment> Segments, int Reused)> TranscribeRegionsAsync(
+        PcmTrackReader reader,
+        IReadOnlyList<TimeRange> regions,
+        string speaker,
+        ChunkCache? cache,
+        IProgress<double>? progress,
+        CancellationToken cancellationToken)
+    {
+        var segments = new List<TranscriptSegment>();
+        var reused = 0;
+        WhisperProcessor? processor = null;
+        try
+        {
+            for (var i = 0; i < regions.Count; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var region = regions[i];
+                if (cache?.Chunk(region, speaker) is { } cached)
+                {
+                    segments.AddRange(cached);
+                    reused++;
+                    progress?.Report((i + 1d) / regions.Count);
+                    continue;
+                }
+
+                processor ??= BuildProcessor();
+                var start = (long)(region.Start.TotalSeconds * reader.SampleRate);
+                var count = (int)(region.Duration.TotalSeconds * reader.SampleRate);
+                var samples = reader.Read(start, count);
+
+                var minSamples = (int)(MinChunk.TotalSeconds * reader.SampleRate);
+                if (samples.Length < minSamples)
+                {
+                    Array.Resize(ref samples, minSamples); // whisper.cpp ignores inputs shorter than ~1 s
+                }
+
+                var chunk = new List<TranscriptSegment>();
+                await foreach (var segment in processor.ProcessAsync(samples, cancellationToken))
+                {
+                    var text = segment.Text.Trim();
+                    if (_transcription.FilterHallucinations && HallucinationFilter.IsHallucination(text))
+                    {
+                        continue;
+                    }
+
+                    var segmentEnd = region.Start + segment.End;
+                    chunk.Add(new TranscriptSegment(region.Start + segment.Start, segmentEnd > region.End ? region.End : segmentEnd, speaker, text, segment.Language));
+                }
+
+                segments.AddRange(chunk);
+                cache?.SetChunk(region, chunk);
+                progress?.Report((i + 1d) / regions.Count);
+            }
+        }
+        finally
+        {
+            if (processor is not null)
+            {
+                await processor.DisposeAsync();
+            }
+        }
+
+        if (regions.Count == 0)
+        {
+            progress?.Report(1);
+        }
+
+        return (segments, reused);
+    }
+
+    private WhisperProcessor BuildProcessor()
+    {
         var builder = _factory!.CreateBuilder();
         builder = string.Equals(_transcription.Language, "auto", StringComparison.OrdinalIgnoreCase)
             ? builder.WithLanguageDetection()
@@ -73,69 +218,56 @@ public sealed class WhisperTranscriber : ITranscriber
             builder = builder.WithThreads(_model.Threads);
         }
 
-        await using var processor = builder.Build();
-        var segments = new List<TranscriptSegment>();
-
-        for (var i = 0; i < regions.Count; i++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var region = regions[i];
-            var start = (long)(region.Start.TotalSeconds * reader.SampleRate);
-            var count = (int)(region.Duration.TotalSeconds * reader.SampleRate);
-            var samples = reader.Read(start, count);
-
-            var minSamples = (int)(MinChunk.TotalSeconds * reader.SampleRate);
-            if (samples.Length < minSamples)
-            {
-                Array.Resize(ref samples, minSamples); // whisper.cpp ignores inputs shorter than ~1 s
-            }
-
-            await foreach (var segment in processor.ProcessAsync(samples, cancellationToken))
-            {
-                var text = segment.Text.Trim();
-                if (_transcription.FilterHallucinations && HallucinationFilter.IsHallucination(text))
-                {
-                    continue;
-                }
-
-                var segmentEnd = region.Start + segment.End;
-                segments.Add(new TranscriptSegment(region.Start + segment.Start, segmentEnd > region.End ? region.End : segmentEnd, speaker, text));
-            }
-
-            progress?.Report((i + 1d) / regions.Count);
-        }
-
-        if (regions.Count == 0)
-        {
-            progress?.Report(1);
-        }
-
-        return segments;
+        return builder.Build();
     }
 
-    private IReadOnlyList<TimeRange> DetectSpeech(PcmTrackReader reader)
+    private IReadOnlyList<TimeRange> DetectSpeech(PcmTrackReader reader, ChunkCache? cache)
     {
         var raw = new List<TimeRange>();
         var windowSamples = (int)(VadWindow.TotalSeconds * reader.SampleRate);
-        var processor = CreateVadProcessor();
+        WhisperVadProcessor? processor = null;
+        var vadTried = false;
 
         try
         {
-            for (long start = 0; start < reader.SampleCount; start += windowSamples)
+            var index = 0;
+            for (long start = 0; start < reader.SampleCount; start += windowSamples, index++)
             {
+                // A complete window always gives the same speech: keep it, so a growing track is analysed once.
+                var complete = start + windowSamples <= reader.SampleCount;
+                if (complete && cache?.Window(index) is { } known)
+                {
+                    raw.AddRange(known);
+                    continue;
+                }
+
+                if (!vadTried)
+                {
+                    processor = CreateVadProcessor();
+                    vadTried = true;
+                }
+
                 var samples = reader.Read(start, windowSamples);
                 var offset = TimeSpan.FromSeconds((double)start / reader.SampleRate);
+                var found = new List<TimeRange>();
                 if (processor is not null)
                 {
                     foreach (var vad in processor.DetectSpeech(samples))
                     {
-                        raw.Add(new TimeRange(offset + vad.Start, offset + vad.End));
+                        found.Add(new TimeRange(offset + vad.Start, offset + vad.End));
                     }
                 }
                 else
                 {
-                    raw.AddRange(EnergySpeechDetector.Detect(samples, reader.SampleRate, offset));
+                    found.AddRange(EnergySpeechDetector.Detect(samples, reader.SampleRate, offset));
                 }
+
+                if (complete)
+                {
+                    cache?.SetWindow(index, found);
+                }
+
+                raw.AddRange(found);
             }
         }
         finally

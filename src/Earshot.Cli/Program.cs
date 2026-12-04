@@ -60,6 +60,22 @@ app.Configure(config =>
         branch.AddCommand<ConfigSetCommand>("set").WithDescription("Change one setting.").WithExample("config", "set", "Transcription.Language", "pt");
         branch.AddCommand<ConfigPathCommand>("path").WithDescription("Print the configuration file path.");
     });
+    config.AddCommand<SearchCommand>("search")
+        .WithDescription("Find what was said in past meetings (transcripts and summaries).")
+        .WithExample("search", "deploy", "\"nota fiscal\"", "--since", "7d");
+    config.AddCommand<McpCommand>("mcp")
+        .WithDescription("Let AI agents (Claude Code, Claude Desktop...) search and read your meetings: an MCP server over stdio.");
+    config.AddBranch("voices", branch =>
+    {
+        branch.SetDescription("People Earshot names by voice instead of \"Speaker N\" (needs diarization).");
+        branch.SetDefaultCommand<VoicesListCommand>();
+        branch.AddCommand<VoicesListCommand>("list").WithDescription("List the known voices (default).");
+        branch.AddCommand<VoicesAddCommand>("add")
+            .WithDescription("Learn a person's voice from a past meeting or a recording of them.")
+            .WithExample("voices", "add", "Ana", "--transcript", "1400-ms-teams.md", "--speaker", "\"Speaker 2\"")
+            .WithExample("voices", "add", "Ana", "--audio", "ana.m4a");
+        branch.AddCommand<VoicesRemoveCommand>("remove").WithDescription("Forget a person's voice.");
+    });
     config.AddCommand<DevicesCommand>("devices").WithDescription("List microphones and speakers.");
     config.AddBranch("models", branch =>
     {
@@ -125,6 +141,17 @@ app.Configure(config =>
         .WithDescription("Delete transcripts and recordings older than Retention.Days (runs automatically while 'run' is active).")
         .WithExample("cleanup", "--dry-run");
     config.AddCommand<StatusCommand>("status").WithDescription("Show configuration, pending sessions and recent transcripts.");
+    config.AddCommand<PauseCommand>("pause")
+        .WithDescription("Stop recording meetings for a while (default 60 minutes); also in the tray menu.")
+        .WithExample("pause", "--minutes", "30");
+    config.AddCommand<ResumeCommand>("resume").WithDescription("End a pause: record meetings again.");
+    config.AddCommand<SkipCommand>("skip")
+        .WithDescription("Stop recording the current meeting and delete it (it is not transcribed).")
+        .WithExample("skip", "--yes");
+    config.AddCommand<RetryCommand>("retry")
+        .WithDescription("Transcribe again the meetings whose transcription failed (their audio is kept).")
+        .WithExample("retry")
+        .WithExample("retry", "--discard");
 });
 
 int exitCode;

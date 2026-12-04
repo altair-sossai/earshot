@@ -160,6 +160,25 @@ public class MicActivityTrackerTests
     }
 
     [Fact]
+    public void Follows_the_triggering_app_to_another_microphone()
+    {
+        var tracker = Create();
+        tracker.Update(T0, [Teams with { DeviceId = "{laptop-mic}" }]);
+
+        // Another app opening a different microphone does not move the meeting.
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(2), [Teams with { DeviceId = "{laptop-mic}" }, Chrome with { DeviceId = "{usb}" }]));
+        Assert.Equal("{laptop-mic}", tracker.CurrentDeviceId);
+
+        // The user picks the headset in Teams: same meeting, new microphone.
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(4), [Teams with { DeviceId = "{headset}" }]));
+        Assert.Equal("{headset}", tracker.CurrentDeviceId);
+
+        // A source that does not know the device (registry) keeps the last known one.
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(6), [Teams]));
+        Assert.Equal("{headset}", tracker.CurrentDeviceId);
+    }
+
+    [Fact]
     public void Zero_grace_ends_immediately()
     {
         var tracker = Create(grace: TimeSpan.Zero);
@@ -178,6 +197,16 @@ public class MicActivityTrackerTests
         Assert.Equal(MicActivityEvent.Started, tracker.Update(T0.AddSeconds(6), [Teams]));
         Assert.True(tracker.IsActive);
         Assert.Equal("MSTeams", tracker.CurrentApp);
+    }
+
+    [Fact]
+    public void A_start_delay_set_while_running_applies_to_the_next_session()
+    {
+        var tracker = new MicActivityTracker([], [], TimeSpan.FromSeconds(20), null);
+        tracker.Configure([], [], TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(6));
+
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0, [Teams]));
+        Assert.Equal(MicActivityEvent.Started, tracker.Update(T0.AddSeconds(6), [Teams]));
     }
 
     [Fact]
@@ -254,5 +283,57 @@ public class MicActivityTrackerTests
         Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(15), [Chrome, Teams]));
         Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(30), [Teams]));
         Assert.Equal("chrome", tracker.CurrentApp);
+    }
+}
+
+public class MeetingTitleTests
+{
+    [Theory]
+    [InlineData("ms-teams", "Sprint Review | Microsoft Teams", "Sprint Review")]
+    [InlineData("ms-teams", "(2) Daily do time | Microsoft Teams", "Daily do time")]
+    [InlineData("ms-teams", "Chat | Microsoft Teams", null)]
+    [InlineData("ms-teams", "Chat | Ana Silva | Microsoft Teams", null)]
+    [InlineData("ms-teams", "Activity | Microsoft Teams", null)]
+    [InlineData("ms-teams", "Meeting compact view | Sprint Review | Microsoft Teams", "Sprint Review")]
+    [InlineData("ms-teams", "Calendar | Calendar | Microsoft Teams", null)]
+    [InlineData("ms-teams", "Microsoft Teams", null)]
+    [InlineData("chrome", "Meet - Planejamento Q1 - Google Chrome", "Planejamento Q1")]
+    [InlineData("chrome", "Meet – abc-defg-hij - Google Chrome", null)]
+    [InlineData("chrome", "Inbox (3) - Gmail - Google Chrome", null)]
+    [InlineData("msedge", "Meet - Revisão do contrato and 2 other pages - Microsoft\u200B Edge", "Revisão do contrato")]
+    [InlineData("chrome", "Kickoff do projeto | Microsoft Teams - Google Chrome", "Kickoff do projeto")]
+    [InlineData("Zoom", "Zoom Meeting", null)]
+    [InlineData("Zoom", "Zoom Workplace", null)]
+    [InlineData("slack", "", null)]
+    public void Reads_the_meeting_name_from_a_window_title(string app, string window, string? expected) =>
+        Assert.Equal(expected, MeetingTitle.FromWindowTitle(app, window));
+
+    [Theory]
+    [InlineData("Reunião de Alinhamento: Q1", "reuniao-de-alinhamento-q1")]
+    [InlineData("  Sprint   Review  ", "sprint-review")]
+    [InlineData("???", "")]
+    [InlineData(null, "")]
+    public void Slugs_are_safe_file_names(string? title, string expected) => Assert.Equal(expected, MeetingTitle.Slug(title));
+
+    [Fact]
+    public void Long_titles_are_cut_at_a_word()
+    {
+        var slug = MeetingTitle.Slug("Alinhamento semanal da integracao com o sistema de pagamentos e estornos do cliente");
+        Assert.True(slug.Length <= 50, slug);
+        Assert.False(slug.EndsWith('-'));
+    }
+
+    [Fact]
+    public void The_most_seen_name_wins() =>
+        Assert.Equal("Sprint Review", MeetingTitle.MostSeen(["Chat geral", "Sprint Review", "sprint review", "Chat geral", "Sprint Review"]));
+
+    [Fact]
+    public void Windows_belong_to_the_app_by_executable()
+    {
+        var chrome = MicUsage.FromRegistryKey(@"C:#Program Files#Google#Chrome#Application#chrome.exe", false);
+        Assert.True(WindowTitleSource.Belongs(chrome, @"c:\program files\google\chrome\application\chrome.exe"));
+        Assert.False(WindowTitleSource.Belongs(chrome, @"C:\Windows\explorer.exe"));
+        var packaged = MicUsage.FromRegistryKey("MSTeams_8wekyb3d8bbwe", true);
+        Assert.True(WindowTitleSource.Belongs(packaged, @"C:\Program Files\WindowsApps\MSTeams_1\MSTeams.exe"));
     }
 }

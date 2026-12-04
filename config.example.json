@@ -20,10 +20,12 @@
     "BeamSize": 1,
     "FilterHallucinations": true,
     "RemoveEcho": true,
+    "WhileRecording": true,
     "Diarization": false,
     "DiarizeMicrophone": false,
     "Speakers": 0,
-    "DiarizationThreshold": 0.5
+    "DiarizationThreshold": 0.5,
+    "VoiceThreshold": 0.95
   },
   "Trigger": {
     "Mode": "MicActivity",
@@ -44,7 +46,7 @@
   "Output": {
     "TranscriptsDir": "%USERPROFILE%\\Documents\\Earshot\\Transcripts",
     "AudioDir": "%LOCALAPPDATA%\\Earshot\\recordings",
-    "FileNameTemplate": "{date:yyyy-MM-dd}/{time:HHmm}-{app}",
+    "FileNameTemplate": "{date:yyyy-MM-dd}/{time:HHmm}-{app}-{title}",
     "Format": "Markdown",
     "MeLabel": "Me",
     "OthersLabel": "Others",

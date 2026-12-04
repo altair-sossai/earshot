@@ -1,0 +1,326 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Earshot.Core.Output;
+
+/// <summary>A meeting in the transcripts folder, from its transcript's header (front matter).</summary>
+public sealed record MeetingEntry(
+    string Path,
+    string App,
+    string? Title,
+    DateTimeOffset Start,
+    TimeSpan? Duration,
+    string? Language,
+    string? SummaryPath);
+
+/// <summary>One line of a transcript (or of its summary) that matched a search.</summary>
+public sealed record MatchedLine(string? Time, string? Speaker, string Text, bool FromSummary);
+
+public sealed record SearchHit(MeetingEntry Meeting, IReadOnlyList<MatchedLine> Lines, int TotalMatches);
+
+/// <summary>Which meetings to look at: a time range, an app or title, and how many (newest first).</summary>
+public sealed record MeetingFilter(DateTimeOffset? Since = null, DateTimeOffset? Until = null, string? App = null, int Limit = 20);
+
+/// <summary>
+/// Lists, searches and reads the transcripts Earshot wrote (files without Earshot's header are left out), for
+/// "earshot search" and the MCP server. Matching ignores case and accents ("reuniao" finds "reunião").
+/// </summary>
+public static partial class TranscriptLibrary
+{
+    /// <summary>Meetings matching <paramref name="filter"/>, newest first.</summary>
+    public static IReadOnlyList<MeetingEntry> List(string transcriptsDir, MeetingFilter filter) =>
+        Meetings(transcriptsDir, filter).Take(Math.Max(1, filter.Limit)).ToList();
+
+    /// <summary>
+    /// Meetings whose transcript, summary or title contain every term of <paramref name="query"/> (words, or
+    /// "quoted phrases"), newest first, with up to <paramref name="linesPerMeeting"/> of the best matching lines.
+    /// </summary>
+    public static IReadOnlyList<SearchHit> Search(string transcriptsDir, string query, MeetingFilter filter, int linesPerMeeting = 5)
+    {
+        var terms = Terms(query);
+        if (terms.Count == 0)
+        {
+            return [];
+        }
+
+        var hits = new List<SearchHit>();
+        foreach (var meeting in Meetings(transcriptsDir, filter))
+        {
+            var text = ReadAll(meeting.Path);
+            var summary = meeting.SummaryPath is null ? null : ReadAll(meeting.SummaryPath);
+            if (text is null)
+            {
+                continue;
+            }
+
+            var haystack = Normalize(string.Join('\n', meeting.App, meeting.Title, text, summary));
+            if (!terms.All(t => haystack.Contains(t, StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
+            var lines = Lines(text, fromSummary: false).Concat(summary is null ? [] : Lines(summary, fromSummary: true))
+                .Select((line, order) => (line, order, score: terms.Count(t => Normalize(line.Text).Contains(t, StringComparison.Ordinal))))
+                .Where(x => x.score > 0)
+                .ToList();
+            var best = lines
+                .OrderByDescending(x => x.score)
+                .ThenBy(x => x.order)
+                .Take(Math.Max(0, linesPerMeeting))
+                .OrderBy(x => x.order)
+                .Select(x => x.line)
+                .ToList();
+            hits.Add(new SearchHit(meeting, best, lines.Count));
+            if (hits.Count >= Math.Max(1, filter.Limit))
+            {
+                break;
+            }
+        }
+
+        return hits;
+    }
+
+    /// <summary>
+    /// The transcript at <paramref name="path"/> (absolute, or relative to the transcripts folder) with its
+    /// summary, when it is an Earshot transcript inside the transcripts folder; null otherwise.
+    /// </summary>
+    public static (MeetingEntry Meeting, string Transcript, string? Summary)? Read(string transcriptsDir, string path)
+    {
+        var root = System.IO.Path.GetFullPath(transcriptsDir);
+        var full = System.IO.Path.GetFullPath(System.IO.Path.IsPathRooted(path) ? path : System.IO.Path.Combine(root, path));
+        var inside = full.StartsWith(System.IO.Path.TrimEndingDirectorySeparator(root) + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        if (!inside || MeetingSummary.IsSummary(full) || Entry(new FileInfo(full)) is not { } meeting)
+        {
+            return null;
+        }
+
+        var text = ReadAll(full);
+        return text is null ? null : (meeting, text, meeting.SummaryPath is null ? null : ReadAll(meeting.SummaryPath));
+    }
+
+    /// <summary>
+    /// A point in time typed by a person or an agent: "2026-12-01" (start of that day, or its end with
+    /// <paramref name="endOfDay"/>), "2026-12-01 14:00", "today", "yesterday", or a period back from now:
+    /// "12h", "7d", "2w", "3m" (months), "1y". Null when not understood.
+    /// </summary>
+    public static DateTimeOffset? ParseWhen(string text, DateTimeOffset now, bool endOfDay = false)
+    {
+        var value = text.Trim().ToLowerInvariant();
+        var today = new DateTimeOffset(now.Date, now.Offset);
+        DateTimeOffset Day(DateTimeOffset day) => endOfDay ? day.AddDays(1).AddTicks(-1) : day;
+        switch (value)
+        {
+            case "today" or "hoje":
+                return Day(today);
+            case "yesterday" or "ontem":
+                return Day(today.AddDays(-1));
+        }
+
+        if (PeriodRegex().Match(value) is { Success: true } period)
+        {
+            var n = int.Parse(period.Groups[1].Value, CultureInfo.InvariantCulture);
+            return period.Groups[2].Value switch
+            {
+                "h" => now.AddHours(-n),
+                "d" => now.AddDays(-n),
+                "w" => now.AddDays(-7 * n),
+                "m" => now.AddMonths(-n),
+                _ => now.AddYears(-n),
+            };
+        }
+
+        if (DateTime.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+        {
+            return Day(new DateTimeOffset(date, now.Offset));
+        }
+
+        string[] withTime = ["yyyy-MM-dd HH:mm", "yyyy-MM-ddTHH:mm", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-ddTHH:mm:ss"];
+        return DateTime.TryParseExact(value, withTime, CultureInfo.InvariantCulture, DateTimeStyles.None, out var moment)
+            ? new DateTimeOffset(moment, now.Offset)
+            : DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var full) ? full : null;
+    }
+
+    /// <summary>Lowercase, without accents, single spaces.</summary>
+    public static string Normalize(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return "";
+        }
+
+        var builder = new StringBuilder(text.Length);
+        var space = false;
+        foreach (var c in text.Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
+            {
+                continue;
+            }
+
+            if (char.IsWhiteSpace(c))
+            {
+                space = true;
+                continue;
+            }
+
+            if (space && builder.Length > 0)
+            {
+                builder.Append(' ');
+            }
+
+            space = false;
+            builder.Append(char.ToLowerInvariant(c));
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC);
+    }
+
+    /// <summary>The search terms: words, and "quoted phrases" kept whole.</summary>
+    public static IReadOnlyList<string> Terms(string query) =>
+        TermRegex().Matches(query)
+            .Select(m => Normalize(m.Groups[1].Success ? m.Groups[1].Value : m.Value))
+            .Where(t => t.Length > 0)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+    private static IEnumerable<MeetingEntry> Meetings(string transcriptsDir, MeetingFilter filter)
+    {
+        if (!Directory.Exists(transcriptsDir))
+        {
+            return [];
+        }
+
+        IEnumerable<FileInfo> files;
+        try
+        {
+            files = new DirectoryInfo(transcriptsDir).EnumerateFiles("*.*", SearchOption.AllDirectories)
+                .Where(f => f.Extension is ".md" or ".txt" && !MeetingSummary.IsSummary(f.Name))
+                .ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+
+        var app = filter.App is { Length: > 0 } a ? Normalize(a) : null;
+        return files
+            .Select(Entry)
+            .OfType<MeetingEntry>()
+            .Where(m => (filter.Since is null || m.Start >= filter.Since) && (filter.Until is null || m.Start <= filter.Until))
+            .Where(m => app is null || Normalize(m.App).Contains(app, StringComparison.Ordinal) || Normalize(m.Title).Contains(app, StringComparison.Ordinal))
+            .OrderByDescending(m => m.Start);
+    }
+
+    private static MeetingEntry? Entry(FileInfo file)
+    {
+        if (!file.Exists)
+        {
+            return null;
+        }
+
+        string[] head;
+        try
+        {
+            head = File.ReadLines(file.FullName).Take(30).ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        var summary = MeetingSummary.PathOf(file.FullName);
+        var summaryPath = File.Exists(summary) ? summary : null;
+        if (head.Length > 0 && head[0] == "---")
+        {
+            var end = Array.IndexOf(head, "---", 1);
+            if (end < 0 || !head.Take(end).Any(l => l.StartsWith(TranscriptWriter.MarkdownMarker, StringComparison.Ordinal)))
+            {
+                return null;
+            }
+
+            var values = head.Skip(1).Take(end - 1)
+                .Select(l => l.Split(':', 2))
+                .Where(p => p.Length == 2)
+                .GroupBy(p => p[0].Trim(), StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => Unquote(g.First()[1].Trim()), StringComparer.Ordinal);
+            var start = values.TryGetValue("start", out var s) && DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+                ? parsed
+                : new DateTimeOffset(file.LastWriteTime);
+            TimeSpan? duration = values.TryGetValue("duration", out var d) && TimeSpan.TryParse(d, CultureInfo.InvariantCulture, out var span) ? span : null;
+            return new MeetingEntry(file.FullName, values.GetValueOrDefault("app") ?? "", values.GetValueOrDefault("title"), start, duration, values.GetValueOrDefault("language"), summaryPath);
+        }
+
+        // Text transcripts: "Transcript 2026-12-04 09:02 - 09:14 (ms-teams, pt, model): Title" ... "-- Generated by Earshot".
+        if (head.Length == 0 || TextHeaderRegex().Match(head[0]) is not { Success: true } header ||
+            !File.ReadLines(file.FullName).Reverse().Take(3).Any(l => l.Contains(TranscriptWriter.TextMarker, StringComparison.Ordinal)))
+        {
+            return null;
+        }
+
+        var textStart = DateTime.ParseExact(header.Groups["start"].Value, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        var textEnd = TimeSpan.ParseExact(header.Groups["end"].Value, @"hh\:mm", CultureInfo.InvariantCulture);
+        var startTime = new DateTimeOffset(textStart);
+        var endTime = startTime.Date + textEnd < startTime.DateTime ? startTime.Date.AddDays(1) + textEnd : startTime.Date + textEnd;
+        return new MeetingEntry(
+            file.FullName,
+            header.Groups["app"].Value,
+            header.Groups["title"].Success ? header.Groups["title"].Value : null,
+            startTime,
+            endTime - startTime.DateTime,
+            header.Groups["language"].Value,
+            summaryPath);
+    }
+
+    private static IEnumerable<MatchedLine> Lines(string text, bool fromSummary)
+    {
+        foreach (var raw in text.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            if (MarkdownLineRegex().Match(line) is { Success: true } md)
+            {
+                yield return new MatchedLine(md.Groups[1].Value, md.Groups[2].Value, md.Groups[3].Value, fromSummary);
+            }
+            else if (TextLineRegex().Match(line) is { Success: true } txt)
+            {
+                yield return new MatchedLine(txt.Groups[1].Value, txt.Groups[2].Value, txt.Groups[3].Value, fromSummary);
+            }
+            else if (fromSummary && line.Trim().Length > 0 && line.Trim() != "---")
+            {
+                yield return new MatchedLine(null, null, line.Trim(), fromSummary);
+            }
+        }
+    }
+
+    private static string? ReadAll(string path)
+    {
+        try
+        {
+            return File.ReadAllText(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static string Unquote(string value) =>
+        value.Length >= 2 && value[0] == '"' && value[^1] == '"'
+            ? value[1..^1].Replace("\\\"", "\"", StringComparison.Ordinal).Replace("\\\\", "\\", StringComparison.Ordinal)
+            : value;
+
+    [GeneratedRegex(@"^(\d+)\s*([hdwmy])$")]
+    private static partial Regex PeriodRegex();
+
+    [GeneratedRegex("\"([^\"]+)\"|\\S+")]
+    private static partial Regex TermRegex();
+
+    [GeneratedRegex(@"^\*\*\[(\d{2,}:\d{2}:\d{2})\] (.+?):\*\* (.*)$")]
+    private static partial Regex MarkdownLineRegex();
+
+    [GeneratedRegex(@"^\[(\d{2,}:\d{2}:\d{2})\] (?!Screenshot:)(.+?): (.*)$")]
+    private static partial Regex TextLineRegex();
+
+    [GeneratedRegex(@"^Transcript (?<start>\d{4}-\d{2}-\d{2} \d{2}:\d{2}) - (?<end>\d{2}:\d{2}) \((?<app>.+?), (?<language>[^,]+), [^)]*\)(?:: (?<title>.+))?$")]
+    private static partial Regex TextHeaderRegex();
+}

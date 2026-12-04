@@ -71,7 +71,7 @@ public class RetentionTests
     }
 
     [Fact]
-    public void Deletes_old_finished_recordings_but_never_pending_ones()
+    public void Deletes_old_finished_recordings_but_never_pending_or_failed_ones()
     {
         using var temp = new TempDirectory();
         var options = Options(temp);
@@ -83,9 +83,9 @@ public class RetentionTests
 
         var result = RetentionService.Run(options, Now);
 
-        Assert.Equal(2, result.Sessions.Count);
+        Assert.Single(result.Sessions);
         Assert.False(Directory.Exists(done.Directory));
-        Assert.False(Directory.Exists(failed.Directory));
+        Assert.True(Directory.Exists(failed.Directory)); // no transcript yet: kept for "earshot retry"
         Assert.True(Directory.Exists(pending.Directory));
         Assert.True(Directory.Exists(recent.Directory));
         Assert.True(result.Bytes > 0);

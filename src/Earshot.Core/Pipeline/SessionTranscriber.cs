@@ -12,7 +12,9 @@ public sealed class SessionTranscriber(
     EarshotOptions options,
     SessionStore store,
     Func<ITranscriber> transcriberFactory,
-    Func<ISpeakerDiarizer>? diarizerFactory = null)
+    Func<ISpeakerDiarizer>? diarizerFactory = null,
+    Func<VoiceLibrary>? voices = null,
+    Func<IVoiceEmbedder>? embedderFactory = null)
 {
     private static readonly TimeSpan JoinGap = TimeSpan.FromSeconds(2);
 
@@ -20,6 +22,7 @@ public sealed class SessionTranscriber(
     public const string RecordOnlyBaseName = "meeting";
 
     private readonly Func<ISpeakerDiarizer> _diarizerFactory = diarizerFactory ?? (() => new SherpaSpeakerDiarizer(options.Model, options.Transcription));
+    private readonly Func<IVoiceEmbedder> _embedderFactory = embedderFactory ?? (() => new SherpaVoiceEmbedder(options.Model));
 
     /// <summary>Returns the transcript path, or null when nothing was written (empty continuous chunk).</summary>
     public async Task<string?> TranscribeAsync(SessionInfo session, bool writeWhenEmpty, IProgress<TranscriptionProgress>? progress, CancellationToken cancellationToken)
@@ -57,7 +60,7 @@ public sealed class SessionTranscriber(
                     var speaker = track.Kind == TrackKind.Me ? options.Output.MeLabel : options.Output.OthersLabel;
                     var index = i;
                     var trackProgress = progress is null ? null : new InlineProgress<double>(p => progress.Report(new TranscriptionProgress(TranscriptionPhase.Transcribing, (index + p) / tracks.Count, 1, steps)));
-                    segments.AddRange(await transcriber.TranscribeTrackAsync(path, speaker, trackProgress, cancellationToken));
+                    segments.AddRange(await transcriber.TranscribeTrackAsync(path, speaker, trackProgress, useCache: true, cancellationToken));
                 }
 
                 runtime = transcriber.LoadedRuntime;
@@ -80,10 +83,11 @@ public sealed class SessionTranscriber(
                     session.App,
                     session.StartedAt,
                     session.EndedAt ?? session.StartedAt,
-                    options.Transcription.Language,
+                    TranscriptLanguage.Resolve(options.Transcription.Language, merged),
                     string.IsNullOrWhiteSpace(options.Model.Path) ? options.Model.Name : Path.GetFileName(options.Model.Path),
                     runtime,
-                    options.Audio.KeepAudio ? session.Directory : null);
+                    options.Audio.KeepAudio ? session.Directory : null,
+                    Title: session.Title);
                 transcriptPath = TranscriptWriter.Write(
                     options.Output,
                     metadata,
@@ -196,11 +200,20 @@ public sealed class SessionTranscriber(
                 var index = t;
                 var trackProgress = progress is null ? null : new InlineProgress<double>(p =>
                     progress.Report(new TranscriptionProgress(TranscriptionPhase.Diarizing, (index + p) / targets.Count, 2, 2)));
-                var turns = diarizer.Diarize(Path.Combine(session.Directory, track.FileName), trackProgress, cancellationToken);
+                var trackPath = Path.Combine(session.Directory, track.FileName);
+                var turns = diarizer.Diarize(trackPath, trackProgress, cancellationToken);
                 var template = track.Kind == TrackKind.Me && tracks.Count > 1
                     ? options.Output.MeLabel + " / " + options.Output.SpeakerLabelTemplate
                     : options.Output.SpeakerLabelTemplate;
-                var labelled = SpeakerAssigner.Assign(indexes.Select(i => result[i]).ToList(), turns, template);
+                var prints = VoicePrints(session, trackPath, turns);
+                var names = RecognizeVoices(session, prints);
+                var trackSegments = indexes.Select(i => result[i]).ToList();
+                var labelled = SpeakerAssigner.Assign(trackSegments, turns, template, names);
+                if (prints.Count > 0)
+                {
+                    var labels = SpeakerAssigner.Labels(trackSegments, turns, template, names);
+                    MeetingVoices.Save(trackPath, prints.Where(p => labels.ContainsKey(p.Key)).ToDictionary(p => labels[p.Key], p => p.Value));
+                }
                 for (var k = 0; k < indexes.Count; k++)
                 {
                     result[indexes[k]] = labelled[k];
@@ -218,5 +231,59 @@ public sealed class SessionTranscriber(
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The voice print of each diarized speaker (a second or so each). Kept beside the audio, so that
+    /// "earshot voices add --transcript" can teach a voice from this meeting. A failure only costs the prints.
+    /// </summary>
+    private Dictionary<int, float[]> VoicePrints(SessionInfo session, string trackPath, IReadOnlyList<SpeakerTurn> turns)
+    {
+        if (turns.Count == 0 || voices is null)
+        {
+            return [];
+        }
+
+        try
+        {
+            using var embedder = _embedderFactory();
+            return SpeakerRecognizer.Prints(trackPath, turns, embedder);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.Error($"Session {session.Id}: could not take the speakers' voice prints; keeping numbered speakers.", ex);
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Names the diarized speakers whose voice matches one the user taught Earshot ("earshot voices add").
+    /// Null when there are no known voices.
+    /// </summary>
+    private Dictionary<int, string>? RecognizeVoices(SessionInfo session, IReadOnlyDictionary<int, float[]> prints)
+    {
+        VoiceLibrary? library;
+        try
+        {
+            library = voices?.Invoke();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Log.Warning($"Could not read the known voices: {ex.Message}");
+            return null;
+        }
+
+        if (library is null || library.Voices.Count == 0 || prints.Count == 0)
+        {
+            return null;
+        }
+
+        var matches = SpeakerRecognizer.Match(prints, library.Voices, options.Transcription.VoiceThreshold);
+        if (matches.Count > 0)
+        {
+            Log.Info($"Session {session.Id}: recognized {string.Join(", ", matches.Values.Select(m => $"{m.Name} ({m.Score:0.00})"))} by voice.");
+        }
+
+        return matches.ToDictionary(m => m.Key, m => m.Value.Name);
     }
 }

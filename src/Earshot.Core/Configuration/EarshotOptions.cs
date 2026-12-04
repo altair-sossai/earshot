@@ -104,6 +104,12 @@ public sealed class TranscriptionOptions
     /// <summary>Drops well-known Whisper hallucinations such as "Thanks for watching".</summary>
     public bool FilterHallucinations { get; set; } = true;
 
+    /// <summary>
+    /// Transcribes the meeting while it is recorded, a minute or two behind, so the transcript is ready soon
+    /// after it ends. Turn it off if the PC (without a GPU) struggles during calls.
+    /// </summary>
+    public bool WhileRecording { get; set; } = true;
+
     /// <summary>Drops "me" lines that are just the speakers' sound picked up by the microphone (no headphones).</summary>
     public bool RemoveEcho { get; set; } = true;
 
@@ -118,6 +124,13 @@ public sealed class TranscriptionOptions
 
     /// <summary>Clustering threshold for automatic detection: higher = fewer speakers.</summary>
     public float DiarizationThreshold { get; set; } = 0.5f;
+
+    /// <summary>
+    /// How alike (cosine, 0-1) a speaker's voice must be to one taught with "earshot voices add" to get that
+    /// person's name instead of "Speaker N". Higher = fewer, safer names. Calibrated on real calls: from
+    /// 0.95 no one got a wrong name; below it, different people started to.
+    /// </summary>
+    public float VoiceThreshold { get; set; } = 0.95f;
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<TriggerMode>))]
@@ -189,8 +202,11 @@ public sealed class OutputOptions
 
     public string AudioDir { get; set; } = EarshotPaths.DefaultAudioDir;
 
-    /// <summary>Relative file name (without extension). Tokens: {date:format}, {time:format}, {app}.</summary>
-    public string FileNameTemplate { get; set; } = "{date:yyyy-MM-dd}/{time:HHmm}-{app}";
+    /// <summary>
+    /// Relative file name (without extension). Tokens: {date:format}, {time:format}, {app}, {title} (the meeting's
+    /// name when the app shows it, e.g. "sprint-review"; dropped with the separator before it when unknown).
+    /// </summary>
+    public string FileNameTemplate { get; set; } = Configuration.FileNameTemplate.Default;
 
     public OutputFormat Format { get; set; } = OutputFormat.Markdown;
 

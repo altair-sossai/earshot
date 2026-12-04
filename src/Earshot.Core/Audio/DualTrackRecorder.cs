@@ -23,6 +23,14 @@ public interface IAudioRecorder : IDisposable
     /// </summary>
     IReadOnlyList<RecordedTrack> Start(string directory, string? micDeviceId = null);
 
+    /// <summary>
+    /// The meeting app moved to another microphone (<paramref name="micDeviceId"/>): record from it from now on.
+    /// Ignored when the configuration pins a microphone.
+    /// </summary>
+    void SwitchMicrophone(string micDeviceId)
+    {
+    }
+
     void Stop();
 }
 
@@ -37,7 +45,9 @@ public sealed record RecordedTrack(TrackKind Kind, string FileName);
 /// <summary>
 /// Records the microphone ("me.wav") and, optionally, everything the computer plays through
 /// WASAPI loopback ("others.wav"). Both tracks share one clock so they can be merged later.
-/// If a device disappears (headset unplugged), capture restarts on the current default device.
+/// If a device disappears (headset unplugged), capture restarts on the current default device; when
+/// Windows changes the default output (a Bluetooth headset connects) the loopback moves to it, and the
+/// microphone follows the meeting app (or the default microphone when the app's device is unknown).
 /// </summary>
 public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
 {
@@ -49,6 +59,10 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
     private CaptureTrack? _mic;
     private CaptureTrack? _system;
     private Timer? _padTimer;
+    private MMDeviceEnumerator? _deviceEvents;
+    private MMDeviceNotificationClient? _deviceNotifications;
+    private bool _micFollowsDefault;
+    private bool _systemFollowsDefault;
 
     public bool IsRecording { get; private set; }
 
@@ -107,6 +121,13 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
                 }
             }
 
+            _micFollowsDefault = string.IsNullOrWhiteSpace(options.MicDevice) && string.IsNullOrWhiteSpace(micDeviceId);
+            _systemFollowsDefault = _system is not null && string.IsNullOrWhiteSpace(options.SystemDevice);
+            if (_micFollowsDefault || _systemFollowsDefault)
+            {
+                WatchDefaultDevices();
+            }
+
             IsRecording = true;
             return tracks;
         }
@@ -123,6 +144,7 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
 
             _padTimer?.Dispose();
             _padTimer = null;
+            StopWatchingDefaultDevices();
             _mic?.Stop();
             _system?.Stop();
             _clock.Stop();
@@ -134,7 +156,83 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
         }
     }
 
+    public void SwitchMicrophone(string micDeviceId)
+    {
+        lock (_gate)
+        {
+            if (!IsRecording || _mic is not { } mic || !string.IsNullOrWhiteSpace(options.MicDevice) || string.IsNullOrWhiteSpace(micDeviceId))
+            {
+                return;
+            }
+
+            _micFollowsDefault = false;
+            if (!string.Equals(mic.DeviceId, micDeviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                Log.Info("The meeting app moved to another microphone; recording from it.");
+                _ = Task.Run(() => mic.SwitchTo(micDeviceId));
+            }
+        }
+    }
+
     public void Dispose() => Stop();
+
+    /// <summary>Listens for Windows changing the default devices (called on an audio worker thread: never block it).</summary>
+    private void WatchDefaultDevices()
+    {
+        try
+        {
+            _deviceEvents = new MMDeviceEnumerator();
+            _deviceNotifications = _deviceEvents.CreateNotificationClient(useSynchronizationContext: false);
+            _deviceNotifications.DefaultDeviceChanged += OnDefaultDeviceChanged;
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            Log.Warning($"Cannot follow default device changes: {ex.Message}");
+            StopWatchingDefaultDevices();
+        }
+    }
+
+    private void StopWatchingDefaultDevices()
+    {
+        if (_deviceNotifications is { } notifications)
+        {
+            notifications.DefaultDeviceChanged -= OnDefaultDeviceChanged;
+            notifications.Dispose();
+        }
+
+        _deviceEvents?.Dispose();
+        _deviceNotifications = null;
+        _deviceEvents = null;
+    }
+
+    private void OnDefaultDeviceChanged(object? sender, DefaultDeviceChangedEventArgs e)
+    {
+        CaptureTrack? track = null;
+        lock (_gate)
+        {
+            if (!IsRecording)
+            {
+                return;
+            }
+
+            // The roles AudioDevices.Find uses for the defaults: multimedia output, communications microphone.
+            if (e.Flow == DataFlow.Render && e.Role == Role.Multimedia && _systemFollowsDefault)
+            {
+                track = _system;
+            }
+            else if (e.Flow == DataFlow.Capture && e.Role == Role.Communications && _micFollowsDefault)
+            {
+                track = _mic;
+            }
+        }
+
+        if (track is null || string.IsNullOrEmpty(e.DeviceId) || string.Equals(track.DeviceId, e.DeviceId, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _ = Task.Run(() => track.SwitchTo(null));
+    }
 
     private static void TryDelete(string path)
     {
@@ -153,6 +251,7 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
     private sealed class CaptureTrack(TrackKind kind, string path, string? deviceSelector, bool loopback, Func<TimeSpan> clock) : IDisposable
     {
         private const int MaxRestarts = 20;
+        private readonly Lock _sync = new();
 #pragma warning disable CS0618 // see Start()
         private WasapiCapture? _capture;
 #pragma warning restore CS0618
@@ -162,8 +261,25 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
 
         public float Level => _writer?.Level ?? 0;
 
+        /// <summary>Id of the device being captured (null while restarting).</summary>
+        public string? DeviceId { get; private set; }
+
         public void Start()
         {
+            lock (_sync)
+            {
+                if (_stopping)
+                {
+                    return;
+                }
+
+                StartCapture();
+            }
+        }
+
+        private void StartCapture()
+        {
+            // Not disposed here: the capture keeps using the device's audio client.
             var device = AudioDevices.Find(deviceSelector, input: !loopback)
                 ?? (deviceSelector is not null ? AudioDevices.Find(null, input: !loopback) : null)
                 ?? throw new InvalidOperationException(loopback ? "No audio output device found for loopback capture." : "No microphone found.");
@@ -185,38 +301,97 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
             _capture.DataAvailable += OnData;
             _capture.RecordingStopped += OnStopped;
             _capture.StartRecording();
+            DeviceId = device.ID;
             Log.Info($"Capturing {kind} from '{device.FriendlyName}' ({_capture.WaveFormat.SampleRate} Hz, {_capture.WaveFormat.Channels} ch).");
+        }
+
+        /// <summary>
+        /// Moves the capture to another device (null = the current Windows default); the track keeps
+        /// its clock, so the switch leaves at most a short silence.
+        /// </summary>
+        public void SwitchTo(string? selector)
+        {
+            lock (_sync)
+            {
+                if (_stopping)
+                {
+                    return;
+                }
+
+                // Windows raises the change more than once (one per role, sometimes twice): switch once.
+                using (var target = AudioDevices.Find(selector, input: !loopback))
+                {
+                    if (_capture is not null && target is not null && string.Equals(target.ID, DeviceId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return;
+                    }
+                }
+
+                deviceSelector = selector;
+                DisposeCapture();
+                try
+                {
+                    StartCapture();
+                }
+                catch (Exception ex)
+                {
+                    DisposeCapture();
+                    Log.Error($"Could not move {kind} capture to the new device.", ex);
+                    ScheduleRestart();
+                }
+            }
         }
 
         public void PadToClock() => _writer?.PadToClock();
 
         public void Stop()
         {
-            _stopping = true;
-            try
+            lock (_sync)
             {
-                _capture?.StopRecording();
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
-            {
-                Log.Warning($"Stopping {kind} capture failed: {ex.Message}");
-            }
+                _stopping = true;
+                try
+                {
+                    _capture?.StopRecording();
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+                {
+                    Log.Warning($"Stopping {kind} capture failed: {ex.Message}");
+                }
 
-            _writer?.PadToClock();
+                _writer?.PadToClock();
+            }
         }
 
-        private void OnData(object? sender, WaveInEventArgs e) => _writer?.Write(e.BufferSpan);
-
-        private void OnStopped(object? sender, StoppedEventArgs e)
+        private void OnData(object? sender, WaveInEventArgs e)
         {
-            if (_stopping)
+            // A capture being replaced may still deliver a buffer in its old format: drop it.
+            if (ReferenceEquals(sender, _capture))
             {
-                return;
+                _writer?.Write(e.BufferSpan);
             }
+        }
 
-            // Device lost (unplugged / default changed): restart on whatever is available now.
-            Log.Warning($"{kind} capture stopped unexpectedly: {e.Exception?.Message ?? "no error"}. Restarting.");
-            DisposeCapture();
+        // Raised on the capture's own thread: handle it elsewhere, since disposing a capture waits for that thread.
+        private void OnStopped(object? sender, StoppedEventArgs e) => _ = Task.Run(() => HandleStopped(sender, e));
+
+        private void HandleStopped(object? sender, StoppedEventArgs e)
+        {
+            lock (_sync)
+            {
+                if (_stopping || !ReferenceEquals(sender, _capture))
+                {
+                    return; // stopping, or a capture already replaced by a device switch
+                }
+
+                // Device lost (unplugged / default changed): restart on whatever is available now.
+                Log.Warning($"{kind} capture stopped unexpectedly: {e.Exception?.Message ?? "no error"}. Restarting.");
+                DisposeCapture();
+                ScheduleRestart();
+            }
+        }
+
+        private void ScheduleRestart()
+        {
             if (_restarts++ >= MaxRestarts)
             {
                 Log.Error($"{kind} capture gave up after {MaxRestarts} restarts.");
@@ -226,17 +401,21 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
             _ = Task.Run(async () =>
             {
                 await Task.Delay(TimeSpan.FromSeconds(1));
-                if (_stopping)
-                {
-                    return;
-                }
-
                 try
                 {
-                    Start();
+                    lock (_sync)
+                    {
+                        if (_stopping || _capture is not null)
+                        {
+                            return;
+                        }
+
+                        StartCapture();
+                    }
                 }
                 catch (Exception ex)
                 {
+                    DisposeCapture();
                     Log.Error($"Could not restart {kind} capture.", ex);
                 }
             });
@@ -249,17 +428,22 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
                 return;
             }
 
-            _capture.DataAvailable -= OnData;
-            _capture.RecordingStopped -= OnStopped;
-            _capture.Dispose();
+            var capture = _capture;
             _capture = null;
+            DeviceId = null;
+            capture.DataAvailable -= OnData;
+            capture.RecordingStopped -= OnStopped;
+            capture.Dispose();
         }
 
         public void Dispose()
         {
-            _stopping = true;
-            DisposeCapture();
-            _writer?.Dispose();
+            lock (_sync)
+            {
+                _stopping = true;
+                DisposeCapture();
+                _writer?.Dispose();
+            }
         }
     }
 }
