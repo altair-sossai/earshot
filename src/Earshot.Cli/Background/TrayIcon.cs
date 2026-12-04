@@ -18,7 +18,7 @@ namespace Earshot.Cli.Background;
 internal sealed class TrayIcon : IDisposable
 {
     private readonly Func<StatusSnapshot?> _status;
-    private readonly bool _notifications;
+    private readonly Func<bool> _notifications;
     private readonly TrayActions _actions;
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _ready = new();
@@ -35,7 +35,7 @@ internal sealed class TrayIcon : IDisposable
     private string? _balloonFile;
     private int? _lastFailed;
 
-    public TrayIcon(Func<StatusSnapshot?> status, bool notifications, TrayActions actions)
+    public TrayIcon(Func<StatusSnapshot?> status, Func<bool> notifications, TrayActions actions)
     {
         _status = status;
         _notifications = notifications;
@@ -137,7 +137,7 @@ internal sealed class TrayIcon : IDisposable
         };
         _icon.Text = Truncate(look.Text);
 
-        if (_notifications)
+        if (_notifications())
         {
             if (recording && _lastState is not null and not EngineState.Recording)
             {
@@ -174,7 +174,7 @@ internal sealed class TrayIcon : IDisposable
     /// <summary>Shows a warning balloon from any thread (ignored when notifications are off).</summary>
     public void ShowWarning(string title, string text)
     {
-        if (!_notifications || _invoker is not { IsHandleCreated: true } invoker)
+        if (!_notifications() || _invoker is not { IsHandleCreated: true } invoker)
         {
             return;
         }

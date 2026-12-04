@@ -17,19 +17,25 @@ public enum MicActivityEvent
 /// </summary>
 public sealed class MicActivityTracker
 {
-    private readonly IReadOnlyList<string> _ignored;
-    private readonly IReadOnlyList<string> _only;
-    private readonly TimeSpan _grace;
+    private IReadOnlyList<string> _ignored = [];
+    private IReadOnlyList<string> _only = [];
+    private TimeSpan _grace;
     private readonly string? _ownExecutable;
     private DateTimeOffset? _lastSeen;
     private DateTimeOffset? _currentLastSeen;
 
     public MicActivityTracker(IEnumerable<string> ignoredApps, IEnumerable<string> onlyApps, TimeSpan grace, string? ownExecutable)
     {
+        Configure(ignoredApps, onlyApps, grace);
+        _ownExecutable = ownExecutable;
+    }
+
+    /// <summary>Changes the filters and the grace period (configuration reloaded while running).</summary>
+    public void Configure(IEnumerable<string> ignoredApps, IEnumerable<string> onlyApps, TimeSpan grace)
+    {
         _ignored = ignoredApps.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).ToList();
         _only = onlyApps.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).ToList();
         _grace = grace;
-        _ownExecutable = ownExecutable;
     }
 
     public bool IsActive { get; private set; }

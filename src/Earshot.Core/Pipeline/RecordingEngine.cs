@@ -242,9 +242,17 @@ public sealed class RecordingEngine
             TimeSpan.FromSeconds(_options.Trigger.GraceSeconds),
             Environment.ProcessPath);
 
+        var trigger = _options.Trigger;
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(_options.Trigger.PollSeconds), _time);
         do
         {
+            if (!ReferenceEquals(trigger, _options.Trigger))
+            {
+                // The configuration was reloaded: apply the new app filters and grace period.
+                trigger = _options.Trigger;
+                tracker.Configure(trigger.IgnoredApps, trigger.OnlyApps, TimeSpan.FromSeconds(trigger.GraceSeconds));
+            }
+
             var now = _time.GetLocalNow();
             EndSessionAfterPause(now);
             EndPauseWhenDue(now);

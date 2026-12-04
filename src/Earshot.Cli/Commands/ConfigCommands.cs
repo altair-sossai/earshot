@@ -221,6 +221,7 @@ public sealed class ConfigSetCommand : Command<ConfigSetSettings>
         var store = new ConfigStore();
         try
         {
+            var before = store.Load();
             var options = store.Load();
             ConfigPath.Set(options, settings.Key, settings.Value);
             var errors = ConfigValidator.Validate(options);
@@ -236,7 +237,10 @@ public sealed class ConfigSetCommand : Command<ConfigSetSettings>
 
             store.Save(options);
             Ui.Success($"{settings.Key} = {ConfigPath.Get(options, settings.Key)}");
-            Ui.Info("Restart 'earshot run' for the change to take effect.");
+            var restart = LiveConfig.Changed(before, options).Where(LiveConfig.IsRestartOnly).ToList();
+            Ui.Info(restart.Count > 0
+                ? "Restart Earshot (tray icon → Exit Earshot, then open it again) for this change to take effect."
+                : "A running Earshot applies it within a few seconds (from the next meeting or transcription).");
             return 0;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)

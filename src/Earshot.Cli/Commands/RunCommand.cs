@@ -209,12 +209,15 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             options,
             new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
             () => new DualTrackRecorder(options.Audio),
-            () => new WhisperTranscriber(options.Model, WithCurrentVocabulary(options.Transcription)),
+            () => new WhisperTranscriber(options.Model, options.Transcription),
             stateDirectory: EarshotPaths.LocalDir,
             titleSource: new WindowTitleSource());
 
         StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now);
 
+        // "earshot vocabulary add", "earshot config set" or an edit by hand apply without restarting.
+        var reloader = new ConfigReloader(new ConfigStore(), options);
+        var reloadTask = reloader.RunAsync(TimeSpan.FromSeconds(2), cts.Token);
         var engineTask = engine.RunAsync(cts.Token);
         var updateTask = UpdateLoopAsync(options, engine, cts);
         var retentionTask = RetentionLoopAsync(options, cts.Token);
@@ -222,7 +225,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
         using var retryListener = BackgroundMode.ListenForRetry(() => engine.RetryFailed());
         using var pauseListener = BackgroundMode.ListenForPauseReload(engine.ApplySavedPause);
         using var skipListener = BackgroundMode.ListenForSkip(() => engine.DiscardCurrent());
-        using var trayIcon = tray ? new TrayIcon(() => StatusFile.Read(), options.Output.Notifications, new TrayActions(
+        using var trayIcon = tray ? new TrayIcon(() => StatusFile.Read(), () => options.Output.Notifications, new TrayActions(
                 () => cts.Cancel(),
                 () => engine.RetryFailed(),
                 () => engine.DiscardCurrent(),
@@ -266,6 +269,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             await updateTask;
             await retentionTask;
             await statusTask;
+            await reloadTask;
         }
         finally
         {
@@ -309,41 +313,19 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
 
     internal static IRenderable RenderSnapshot(StatusSnapshot? status, string footer) => Dashboard.Render(status, footer, DateTimeOffset.Now);
 
-    /// <summary>
-    /// Rereads the vocabulary and prompt before each transcription, so "earshot vocabulary add" applies to the
-    /// next meeting without restarting. The other settings keep the values read at start-up.
-    /// </summary>
-    private static TranscriptionOptions WithCurrentVocabulary(TranscriptionOptions transcription)
-    {
-        try
-        {
-            var current = new ConfigStore().Load().Transcription;
-            transcription.Vocabulary = current.Vocabulary;
-            transcription.InitialPrompt = current.InitialPrompt;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
-        {
-            Log.Warning($"Could not reread the vocabulary ({ex.Message}); using the one read at start-up.");
-        }
-
-        return transcription;
-    }
-
-    /// <summary>Deletes data older than Retention.Days at start-up and then every hour.</summary>
+    /// <summary>Deletes data older than Retention.Days at start-up and then every hour (0 days = keep forever).</summary>
     private static async Task RetentionLoopAsync(EarshotOptions options, CancellationToken cancellationToken)
     {
-        if (options.Retention.Days <= 0)
-        {
-            return;
-        }
-
         try
         {
             while (!cancellationToken.IsCancellationRequested)
             {
                 try
                 {
-                    await Task.Run(() => RetentionService.Run(options, DateTimeOffset.Now), cancellationToken);
+                    if (options.Retention.Days > 0)
+                    {
+                        await Task.Run(() => RetentionService.Run(options, DateTimeOffset.Now), cancellationToken);
+                    }
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {

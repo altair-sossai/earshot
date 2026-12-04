@@ -323,8 +323,11 @@ assistente (instruções personalizadas, um projeto, um Gem...).
 
 O arquivo fica em `%APPDATA%\Earshot\config.json`. Edite com `earshot config`,
 `earshot config set <chave> <valor>` ou à mão. O [`config.example.json`](config.example.json) mostra todas as
-chaves, e a tabela completa está no [README em inglês](README.md#configuration). Reinicie o Earshot depois de
-alterar.
+chaves, e a tabela completa está no [README em inglês](README.md#configuration). O Earshot em execução lê a
+mudança salva em poucos segundos e a aplica a partir da próxima reunião ou transcrição. Mudanças em
+`Trigger.Mode`, `Trigger.PollSeconds`, `Trigger.ChunkMinutes`, `Output.AudioDir`, `Screenshots` ou `Updates` só
+valem depois de reiniciar (o `earshot config set` e o log avisam). Um arquivo inválido é ignorado, e as
+configurações em uso continuam valendo.
 
 Os modelos (~1 GB) ficam em `%LOCALAPPDATA%\Earshot\models` por padrão. Para guardá-los em outro disco,
 use `earshot models move E:\Earshot\models`: os arquivos são movidos e `Model.Directory` é atualizado.

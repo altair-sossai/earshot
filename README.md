@@ -337,7 +337,10 @@ assistant's instructions (custom instructions, a project, a Gem...).
 
 Settings live in `%APPDATA%\Earshot\config.json`. Edit them with `earshot config`,
 `earshot config set <key> <value>` or by hand ([`config.example.json`](config.example.json) lists every
-key). Restart Earshot after a change.
+key). A running Earshot picks up a saved change within a few seconds and applies it from the next meeting or
+transcription. A change to `Trigger.Mode`, `Trigger.PollSeconds`, `Trigger.ChunkMinutes`, `Output.AudioDir`,
+`Screenshots` or `Updates` waits for a restart (`earshot config set` and the log say so). A file that does
+not parse or validate is ignored, and the running settings stay as they were.
 
 | Key | Default | Description |
 |---|---|---|
