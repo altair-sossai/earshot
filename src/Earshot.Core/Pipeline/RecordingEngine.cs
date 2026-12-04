@@ -440,7 +440,7 @@ public sealed class RecordingEngine
         lock (_gate)
         {
             var recorded = _recorder?.Elapsed ?? TimeSpan.Zero;
-            if (!_options.Transcription.WhileRecording || _current is null ||
+            if (!_options.Transcription.Enabled || !_options.Transcription.WhileRecording || _current is null ||
                 _transcribing is not null || Volatile.Read(ref _queued) > 0 || recorded < LivePassInterval)
             {
                 return;

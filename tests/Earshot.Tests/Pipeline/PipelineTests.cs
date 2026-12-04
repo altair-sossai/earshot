@@ -597,11 +597,17 @@ public class RecordingEngineTests
     [Fact]
     public async Task Does_not_transcribe_while_recording_when_turned_off_or_for_short_meetings()
     {
-        foreach (var (whileRecording, elapsed) in new[] { (false, TimeSpan.FromMinutes(3)), (true, TimeSpan.FromSeconds(90)) })
+        foreach (var (whileRecording, transcribe, elapsed) in new[]
+                 {
+                     (false, true, TimeSpan.FromMinutes(3)),
+                     (true, true, TimeSpan.FromSeconds(90)),
+                     (true, false, TimeSpan.FromMinutes(3)), // record only: no Whisper at all
+                 })
         {
             using var temp = new TempDirectory();
             var options = Options(temp);
             options.Transcription.WhileRecording = whileRecording;
+            options.Transcription.Enabled = transcribe;
             var mic = new FakeMicSource { Active = [MicUsage.FromRegistryKey("C:#x#zoom.exe", false)] };
             var events = new List<string>();
             var engine = new RecordingEngine(options, mic, () => new FakeRecorder(elapsed: () => elapsed), () => new LiveFakeTranscriber(events, 1));
