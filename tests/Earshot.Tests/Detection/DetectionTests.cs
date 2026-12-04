@@ -168,6 +168,33 @@ public class MicActivityTrackerTests
     }
 
     [Fact]
+    public void Start_delay_waits_until_the_mic_has_been_held_long_enough()
+    {
+        var tracker = new MicActivityTracker([], [], TimeSpan.FromSeconds(20), null, TimeSpan.FromSeconds(6));
+
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0, [Teams]));
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(4), [Teams]));
+        Assert.False(tracker.IsActive);
+        Assert.Equal(MicActivityEvent.Started, tracker.Update(T0.AddSeconds(6), [Teams]));
+        Assert.True(tracker.IsActive);
+        Assert.Equal("MSTeams", tracker.CurrentApp);
+    }
+
+    [Fact]
+    public void A_mic_test_shorter_than_the_start_delay_never_starts_a_session()
+    {
+        var tracker = new MicActivityTracker([], [], TimeSpan.FromSeconds(20), null, TimeSpan.FromSeconds(6));
+
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0, [Teams]));
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(4), []));
+
+        // The delay counts again from the next time the mic is used.
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(8), [Teams]));
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(12), [Teams]));
+        Assert.Equal(MicActivityEvent.Started, tracker.Update(T0.AddSeconds(14), [Teams]));
+    }
+
+    [Fact]
     public void Steam_in_the_ignore_list_does_not_hide_teams()
     {
         var newTeams = MicUsage.FromRegistryKey(@"C:#Program Files#WindowsApps#MSTeams_26304.1210.5430.7982_x64__8wekyb3d8bbwe#ms-teams.exe", false);

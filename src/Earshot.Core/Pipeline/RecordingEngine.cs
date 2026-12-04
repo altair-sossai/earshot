@@ -205,7 +205,8 @@ public sealed class RecordingEngine
             _options.Trigger.IgnoredApps,
             _options.Trigger.OnlyApps,
             TimeSpan.FromSeconds(_options.Trigger.GraceSeconds),
-            Environment.ProcessPath);
+            Environment.ProcessPath,
+            TimeSpan.FromSeconds(_options.Trigger.StartSeconds));
 
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(_options.Trigger.PollSeconds), _time);
         do
@@ -427,6 +428,11 @@ public sealed class RecordingEngine
                     }
 
                     TranscriptWritten?.Invoke(path);
+                }
+
+                if (path is not null || !_options.Transcription.Enabled)
+                {
+                    _ = SessionHook.RunAsync(_options.Output.OnSessionComplete, session, path, CancellationToken.None);
                 }
             }
             catch (OperationCanceledException)

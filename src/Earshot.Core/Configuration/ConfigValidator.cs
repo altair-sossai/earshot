@@ -81,6 +81,11 @@ public static class ConfigValidator
             errors.Add("Trigger.PollSeconds must be between 1 and 60.");
         }
 
+        if (options.Trigger.StartSeconds is < 0 or > 600)
+        {
+            errors.Add("Trigger.StartSeconds must be between 0 and 600.");
+        }
+
         if (options.Trigger.GraceSeconds is < 0 or > 600)
         {
             errors.Add("Trigger.GraceSeconds must be between 0 and 600.");

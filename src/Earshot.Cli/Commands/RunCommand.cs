@@ -81,7 +81,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
         }
 
         using var cts = Ui.CancelOnCtrlC(cancellationToken);
-        if (!await Ui.EnsureModelsAsync(options, askFirst: true, cts.Token))
+        if (options.Transcription.Enabled && !await Ui.EnsureModelsAsync(options, askFirst: true, cts.Token))
         {
             Ui.Error("A Whisper model is required. Run 'earshot models download'.");
             return 1;
@@ -198,7 +198,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             cts.Cancel();
         });
 
-        if (!await Ui.EnsureModelsAsync(options, askFirst: liveUi, cts.Token))
+        if (options.Transcription.Enabled && !await Ui.EnsureModelsAsync(options, askFirst: liveUi, cts.Token))
         {
             Log.Error("A Whisper model is required but missing.");
             return 1;
