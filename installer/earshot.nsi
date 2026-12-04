@@ -194,6 +194,8 @@ FunctionEnd
 
 Section "-un.Program"
   !insertmacro StopEarshot "Un"
+  ; While the folder still exists, so a short (8.3) or long spelling of it is recognized.
+  !insertmacro UserPath remove
 
   ; Start with Windows: only the entry of this installation.
   ReadRegStr $0 HKCU "${RUN_KEY}" "${APP}"
@@ -213,7 +215,6 @@ Section "-un.Program"
   Delete "$DESKTOP\${APP}.lnk"
   DeleteRegKey HKCU "${APP_PATHS_KEY}"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
-  !insertmacro UserPath remove
 SectionEnd
 
 ; Unticked by default (and in a silent uninstall). Transcripts are never deleted: they may be anywhere.

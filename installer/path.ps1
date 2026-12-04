@@ -9,19 +9,36 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$dir = $Dir.TrimEnd('\')
+
+Add-Type -Namespace Earshot -Name Native -MemberDefinition @'
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+public static extern uint GetLongPathName(string shortPath, System.Text.StringBuilder longPath, uint size);
+'@
+
+# The same folder can be written several ways (C:\Users\RUNNER~1\..., %LOCALAPPDATA%\..., a trailing \):
+# compare the full, long, expanded form.
+function Get-Canonical([string] $path) {
+    $expanded = [Environment]::ExpandEnvironmentVariables($path).Trim().TrimEnd('\')
+    if ($expanded -eq '') { return '' }
+    try { $expanded = [IO.Path]::GetFullPath($expanded) } catch { return $expanded }
+    $long = New-Object System.Text.StringBuilder 32768
+    if ([Earshot.Native]::GetLongPathName($expanded, $long, 32768) -gt 0) { $expanded = $long.ToString() }
+    return $expanded.TrimEnd('\')
+}
+
+$target = Get-Canonical $Dir
 $env = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($Key, $true)
 try {
     $current = [string]$env.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
     $kind = if ($env.GetValueNames() -contains 'Path') { $env.GetValueKind('Path') } else { [Microsoft.Win32.RegistryValueKind]::ExpandString }
     $entries = @($current -split ';' | Where-Object { $_ -ne '' })
-    $same = { param($entry) $entry.TrimEnd('\') -ieq $dir }
+    $isTarget = { param($entry) (Get-Canonical $entry) -ieq $target }
 
     if ($Action -eq 'add') {
-        if (@($entries | Where-Object { & $same $_ }).Count -gt 0) { return }
-        $entries += $dir
+        if (@($entries | Where-Object { & $isTarget $_ }).Count -gt 0) { return }
+        $entries += $Dir.TrimEnd('\')
     } else {
-        $kept = @($entries | Where-Object { -not (& $same $_) })
+        $kept = @($entries | Where-Object { -not (& $isTarget $_) })
         if ($kept.Count -eq $entries.Count) { return }
         $entries = $kept
     }

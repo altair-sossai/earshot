@@ -47,9 +47,10 @@ if ($reported -ne $Version) { throw "Installed executable reports '$reported', e
 if ((Get-ItemProperty $key).DisplayVersion -ne $Version) { throw 'Uninstall entry missing or wrong' }
 if (-not ((Get-UserPath) -split ';' -contains $dir)) { throw 'The install folder was not added to PATH' }
 
-Start-Process "$dir\uninstall.exe" -ArgumentList '/S' | Out-Null
-for ($i = 0; $i -lt 60 -and (Test-Path "$dir\earshot.exe"); $i++) { Start-Sleep 1 }
-Start-Sleep 3
+# _?= runs the uninstaller in place and lets -Wait wait for it (normally it copies itself to %TEMP% and returns
+# at once); it then cannot delete itself, so uninstall.exe stays behind here.
+$uninstall = Start-Process "$dir\uninstall.exe" -ArgumentList '/S', "_?=$dir" -Wait -PassThru
+if ($uninstall.ExitCode -ne 0) { throw "Silent uninstall failed ($($uninstall.ExitCode))" }
 if ((Test-Path "$dir\earshot.exe") -or (Test-Path $key)) { throw 'Uninstall left files or its registry entry behind' }
 if ((Get-UserPath) -cne $pathBefore) { throw 'Uninstall did not restore PATH' }
 Remove-Item -Recurse -Force $dir, $env:EARSHOT_HOME -ErrorAction SilentlyContinue
