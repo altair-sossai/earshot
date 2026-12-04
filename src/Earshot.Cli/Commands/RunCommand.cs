@@ -217,7 +217,8 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
         var updateTask = UpdateLoopAsync(options, engine, cts);
         var retentionTask = RetentionLoopAsync(options, cts.Token);
         var statusTask = PublishStatusAsync(Snapshot, engineTask);
-        using var trayIcon = tray ? new TrayIcon(() => StatusFile.Read(), options.Output.Notifications, () => cts.Cancel()) : null;
+        using var retryListener = BackgroundMode.ListenForRetry(() => engine.RetryFailed());
+        using var trayIcon = tray ? new TrayIcon(() => StatusFile.Read(), options.Output.Notifications, new TrayActions(() => cts.Cancel(), () => engine.RetryFailed())) : null;
         trayIcon?.Start();
         using var screenshots = ScreenshotHotkey.Start(options.Screenshots, engine.SaveScreenshot, trayIcon is null ? null : trayIcon.ShowWarning);
 

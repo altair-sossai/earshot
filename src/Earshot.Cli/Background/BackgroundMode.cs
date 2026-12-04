@@ -12,6 +12,7 @@ internal static class BackgroundMode
 {
     public const string Variable = "EARSHOT_BACKGROUND";
     private static readonly string StopEventName = Earshot.Core.Configuration.EarshotPaths.KernelObjectName("Stop");
+    private static readonly string RetryEventName = Earshot.Core.Configuration.EarshotPaths.KernelObjectName("Retry");
 
     public static bool IsBackgroundProcess => Environment.GetEnvironmentVariable(Variable) == "1";
 
@@ -72,9 +73,20 @@ internal static class BackgroundMode
     }
 
     /// <summary>Asks the running background process to stop. Returns false when none is running.</summary>
-    public static bool RequestStop()
+    public static bool RequestStop() => Signal(StopEventName);
+
+    /// <summary>Invokes <paramref name="onStop"/> when another process calls <see cref="RequestStop"/>.</summary>
+    public static IDisposable ListenForStop(Action onStop) => Listen(StopEventName, onStop, once: true);
+
+    /// <summary>Asks the running recorder to transcribe its failed meetings again. Returns false when none is running.</summary>
+    public static bool RequestRetry() => Signal(RetryEventName);
+
+    /// <summary>Invokes <paramref name="onRetry"/> each time another process calls <see cref="RequestRetry"/>.</summary>
+    public static IDisposable ListenForRetry(Action onRetry) => Listen(RetryEventName, onRetry, once: false);
+
+    private static bool Signal(string name)
     {
-        if (!EventWaitHandle.TryOpenExisting(StopEventName, out var handle))
+        if (!EventWaitHandle.TryOpenExisting(name, out var handle))
         {
             return false;
         }
@@ -87,11 +99,10 @@ internal static class BackgroundMode
         return true;
     }
 
-    /// <summary>Invokes <paramref name="onStop"/> when another process calls <see cref="RequestStop"/>.</summary>
-    public static IDisposable ListenForStop(Action onStop)
+    private static IDisposable Listen(string name, Action callback, bool once)
     {
-        var handle = new EventWaitHandle(false, EventResetMode.AutoReset, StopEventName);
-        var registration = ThreadPool.RegisterWaitForSingleObject(handle, (_, _) => onStop(), null, Timeout.Infinite, executeOnlyOnce: true);
+        var handle = new EventWaitHandle(false, EventResetMode.AutoReset, name);
+        var registration = ThreadPool.RegisterWaitForSingleObject(handle, (_, _) => callback(), null, Timeout.Infinite, executeOnlyOnce: once);
         return new StopListener(handle, registration);
     }
 

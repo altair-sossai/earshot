@@ -48,6 +48,16 @@ public class TrayIconTests
         Assert.Equal("Earshot - listening", look.Text);
     }
 
+    [Fact]
+    public void Tooltip_mentions_failed_transcriptions()
+    {
+        var failed = new FailedEntry("20261204-090000-ms-teams", "ms-teams", DateTimeOffset.Now, 600, "boom");
+        var look = TrayIcon.Describe(Status(EngineState.Listening) with { Failed = [failed] });
+
+        Assert.Equal(TrayBadge.None, look.Badge);
+        Assert.Contains("1 transcription(s) failed", look.Text, StringComparison.Ordinal);
+    }
+
     private static StatusSnapshot Status(EngineState state, string? transcribing = null, double progress = 0, int queue = 0) => new(
         "0.0.0", 1, DateTimeOffset.UnixEpoch, state, TriggerMode.MicActivity, null, 0, 0, 0,
         queue, transcribing, progress, null, null, "large-v3-q5_0", "pt", "Transcripts", []);

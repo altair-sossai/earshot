@@ -344,6 +344,73 @@ public class RecordingEngineTests
     }
 
     [Fact]
+    public async Task A_meeting_that_keeps_crashing_the_transcription_is_marked_failed_instead_of_retried_forever()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var store = new SessionStore(options.Output.AudioDir);
+        var session = StoredSession(store, SessionStatus.Transcribing, attempts: SessionStore.MaxAttempts);
+        var transcriber = new FakeTranscriber();
+        var engine = new RecordingEngine(options, new FakeMicSource(), () => new FakeRecorder(), () => transcriber);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Listening, cts.Token);
+        await Task.Delay(300, cts.Token);
+
+        Assert.Equal(0, transcriber.Calls);
+        Assert.Equal(SessionStatus.Failed, store.Load(session.Directory)!.Status);
+        Assert.Equal(session.Id, Assert.Single(engine.Status.Failed!).Id);
+        Assert.False(engine.IsBusy);
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Retrying_transcribes_failed_meetings_again()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var store = new SessionStore(options.Output.AudioDir);
+        var session = StoredSession(store, SessionStatus.Failed, attempts: SessionStore.MaxAttempts);
+        var engine = new RecordingEngine(options, new FakeMicSource(), () => new FakeRecorder(), () => new FakeTranscriber());
+        var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.TranscriptWritten += path => written.TrySetResult(path);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.Failed is { Count: 1 }, cts.Token);
+
+        Assert.Equal(1, engine.RetryFailed());
+        Assert.Empty(engine.Status.Failed!);
+        var path = await written.Task.WaitAsync(cts.Token);
+
+        Assert.Contains("deployment", await File.ReadAllTextAsync(path, cts.Token), StringComparison.Ordinal);
+        var reloaded = store.Load(session.Directory)!;
+        Assert.Equal(SessionStatus.Done, reloaded.Status);
+        Assert.Equal(1, reloaded.Attempts);
+        Assert.Equal(0, engine.RetryFailed());
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    private static SessionInfo StoredSession(SessionStore store, SessionStatus status, int attempts)
+    {
+        var session = store.Create("zoom", DateTimeOffset.Now.AddHours(-1));
+        session.EndedAt = session.StartedAt.AddMinutes(30);
+        session.Status = status;
+        session.Attempts = attempts;
+        session.Tracks.Add(new SessionTrack(TrackKind.Me, "me.wav"));
+        session.Tracks.Add(new SessionTrack(TrackKind.Others, "others.wav"));
+        AudioFactory.WriteSilentWav(Path.Combine(session.Directory, "me.wav"), TimeSpan.FromSeconds(1));
+        AudioFactory.WriteSilentWav(Path.Combine(session.Directory, "others.wav"), TimeSpan.FromSeconds(1));
+        store.Save(session);
+        return session;
+    }
+
+    [Fact]
     public async Task Recorder_failures_are_reported_without_crashing()
     {
         using var temp = new TempDirectory();

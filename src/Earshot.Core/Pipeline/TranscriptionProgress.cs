@@ -80,3 +80,10 @@ public sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
 {
     public void Report(T value) => report(value);
 }
+
+/// <summary>A meeting whose transcription failed every attempt; its audio is kept until it is retried or discarded.</summary>
+public sealed record FailedEntry(string Id, string App, DateTimeOffset StartedAt, double AudioSeconds, string? Error)
+{
+    public static FailedEntry From(SessionInfo session) =>
+        new(session.Id, session.App, session.StartedAt, ((session.EndedAt ?? session.StartedAt) - session.StartedAt).TotalSeconds, session.Error);
+}

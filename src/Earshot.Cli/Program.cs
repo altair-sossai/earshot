@@ -125,6 +125,10 @@ app.Configure(config =>
         .WithDescription("Delete transcripts and recordings older than Retention.Days (runs automatically while 'run' is active).")
         .WithExample("cleanup", "--dry-run");
     config.AddCommand<StatusCommand>("status").WithDescription("Show configuration, pending sessions and recent transcripts.");
+    config.AddCommand<RetryCommand>("retry")
+        .WithDescription("Transcribe again the meetings whose transcription failed (their audio is kept).")
+        .WithExample("retry")
+        .WithExample("retry", "--discard");
 });
 
 int exitCode;

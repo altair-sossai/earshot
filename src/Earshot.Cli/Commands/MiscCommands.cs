@@ -439,6 +439,10 @@ public sealed class StatusCommand : Command<EmptyCommandSettings>
             }
 
             AnsiConsole.Write(table);
+            if (sessions.Any(s => s.Status == SessionStatus.Failed))
+            {
+                AnsiConsole.MarkupLine("[grey]Failed meetings keep their audio: 'earshot retry' transcribes them again ('--discard' deletes them).[/]");
+            }
         }
 
         var transcriptsDir = Environment.ExpandEnvironmentVariables(options.Output.TranscriptsDir);

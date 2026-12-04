@@ -53,7 +53,7 @@ audio: "E:\\Earshot\\recordings\\20261202-140000-ms-teams"
 | **GPU accelerated** | Vulkan on any GPU out of the box, preferring the dedicated one; optional CUDA for NVIDIA (`earshot gpu install`), or CPU. |
 | **Clean output** | Voice-activity detection skips silence; echo from speakers and common Whisper hallucinations are removed. |
 | **Audio alongside, then cleaned up** | Each transcript gets the meeting's audio (`.mp3`, same name) to play back a doubtful passage; transcripts, screenshots and audio are kept for 30 days (configurable), then deleted automatically. |
-| **Crash safe** | Audio is written to disk while recording; interrupted sessions are transcribed on the next start. |
+| **Crash safe** | Audio is written to disk while recording; interrupted sessions are transcribed on the next start. A meeting that cannot be transcribed keeps its audio and is flagged in the tray, ready for `earshot retry`. |
 | **Always up to date** | Updates itself from GitHub Releases (SHA-256 verified), only when no meeting is in progress. |
 | **Lives in the tray** | Runs as an icon near the clock (red dot while recording, orange badge that fills up while transcribing); a dashboard window opens on demand, with a progress bar for each meeting waiting to be transcribed. |
 | **Screenshots** | Press `Shift+Win+X` during a meeting to capture the window in front; the image lands in the transcript at that moment. |
@@ -119,6 +119,7 @@ earshot transcribe call.m4a   # transcribe an existing audio file (wav, mp3, m4a
 earshot transcribe call.m4a --diarize --speakers 3
 earshot transcribe others.wav --from 12:20 --to 13:10 --no-save   # only a stretch, printed with its timestamps
 earshot status                # configuration, pending sessions, recent transcripts
+earshot retry                 # transcribe again the meetings whose transcription failed (--discard deletes them)
 earshot config                # interactive setup
 earshot config show           # every setting
 earshot config set Transcription.Language en
@@ -372,7 +373,8 @@ key). Restart Earshot after a change.
 
 Retention only deletes transcript files written by Earshot (it checks a marker inside the file), along with
 their screenshots, audio and `.summary.md`, never
-other files you keep in the same folder, and never recordings that were not transcribed yet.
+other files you keep in the same folder, and never recordings that were not transcribed yet, including the
+ones whose transcription failed: those wait for `earshot retry` (or `earshot retry --discard`).
 
 Environment variables: `EARSHOT_CONFIG` (configuration file path) and `EARSHOT_HOME` (keep all data in
 one folder: portable mode). Logs and in-progress recordings live in `%LOCALAPPDATA%\Earshot`; models too,
@@ -399,6 +401,7 @@ transcribed**, and follow the laws that apply to you (GDPR, LGPD, one/two-party 
 
 | Problem | What to do |
 |---|---|
+| "Transcription failed" notification | The meeting's audio is kept. Fix the cause shown in `earshot status` (often the GPU or disk space), then right-click the tray icon → *Retry failed transcriptions*, or run `earshot retry`. |
 | A game or voice chat starts recordings | Add it to `Trigger.IgnoredApps` (e.g. `steam` covers every Steam game), or list your meeting apps in `Trigger.OnlyApps`. |
 | Every line appears twice (*Me* and *Others*) | You are using speakers: keep `Transcription.RemoveEcho = true` or use headphones. |
 | Wrong words for names and jargon | `earshot vocabulary add <terms>`; set `Transcription.Language` instead of `auto`. |

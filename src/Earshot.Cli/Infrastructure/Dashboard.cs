@@ -76,6 +76,14 @@ internal static class Dashboard
             grid.AddRow(new Markup("[grey]Error[/]"), new Markup($"[red]{Markup.Escape(status.LastError)}[/]"));
         }
 
+        if (status.Failed is { Count: > 0 } failed)
+        {
+            var meetings = string.Join(", ", failed.Select(f => $"{f.StartedAt:dd/MM HH:mm} {f.App}"));
+            grid.AddRow(
+                new Markup("[grey]Failed[/]"),
+                new Markup($"[red]{failed.Count} meeting(s) not transcribed[/] [grey]({Markup.Escape(meetings)}); audio kept, run 'earshot retry'[/]"));
+        }
+
         return new Panel(grid)
             .Header($"[bold]Earshot[/] [grey]{Markup.Escape(status.Version)} · {status.Mode}[/]")
             .Border(BoxBorder.Rounded)

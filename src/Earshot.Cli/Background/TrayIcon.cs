@@ -12,13 +12,13 @@ namespace Earshot.Cli.Background;
 /// <summary>
 /// The notification-area icon of the background process: shows the state in its tooltip,
 /// shows a red dot while recording and an orange progress badge while transcribing, notifies when a recording starts or a transcript is ready,
-/// and offers a small menu (show status, open transcripts folder, exit).
+/// and offers a small menu (show status, open transcripts folder, retry failed transcriptions, exit).
 /// </summary>
 internal sealed class TrayIcon : IDisposable
 {
     private readonly Func<StatusSnapshot?> _status;
     private readonly bool _notifications;
-    private readonly Action _exit;
+    private readonly TrayActions _actions;
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _ready = new();
     private ApplicationContext? _context;
@@ -31,12 +31,13 @@ internal sealed class TrayIcon : IDisposable
     private string? _lastTranscript;
     private string? _lastError;
     private string? _balloonFile;
+    private int? _lastFailed;
 
-    public TrayIcon(Func<StatusSnapshot?> status, bool notifications, Action exit)
+    public TrayIcon(Func<StatusSnapshot?> status, bool notifications, TrayActions actions)
     {
         _status = status;
         _notifications = notifications;
-        _exit = exit;
+        _actions = actions;
         _thread = new Thread(Run) { IsBackground = true, Name = "Earshot tray" };
         _thread.SetApartmentState(ApartmentState.STA);
     }
@@ -62,8 +63,16 @@ internal sealed class TrayIcon : IDisposable
             var show = new ToolStripMenuItem("Show status", null, (_, _) => ShowStatus()) { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) };
             menu.Items.Add(show);
             menu.Items.Add(new ToolStripMenuItem("Open transcripts folder", null, (_, _) => OpenTranscripts()));
+            var retry = new ToolStripMenuItem("Retry failed transcriptions", null, (_, _) => Task.Run(_actions.RetryFailed)) { Visible = false };
+            menu.Items.Add(retry);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(new ToolStripMenuItem("Exit Earshot", null, (_, _) => _exit()));
+            menu.Items.Add(new ToolStripMenuItem("Exit Earshot", null, (_, _) => _actions.Exit()));
+            menu.Opening += (_, _) =>
+            {
+                var failed = _status()?.Failed?.Count ?? 0;
+                retry.Visible = failed > 0;
+                retry.Text = $"Retry failed transcriptions ({failed})";
+            };
 
             _icon = new NotifyIcon
             {
@@ -124,12 +133,23 @@ internal sealed class TrayIcon : IDisposable
                 Notify("Transcript ready", Path.GetFileName(transcript) + " (click to open)", transcript, ToolTipIcon.Info);
             }
 
-            if (status.LastError is { } error && error != _lastError && _lastState is not null)
+            var failed = status.Failed?.Count ?? 0;
+            if (failed > (_lastFailed ?? failed) && status.Failed is { Count: > 0 } list)
+            {
+                var meeting = list[^1];
+                Notify(
+                    "Transcription failed",
+                    $"The meeting of {meeting.StartedAt:dd/MM HH:mm} ({meeting.App}) could not be transcribed. Its audio is kept: right-click this icon and choose Retry.",
+                    null,
+                    ToolTipIcon.Error);
+            }
+            else if (status.LastError is { } error && error != _lastError && _lastState is not null)
             {
                 Notify("Earshot problem", error, null, ToolTipIcon.Warning);
             }
         }
 
+        _lastFailed = status.Failed?.Count ?? 0;
         _lastState = status.State;
         _lastTranscript = status.LastTranscript;
         _lastError = status.LastError;
@@ -233,7 +253,9 @@ internal sealed class TrayIcon : IDisposable
             return (TrayBadge.Transcribing, step, $"Earshot - {transcribingText}");
         }
 
-        return (TrayBadge.None, 0, "Earshot - listening");
+        return (TrayBadge.None, 0, status.Failed is { Count: > 0 } failed
+            ? $"Earshot - listening; {failed.Count} transcription(s) failed (right-click to retry)"
+            : "Earshot - listening");
     }
 
     /// <summary>" (identifying speakers)" while diarizing; nothing during plain transcription or for an older recorder.</summary>
@@ -304,6 +326,9 @@ internal sealed class TrayIcon : IDisposable
         _ready.Dispose();
     }
 }
+
+/// <summary>What the tray menu can ask the recorder to do.</summary>
+internal sealed record TrayActions(Action Exit, Action RetryFailed);
 
 internal enum TrayBadge
 {

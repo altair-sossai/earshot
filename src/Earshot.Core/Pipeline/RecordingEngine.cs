@@ -28,7 +28,8 @@ public sealed record EngineStatus(
     double TranscribingProgress,
     string? LastTranscript,
     string? LastError,
-    IReadOnlyList<QueueEntry>? Queue = null);
+    IReadOnlyList<QueueEntry>? Queue = null,
+    IReadOnlyList<FailedEntry>? Failed = null);
 
 /// <summary>
 /// The always-on loop: watches the microphone (or records continuously), records sessions to disk
@@ -60,6 +61,7 @@ public sealed class RecordingEngine
     private TranscriptionProgress? _phase;
     private DateTimeOffset? _phaseStartedAt;
     private readonly List<SessionInfo> _waiting = [];
+    private readonly List<SessionInfo> _failed = [];
     private string? _lastTranscript;
     private string? _lastError;
 
@@ -115,7 +117,8 @@ public sealed class RecordingEngine
                     _progress,
                     _lastTranscript,
                     _lastError,
-                    QueueEntries());
+                    QueueEntries(),
+                    _failed.Select(FailedEntry.From).ToList());
             }
         }
     }
@@ -160,6 +163,10 @@ public sealed class RecordingEngine
     {
         Directory.CreateDirectory(_store.AudioDir);
         RecoverUnfinished();
+        lock (_gate)
+        {
+            _failed.AddRange(_store.All().Where(s => s.Status == SessionStatus.Failed));
+        }
 
         // The worker must finish its current step even when stopping, so it gets its own token
         // that is cancelled only after recording is finalized.
@@ -370,6 +377,17 @@ public sealed class RecordingEngine
     {
         foreach (var session in _store.FindUnfinished())
         {
+            if (session.Status == SessionStatus.Transcribing && session.Attempts >= SessionStore.MaxAttempts)
+            {
+                // Earshot died while transcribing it, every time: stop retrying at each start (a crash loop),
+                // keep the audio, and let the user retry it.
+                session.Status = SessionStatus.Failed;
+                session.Error ??= "Earshot stopped while transcribing this meeting.";
+                _store.Save(session);
+                Log.Warning($"Session {session.Id} was interrupted during transcription {session.Attempts} times: marked as failed.");
+                continue;
+            }
+
             if (session.Status == SessionStatus.Recording)
             {
                 // The process died mid-recording: the audio up to that point is on disk.
@@ -464,7 +482,17 @@ public sealed class RecordingEngine
             {
                 lock (_gate)
                 {
-                    _lastError = $"Transcription failed for {session.Id}: {ex.Message}";
+                    if (session.Status == SessionStatus.Failed)
+                    {
+                        _failed.RemoveAll(s => s.Id == session.Id);
+                        _failed.Add(session);
+                        _lastError = $"Could not transcribe the meeting of {session.StartedAt:dd/MM HH:mm} ({session.App}) after {session.Attempts} attempts: {ex.Message.TrimEnd('.')}. " +
+                                     "Its audio is kept: retry from the tray menu or with 'earshot retry'.";
+                    }
+                    else
+                    {
+                        _lastError = $"Transcription failed for {session.Id} (attempt {session.Attempts}, trying again shortly): {ex.Message}";
+                    }
                 }
 
                 if (session.Status == SessionStatus.Pending)
@@ -484,6 +512,35 @@ public sealed class RecordingEngine
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Queues every failed meeting for transcription again (fresh attempts). Returns how many were queued.
+    /// Reads them from disk, so meetings marked as failed by an earlier run are included.
+    /// </summary>
+    public int RetryFailed()
+    {
+        var failed = _store.All().Where(s => s.Status == SessionStatus.Failed).ToList();
+        lock (_gate)
+        {
+            _failed.Clear();
+            if (failed.Count > 0)
+            {
+                _lastError = null;
+            }
+        }
+
+        foreach (var session in failed)
+        {
+            session.Status = SessionStatus.Pending;
+            session.Attempts = 0;
+            session.Error = null;
+            _store.Save(session);
+            Log.Info($"Retrying the transcription of {session.Id}.");
+            Enqueue(session);
+        }
+
+        return failed.Count;
     }
 
     private async Task RetryLaterAsync(SessionInfo session, CancellationToken cancellationToken)

@@ -44,7 +44,7 @@ relacionadas ao seu código e as dúvidas para confirmar com o cliente. Veja o
 | **Acelerado por GPU** | Vulkan em qualquer GPU, preferindo a dedicada; CUDA opcional para NVIDIA (`earshot gpu install`), ou CPU. |
 | **Saída limpa** | Detecção de voz pula o silêncio; eco dos alto-falantes e alucinações comuns do Whisper são removidos. |
 | **Áudio ao lado, depois limpo** | Cada transcrição ganha o áudio da reunião (`.mp3`, mesmo nome) para dar play num trecho duvidoso; transcrições, prints e áudio ficam 30 dias (configurável) e depois são apagados sozinhos. |
-| **À prova de falhas** | O áudio vai para o disco durante a gravação; sessões interrompidas são transcritas na próxima inicialização. |
+| **À prova de falhas** | O áudio vai para o disco durante a gravação; sessões interrompidas são transcritas na próxima inicialização. Uma reunião que não consegue ser transcrita guarda o áudio e aparece na bandeja, pronta para `earshot retry`. |
 | **Sempre atualizado** | Atualiza-se sozinho pelas Releases do GitHub (com SHA-256), só quando não há reunião em andamento. |
 | **Fica na bandeja** | Roda como ícone perto do relógio (ponto vermelho ao gravar, selo laranja que vai enchendo ao transcrever); o painel abre quando você quiser, com uma barra de progresso para cada reunião na fila de transcrição. |
 | **Prints da tela** | Aperte `Shift+Win+X` durante a reunião para capturar a janela em primeiro plano; a imagem entra na transcrição naquele minuto. |
@@ -111,6 +111,7 @@ earshot transcribe call.m4a   # transcreve um arquivo de áudio (wav, mp3, m4a..
 earshot transcribe call.m4a --diarize --speakers 3
 earshot transcribe others.wav --from 12:20 --to 13:10 --no-save   # só um trecho, com os horários da reunião
 earshot status                # configuração, sessões pendentes, transcrições recentes
+earshot retry                 # transcreve de novo as reuniões cuja transcrição falhou (--discard apaga)
 earshot config                # configuração interativa
 earshot config show           # todas as configurações
 earshot config set Transcription.Language pt
@@ -327,7 +328,8 @@ ele já está em execução. Uma cópia iniciada com seu próprio `EARSHOT_HOME`
 A retenção (`Retention.Days`, padrão 30; `0` = nunca apagar) só apaga transcrições escritas pelo Earshot,
 junto com os prints, o áudio e o `.summary.md` delas
 (identificadas por uma marca no arquivo), nunca outros arquivos seus na mesma pasta, e nunca gravações que
-ainda não foram transcritas.
+ainda não foram transcritas, inclusive as que falharam: essas esperam um `earshot retry` (ou
+`earshot retry --discard`).
 
 ## Privacidade e consentimento
 
@@ -346,6 +348,7 @@ legislação aplicável (LGPD, GDPR…).
 
 | Problema | O que fazer |
 |---|---|
+| Aviso "Transcription failed" | O áudio da reunião foi guardado. Resolva a causa mostrada em `earshot status` (em geral GPU ou espaço em disco) e clique com o botão direito no ícone → *Retry failed transcriptions*, ou rode `earshot retry`. |
 | Um jogo ou chat de voz inicia gravações | Adicione em `Trigger.IgnoredApps` (ex.: `steam` cobre todos os jogos da Steam) ou liste seus apps de reunião em `Trigger.OnlyApps`. |
 | Cada fala aparece duas vezes (*Me* e *Others*) | Você está usando alto-falantes: mantenha `Transcription.RemoveEcho = true` ou use fone. |
 | Nomes e jargões errados | `earshot vocabulary add <termos>` e fixe `Transcription.Language` em vez de `auto`. |
