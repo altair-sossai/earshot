@@ -37,7 +37,7 @@ public sealed class MicActivityTracker
     /// <summary>The application that started the current session.</summary>
     public string? CurrentApp { get; private set; }
 
-    /// <summary>The microphone that application captures from, when known.</summary>
+    /// <summary>The microphone that application captures from, when known (kept up to date while it is seen).</summary>
     public string? CurrentDeviceId { get; private set; }
 
     public bool IsRelevant(MicUsage usage)
@@ -70,9 +70,16 @@ public sealed class MicActivityTracker
                 return MicActivityEvent.Started;
             }
 
-            if (relevant.Any(u => string.Equals(u.AppName, CurrentApp, StringComparison.OrdinalIgnoreCase)))
+            if (relevant.Where(u => string.Equals(u.AppName, CurrentApp, StringComparison.OrdinalIgnoreCase)).ToList() is { Count: > 0 } current)
             {
                 _currentLastSeen = now;
+
+                // The app may move to another microphone mid-meeting (chosen in its settings, headset connected).
+                if (current.Select(u => u.DeviceId).FirstOrDefault(id => id is not null) is { } deviceId)
+                {
+                    CurrentDeviceId = deviceId;
+                }
+
                 return MicActivityEvent.None;
             }
 

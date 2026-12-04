@@ -320,6 +320,30 @@ public class RecordingEngineTests
     }
 
     [Fact]
+    public async Task Follows_the_meeting_app_to_another_microphone_without_a_new_session()
+    {
+        using var temp = new TempDirectory();
+        var zoom = MicUsage.FromRegistryKey("C:#x#zoom.exe", false);
+        var mic = new FakeMicSource { Active = [zoom with { DeviceId = "{laptop}" }] };
+        FakeRecorder? recorder = null;
+        var starts = 0;
+        var engine = new RecordingEngine(Options(temp), mic, () => { starts++; return recorder = new FakeRecorder(); }, () => new FakeTranscriber());
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+
+        mic.Active = [zoom with { DeviceId = "{headset}" }];
+        await WaitUntil(() => recorder!.Switches.Count > 0, cts.Token);
+        Assert.Equal(["{headset}"], recorder!.Switches);
+        Assert.Equal(1, starts);
+        Assert.Equal(EngineState.Recording, engine.Status.State);
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    [Fact]
     public async Task Recorder_failures_are_reported_without_crashing()
     {
         using var temp = new TempDirectory();
@@ -364,6 +388,10 @@ public class RecordingEngineTests
         public float SystemLevel => 0.1f;
 
         public string? LastMicDeviceId { get; private set; }
+
+        public List<string> Switches { get; } = [];
+
+        public void SwitchMicrophone(string micDeviceId) => Switches.Add(micDeviceId);
 
         public IReadOnlyList<RecordedTrack> Start(string directory, string? micDeviceId = null)
         {

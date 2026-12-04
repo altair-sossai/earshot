@@ -50,6 +50,7 @@ public sealed class RecordingEngine
 
     private IAudioRecorder? _recorder;
     private SessionInfo? _current;
+    private string? _micDeviceId;
     private DateTimeOffset _lastStartFailure = DateTimeOffset.MinValue;
     private int _queued;
     private EngineState _state = EngineState.Starting;
@@ -231,6 +232,9 @@ public sealed class RecordingEngine
                     // A previous start failed (e.g. device busy): try again.
                     StartSession(tracker.CurrentApp ?? "unknown", continuous: false, tracker.CurrentDeviceId);
                     break;
+                case MicActivityEvent.None when tracker.CurrentDeviceId is { } deviceId:
+                    FollowMicrophone(deviceId);
+                    break;
             }
         }
         while (await timer.WaitForNextTickAsync(cancellationToken));
@@ -275,6 +279,7 @@ public sealed class RecordingEngine
                 _store.Save(session);
                 _current = session;
                 _recorder = recorder;
+                _micDeviceId = micDeviceId;
                 _state = EngineState.Recording;
                 _lastError = null;
             }
@@ -289,6 +294,28 @@ public sealed class RecordingEngine
                 _lastStartFailure = _time.GetLocalNow();
                 _lastError = $"Could not start recording: {ex.Message}";
                 Log.Error("Could not start recording.", ex);
+            }
+        }
+    }
+
+    /// <summary>The meeting app now captures from another microphone: move the recording there too.</summary>
+    private void FollowMicrophone(string deviceId)
+    {
+        lock (_gate)
+        {
+            if (_recorder is null || string.Equals(_micDeviceId, deviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            _micDeviceId = deviceId;
+            try
+            {
+                _recorder.SwitchMicrophone(deviceId);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Could not follow the meeting app to its new microphone.", ex);
             }
         }
     }
@@ -317,6 +344,7 @@ public sealed class RecordingEngine
                 _recorder.Dispose();
                 _recorder = null;
                 _current = null;
+                _micDeviceId = null;
                 if (_state == EngineState.Recording)
                 {
                     _state = EngineState.Listening;

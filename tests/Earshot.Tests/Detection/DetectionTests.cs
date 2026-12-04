@@ -160,6 +160,25 @@ public class MicActivityTrackerTests
     }
 
     [Fact]
+    public void Follows_the_triggering_app_to_another_microphone()
+    {
+        var tracker = Create();
+        tracker.Update(T0, [Teams with { DeviceId = "{laptop-mic}" }]);
+
+        // Another app opening a different microphone does not move the meeting.
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(2), [Teams with { DeviceId = "{laptop-mic}" }, Chrome with { DeviceId = "{usb}" }]));
+        Assert.Equal("{laptop-mic}", tracker.CurrentDeviceId);
+
+        // The user picks the headset in Teams: same meeting, new microphone.
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(4), [Teams with { DeviceId = "{headset}" }]));
+        Assert.Equal("{headset}", tracker.CurrentDeviceId);
+
+        // A source that does not know the device (registry) keeps the last known one.
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(6), [Teams]));
+        Assert.Equal("{headset}", tracker.CurrentDeviceId);
+    }
+
+    [Fact]
     public void Zero_grace_ends_immediately()
     {
         var tracker = Create(grace: TimeSpan.Zero);

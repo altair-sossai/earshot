@@ -157,6 +157,9 @@ stops safely: an ongoing recording is finalized and transcribed on the next star
 2. **Recording.** The microphone and a WASAPI loopback of your output device are recorded as two
    16 kHz mono WAV files on a shared clock, so they stay aligned even while nobody talks. They are
    written straight to `Output.AudioDir` (one folder per meeting) and stay there; nothing is moved later.
+   Switching devices mid-meeting is followed: when Windows changes the default output (a Bluetooth
+   headset connects) the loopback moves to it, and when the meeting app moves to another microphone
+   the recording moves with it (unless `Audio.SystemDevice` / `Audio.MicDevice` pin a device).
 3. **Transcription.** Each track goes through Silero voice-activity detection and Whisper. *Me* lines
    that merely repeat what came out of the speakers are dropped (echo).
 4. **Speakers.** With diarization on, the *Others* track is split by voice (pyannote segmentation +
