@@ -125,6 +125,8 @@ earshot transcribe call.m4a --diarize --speakers 3
 earshot transcribe others.wav --from 12:20 --to 13:10 --no-save   # only a stretch, printed with its timestamps
 earshot status                # configuration, pending sessions, recent transcripts
 earshot retry                 # transcribe again the meetings whose transcription failed (--discard deletes them)
+earshot search deploy "nota fiscal" --since 7d   # what was said in past meetings (accents and case ignored)
+earshot mcp                   # how to let AI agents search and read your meetings (MCP server)
 earshot config                # interactive setup
 earshot config show           # every setting
 earshot config set Transcription.Language en
@@ -323,6 +325,30 @@ Without `--agent`, Earshot installs for the agents it finds in your profile (`.c
 `.copilot`, `.gemini`, `.cursor`...). Run the command again after updating Earshot to get the latest
 version of the skill. Then ask in plain language, as in the [daily workflow](#daily-workflow), or invoke
 it by name (e.g. `/analyze-meeting <file>` in Claude Code).
+
+### Letting agents search your meetings (MCP)
+
+`earshot mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server: an agent that has it can
+answer "what did we decide about the invoice last week?" or "when did the client mention the deadline?" on its
+own, by searching and reading your meetings. It only reads the transcripts folder (and their summaries), runs
+on your computer and sends nothing anywhere; the agent sees what it asks for. Run `earshot mcp` in a terminal
+for the command with your path, e.g. for Claude Code:
+
+```powershell
+claude mcp add earshot --scope user -- "$env:LOCALAPPDATA\Programs\Earshot\earshot.exe" mcp
+```
+
+Claude Desktop, Cursor, VS Code and others take the same in their MCP JSON configuration:
+`"earshot": { "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Earshot\\earshot.exe", "args": ["mcp"] }`.
+
+| Tool | What it does |
+|---|---|
+| `search_meetings` | Meetings that mention every term of a query (`"quoted phrases"` stay whole), newest first, with the best matching lines and their time. Filters: `since`, `until` (`2026-12-01`, `today`, `7d`, `3m`), `app` (app or meeting title). |
+| `list_meetings` | Meetings in a period: start, app, title, duration, language, transcript and summary paths. |
+| `read_meeting` | A whole transcript, plus its summary when there is one. |
+| `recording_status` | Whether Earshot is recording (which app, for how long), paused or transcribing. |
+
+The same search works in the terminal: `earshot search deploy "nota fiscal" --since 7d --app teams`.
 
 ### Using any other assistant
 

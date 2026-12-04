@@ -60,6 +60,11 @@ app.Configure(config =>
         branch.AddCommand<ConfigSetCommand>("set").WithDescription("Change one setting.").WithExample("config", "set", "Transcription.Language", "pt");
         branch.AddCommand<ConfigPathCommand>("path").WithDescription("Print the configuration file path.");
     });
+    config.AddCommand<SearchCommand>("search")
+        .WithDescription("Find what was said in past meetings (transcripts and summaries).")
+        .WithExample("search", "deploy", "\"nota fiscal\"", "--since", "7d");
+    config.AddCommand<McpCommand>("mcp")
+        .WithDescription("Let AI agents (Claude Code, Claude Desktop...) search and read your meetings: an MCP server over stdio.");
     config.AddCommand<DevicesCommand>("devices").WithDescription("List microphones and speakers.");
     config.AddBranch("models", branch =>
     {

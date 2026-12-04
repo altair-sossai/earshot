@@ -117,6 +117,8 @@ earshot transcribe call.m4a --diarize --speakers 3
 earshot transcribe others.wav --from 12:20 --to 13:10 --no-save   # só um trecho, com os horários da reunião
 earshot status                # configuração, sessões pendentes, transcrições recentes
 earshot retry                 # transcreve de novo as reuniões cuja transcrição falhou (--discard apaga)
+earshot search deploy "nota fiscal" --since 7d   # o que foi dito em reuniões anteriores (ignora acentos e maiúsculas)
+earshot mcp                   # como deixar agentes de IA buscarem e lerem suas reuniões (servidor MCP)
 earshot config                # configuração interativa
 earshot config show           # todas as configurações
 earshot config set Transcription.Language pt
@@ -310,6 +312,25 @@ Sem `--agent`, o Earshot instala para os agentes que encontrar no seu perfil (`.
 versão mais nova da skill. Depois é só pedir com as suas palavras, como no
 [fluxo do dia a dia](#fluxo-de-trabalho-no-dia-a-dia), ou chamar pelo nome (ex.: `/analyze-meeting <arquivo>`
 no Claude Code).
+
+### Deixando os agentes buscarem nas reuniões (MCP)
+
+`earshot mcp` é um servidor [Model Context Protocol](https://modelcontextprotocol.io): um agente que o tem
+responde sozinho "o que decidimos sobre a nota fiscal semana passada?" ou "quando o cliente falou do prazo?",
+buscando e lendo as suas reuniões. Ele só lê a pasta de transcrições (e os resumos), roda no seu computador e
+não envia nada para lugar nenhum; o agente vê o que pedir. Rode `earshot mcp` num terminal para ver o comando
+com o seu caminho, por exemplo para o Claude Code:
+
+```powershell
+claude mcp add earshot --scope user -- "$env:LOCALAPPDATA\Programs\Earshot\earshot.exe" mcp
+```
+
+Claude Desktop, Cursor, VS Code e outros aceitam o mesmo na configuração MCP em JSON:
+`"earshot": { "command": "C:\\Users\\voce\\AppData\\Local\\Programs\\Earshot\\earshot.exe", "args": ["mcp"] }`.
+As ferramentas são `search_meetings` (busca com filtros `since`, `until` e `app`), `list_meetings`,
+`read_meeting` (transcrição inteira e resumo) e `recording_status` (se está gravando, pausado ou transcrevendo).
+
+A mesma busca funciona no terminal: `earshot search deploy "nota fiscal" --since 7d --app teams`.
 
 ### Usando outro assistente
 
