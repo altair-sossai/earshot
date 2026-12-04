@@ -76,6 +76,12 @@ public sealed class ModelOptions
 
 public sealed class TranscriptionOptions
 {
+    /// <summary>
+    /// Transcribe meetings. When false Earshot only records: the audio in <see cref="OutputOptions.TranscriptAudio"/> is
+    /// saved in the session's folder (for another machine or tool to transcribe) and no model is needed.
+    /// </summary>
+    public bool Enabled { get; set; } = true;
+
     /// <summary>ISO 639-1 language code (e.g. "pt", "en") or "auto" for detection.</summary>
     public string Language { get; set; } = "auto";
 
@@ -142,6 +148,12 @@ public sealed class TriggerOptions
     public TriggerMode Mode { get; set; } = TriggerMode.MicActivity;
 
     public int PollSeconds { get; set; } = 2;
+
+    /// <summary>
+    /// A session only starts after an app has held the microphone for this long, so mic tests and short voice
+    /// messages do not start one. The first seconds of a meeting are not recorded. 0 = start right away.
+    /// </summary>
+    public int StartSeconds { get; set; }
 
     /// <summary>A session only ends after the microphone has been released for this long.</summary>
     public int GraceSeconds { get; set; } = 20;
@@ -216,6 +228,13 @@ public sealed class OutputOptions
 
     /// <summary>Format of the audio saved next to the transcript: Mp3 (about 20 MB per hour) or Wav (about 115 MB per hour).</summary>
     public AudioFileFormat TranscriptAudioFormat { get; set; } = AudioFileFormat.Mp3;
+
+    /// <summary>
+    /// Command run (through cmd.exe, hidden) after a meeting is finished: its transcript is written, or its audio is
+    /// saved when transcription is off. It gets the details as environment variables (EARSHOT_SESSION_ID,
+    /// EARSHOT_SESSION_DIR, EARSHOT_TRANSCRIPT, EARSHOT_APP, EARSHOT_STARTED_AT, EARSHOT_ENDED_AT). Empty = none.
+    /// </summary>
+    public string? OnSessionComplete { get; set; }
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<AudioFileFormat>))]

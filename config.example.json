@@ -13,6 +13,7 @@
     "UseVad": true
   },
   "Transcription": {
+    "Enabled": true,
     "Language": "auto",
     "InitialPrompt": null,
     "Vocabulary": [],
@@ -29,6 +30,7 @@
   "Trigger": {
     "Mode": "MicActivity",
     "PollSeconds": 2,
+    "StartSeconds": 0,
     "GraceSeconds": 20,
     "MinSessionSeconds": 60,
     "IgnoredApps": [ "earshot", "handy", "typeless", "SpeechUXWiz", "WindowsSoundRecorder", "VoiceRecorder" ],
@@ -51,7 +53,8 @@
     "SpeakerLabelTemplate": "Speaker {n}",
     "Notifications": true,
     "TranscriptAudio": [ "Meeting" ],
-    "TranscriptAudioFormat": "Mp3"
+    "TranscriptAudioFormat": "Mp3",
+    "OnSessionComplete": null
   },
   "Updates": {
     "AutoCheck": true,

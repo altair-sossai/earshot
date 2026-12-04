@@ -597,11 +597,17 @@ public class RecordingEngineTests
     [Fact]
     public async Task Does_not_transcribe_while_recording_when_turned_off_or_for_short_meetings()
     {
-        foreach (var (whileRecording, elapsed) in new[] { (false, TimeSpan.FromMinutes(3)), (true, TimeSpan.FromSeconds(90)) })
+        foreach (var (whileRecording, transcribe, elapsed) in new[]
+                 {
+                     (false, true, TimeSpan.FromMinutes(3)),
+                     (true, true, TimeSpan.FromSeconds(90)),
+                     (true, false, TimeSpan.FromMinutes(3)), // record only: no Whisper at all
+                 })
         {
             using var temp = new TempDirectory();
             var options = Options(temp);
             options.Transcription.WhileRecording = whileRecording;
+            options.Transcription.Enabled = transcribe;
             var mic = new FakeMicSource { Active = [MicUsage.FromRegistryKey("C:#x#zoom.exe", false)] };
             var events = new List<string>();
             var engine = new RecordingEngine(options, mic, () => new FakeRecorder(elapsed: () => elapsed), () => new LiveFakeTranscriber(events, 1));
@@ -689,6 +695,81 @@ public class RecordingEngineTests
         Assert.Equal(EngineState.Listening, engine.Status.State);
         await cts.CancelAsync();
         await run;
+    }
+
+    [Fact]
+    public async Task Record_only_saves_compressed_tracks_in_the_session_and_runs_the_hook()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        options.Transcription.Enabled = false;
+        options.Audio.KeepAudio = false;
+        options.Output.TranscriptAudio = [TranscriptAudioKinds.Me, TranscriptAudioKinds.Others];
+        var report = temp.Combine("hook.txt");
+        options.Output.OnSessionComplete = $"set EARSHOT_> \"{report}\"";
+        var mic = new FakeMicSource();
+        var transcriber = new FakeTranscriber();
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => transcriber);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        mic.Active = [MicUsage.FromRegistryKey("MSTeams_8wekyb3d8bbwe", true)];
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        mic.Active = [];
+        await WaitUntil(() => ReadShared(report).Contains("EARSHOT_STARTED_AT=", StringComparison.Ordinal), cts.Token);
+        await cts.CancelAsync();
+        await run;
+
+        Assert.Equal(0, transcriber.Calls);
+        Assert.False(Directory.Exists(options.Output.TranscriptsDir) &&
+                     Directory.EnumerateFiles(options.Output.TranscriptsDir, "*.md", SearchOption.AllDirectories).Any());
+        var session = Assert.Single(Directory.GetDirectories(options.Output.AudioDir));
+        Assert.True(new FileInfo(Path.Combine(session, "meeting.me.mp3")).Length > 0);
+        Assert.True(new FileInfo(Path.Combine(session, "meeting.others.mp3")).Length > 0);
+        Assert.Empty(Directory.GetFiles(session, "*.wav")); // replaced by the MP3s (KeepAudio = false)
+
+        var hook = ReadShared(report);
+        Assert.Contains($"EARSHOT_SESSION_DIR={session}", hook, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("EARSHOT_APP=MSTeams", hook, StringComparison.Ordinal);
+        Assert.DoesNotContain("EARSHOT_TRANSCRIPT=", hook, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_hook_gets_the_transcript_of_a_finished_meeting()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var report = temp.Combine("hook.txt");
+        options.Output.OnSessionComplete = $"set EARSHOT_> \"{report}\"";
+        var mic = new FakeMicSource();
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber());
+        var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.TranscriptWritten += path => written.TrySetResult(path);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        mic.Active = [MicUsage.FromRegistryKey("MSTeams_8wekyb3d8bbwe", true)];
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        mic.Active = [];
+        var path = await written.Task.WaitAsync(cts.Token);
+        await WaitUntil(() => ReadShared(report).Contains("EARSHOT_TRANSCRIPT=", StringComparison.Ordinal), cts.Token);
+        await cts.CancelAsync();
+        await run;
+
+        Assert.Contains($"EARSHOT_TRANSCRIPT={path}", ReadShared(report), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Reads a file another process may still be writing; empty until it can.</summary>
+    private static string ReadShared(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? File.ReadAllText(path) : "";
+        }
+        catch (IOException)
+        {
+            return "";
+        }
     }
 
     private static async Task WaitUntil(Func<bool> condition, CancellationToken cancellationToken)

@@ -18,6 +18,9 @@ public sealed class SessionTranscriber(
 {
     private static readonly TimeSpan JoinGap = TimeSpan.FromSeconds(2);
 
+    /// <summary>Name of the audio saved in the session folder when transcription is off ("meeting.me.mp3"...).</summary>
+    public const string RecordOnlyBaseName = "meeting";
+
     private readonly Func<ISpeakerDiarizer> _diarizerFactory = diarizerFactory ?? (() => new SherpaSpeakerDiarizer(options.Model, options.Transcription));
     private readonly Func<IVoiceEmbedder> _embedderFactory = embedderFactory ?? (() => new SherpaVoiceEmbedder(options.Model));
 
@@ -31,9 +34,15 @@ public sealed class SessionTranscriber(
 
         try
         {
+            var tracks = session.Tracks.Where(t => File.Exists(Path.Combine(session.Directory, t.FileName))).ToList();
+            if (!options.Transcription.Enabled)
+            {
+                SaveRecordingOnly(session, tracks, progress);
+                return null;
+            }
+
             var segments = new List<TranscriptSegment>();
             string? runtime;
-            var tracks = session.Tracks.Where(t => File.Exists(Path.Combine(session.Directory, t.FileName))).ToList();
             var steps = DiarizationTargets(tracks).Count > 0 ? 2 : 1;
             progress?.Report(new TranscriptionProgress(TranscriptionPhase.Transcribing, 0, 1, steps));
 
@@ -118,6 +127,37 @@ public sealed class SessionTranscriber(
             Log.Error($"Session {session.Id}: transcription failed (attempt {session.Attempts}).", ex);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Transcription is off: saves <see cref="OutputOptions.TranscriptAudio"/> in the session folder and, when
+    /// <see cref="AudioOptions.KeepAudio"/> is off and that audio was saved, deletes the WAV tracks it replaces.
+    /// </summary>
+    private void SaveRecordingOnly(SessionInfo session, IReadOnlyList<SessionTrack> tracks, IProgress<TranscriptionProgress>? progress)
+    {
+        progress?.Report(new TranscriptionProgress(TranscriptionPhase.Saving, 0, 1, 1));
+        foreach (var track in tracks)
+        {
+            WavFile.RepairHeader(Path.Combine(session.Directory, track.FileName));
+        }
+
+        var audio = MeetingAudioExporter.Export(
+            session,
+            Path.Combine(session.Directory, RecordOnlyBaseName),
+            options.Output.TranscriptAudio,
+            options.Output.TranscriptAudioFormat);
+        if (!options.Audio.KeepAudio && audio.Count > 0)
+        {
+            foreach (var track in tracks)
+            {
+                File.Delete(Path.Combine(session.Directory, track.FileName));
+            }
+        }
+
+        session.Status = SessionStatus.Done;
+        session.TranscriptPath = null;
+        store.Save(session);
+        Log.Info($"Session {session.Id}: transcription is off; {audio.Count} audio file(s) saved in the session folder.");
     }
 
     private List<SessionTrack> DiarizationTargets(IReadOnlyList<SessionTrack> tracks) => tracks

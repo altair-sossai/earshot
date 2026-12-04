@@ -374,6 +374,16 @@ use `earshot models move E:\Earshot\models`: os arquivos são movidos e `Model.D
 Do mesmo jeito, o áudio é gravado em `Output.AudioDir` (padrão `%LOCALAPPDATA%\Earshot\recordings`);
 `earshot recordings move E:\Earshot\recordings` muda a pasta e leva as gravações existentes junto.
 
+Para entregar cada reunião a outra ferramenta, `Output.OnSessionComplete` é um comando que o Earshot roda
+(oculto, pelo `cmd.exe`) quando a reunião termina: a transcrição foi escrita, ou o áudio foi salvo quando
+`Transcription.Enabled` é `false`. Os detalhes chegam em variáveis de ambiente (`EARSHOT_SESSION_ID`,
+`EARSHOT_SESSION_DIR`, `EARSHOT_TRANSCRIPT`, `EARSHOT_APP`, `EARSHOT_STARTED_AT`, `EARSHOT_ENDED_AT`); veja a
+[tabela no README em inglês](README.md#handing-a-meeting-to-another-tool). Com `Transcription.Enabled = false`
+o Earshot só grava: os arquivos de `Output.TranscriptAudio` ficam na pasta da sessão (`meeting.me.mp3`...)
+para outra máquina transcrever, e nenhum modelo é necessário. `Trigger.StartSeconds` (padrão `0`) só inicia a
+sessão depois que um app segurou o microfone por esse tempo, para que testes de microfone e mensagens de voz
+curtas não virem reunião; os primeiros segundos não são gravados.
+
 Só um Earshot observa e grava por vez: abrir outro (ou `earshot record`) com um já rodando apenas avisa que
 ele já está em execução. Uma cópia iniciada com seu próprio `EARSHOT_HOME` é independente (trava,
 `earshot stop` e painel próprios), então uma cópia portátil ou de teste pode rodar ao lado da instalada.
@@ -392,6 +402,8 @@ legislação aplicável (LGPD, GDPR…).
 - Áudio e transcrições ficam no seu computador.
 - Os únicos acessos à rede são o download de modelos (Hugging Face, GitHub) e a verificação de atualizações
   (GitHub), que pode ser desligada com `Updates.AutoCheck = false`.
+- `Output.OnSessionComplete` roda um comando escolhido por você quando a reunião termina. O que esse comando
+  faz com a reunião (copiá-la para outro lugar, por exemplo) é decisão sua.
 - Os logs (`%LOCALAPPDATA%\Earshot\logs`) só têm metadados, nunca o que foi dito.
 - Entregar uma transcrição a um agente ou assistente de IA que roda na nuvem envia o conteúdo para fora do
   seu computador. Essa decisão é sua, transcrição por transcrição: confira o que a sua empresa e o cliente

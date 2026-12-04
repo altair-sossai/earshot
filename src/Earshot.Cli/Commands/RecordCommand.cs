@@ -46,7 +46,7 @@ public sealed class RecordCommand : AsyncCommand<RecordSettings>
         }
 
         using var cts = Ui.CancelOnCtrlC(cancellationToken);
-        if (!settings.NoTranscribe && !await Ui.EnsureModelsAsync(options, askFirst: true, cts.Token))
+        if (!settings.NoTranscribe && options.Transcription.Enabled && !await Ui.EnsureModelsAsync(options, askFirst: true, cts.Token))
         {
             return 1;
         }
@@ -140,7 +140,9 @@ public sealed class RecordCommand : AsyncCommand<RecordSettings>
                 task.Value = 1;
             });
 
-        Ui.Success($"Transcript: {path}");
+        Ui.Success(path is null && !options.Transcription.Enabled
+            ? $"Transcription is off. Audio saved in {session.Directory}."
+            : $"Transcript: {path}");
         return 0;
     }
 }

@@ -250,7 +250,8 @@ public sealed class RecordingEngine
             _options.Trigger.IgnoredApps,
             _options.Trigger.OnlyApps,
             TimeSpan.FromSeconds(_options.Trigger.GraceSeconds),
-            Environment.ProcessPath);
+            Environment.ProcessPath,
+            TimeSpan.FromSeconds(_options.Trigger.StartSeconds));
 
         var trigger = _options.Trigger;
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(_options.Trigger.PollSeconds), _time);
@@ -260,7 +261,7 @@ public sealed class RecordingEngine
             {
                 // The configuration was reloaded: apply the new app filters and grace period.
                 trigger = _options.Trigger;
-                tracker.Configure(trigger.IgnoredApps, trigger.OnlyApps, TimeSpan.FromSeconds(trigger.GraceSeconds));
+                tracker.Configure(trigger.IgnoredApps, trigger.OnlyApps, TimeSpan.FromSeconds(trigger.GraceSeconds), TimeSpan.FromSeconds(trigger.StartSeconds));
             }
 
             var now = _time.GetLocalNow();
@@ -439,7 +440,7 @@ public sealed class RecordingEngine
         lock (_gate)
         {
             var recorded = _recorder?.Elapsed ?? TimeSpan.Zero;
-            if (!_options.Transcription.WhileRecording || _current is null ||
+            if (!_options.Transcription.Enabled || !_options.Transcription.WhileRecording || _current is null ||
                 _transcribing is not null || Volatile.Read(ref _queued) > 0 || recorded < LivePassInterval)
             {
                 return;
@@ -853,6 +854,11 @@ public sealed class RecordingEngine
                     }
 
                     TranscriptWritten?.Invoke(path);
+                }
+
+                if (path is not null || !_options.Transcription.Enabled)
+                {
+                    _ = SessionHook.RunAsync(_options.Output.OnSessionComplete, session, path, CancellationToken.None);
                 }
             }
             catch (OperationCanceledException)

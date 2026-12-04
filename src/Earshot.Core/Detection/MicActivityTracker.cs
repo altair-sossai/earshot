@@ -13,29 +13,34 @@ public enum MicActivityEvent
 /// <summary>
 /// Turns periodic microphone-usage snapshots into session start/end events, applying the
 /// ignore/only filters and a grace period so short mic drops (mute, device switch) do not
-/// split a meeting in two. Pure logic: no I/O, easy to test.
+/// split a meeting in two, and an optional start delay so a mic test does not start one.
+/// Pure logic: no I/O, easy to test.
 /// </summary>
 public sealed class MicActivityTracker
 {
     private IReadOnlyList<string> _ignored = [];
     private IReadOnlyList<string> _only = [];
     private TimeSpan _grace;
+    private TimeSpan _start;
     private readonly string? _ownExecutable;
+    private DateTimeOffset? _firstSeen;
     private DateTimeOffset? _lastSeen;
     private DateTimeOffset? _currentLastSeen;
 
-    public MicActivityTracker(IEnumerable<string> ignoredApps, IEnumerable<string> onlyApps, TimeSpan grace, string? ownExecutable)
+    /// <param name="start">How long an app must hold the microphone before a session starts (zero = right away).</param>
+    public MicActivityTracker(IEnumerable<string> ignoredApps, IEnumerable<string> onlyApps, TimeSpan grace, string? ownExecutable, TimeSpan start = default)
     {
-        Configure(ignoredApps, onlyApps, grace);
+        Configure(ignoredApps, onlyApps, grace, start);
         _ownExecutable = ownExecutable;
     }
 
-    /// <summary>Changes the filters and the grace period (configuration reloaded while running).</summary>
-    public void Configure(IEnumerable<string> ignoredApps, IEnumerable<string> onlyApps, TimeSpan grace)
+    /// <summary>Changes the filters, the grace period and the start delay (configuration reloaded while running).</summary>
+    public void Configure(IEnumerable<string> ignoredApps, IEnumerable<string> onlyApps, TimeSpan grace, TimeSpan start = default)
     {
         _ignored = ignoredApps.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).ToList();
         _only = onlyApps.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).ToList();
         _grace = grace;
+        _start = start;
     }
 
     public bool IsActive { get; private set; }
@@ -74,6 +79,13 @@ public sealed class MicActivityTracker
             _lastSeen = now;
             if (!IsActive)
             {
+                _firstSeen ??= now;
+                if (now - _firstSeen < _start)
+                {
+                    return MicActivityEvent.None;
+                }
+
+                _firstSeen = null;
                 IsActive = true;
                 Follow(relevant, now);
                 return MicActivityEvent.Started;
@@ -104,6 +116,7 @@ public sealed class MicActivityTracker
             return MicActivityEvent.None;
         }
 
+        _firstSeen = null; // released before the start delay: a mic test, not a meeting
         if (IsActive && _lastSeen is { } lastSeen && now - lastSeen >= _grace)
         {
             IsActive = false;

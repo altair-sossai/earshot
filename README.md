@@ -394,6 +394,7 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `Model.GpuDevice` | `-1` | GPU index; `-1` = automatic, preferring a dedicated GPU over an integrated one. |
 | `Model.FlashAttention` | `true` | Faster GPU attention, same text. |
 | `Model.UseVad` | `true` | Skip silence with the Silero VAD model. |
+| `Transcription.Enabled` | `true` | `false` = record only: no Whisper and no model needed. The `Output.TranscriptAudio` files are saved in the session folder (`meeting.me.mp3`...) for another tool or machine to transcribe; with `Audio.KeepAudio = false` the WAVs are then deleted. |
 | `Transcription.Language` | `auto` | `auto` or an ISO code such as `en`, `pt`, `es`. A fixed language is more accurate. With `auto`, the transcript's `language:` line gives the language detected. |
 | `Transcription.InitialPrompt` | | Free-text hint for Whisper (context, style). |
 | `Transcription.Vocabulary` | `[]` | Names and terms to spell exactly; manage with `earshot vocabulary`. |
@@ -406,6 +407,7 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `Transcription.DiarizationThreshold` | `0.5` | Automatic detection: higher = fewer speakers. |
 | `Transcription.VoiceThreshold` | `0.95` | How alike (0-1) a voice must be to one taught with `earshot voices add` to get that name. Lower it (e.g. `0.9`) if known people stay *Speaker N*; raise it if someone gets a wrong name. |
 | `Trigger.Mode` | `MicActivity` | `MicActivity` or `Continuous`. |
+| `Trigger.StartSeconds` | `0` | Start a session only after an app has held the microphone this long, so mic tests and short voice messages don't start one. The first seconds are not recorded. |
 | `Trigger.GraceSeconds` | `20` | Microphone silence before a session ends. |
 | `Trigger.MinSessionSeconds` | `60` | Shorter sessions are discarded. |
 | `Trigger.IgnoredApps` | dictation tools | Apps that never start a session. Each entry must start a word of the app name or path: `steam` matches `Steam\steamapps\...` and `steamwebhelper.exe` but not `MSTeams`. |
@@ -422,6 +424,7 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `Output.Notifications` | `true` | Windows notifications from the tray icon (recording started, transcript ready). |
 | `Output.TranscriptAudio` | `["Meeting"]` | Audio saved next to each transcript, same name: `Meeting` (both sides mixed, `.mp3`), `Me` (`.me.mp3`), `Others` (`.others.mp3`); `[]` = none. |
 | `Output.TranscriptAudioFormat` | `Mp3` | `Mp3` (about 21 MB/hour) or `Wav` (about 115 MB/hour). |
+| `Output.OnSessionComplete` | | Command run when a meeting is finished; see [Handing a meeting to another tool](#handing-a-meeting-to-another-tool). |
 | `Retention.Days` | `30` | Delete transcripts, screenshots and recordings older than this (`0` = keep forever). |
 | `Retention.DeleteTranscripts` / `DeleteAudio` | `true` / `true` | What retention applies to. |
 | `Screenshots.Enabled` | `true` | Capture the foreground window with the shortcut during a meeting. |
@@ -433,6 +436,29 @@ Retention only deletes transcript files written by Earshot (it checks a marker i
 their screenshots, audio and `.summary.md`, never
 other files you keep in the same folder, and never recordings that were not transcribed yet, including the
 ones whose transcription failed: those wait for `earshot retry` (or `earshot retry --discard`).
+
+### Handing a meeting to another tool
+
+`Output.OnSessionComplete` is a command Earshot runs, hidden and through `cmd.exe`, after each meeting is
+finished: its transcript is written, or its audio is saved when `Transcription.Enabled` is `false`. Use it to
+copy the meeting to a NAS or another computer, add it to a notes app or start another tool. The details come
+as environment variables, so paths never need quoting:
+
+| Variable | Value |
+|---|---|
+| `EARSHOT_SESSION_ID` | The recording's id. |
+| `EARSHOT_SESSION_DIR` | The recording's folder in `Output.AudioDir` (already deleted when the meeting was transcribed with `Audio.KeepAudio = false`). |
+| `EARSHOT_TRANSCRIPT` | The transcript's path; not set when there is none. |
+| `EARSHOT_APP` | The app that used the microphone. |
+| `EARSHOT_STARTED_AT` / `EARSHOT_ENDED_AT` | When the meeting started and ended (ISO 8601). |
+
+```powershell
+earshot config set Output.OnSessionComplete "powershell -NoProfile -File C:\Tools\copy-meeting.ps1"
+```
+
+Earshot does not wait for the command to finish before the next meeting, and a failing command is only
+logged (exit code, never its output). The command is yours and runs on your computer: Earshot itself still
+sends nothing anywhere.
 
 Environment variables: `EARSHOT_CONFIG` (configuration file path) and `EARSHOT_HOME` (keep all data in
 one folder: portable mode). Logs and in-progress recordings live in `%LOCALAPPDATA%\Earshot`; models too,
@@ -451,6 +477,8 @@ transcribed**, and follow the laws that apply to you (GDPR, LGPD, one/two-party 
 - Audio and transcripts stay on your computer.
 - The only network access is downloading models (Hugging Face, GitHub) and checking for updates
   (GitHub), which you can turn off with `Updates.AutoCheck = false`.
+- `Output.OnSessionComplete` runs a command you choose when a meeting ends. Whatever that command does
+  with the meeting (copying it elsewhere, for example) is up to you.
 - Logs (`%LOCALAPPDATA%\Earshot\logs`) contain operational metadata only, never what was said.
 - Handing a transcript to an AI agent or chat assistant that runs in the cloud sends it off your computer.
   That is your decision, one transcript at a time: check what your company and your client allow.
