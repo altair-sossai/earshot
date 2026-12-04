@@ -25,6 +25,8 @@ SetCompressor /SOLID lzma
 !define APP "Earshot"
 !define REPO "https://github.com/altair-sossai/earshot"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Earshot"
+; Lets Win+R and the Start menu search run "earshot" (the PATH entry below covers terminals).
+!define APP_PATHS_KEY "Software\Microsoft\Windows\CurrentVersion\App Paths\earshot.exe"
 ; Overridable so a test build never touches the real start-with-Windows entry or PATH.
 !ifndef RUN_KEY
   !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
@@ -43,6 +45,7 @@ ${StrStr}
 ${UnStrStr}
 
 Name "${APP}"
+Caption "${APP} ${VERSION}"
 OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\Programs\Earshot"
 InstallDirRegKey HKCU "${UNINSTALL_KEY}" "InstallLocation"
@@ -60,11 +63,11 @@ VIAddVersionKey /LANG=0 "LegalCopyright" "MIT No Attribution (MIT-0)"
 !define MUI_ICON "..\src\Earshot.Cli\favicon.ico"
 !define MUI_UNICON "..\src\Earshot.Cli\favicon.ico"
 !define MUI_ABORTWARNING
+!define MUI_UNABORTWARNING
 
+; No folder page: %LOCALAPPDATA%\Programs\Earshot suits everyone (and /D= still picks another folder).
 !define MUI_WELCOMEPAGE_TEXT "$(WelcomeText)"
 !insertmacro MUI_PAGE_WELCOME
-!insertmacro MUI_PAGE_LICENSE "..\LICENSE"
-!insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TEXT "$(FinishText)"
 !define MUI_FINISHPAGE_RUN
@@ -79,6 +82,7 @@ VIAddVersionKey /LANG=0 "LegalCopyright" "MIT No Attribution (MIT-0)"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_COMPONENTS
 !insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_UNPAGE_FINISH
 
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "PortugueseBR"
@@ -95,6 +99,8 @@ LangString ManualName ${LANG_ENGLISH} "${APP} user guide"
 LangString ManualName ${LANG_PORTUGUESEBR} "Manual do ${APP}"
 LangString ManualUrl ${LANG_ENGLISH} "${REPO}/blob/main/docs/manual.md"
 LangString ManualUrl ${LANG_PORTUGUESEBR} "${REPO}/blob/main/docs/manual.pt-BR.md"
+LangString UninstallName ${LANG_ENGLISH} "Uninstall ${APP}"
+LangString UninstallName ${LANG_PORTUGUESEBR} "Desinstalar o ${APP}"
 LangString DataSection ${LANG_ENGLISH} "Also delete settings, models, voices and recordings"
 LangString DataSection ${LANG_PORTUGUESEBR} "Apagar também configurações, modelos, vozes e gravações"
 LangString DataDescription ${LANG_ENGLISH} "Deletes ${APP}'s own folders (settings, downloaded models, known voices, logs and recordings kept in the default place). Your transcripts are never deleted."
@@ -142,6 +148,11 @@ Section "-Install"
   CreateDirectory "$SMPROGRAMS\${APP}"
   CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\earshot.exe" "" "$INSTDIR\earshot.exe" 0
   WriteINIStr "$SMPROGRAMS\${APP}\$(ManualName).url" "InternetShortcut" "URL" "$(ManualUrl)"
+  CreateShortcut "$SMPROGRAMS\${APP}\$(UninstallName).lnk" "$INSTDIR\uninstall.exe"
+  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\earshot.exe" "" "$INSTDIR\earshot.exe" 0
+
+  WriteRegStr HKCU "${APP_PATHS_KEY}" "" "$INSTDIR\earshot.exe"
+  WriteRegStr HKCU "${APP_PATHS_KEY}" "Path" "$INSTDIR"
 
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "${APP}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
@@ -196,9 +207,11 @@ Section "-un.Program"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 
-  Delete "$SMPROGRAMS\${APP}\${APP}.lnk"
+  Delete "$SMPROGRAMS\${APP}\*.lnk"
   Delete "$SMPROGRAMS\${APP}\*.url"
   RMDir "$SMPROGRAMS\${APP}"
+  Delete "$DESKTOP\${APP}.lnk"
+  DeleteRegKey HKCU "${APP_PATHS_KEY}"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
   !insertmacro UserPath remove
 SectionEnd
