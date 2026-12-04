@@ -109,6 +109,9 @@ created, never your other files.
   the end, for example:
   `earshot config set Trigger.IgnoredApps "earshot,handy,typeless,SpeechUXWiz,WindowsSoundRecorder,VoiceRecorder,steam"`.
   The command replaces the whole list, so repeat the names that were already there.
+- **Mic tests and short voice messages** become recordings? Have Earshot start only after the microphone has
+  been in use for a few seconds: `earshot config set Trigger.StartSeconds 15`. The first seconds of each
+  meeting are then not recorded.
 
 ## Screenshots during a meeting
 
@@ -178,6 +181,8 @@ settings:
 | Keep meetings longer | `earshot config set Retention.Days 90` |
 | Not start with Windows | `earshot startup disable` (and `earshot startup enable` to undo) |
 | Faster transcription on an NVIDIA card | `earshot gpu install` |
+| Only record, no transcription (a slow computer, or another machine transcribes) | `earshot config set Transcription.Enabled false` |
+| Run your own command after each meeting (copy it somewhere, notify another tool) | `earshot config set Output.OnSessionComplete "<command>"` (see the [README](../README.md#handing-a-meeting-to-another-tool)) |
 
 > **Where to type these commands:** open the Windows **Terminal** (Start menu → *Terminal*). `earshot ...`
 > commands work in any Terminal opened **after** installing. If it says `earshot` is not recognized, close the

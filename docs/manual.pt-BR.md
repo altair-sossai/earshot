@@ -109,6 +109,9 @@ que ele mesmo criou, nunca outros arquivos seus.
   atual com `earshot config show` (linha `Trigger.IgnoredApps`) e grave-a de novo com o app no fim, por exemplo:
   `earshot config set Trigger.IgnoredApps "earshot,handy,typeless,SpeechUXWiz,WindowsSoundRecorder,VoiceRecorder,steam"`.
   O comando troca a lista inteira, por isso repita os nomes que já estavam lá.
+- **Testes de microfone e áudios curtos** viram gravações? Peça para o Earshot só começar depois de alguns
+  segundos de microfone em uso: `earshot config set Trigger.StartSeconds 15`. Os primeiros segundos de cada
+  reunião deixam de ser gravados.
 
 ## Prints da tela durante a reunião
 
@@ -179,6 +182,8 @@ Outros ajustes úteis:
 | Guardar as reuniões por mais tempo | `earshot config set Retention.Days 90` |
 | Não iniciar com o Windows | `earshot startup disable` (e `earshot startup enable` para voltar) |
 | Transcrição mais rápida numa placa NVIDIA | `earshot gpu install` |
+| Só gravar, sem transcrever (um computador fraco, ou outra máquina transcreve) | `earshot config set Transcription.Enabled false` |
+| Rodar um comando seu ao fim de cada reunião (copiar para outro lugar, avisar outra ferramenta) | `earshot config set Output.OnSessionComplete "<comando>"` (veja o [README](../README.md#handing-a-meeting-to-another-tool)) |
 
 > **Onde digitar esses comandos:** abra o **Terminal** do Windows (menu Iniciar → *Terminal*). Os comandos
 > `earshot ...` funcionam em qualquer Terminal aberto **depois** da instalação. Se aparecer que `earshot` não
