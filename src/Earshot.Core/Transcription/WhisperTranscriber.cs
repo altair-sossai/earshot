@@ -99,7 +99,7 @@ public sealed class WhisperTranscriber : ITranscriber
                 }
 
                 var segmentEnd = region.Start + segment.End;
-                segments.Add(new TranscriptSegment(region.Start + segment.Start, segmentEnd > region.End ? region.End : segmentEnd, speaker, text));
+                segments.Add(new TranscriptSegment(region.Start + segment.Start, segmentEnd > region.End ? region.End : segmentEnd, speaker, text, segment.Language));
             }
 
             progress?.Report((i + 1d) / regions.Count);

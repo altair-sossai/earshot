@@ -163,3 +163,34 @@ public class ModelCatalogTests
     public void Download_urls_point_to_the_official_repository() =>
         Assert.All(ModelCatalog.Models, m => Assert.StartsWith("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-", m.DownloadUri.ToString(), StringComparison.Ordinal));
 }
+
+public class TranscriptLanguageTests
+{
+    private static TranscriptSegment Segment(string text, string? language) => new(TimeSpan.Zero, TimeSpan.FromSeconds(1), "Me", text, language);
+
+    [Fact]
+    public void Configured_language_wins()
+    {
+        Assert.Equal("pt", TranscriptLanguage.Resolve("pt", [Segment("Hello there", "en")]));
+    }
+
+    [Fact]
+    public void Auto_reports_the_language_most_of_the_text_is_in()
+    {
+        var segments = new[]
+        {
+            Segment("Ok.", "en"),
+            Segment("Vamos começar pela integração de pagamentos.", "pt"),
+            Segment("A API precisa ficar pronta até janeiro.", "PT"),
+        };
+
+        Assert.Equal("pt", TranscriptLanguage.Resolve("auto", segments));
+    }
+
+    [Fact]
+    public void Auto_without_detection_stays_auto()
+    {
+        Assert.Equal("auto", TranscriptLanguage.Resolve("auto", [Segment("Hi", null)]));
+        Assert.Equal("auto", TranscriptLanguage.Resolve("auto", []));
+    }
+}

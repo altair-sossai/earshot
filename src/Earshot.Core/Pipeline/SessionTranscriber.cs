@@ -71,7 +71,7 @@ public sealed class SessionTranscriber(
                     session.App,
                     session.StartedAt,
                     session.EndedAt ?? session.StartedAt,
-                    options.Transcription.Language,
+                    TranscriptLanguage.Resolve(options.Transcription.Language, merged),
                     string.IsNullOrWhiteSpace(options.Model.Path) ? options.Model.Name : Path.GetFileName(options.Model.Path),
                     runtime,
                     options.Audio.KeepAudio ? session.Directory : null);

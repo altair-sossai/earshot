@@ -175,7 +175,7 @@ public sealed class TranscribeCommand : AsyncCommand<TranscribeSettings>
                 FileNameTemplate.SanitizeSegment(Path.GetFileNameWithoutExtension(input)),
                 start,
                 start + reader.Duration,
-                options.Transcription.Language,
+                TranscriptLanguage.Resolve(options.Transcription.Language, merged),
                 options.Model.Name,
                 transcriber.LoadedRuntime);
 

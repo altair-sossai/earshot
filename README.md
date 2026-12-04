@@ -340,7 +340,7 @@ key). Restart Earshot after a change.
 | `Model.GpuDevice` | `-1` | GPU index; `-1` = automatic, preferring a dedicated GPU over an integrated one. |
 | `Model.FlashAttention` | `true` | Faster GPU attention, same text. |
 | `Model.UseVad` | `true` | Skip silence with the Silero VAD model. |
-| `Transcription.Language` | `auto` | `auto` or an ISO code such as `en`, `pt`, `es`. A fixed language is more accurate. |
+| `Transcription.Language` | `auto` | `auto` or an ISO code such as `en`, `pt`, `es`. A fixed language is more accurate. With `auto`, the transcript's `language:` line gives the language detected. |
 | `Transcription.InitialPrompt` | | Free-text hint for Whisper (context, style). |
 | `Transcription.Vocabulary` | `[]` | Names and terms to spell exactly; manage with `earshot vocabulary`. |
 | `Transcription.BeamSize` | `1` | Beam-search width; `1` = greedy (see [Accuracy and speed](#accuracy-and-speed)). |
