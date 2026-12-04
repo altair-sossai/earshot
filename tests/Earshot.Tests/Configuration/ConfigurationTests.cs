@@ -189,3 +189,31 @@ public class KernelObjectNameTests
         Assert.Equal(a, EarshotPaths.KernelObjectName("Run", @"c:\earshota\"));
     }
 }
+
+public class TitleTemplateTests
+{
+    private static readonly DateTimeOffset Start = new(2026, 12, 2, 14, 0, 0, TimeSpan.FromHours(-3));
+
+    [Fact]
+    public void Title_token_adds_the_meeting_name_or_disappears()
+    {
+        Assert.Equal(Path.Combine("2026-12-02", "1400-ms-teams-sprint-review"), FileNameTemplate.Render(FileNameTemplate.Default, Start, "ms-teams", "Sprint Review"));
+        Assert.Equal(Path.Combine("2026-12-02", "1400-ms-teams"), FileNameTemplate.Render(FileNameTemplate.Default, Start, "ms-teams", null));
+        Assert.Equal("sprint-review", FileNameTemplate.Render("{title}", Start, "x", "Sprint Review"));
+    }
+
+    [Fact]
+    public void The_old_default_template_follows_the_new_one()
+    {
+        using var temp = new TempDirectory();
+        var store = new ConfigStore(temp.Combine("config.json"));
+        var options = new EarshotOptions();
+        options.Output.FileNameTemplate = FileNameTemplate.LegacyDefault;
+        store.Save(options);
+        Assert.Equal(FileNameTemplate.Default, store.Load().Output.FileNameTemplate);
+
+        options.Output.FileNameTemplate = "{app}/{date}";
+        store.Save(options);
+        Assert.Equal("{app}/{date}", store.Load().Output.FileNameTemplate);
+    }
+}

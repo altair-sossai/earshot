@@ -154,7 +154,10 @@ earshot skill install         # skill de reuniões para os seus agentes de IA (t
 4. **Falantes.** Com a diarização ligada, a trilha *Others* é separada por voz e cada fala recebe o falante
    correspondente.
 5. **Saída.** As falas são ordenadas por tempo, falas seguidas da mesma pessoa são unidas, e o arquivo é
-   gravado conforme `Output.FileNameTemplate`, com o áudio da reunião ao lado (`.mp3`).
+   gravado conforme `Output.FileNameTemplate`, com o áudio da reunião ao lado (`.mp3`). Quando o app
+   mostra o nome da reunião na janela (janela de reunião do Teams, aba do Google Meet ou do Teams), ele entra
+   no nome do arquivo e na transcrição (`1400-ms-teams-revisao-do-contrato.md`,
+   `title: "Revisão do contrato"`); conversas, páginas do app e outras abas nunca são usadas.
 6. **Manutenção.** O áudio fica guardado (a linha `audio:` da transcrição aponta para ele), a menos que
    `Audio.KeepAudio` esteja desligado; transcrições, prints e gravações mais antigos que `Retention.Days`
    (30) são apagados de hora em hora.

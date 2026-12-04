@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Threading.Channels;
 using Earshot.Core.Audio;
 using Earshot.Core.Configuration;
@@ -62,7 +63,12 @@ public sealed class RecordingEngine
     private IAudioRecorder? _recorder;
     private SessionInfo? _current;
     private string? _micDeviceId;
+    private static readonly TimeSpan TitleSampleInterval = TimeSpan.FromSeconds(10);
+
     private readonly string? _stateDirectory;
+    private readonly IMeetingTitleSource? _titleSource;
+    private readonly List<string> _titleSamples = [];
+    private DateTimeOffset _lastTitleSample = DateTimeOffset.MinValue;
     private DateTimeOffset? _pausedUntil;
     private bool _skipCurrentMeeting;
     private DateTimeOffset? _lastTick;
@@ -86,8 +92,10 @@ public sealed class RecordingEngine
         Func<IAudioRecorder> recorderFactory,
         Func<ITranscriber> transcriberFactory,
         TimeProvider? time = null,
-        string? stateDirectory = null)
+        string? stateDirectory = null,
+        IMeetingTitleSource? titleSource = null)
     {
+        _titleSource = titleSource;
         _stateDirectory = stateDirectory;
         _options = options;
         _micSource = micSource;
@@ -270,6 +278,8 @@ public sealed class RecordingEngine
                     break;
             }
 
+            SampleTitle(now, tracker.CurrentUsage);
+
             RememberTick(now);
         }
         while (await timer.WaitForNextTickAsync(cancellationToken));
@@ -320,6 +330,8 @@ public sealed class RecordingEngine
                 _current = session;
                 _recorder = recorder;
                 _micDeviceId = micDeviceId;
+                _titleSamples.Clear();
+                _lastTitleSample = DateTimeOffset.MinValue;
                 _state = EngineState.Recording;
                 _lastError = null;
             }
@@ -356,6 +368,44 @@ public sealed class RecordingEngine
             catch (Exception ex)
             {
                 Log.Error("Could not follow the meeting app to its new microphone.", ex);
+            }
+        }
+    }
+
+    /// <summary>Every few seconds while recording, reads the meeting app's windows for the meeting's name.</summary>
+    private void SampleTitle(DateTimeOffset now, MicUsage? app)
+    {
+        if (_titleSource is null || app is null || now - _lastTitleSample < TitleSampleInterval)
+        {
+            return;
+        }
+
+        _lastTitleSample = now;
+        IReadOnlyList<string> windows;
+        try
+        {
+            windows = _titleSource.WindowTitles(app);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or ExternalException)
+        {
+            return;
+        }
+
+        var titles = windows.Select(w => MeetingTitle.FromWindowTitle(app.AppName, w)).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        lock (_gate)
+        {
+            if (_current is not { } session || titles.Count == 0)
+            {
+                return;
+            }
+
+            _titleSamples.AddRange(titles);
+            var best = MeetingTitle.MostSeen(_titleSamples);
+            if (best != session.Title)
+            {
+                session.Title = best;
+                _store.Save(session);
+                Log.Info($"Meeting name from the {app.AppName} window: {best}.");
             }
         }
     }

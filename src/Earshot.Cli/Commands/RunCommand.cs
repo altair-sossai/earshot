@@ -210,7 +210,8 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
             () => new DualTrackRecorder(options.Audio),
             () => new WhisperTranscriber(options.Model, WithCurrentVocabulary(options.Transcription)),
-            stateDirectory: EarshotPaths.LocalDir);
+            stateDirectory: EarshotPaths.LocalDir,
+            titleSource: new WindowTitleSource());
 
         StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now);
 

@@ -521,6 +521,39 @@ public class RecordingEngineTests
         await run;
     }
 
+    [Fact]
+    public async Task Names_the_transcript_after_the_meeting_window()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        options.Output.FileNameTemplate = "{time:HHmm}-{app}-{title}";
+        var mic = new FakeMicSource { Active = [MicUsage.FromRegistryKey("C:#x#ms-teams.exe", false)] };
+        var titles = new FakeTitles { Titles = ["Chat | Microsoft Teams", "Sprint Review | Microsoft Teams"] };
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber(), titleSource: titles);
+        var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.TranscriptWritten += path => written.TrySetResult(path);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        await Task.Delay(1500, cts.Token);
+        mic.Active = [];
+        var path = await written.Task.WaitAsync(cts.Token);
+
+        Assert.EndsWith("-ms-teams-sprint-review.md", path, StringComparison.Ordinal);
+        Assert.Contains("title: \"Sprint Review\"", await File.ReadAllTextAsync(path, cts.Token), StringComparison.Ordinal);
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    private sealed class FakeTitles : IMeetingTitleSource
+    {
+        public IReadOnlyList<string> Titles { get; set; } = [];
+
+        public IReadOnlyList<string> WindowTitles(MicUsage app) => Titles;
+    }
+
     private sealed class JumpingTime : TimeProvider
     {
         public TimeSpan Offset { get; set; }

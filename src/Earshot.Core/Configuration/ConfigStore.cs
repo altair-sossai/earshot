@@ -33,7 +33,14 @@ public sealed class ConfigStore(string path)
         try
         {
             var json = File.ReadAllText(Path);
-            return JsonSerializer.Deserialize<EarshotOptions>(json, JsonOptions) ?? new EarshotOptions();
+            var options = JsonSerializer.Deserialize<EarshotOptions>(json, JsonOptions) ?? new EarshotOptions();
+            if (options.Output.FileNameTemplate == FileNameTemplate.LegacyDefault)
+            {
+                // Saved by the setup with the old default, not chosen: follow the new default (meeting titles).
+                options.Output.FileNameTemplate = FileNameTemplate.Default;
+            }
+
+            return options;
         }
         catch (JsonException ex)
         {

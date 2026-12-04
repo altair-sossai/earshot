@@ -42,7 +42,7 @@
   "Output": {
     "TranscriptsDir": "%USERPROFILE%\\Documents\\Earshot\\Transcripts",
     "AudioDir": "%LOCALAPPDATA%\\Earshot\\recordings",
-    "FileNameTemplate": "{date:yyyy-MM-dd}/{time:HHmm}-{app}",
+    "FileNameTemplate": "{date:yyyy-MM-dd}/{time:HHmm}-{app}-{title}",
     "Format": "Markdown",
     "MeLabel": "Me",
     "OthersLabel": "Others",

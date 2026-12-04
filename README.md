@@ -174,6 +174,9 @@ stops safely: an ongoing recording is finalized and transcribed on the next star
    speaker embeddings + clustering) and each line gets the speaker that talked during it.
 5. **Output.** Lines are ordered by time, consecutive lines of the same speaker are joined, and the
    transcript is written using `Output.FileNameTemplate`, with the meeting's audio next to it (`.mp3`).
+   When the meeting app shows the meeting's name in its window (a Teams meeting window, a Google Meet or
+   Teams tab), it goes into the file name and the transcript (`1400-ms-teams-sprint-review.md`,
+   `title: "Sprint Review"`); chats, app pages and other browser tabs are never used.
 6. **Housekeeping.** The audio is kept (the transcript's `audio:` line points to it) unless
    `Audio.KeepAudio` is off; transcripts, screenshots and recordings older than `Retention.Days` (30) are
    deleted every hour.
@@ -364,7 +367,7 @@ key). Restart Earshot after a change.
 | `Audio.KeepAudio` | `true` | Keep the original recordings (`me.wav`, `others.wav`) after transcription (until `Retention.Days`), linked from the transcript. |
 | `Output.TranscriptsDir` | `Documents\Earshot\Transcripts` | Where transcripts go. |
 | `Output.AudioDir` | `%LOCALAPPDATA%\Earshot\recordings` | Where the audio is recorded and kept. Change it with `earshot recordings move <folder>`, which also moves the existing recordings. |
-| `Output.FileNameTemplate` | `{date:yyyy-MM-dd}/{time:HHmm}-{app}` | Tokens: `{date}`, `{time}`, `{app}`. |
+| `Output.FileNameTemplate` | `{date:yyyy-MM-dd}/{time:HHmm}-{app}-{title}` | Tokens: `{date}`, `{time}`, `{app}`, `{title}` (the meeting's name, see below; left out with its dash when unknown). |
 | `Output.Format` | `Markdown` | `Markdown` or `Text`. |
 | `Output.MeLabel` / `OthersLabel` | `Me` / `Others` | Track labels. |
 | `Output.SpeakerLabelTemplate` | `Speaker {n}` | Label of diarized speakers. |

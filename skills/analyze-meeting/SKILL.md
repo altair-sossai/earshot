@@ -18,7 +18,9 @@ Portuguese, including headings), regardless of the language of this skill.
   (`Output.TranscriptsDir` in `%APPDATA%\Earshot\config.json`, default `Documents\Earshot\Transcripts`;
   `earshot config show` prints it). Transcripts are grouped by day, e.g.
   `<TranscriptsDir>\2026-12-02\1400-ms-teams.md`, with each meeting's screenshots in the folder of the
-  same name next to it (`1400-ms-teams\`).
+  same name next to it (`1400-ms-teams\`). When the app showed the meeting's name, it is in the file name
+  and the front matter (`1400-ms-teams-sprint-review.md`, `title: "Sprint Review"`): use it to find
+  "the sprint review" and as the meeting's subject.
   - "the last meeting" / "a reunião": the most recent transcript.
   - "today's meetings" / "as reuniões de hoje" / a date: every transcript of that day's folder.
   Tell the user which file(s) you picked and check they are the right ones before a long analysis.

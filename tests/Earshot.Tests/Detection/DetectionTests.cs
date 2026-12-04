@@ -248,3 +248,55 @@ public class MicActivityTrackerTests
         Assert.Equal("chrome", tracker.CurrentApp);
     }
 }
+
+public class MeetingTitleTests
+{
+    [Theory]
+    [InlineData("ms-teams", "Sprint Review | Microsoft Teams", "Sprint Review")]
+    [InlineData("ms-teams", "(2) Daily do time | Microsoft Teams", "Daily do time")]
+    [InlineData("ms-teams", "Chat | Microsoft Teams", null)]
+    [InlineData("ms-teams", "Chat | Ana Silva | Microsoft Teams", null)]
+    [InlineData("ms-teams", "Activity | Microsoft Teams", null)]
+    [InlineData("ms-teams", "Meeting compact view | Sprint Review | Microsoft Teams", "Sprint Review")]
+    [InlineData("ms-teams", "Calendar | Calendar | Microsoft Teams", null)]
+    [InlineData("ms-teams", "Microsoft Teams", null)]
+    [InlineData("chrome", "Meet - Planejamento Q1 - Google Chrome", "Planejamento Q1")]
+    [InlineData("chrome", "Meet – abc-defg-hij - Google Chrome", null)]
+    [InlineData("chrome", "Inbox (3) - Gmail - Google Chrome", null)]
+    [InlineData("msedge", "Meet - Revisão do contrato and 2 other pages - Microsoft\u200B Edge", "Revisão do contrato")]
+    [InlineData("chrome", "Kickoff do projeto | Microsoft Teams - Google Chrome", "Kickoff do projeto")]
+    [InlineData("Zoom", "Zoom Meeting", null)]
+    [InlineData("Zoom", "Zoom Workplace", null)]
+    [InlineData("slack", "", null)]
+    public void Reads_the_meeting_name_from_a_window_title(string app, string window, string? expected) =>
+        Assert.Equal(expected, MeetingTitle.FromWindowTitle(app, window));
+
+    [Theory]
+    [InlineData("Reunião de Alinhamento: Q1", "reuniao-de-alinhamento-q1")]
+    [InlineData("  Sprint   Review  ", "sprint-review")]
+    [InlineData("???", "")]
+    [InlineData(null, "")]
+    public void Slugs_are_safe_file_names(string? title, string expected) => Assert.Equal(expected, MeetingTitle.Slug(title));
+
+    [Fact]
+    public void Long_titles_are_cut_at_a_word()
+    {
+        var slug = MeetingTitle.Slug("Alinhamento semanal da integracao com o sistema de pagamentos e estornos do cliente");
+        Assert.True(slug.Length <= 50, slug);
+        Assert.False(slug.EndsWith('-'));
+    }
+
+    [Fact]
+    public void The_most_seen_name_wins() =>
+        Assert.Equal("Sprint Review", MeetingTitle.MostSeen(["Chat geral", "Sprint Review", "sprint review", "Chat geral", "Sprint Review"]));
+
+    [Fact]
+    public void Windows_belong_to_the_app_by_executable()
+    {
+        var chrome = MicUsage.FromRegistryKey(@"C:#Program Files#Google#Chrome#Application#chrome.exe", false);
+        Assert.True(WindowTitleSource.Belongs(chrome, @"c:\program files\google\chrome\application\chrome.exe"));
+        Assert.False(WindowTitleSource.Belongs(chrome, @"C:\Windows\explorer.exe"));
+        var packaged = MicUsage.FromRegistryKey("MSTeams_8wekyb3d8bbwe", true);
+        Assert.True(WindowTitleSource.Belongs(packaged, @"C:\Program Files\WindowsApps\MSTeams_1\MSTeams.exe"));
+    }
+}
