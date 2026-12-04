@@ -119,6 +119,7 @@ earshot status                # configuração, sessões pendentes, transcriçõ
 earshot retry                 # transcreve de novo as reuniões cuja transcrição falhou (--discard apaga)
 earshot search deploy "nota fiscal" --since 7d   # o que foi dito em reuniões anteriores (ignora acentos e maiúsculas)
 earshot mcp                   # como deixar agentes de IA buscarem e lerem suas reuniões (servidor MCP)
+earshot voices add Ana --transcript 1400-ms-teams.md --speaker "Speaker 2"   # dá nome a uma voz nas próximas reuniões
 earshot config                # configuração interativa
 earshot config show           # todas as configurações
 earshot config set Transcription.Language pt
@@ -176,8 +177,21 @@ earshot skill install         # skill de reuniões para os seus agentes de IA (t
   *Speaker 2*… (troque com `Output.SpeakerLabelTemplate`, ex.: `Pessoa {n}`). Funciona bem com áudio limpo;
   falas sobrepostas e vozes muito parecidas podem ser confundidas. Use `Transcription.Speakers` quando souber
   quantas pessoas vão falar.
-- **Nomes reais** não são adivinhados. Ao entregar a transcrição a um assistente de IA, diga quem participou;
-  em geral ele deduz quem é quem pelo contexto.
+- **Nomes reais** vêm das vozes que você ensina ao Earshot. Depois que uma pessoa é conhecida, as reuniões
+  com diarização mostram o nome dela no lugar de *Speaker N* (os outros continuam numerados). Ensine uma voz a
+  partir de uma reunião anterior cujo áudio ainda está guardado, ou de uma gravação só daquela pessoa:
+
+  ```powershell
+  earshot voices add Ana --transcript E:\Earshot\2026-12-04\1400-ms-teams.md --speaker "Speaker 2"
+  earshot voices add Ana --audio ana.m4a     # 20 s ou mais só dessa pessoa
+  earshot voices                             # quem é conhecido (e: earshot voices remove Ana)
+  ```
+
+  Adicione uma segunda amostra de outra reunião para um reconhecimento mais seguro. Só ficam guardadas
+  impressões de voz (números que descrevem uma voz), em `%LOCALAPPDATA%\Earshot\voices.json`, nunca áudio, e
+  nada sai do computador. `Transcription.VoiceThreshold` define o quão parecida a voz precisa ser (maior =
+  menos nomes, mais seguros). Sem vozes conhecidas, um assistente de IA em geral deduz quem é quem quando você
+  diz quem participou.
 - **Reunião presencial** (todos na sala, um microfone): ligue `Transcription.DiarizeMicrophone`.
 
 Para ligar a diarização:

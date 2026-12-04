@@ -78,7 +78,9 @@ a date, who said it), go back to the audio for that stretch instead of guessing:
 - `Me` (or the user's configured label) is the person asking you - usually the developer/consultant.
 - `Others` is everyone on the other side of the call; `Speaker 1`, `Speaker 2`... are individual
   voices when diarization was on. Labels are anonymous and occasionally wrong (two people merged, one
-  person split), so use them as hints, not facts.
+  person split), so use them as hints, not facts. A real name as the label (e.g. `Ana`) means Earshot
+  recognized a voice the user taught it (`earshot voices add`): trust it more than a name you infer, but
+  it can still be wrong when two voices sound alike.
 - Infer names and roles from the conversation ("obrigado, João", "como gerente de TI eu..."). If the
   user told you who attended, use that. Never invent names; when unsure, say "Speaker 2 (provavelmente
   o cliente)" instead of guessing.

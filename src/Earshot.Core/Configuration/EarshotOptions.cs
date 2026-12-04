@@ -118,6 +118,13 @@ public sealed class TranscriptionOptions
 
     /// <summary>Clustering threshold for automatic detection: higher = fewer speakers.</summary>
     public float DiarizationThreshold { get; set; } = 0.5f;
+
+    /// <summary>
+    /// How alike (cosine, 0-1) a speaker's voice must be to one taught with "earshot voices add" to get that
+    /// person's name instead of "Speaker N". Higher = fewer, safer names. Calibrated on real calls: from
+    /// 0.95 no one got a wrong name; below it, different people started to.
+    /// </summary>
+    public float VoiceThreshold { get; set; } = 0.95f;
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<TriggerMode>))]

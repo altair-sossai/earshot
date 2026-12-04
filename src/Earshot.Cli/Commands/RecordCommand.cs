@@ -124,7 +124,7 @@ public sealed class RecordCommand : AsyncCommand<RecordSettings>
             return 0;
         }
 
-        var transcriber = new SessionTranscriber(options, store, () => new WhisperTranscriber(options.Model, options.Transcription));
+        var transcriber = new SessionTranscriber(options, store, () => new WhisperTranscriber(options.Model, options.Transcription), voices: () => Earshot.Core.Diarization.VoiceLibrary.Load());
         string? path = null;
         await AnsiConsole.Progress()
             .Columns(new TaskDescriptionColumn(), new ProgressBarColumn(), new PercentageColumn(), new ElapsedTimeColumn())

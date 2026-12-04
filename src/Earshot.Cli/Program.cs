@@ -65,6 +65,17 @@ app.Configure(config =>
         .WithExample("search", "deploy", "\"nota fiscal\"", "--since", "7d");
     config.AddCommand<McpCommand>("mcp")
         .WithDescription("Let AI agents (Claude Code, Claude Desktop...) search and read your meetings: an MCP server over stdio.");
+    config.AddBranch("voices", branch =>
+    {
+        branch.SetDescription("People Earshot names by voice instead of \"Speaker N\" (needs diarization).");
+        branch.SetDefaultCommand<VoicesListCommand>();
+        branch.AddCommand<VoicesListCommand>("list").WithDescription("List the known voices (default).");
+        branch.AddCommand<VoicesAddCommand>("add")
+            .WithDescription("Learn a person's voice from a past meeting or a recording of them.")
+            .WithExample("voices", "add", "Ana", "--transcript", "1400-ms-teams.md", "--speaker", "\"Speaker 2\"")
+            .WithExample("voices", "add", "Ana", "--audio", "ana.m4a");
+        branch.AddCommand<VoicesRemoveCommand>("remove").WithDescription("Forget a person's voice.");
+    });
     config.AddCommand<DevicesCommand>("devices").WithDescription("List microphones and speakers.");
     config.AddBranch("models", branch =>
     {

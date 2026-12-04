@@ -211,7 +211,8 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             () => new DualTrackRecorder(options.Audio),
             () => new WhisperTranscriber(options.Model, options.Transcription),
             stateDirectory: EarshotPaths.LocalDir,
-            titleSource: new WindowTitleSource());
+            titleSource: new WindowTitleSource(),
+            voices: () => Earshot.Core.Diarization.VoiceLibrary.Load());
 
         StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now);
 

@@ -142,6 +142,69 @@ public class SessionDiarizationTests
     }
 
     [Fact]
+    public async Task Known_voices_get_their_name_and_the_others_are_numbered()
+    {
+        using var temp = new TempDirectory();
+        var (options, store, session) = Setup(temp, diarization: true);
+        var voices = VoiceLibrary.Load(temp.Combine("voices.json"));
+        voices.Add("Ana", [0, 1, 0]);
+
+        var path = await new SessionTranscriber(options, store, () => new FakeTranscriber(), () => new FakeDiarizer(), () => voices, () => new FakeEmbedder())
+            .TranscribeAsync(session, writeWhenEmpty: true, null, CancellationToken.None);
+
+        var text = await File.ReadAllTextAsync(path!);
+        Assert.Contains("Pessoa 1:** Cliente A falando.", text, StringComparison.Ordinal);
+        Assert.Contains("Ana:** Cliente B respondendo.", text, StringComparison.Ordinal);
+
+        // Each speaker's print is kept with the meeting, by label, to teach voices from it later.
+        var others = Path.Combine(session.Directory, "others.wav");
+        Assert.Equal([1f, 0, 0], MeetingVoices.Find(others, "pessoa 1")!);
+        Assert.Equal([0f, 1, 0], MeetingVoices.Find(others, "Ana")!);
+        Assert.Null(MeetingVoices.Find(others, "Pessoa 2"));
+        Assert.Null(MeetingVoices.Find(Path.Combine(session.Directory, "me.wav"), "Me"));
+    }
+
+    [Fact]
+    public async Task Keeps_the_speakers_prints_even_without_known_voices()
+    {
+        using var temp = new TempDirectory();
+        var (options, store, session) = Setup(temp, diarization: true);
+        var voices = VoiceLibrary.Load(temp.Combine("voices.json"));
+
+        var path = await new SessionTranscriber(options, store, () => new FakeTranscriber(), () => new FakeDiarizer(), () => voices, () => new FakeEmbedder())
+            .TranscribeAsync(session, writeWhenEmpty: true, null, CancellationToken.None);
+
+        Assert.Contains("Pessoa 2:** Cliente B respondendo.", await File.ReadAllTextAsync(path!), StringComparison.Ordinal);
+        Assert.Equal([0f, 1, 0], MeetingVoices.Find(Path.Combine(session.Directory, "others.wav"), "Pessoa 2")!);
+    }
+
+    [Fact]
+    public async Task A_voice_recognition_failure_keeps_numbered_speakers()
+    {
+        using var temp = new TempDirectory();
+        var (options, store, session) = Setup(temp, diarization: true);
+        var voices = VoiceLibrary.Load(temp.Combine("voices.json"));
+        voices.Add("Ana", [0, 1, 0]);
+
+        var path = await new SessionTranscriber(options, store, () => new FakeTranscriber(), () => new FakeDiarizer(), () => voices, () => new FakeEmbedder(fail: true))
+            .TranscribeAsync(session, writeWhenEmpty: true, null, CancellationToken.None);
+
+        Assert.Contains("Pessoa 2:** Cliente B respondendo.", await File.ReadAllTextAsync(path!), StringComparison.Ordinal);
+    }
+
+    /// <summary>Speaker 9 (from 5.5 s) sounds like [0, 1, 0]; everyone else like [1, 0, 0].</summary>
+    private sealed class FakeEmbedder(bool fail = false) : IVoiceEmbedder
+    {
+        public float[]? Embed(string wavPath, IReadOnlyList<SpeakerTurn> turns) =>
+            fail ? throw new InvalidOperationException("speaker model broken")
+            : turns[0].Start >= TimeSpan.FromSeconds(5.5) ? [0, 1, 0] : [1, 0, 0];
+
+        public void Dispose()
+        {
+        }
+    }
+
+    [Fact]
     public async Task A_diarization_failure_keeps_the_transcript()
     {
         using var temp = new TempDirectory();

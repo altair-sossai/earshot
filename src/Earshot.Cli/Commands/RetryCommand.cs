@@ -79,7 +79,7 @@ public sealed class RetryCommand : AsyncCommand<RetrySettings>
             return 1;
         }
 
-        var transcriber = new SessionTranscriber(options, store, () => new WhisperTranscriber(options.Model, options.Transcription));
+        var transcriber = new SessionTranscriber(options, store, () => new WhisperTranscriber(options.Model, options.Transcription), voices: () => Earshot.Core.Diarization.VoiceLibrary.Load());
         var errors = 0;
         foreach (var session in failed)
         {

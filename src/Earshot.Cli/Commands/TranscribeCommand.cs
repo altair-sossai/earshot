@@ -164,7 +164,20 @@ public sealed class TranscribeCommand : AsyncCommand<TranscribeSettings>
                         turns = await Task.Run(() => diarizer.Diarize(wav, new Core.Pipeline.InlineProgress<double>(p => task.Value = p), cts.Token), cts.Token);
                         task.Value = 1;
                     });
-                segments = SpeakerAssigner.Assign(segments, turns, options.Output.SpeakerLabelTemplate);
+                var voices = VoiceLibrary.Load().Voices;
+                IReadOnlyDictionary<int, string>? names = null;
+                if (voices.Count > 0)
+                {
+                    using var embedder = new SherpaVoiceEmbedder(options.Model);
+                    var matches = SpeakerRecognizer.Recognize(wav, turns, voices, embedder, options.Transcription.VoiceThreshold);
+                    names = matches.ToDictionary(m => m.Key, m => m.Value.Name);
+                    foreach (var match in matches.Values)
+                    {
+                        Ui.Info($"Recognized {match.Name} by voice ({match.Score:0.00}).");
+                    }
+                }
+
+                segments = SpeakerAssigner.Assign(segments, turns, options.Output.SpeakerLabelTemplate, names);
             }
 
             segments = segments.Select(s => s with { Start = s.Start + offset, End = s.End + offset }).ToList();

@@ -23,7 +23,8 @@
     "Diarization": false,
     "DiarizeMicrophone": false,
     "Speakers": 0,
-    "DiarizationThreshold": 0.5
+    "DiarizationThreshold": 0.5,
+    "VoiceThreshold": 0.95
   },
   "Trigger": {
     "Mode": "MicActivity",

@@ -96,7 +96,7 @@ public sealed class McpServer(Func<string> transcriptsDir, Func<StatusSnapshot?>
             ["instructions"] =
                 "Earshot records and transcribes the user's meetings locally. Use search_meetings to find what was said " +
                 "about a subject, list_meetings to see meetings in a period, and read_meeting for a whole transcript and " +
-                "its summary. Lines are labelled 'Me' (the user), 'Others' or 'Speaker N'. Transcripts are automatic: " +
+                "its summary. Lines are labelled 'Me' (the user), 'Others', 'Speaker N' or the name of a voice the user taught Earshot. Transcripts are automatic: " +
                 "names and numbers can be misheard.",
         };
     }

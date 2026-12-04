@@ -127,6 +127,7 @@ earshot status                # configuration, pending sessions, recent transcri
 earshot retry                 # transcribe again the meetings whose transcription failed (--discard deletes them)
 earshot search deploy "nota fiscal" --since 7d   # what was said in past meetings (accents and case ignored)
 earshot mcp                   # how to let AI agents search and read your meetings (MCP server)
+earshot voices add Ana --transcript 1400-ms-teams.md --speaker "Speaker 2"   # name a voice in future meetings
 earshot config                # interactive setup
 earshot config show           # every setting
 earshot config set Transcription.Language en
@@ -198,8 +199,20 @@ produce no file.
   *Speaker 1*, *Speaker 2*… (rename with `Output.SpeakerLabelTemplate`, e.g. `Participant {n}`).
   It works well with clear audio; overlapping speech and very similar voices can be mixed up. Set
   `Transcription.Speakers` when you know how many people will talk.
-- **Real names** are not guessed. When you hand a transcript to an AI assistant, tell it who attended;
-  it can usually infer who is who from the conversation.
+- **Real names** come from voices you teach Earshot. Once a person is known, meetings with diarization
+  name them instead of *Speaker N* (the others keep their numbers). Teach a voice from a past meeting whose
+  audio is kept, or from a recording of only that person:
+
+  ```powershell
+  earshot voices add Ana --transcript E:\Earshot\2026-12-04\1400-ms-teams.md --speaker "Speaker 2"
+  earshot voices add Ana --audio ana.m4a     # 20 s or more of that person
+  earshot voices                             # who is known (also: earshot voices remove Ana)
+  ```
+
+  Add a second sample from another meeting for a more reliable match. Only voice prints (numbers that
+  describe a voice) are kept, in `%LOCALAPPDATA%\Earshot\voices.json`, never audio, and nothing leaves the
+  computer. `Transcription.VoiceThreshold` sets how alike a voice must be (higher = fewer, safer names).
+  Without known voices, an AI assistant can usually infer who is who when you tell it who attended.
 - **In-person meetings** (everyone in the room, one microphone): enable
   `Transcription.DiarizeMicrophone`.
 
@@ -391,6 +404,7 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `Transcription.DiarizeMicrophone` | `false` | Also tell apart people sharing your microphone (in-person). |
 | `Transcription.Speakers` | `0` | Expected number of other speakers (`0` = automatic). |
 | `Transcription.DiarizationThreshold` | `0.5` | Automatic detection: higher = fewer speakers. |
+| `Transcription.VoiceThreshold` | `0.95` | How alike (0-1) a voice must be to one taught with `earshot voices add` to get that name. Lower it (e.g. `0.9`) if known people stay *Speaker N*; raise it if someone gets a wrong name. |
 | `Trigger.Mode` | `MicActivity` | `MicActivity` or `Continuous`. |
 | `Trigger.GraceSeconds` | `20` | Microphone silence before a session ends. |
 | `Trigger.MinSessionSeconds` | `60` | Shorter sessions are discarded. |

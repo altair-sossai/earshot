@@ -3,6 +3,7 @@ using System.Threading.Channels;
 using Earshot.Core.Audio;
 using Earshot.Core.Configuration;
 using Earshot.Core.Detection;
+using Earshot.Core.Diarization;
 using Earshot.Core.Diagnostics;
 using Earshot.Core.Transcription;
 
@@ -99,7 +100,8 @@ public sealed class RecordingEngine
         Func<ITranscriber> transcriberFactory,
         TimeProvider? time = null,
         string? stateDirectory = null,
-        IMeetingTitleSource? titleSource = null)
+        IMeetingTitleSource? titleSource = null,
+        Func<VoiceLibrary>? voices = null)
     {
         _titleSource = titleSource;
         _stateDirectory = stateDirectory;
@@ -108,7 +110,7 @@ public sealed class RecordingEngine
         _recorderFactory = recorderFactory;
         _time = time ?? TimeProvider.System;
         _store = new SessionStore(Environment.ExpandEnvironmentVariables(options.Output.AudioDir));
-        _transcriber = new SessionTranscriber(options, _store, transcriberFactory);
+        _transcriber = new SessionTranscriber(options, _store, transcriberFactory, voices: voices);
         _transcriberFactory = transcriberFactory;
     }
 
