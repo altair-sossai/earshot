@@ -52,6 +52,11 @@ if (-not ((Get-UserPath) -split ';' -contains $dir)) { throw 'The install folder
 $uninstall = Start-Process "$dir\uninstall.exe" -ArgumentList '/S', "_?=$dir" -Wait -PassThru
 if ($uninstall.ExitCode -ne 0) { throw "Silent uninstall failed ($($uninstall.ExitCode))" }
 if ((Test-Path "$dir\earshot.exe") -or (Test-Path $key)) { throw 'Uninstall left files or its registry entry behind' }
-if ((Get-UserPath) -cne $pathBefore) { throw 'Uninstall did not restore PATH' }
+$pathAfter = Get-UserPath
+if ($pathAfter -cne $pathBefore) {
+    Write-Host "PATH before uninstall test: [$pathBefore]"
+    Write-Host "PATH after uninstall:       [$pathAfter]"
+    throw 'Uninstall did not restore PATH'
+}
 Remove-Item -Recurse -Force $dir, $env:EARSHOT_HOME -ErrorAction SilentlyContinue
 Write-Host 'Install, version, uninstall entry, PATH and uninstall checked.'

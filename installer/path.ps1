@@ -31,22 +31,25 @@ $env = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($Key, $true)
 try {
     $current = [string]$env.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
     $kind = if ($env.GetValueNames() -contains 'Path') { $env.GetValueKind('Path') } else { [Microsoft.Win32.RegistryValueKind]::ExpandString }
-    $entries = @($current -split ';' | Where-Object { $_ -ne '' })
-    $isTarget = { param($entry) (Get-Canonical $entry) -ieq $target }
+    # Only our own entry changes: the rest of the text (empty entries, a trailing ';') stays as it was, so an
+    # uninstall gives back exactly the PATH from before the install.
+    $entries = @($current -split ';')
+    $isTarget = { param($entry) $entry -ne '' -and (Get-Canonical $entry) -ieq $target }
 
     if ($Action -eq 'add') {
         if (@($entries | Where-Object { & $isTarget $_ }).Count -gt 0) { return }
-        $entries += $Dir.TrimEnd('\')
+        $folder = $Dir.TrimEnd('\')
+        $new = if ($current -eq '') { $folder } elseif ($current.EndsWith(';')) { "$current$folder;" } else { "$current;$folder" }
     } else {
         $kept = @($entries | Where-Object { -not (& $isTarget $_) })
         if ($kept.Count -eq $entries.Count) { return }
-        $entries = $kept
+        $new = $kept -join ';'
     }
 
-    if ($entries.Count -eq 0) {
+    if ($new -eq '') {
         $env.DeleteValue('Path', $false)
     } else {
-        $env.SetValue('Path', ($entries -join ';'), $kind)
+        $env.SetValue('Path', $new, $kind)
     }
 } finally {
     $env.Dispose()
