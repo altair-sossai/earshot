@@ -68,6 +68,14 @@ jobs:
           $reported = (./publish/earshot.exe --version).Trim()
           if ($reported -ne '${{ steps.version.outputs.version }}') { throw "Executable reports version '$reported'" }
 
+      # The installer is for new users; "earshot update" keeps using earshot-win-x64.exe.
+      - name: Build and test the installer
+        shell: pwsh
+        run: |
+          ./installer/build.ps1 -Exe publish/earshot.exe -Version '${{ steps.version.outputs.version }}' -Out artifacts/earshot-setup.exe
+          $hash = (Get-FileHash artifacts/earshot-setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  earshot-setup.exe" | Set-Content -NoNewline -Encoding ascii artifacts/earshot-setup.exe.sha256
+
       - name: Create GitHub release
         shell: bash
         env:

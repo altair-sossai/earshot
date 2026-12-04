@@ -43,3 +43,7 @@ jobs:
           ./publish/earshot.exe --version
           ./publish/earshot.exe models list
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build and test the installer
+        shell: pwsh
+        run: ./installer/build.ps1 -Exe publish/earshot.exe -Version (./publish/earshot.exe --version).Trim() -Out installer-out/earshot-setup.exe
