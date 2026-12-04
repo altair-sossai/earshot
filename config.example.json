@@ -19,6 +19,7 @@
     "BeamSize": 1,
     "FilterHallucinations": true,
     "RemoveEcho": true,
+    "WhileRecording": true,
     "Diarization": false,
     "DiarizeMicrophone": false,
     "Speakers": 0,

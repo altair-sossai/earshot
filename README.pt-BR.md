@@ -150,7 +150,12 @@ earshot skill install         # skill de reuniões para os seus agentes de IA (t
    suspender ou hibernar durante a chamada, a reunião termina onde a pausa começou (sem horas de silêncio),
    e uma nova começa ao acordar se a chamada continuar.
 3. **Transcrição.** Cada trilha passa por detecção de voz (Silero) e pelo Whisper. Falas de *Me* que só
-   repetem o som dos alto-falantes são descartadas (eco).
+   repetem o som dos alto-falantes são descartadas (eco). Uma reunião longa é transcrita enquanto é
+   gravada, alguns minutos atrás (`Transcription.WhileRecording`): quando ela termina, só faltam os últimos
+   minutos, e a transcrição fica pronta logo depois. O que foi transcrito durante a reunião fica ao lado do
+   áudio (`*.chunks.json`) e só é reaproveitado quando bate exatamente, então o texto é o mesmo de uma
+   transcrição feita depois da reunião. Num PC sem GPU que fique lento durante as chamadas, desligue com
+   `earshot config set Transcription.WhileRecording false`.
 4. **Falantes.** Com a diarização ligada, a trilha *Others* é separada por voz e cada fala recebe o falante
    correspondente.
 5. **Saída.** As falas são ordenadas por tempo, falas seguidas da mesma pessoa são unidas, e o arquivo é

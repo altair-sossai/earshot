@@ -51,11 +51,17 @@ public sealed class RecordingEngine
     /// </summary>
     internal static readonly TimeSpan PauseThreshold = TimeSpan.FromSeconds(60);
 
+    /// <summary>How often the meeting being recorded is transcribed further (see <see cref="TranscriptionOptions.WhileRecording"/>).</summary>
+    internal static readonly TimeSpan LivePassInterval = TimeSpan.FromMinutes(2);
+
     private readonly EarshotOptions _options;
     private readonly IMicUsageSource _micSource;
     private readonly Func<IAudioRecorder> _recorderFactory;
     private readonly SessionStore _store;
     private readonly SessionTranscriber _transcriber;
+    private readonly Func<ITranscriber> _transcriberFactory;
+    private LiveTranscription? _live;
+    private Task _liveStopping = Task.CompletedTask;
     private readonly TimeProvider _time;
     private readonly Channel<SessionInfo> _queue = Channel.CreateUnbounded<SessionInfo>();
     private readonly Lock _gate = new();
@@ -103,6 +109,7 @@ public sealed class RecordingEngine
         _time = time ?? TimeProvider.System;
         _store = new SessionStore(Environment.ExpandEnvironmentVariables(options.Output.AudioDir));
         _transcriber = new SessionTranscriber(options, _store, transcriberFactory);
+        _transcriberFactory = transcriberFactory;
     }
 
     /// <summary>Raised after a transcript file is written.</summary>
@@ -231,6 +238,7 @@ public sealed class RecordingEngine
         {
         }
 
+        await StopLive();
         Log.Info("Engine stopped.");
     }
 
@@ -287,6 +295,7 @@ public sealed class RecordingEngine
             }
 
             SampleTitle(now, tracker.CurrentUsage);
+            TranscribeWhileRecording();
 
             RememberTick(now);
         }
@@ -312,6 +321,7 @@ public sealed class RecordingEngine
                 StartSession("continuous", continuous: true);
             }
 
+            TranscribeWhileRecording();
             RememberTick(now);
         }
         while (await timer.WaitForNextTickAsync(cancellationToken));
@@ -415,6 +425,55 @@ public sealed class RecordingEngine
                 _store.Save(session);
                 Log.Info($"Meeting name from the {app.AppName} window: {best}.");
             }
+        }
+    }
+
+    /// <summary>
+    /// Every <see cref="LivePassInterval"/> of a meeting, transcribes what was recorded so far, while nothing else
+    /// is being transcribed (one Whisper model at a time).
+    /// </summary>
+    private void TranscribeWhileRecording()
+    {
+        lock (_gate)
+        {
+            var recorded = _recorder?.Elapsed ?? TimeSpan.Zero;
+            if (!_options.Transcription.WhileRecording || _current is null ||
+                _transcribing is not null || Volatile.Read(ref _queued) > 0 || recorded < LivePassInterval)
+            {
+                return;
+            }
+
+            var live = _live ??= new LiveTranscription(_current, _transcriberFactory);
+            if (live.LastPass is not { } last || recorded - last >= LivePassInterval)
+            {
+                live.TryStartPass(recorded);
+            }
+        }
+    }
+
+    /// <summary>Stops the live transcription (if any); the task completes when its model is unloaded.</summary>
+    private Task StopLive()
+    {
+        lock (_gate)
+        {
+            if (_live is { } live)
+            {
+                _live = null;
+                _liveStopping = Task.Run(live.StopAsync);
+            }
+
+            return _liveStopping;
+        }
+    }
+
+    private static void WaitForLive(Task stopping)
+    {
+        try
+        {
+            stopping.Wait(TimeSpan.FromSeconds(30));
+        }
+        catch (AggregateException)
+        {
         }
     }
 
@@ -617,6 +676,13 @@ public sealed class RecordingEngine
         }
 
         session.EndedAt = endedAt ?? _time.GetLocalNow();
+        var liveStopped = StopLive();
+        if (delete || trimTo is not null || (discardIfShort && !liveStopped.IsCompleted))
+        {
+            // Files are about to be deleted or cut: let the live transcription let go of them first.
+            WaitForLive(liveStopped);
+        }
+
         if (delete)
         {
             Log.Info($"Session {session.Id} discarded by the user ({session.Duration.TotalMinutes:0.#} min, {session.Screenshots.Count} screenshot(s)).");
@@ -761,6 +827,8 @@ public sealed class RecordingEngine
 
             try
             {
+                // One model at a time: stop transcribing the meeting being recorded (it resumes afterwards).
+                await StopLive();
                 var progress = new InlineProgress<TranscriptionProgress>(p =>
                 {
                     lock (_gate)

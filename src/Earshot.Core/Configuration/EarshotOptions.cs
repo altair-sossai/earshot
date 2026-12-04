@@ -98,6 +98,12 @@ public sealed class TranscriptionOptions
     /// <summary>Drops well-known Whisper hallucinations such as "Thanks for watching".</summary>
     public bool FilterHallucinations { get; set; } = true;
 
+    /// <summary>
+    /// Transcribes the meeting while it is recorded, a minute or two behind, so the transcript is ready soon
+    /// after it ends. Turn it off if the PC (without a GPU) struggles during calls.
+    /// </summary>
+    public bool WhileRecording { get; set; } = true;
+
     /// <summary>Drops "me" lines that are just the speakers' sound picked up by the microphone (no headphones).</summary>
     public bool RemoveEcho { get; set; } = true;
 

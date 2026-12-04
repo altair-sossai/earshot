@@ -169,7 +169,11 @@ stops safely: an ongoing recording is finalized and transcribed on the next star
    computer sleeps or hibernates during a call, the meeting ends where the pause began (no hours of
    silence), and a new one starts on wake-up if the call is still going.
 3. **Transcription.** Each track goes through Silero voice-activity detection and Whisper. *Me* lines
-   that merely repeat what came out of the speakers are dropped (echo).
+   that merely repeat what came out of the speakers are dropped (echo). A long meeting is transcribed
+   while it is recorded, a couple of minutes behind (`Transcription.WhileRecording`): when it ends, only
+   its last minutes are left, so the transcript is ready soon after. What was transcribed during the
+   meeting is kept beside the audio (`*.chunks.json`) and reused only when it matches exactly, so the
+   transcript is the same as one made after the meeting.
 4. **Speakers.** With diarization on, the *Others* track is split by voice (pyannote segmentation +
    speaker embeddings + clustering) and each line gets the speaker that talked during it.
 5. **Output.** Lines are ordered by time, consecutive lines of the same speaker are joined, and the
@@ -356,6 +360,7 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `Transcription.Vocabulary` | `[]` | Names and terms to spell exactly; manage with `earshot vocabulary`. |
 | `Transcription.BeamSize` | `1` | Beam-search width; `1` = greedy (see [Accuracy and speed](#accuracy-and-speed)). |
 | `Transcription.RemoveEcho` | `true` | Drop *Me* lines that are just the speakers' sound. |
+| `Transcription.WhileRecording` | `true` | Transcribe long meetings while they are recorded, so the transcript is ready soon after the end. Turn it off if a PC without a GPU struggles during calls. |
 | `Transcription.Diarization` | `false` | Tell the other participants apart. |
 | `Transcription.DiarizeMicrophone` | `false` | Also tell apart people sharing your microphone (in-person). |
 | `Transcription.Speakers` | `0` | Expected number of other speakers (`0` = automatic). |

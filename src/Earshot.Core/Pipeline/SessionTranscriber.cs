@@ -48,7 +48,7 @@ public sealed class SessionTranscriber(
                     var speaker = track.Kind == TrackKind.Me ? options.Output.MeLabel : options.Output.OthersLabel;
                     var index = i;
                     var trackProgress = progress is null ? null : new InlineProgress<double>(p => progress.Report(new TranscriptionProgress(TranscriptionPhase.Transcribing, (index + p) / tracks.Count, 1, steps)));
-                    segments.AddRange(await transcriber.TranscribeTrackAsync(path, speaker, trackProgress, cancellationToken));
+                    segments.AddRange(await transcriber.TranscribeTrackAsync(path, speaker, trackProgress, useCache: true, cancellationToken));
                 }
 
                 runtime = transcriber.LoadedRuntime;

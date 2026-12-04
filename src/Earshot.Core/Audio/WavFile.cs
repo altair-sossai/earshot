@@ -236,15 +236,31 @@ public static class WavFile
 /// <summary>Random access to a 16 kHz mono 16-bit WAV as float samples.</summary>
 public sealed class PcmTrackReader : IDisposable
 {
+    private readonly FileStream _stream;
     private readonly WaveFileReader _reader;
 
+    /// <summary>
+    /// Opens a track, also while it is still being recorded: then only what the last header update
+    /// (every few seconds) covers is read.
+    /// </summary>
     public PcmTrackReader(string path)
     {
-        _reader = new WaveFileReader(path);
+        _stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        try
+        {
+            _reader = new WaveFileReader(_stream);
+        }
+        catch
+        {
+            _stream.Dispose();
+            throw;
+        }
+
         var format = _reader.WaveFormat;
         if (format.Encoding != WaveFormatEncoding.Pcm || format.BitsPerSample != 16 || format.Channels != 1)
         {
             _reader.Dispose();
+            _stream.Dispose();
             throw new InvalidDataException($"'{Path.GetFileName(path)}' must be 16-bit mono PCM.");
         }
 
@@ -285,5 +301,9 @@ public sealed class PcmTrackReader : IDisposable
         return samples;
     }
 
-    public void Dispose() => _reader.Dispose();
+    public void Dispose()
+    {
+        _reader.Dispose();
+        _stream.Dispose();
+    }
 }
