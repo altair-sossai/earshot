@@ -376,7 +376,9 @@ one folder: portable mode). Logs and in-progress recordings live in `%LOCALAPPDA
 unless `Model.Directory` points elsewhere.
 
 Only one Earshot can watch and record at a time: a second `earshot` (or `earshot record`) started while
-one is running just reports that it is already running.
+one is running just reports that it is already running. A copy started with its own `EARSHOT_HOME` is
+separate (its own lock, `earshot stop` and dashboard), so a portable or test copy can run beside the
+installed one.
 
 ## Privacy and consent
 

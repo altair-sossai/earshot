@@ -318,7 +318,8 @@ Do mesmo jeito, o áudio é gravado em `Output.AudioDir` (padrão `%LOCALAPPDATA
 `earshot recordings move E:\Earshot\recordings` muda a pasta e leva as gravações existentes junto.
 
 Só um Earshot observa e grava por vez: abrir outro (ou `earshot record`) com um já rodando apenas avisa que
-ele já está em execução.
+ele já está em execução. Uma cópia iniciada com seu próprio `EARSHOT_HOME` é independente (trava,
+`earshot stop` e painel próprios), então uma cópia portátil ou de teste pode rodar ao lado da instalada.
 
 A retenção (`Retention.Days`, padrão 30; `0` = nunca apagar) só apaga transcrições escritas pelo Earshot,
 junto com os prints, o áudio e o `.summary.md` delas

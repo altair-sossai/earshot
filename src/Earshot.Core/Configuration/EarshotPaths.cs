@@ -29,6 +29,26 @@ public static class EarshotPaths
 
     public static string DefaultAudioDir => Path.Combine(LocalDir, "recordings");
 
+    /// <summary>
+    /// Name of a kernel object (mutex, event) shared by the Earshot processes of one data folder:
+    /// <c>Local\Earshot.Run</c> normally, with a suffix derived from <c>EARSHOT_HOME</c> when it is set,
+    /// so a portable or test copy runs side by side with the installed one without taking its lock.
+    /// </summary>
+    public static string KernelObjectName(string name) => KernelObjectName(name, Home);
+
+    internal static string KernelObjectName(string name, string? home)
+    {
+        var prefix = @"Local\Earshot." + name;
+        if (home is null)
+        {
+            return prefix;
+        }
+
+        var normalized = Path.GetFullPath(home).TrimEnd('\\', '/').ToUpperInvariant();
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(normalized));
+        return prefix + "." + Convert.ToHexString(hash, 0, 8);
+    }
+
     public static string DefaultTranscriptsDir =>
         Home is not null
             ? Path.Combine(Home, "transcripts")

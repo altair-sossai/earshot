@@ -167,3 +167,25 @@ public class FileNameTemplateTests
         Assert.Equal(basePath + "-3.md", FileNameTemplate.MakeUnique(basePath, ".md"));
     }
 }
+
+public class KernelObjectNameTests
+{
+    [Fact]
+    public void Installed_copy_keeps_the_historical_names()
+    {
+        Assert.Equal(@"Local\Earshot.Run", EarshotPaths.KernelObjectName("Run", home: null));
+        Assert.Equal(@"Local\Earshot.Stop", EarshotPaths.KernelObjectName("Stop", home: null));
+    }
+
+    [Fact]
+    public void Each_data_folder_gets_its_own_names()
+    {
+        var a = EarshotPaths.KernelObjectName("Run", @"C:\EarshotA");
+        var b = EarshotPaths.KernelObjectName("Run", @"C:\EarshotB");
+
+        Assert.StartsWith(@"Local\Earshot.Run.", a);
+        Assert.NotEqual(a, b);
+        Assert.NotEqual(@"Local\Earshot.Run", a);
+        Assert.Equal(a, EarshotPaths.KernelObjectName("Run", @"c:\earshota\"));
+    }
+}

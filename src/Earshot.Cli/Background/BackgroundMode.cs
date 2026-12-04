@@ -11,7 +11,7 @@ namespace Earshot.Cli.Background;
 internal static class BackgroundMode
 {
     public const string Variable = "EARSHOT_BACKGROUND";
-    private const string StopEventName = @"Local\Earshot.Stop";
+    private static readonly string StopEventName = Earshot.Core.Configuration.EarshotPaths.KernelObjectName("Stop");
 
     public static bool IsBackgroundProcess => Environment.GetEnvironmentVariable(Variable) == "1";
 

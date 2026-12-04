@@ -3,7 +3,7 @@ namespace Earshot.Cli.Infrastructure;
 /// <summary>Prevents two "run" instances from recording the same meeting twice.</summary>
 internal static class SingleInstance
 {
-    private const string Name = @"Local\Earshot.Run";
+    private static readonly string Name = Earshot.Core.Configuration.EarshotPaths.KernelObjectName("Run");
     private static Mutex? _mutex;
 
     /// <summary>True when another Earshot process is recording/watching (holds the mutex).</summary>

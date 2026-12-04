@@ -29,6 +29,10 @@ dotnet test
 dotnet run --project src/Earshot.Cli -- run --foreground
 ```
 
+To try a change while your installed Earshot keeps recording, give the development copy its own data
+folder: `$env:EARSHOT_HOME = "$env:TEMP\earshot-dev"` before `dotnet run`. It gets its own configuration,
+logs, recordings, lock and `earshot stop`, and does not interfere with the installed one.
+
 | Folder | What lives there |
 |---|---|
 | `src/Earshot.Core` | Detection, audio, transcription, diarization, pipeline, retention, updates (no UI) |
