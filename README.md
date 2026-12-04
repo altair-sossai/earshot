@@ -58,13 +58,18 @@ audio: "E:\\Earshot\\recordings\\20261202-140000-ms-teams"
 | **Lives in the tray** | Runs as an icon near the clock (red dot while recording, orange badge that fills up while transcribing); a dashboard window opens on demand, with a progress bar for each meeting waiting to be transcribed. |
 | **Screenshots** | Press `Shift+Win+X` during a meeting to capture the window in front; the image lands in the transcript at that moment. |
 | **Ready for your AI agent** | A bundled skill turns transcripts into decisions, requirements, tasks and open questions inside your project, for Claude Code, Codex, Copilot, Gemini CLI, Cursor and Antigravity. |
-| **One file** | A single `earshot.exe` (about 55 MB) with .NET built in: no installer, nothing else to install, no admin rights. |
+| **Easy to install** | An installer without admin rights, or a single `earshot.exe` (about 55 MB) with .NET built in: nothing else to install. |
 
 ## Quick start
 
-1. Download **`earshot-win-x64.exe`** from the [latest release](https://github.com/altair-sossai/earshot/releases/latest)
-   and save it as `earshot.exe` in a folder of your choice, e.g. `%LOCALAPPDATA%\Programs\Earshot\`.
-2. Double-click it. A short setup asks for the meeting language, the Whisper model, where to save
+New to Earshot? The [user guide](docs/manual.md) walks through everything in plain language.
+
+1. Download **`earshot-setup.exe`** from the [latest release](https://github.com/altair-sossai/earshot/releases/latest)
+   and run it. It installs Earshot for your user (no admin rights) in `%LOCALAPPDATA%\Programs\Earshot`, with a
+   Start menu shortcut, an entry in *Installed apps* and `earshot` on your PATH, and opens it at the end.
+   Prefer no installer? Download **`earshot-win-x64.exe`** instead, save it as `earshot.exe` in a folder of your
+   choice and double-click it.
+2. A short setup asks for the meeting language, the Whisper model, where to save
    transcripts and whether to start with Windows. The model is downloaded once (about 1 GB for the default).
 3. Earshot now runs as an **icon near the clock** and the window shows its live dashboard. Close or
    minimize the window anytime: recording keeps working. Join a meeting: the icon gets a red dot; after the call
@@ -76,8 +81,12 @@ time you log on. Right-click the icon for **Show status**, **Open last transcrip
 for 1 hour** / **Resume recording** (the icon shows a grey pause badge meanwhile, and the pause survives a
 restart) and **Exit Earshot**.
 
-> Windows SmartScreen may warn about an unknown publisher the first time (the executable is not code-signed).
-> Click **More info → Run anyway**, or build it yourself from source.
+> Windows SmartScreen may warn about an unknown publisher the first time (the installer and the executable are
+> not code-signed). Click **More info → Run anyway**, or build it yourself from source.
+
+To uninstall: *Settings → Apps → Installed apps → Earshot → Uninstall*. Settings, models, voices and
+recordings are kept unless you tick the box to delete them (`uninstall.exe /S /DELETEDATA` does it silently);
+transcripts are never deleted.
 
 **Requirements:** Windows 10/11 x64; .NET is built into the executable. A GPU is recommended for the
 large models; without one, choose `large-v3-turbo-q5_0`.
@@ -512,14 +521,21 @@ file, bundles only the win-x64 native libraries and is trimmed: unused parts of 
 (`TrimMode=partial`; Earshot and its libraries are kept whole), about 56 MB instead of 84 MB. Add
 `-p:EarshotTrim=false` for an untrimmed build, and `-p:EarshotCuda=true` to bundle the CUDA runtime (requires the [CUDA Toolkit](https://developer.nvidia.com/cuda-downloads) on the target machine; usually unnecessary, since `earshot gpu install` downloads it).
 
+The installer is built with [NSIS](https://nsis.sourceforge.io) from the published executable:
+`./installer/build.ps1 -Exe publish/earshot.exe -Version 0.1.0 -Out publish/earshot-setup.exe` (add `-Test` to
+also install, check and uninstall it, which touches your user's Start menu and PATH; CI always does).
+
 ```
 src/Earshot.Core     detection, audio, transcription, diarization, pipeline, retention, updates (no UI)
 src/Earshot.Cli      console app (Spectre.Console): commands and live dashboard
 tests/Earshot.Tests  unit and integration tests (synthetic audio only)
+installer            NSIS installer (per user) and its build script
+docs                 user guide (English and Portuguese)
 ```
 
 **Releases:** every push to `main` runs CI; when it passes, the next patch version is tagged and
-`earshot-win-x64.exe` (plus its SHA-256) is published automatically. For a minor/major version push a
+`earshot-setup.exe` and `earshot-win-x64.exe` (plus their SHA-256) are published automatically.
+`earshot update` uses `earshot-win-x64.exe`. For a minor/major version push a
 tag (`git tag v0.2.0 && git push origin v0.2.0`) or run the *Release* workflow manually.
 
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). Security issues: [SECURITY.md](SECURITY.md).

@@ -49,13 +49,18 @@ relacionadas ao seu código e as dúvidas para confirmar com o cliente. Veja o
 | **Fica na bandeja** | Roda como ícone perto do relógio (ponto vermelho ao gravar, selo laranja que vai enchendo ao transcrever); o painel abre quando você quiser, com uma barra de progresso para cada reunião na fila de transcrição. |
 | **Prints da tela** | Aperte `Shift+Win+X` durante a reunião para capturar a janela em primeiro plano; a imagem entra na transcrição naquele minuto. |
 | **Pronto para o seu agente de IA** | Uma skill incluída transforma transcrições em decisões, requisitos, tarefas e dúvidas dentro do seu projeto, para Claude Code, Codex, Copilot, Gemini CLI, Cursor e Antigravity. |
-| **Um arquivo só** | Um único `earshot.exe` (cerca de 55 MB) com o .NET embutido: sem instalador, sem instalar mais nada e sem precisar de administrador. |
+| **Fácil de instalar** | Um instalador que não pede administrador, ou um único `earshot.exe` (cerca de 55 MB) com o .NET embutido: sem instalar mais nada. |
 
 ## Começando
 
-1. Baixe o **`earshot-win-x64.exe`** da [última release](https://github.com/altair-sossai/earshot/releases/latest)
-   e salve como `earshot.exe` em uma pasta, por exemplo `%LOCALAPPDATA%\Programs\Earshot\`.
-2. Dê dois cliques. Uma configuração rápida pergunta o idioma das reuniões, o modelo do Whisper, onde salvar
+Primeira vez com o Earshot? O [manual de uso](docs/manual.pt-BR.md) explica tudo em linguagem simples.
+
+1. Baixe o **`earshot-setup.exe`** da [última release](https://github.com/altair-sossai/earshot/releases/latest)
+   e abra. Ele instala o Earshot para o seu usuário (sem administrador) em `%LOCALAPPDATA%\Programs\Earshot`,
+   com atalho no menu Iniciar, entrada em *Aplicativos instalados* e o `earshot` no PATH, e o abre no fim.
+   Prefere sem instalador? Baixe o **`earshot-win-x64.exe`**, salve como `earshot.exe` numa pasta e dê dois
+   cliques.
+2. Uma configuração rápida pergunta o idioma das reuniões, o modelo do Whisper, onde salvar
    as transcrições e se deve iniciar com o Windows. O modelo é baixado uma única vez (cerca de 1 GB no padrão).
 3. O Earshot passa a rodar como **ícone perto do relógio** e a janela mostra o painel ao vivo. Feche ou
    minimize a janela quando quiser: a gravação continua. Entre em uma reunião: o ícone ganha um ponto
@@ -68,8 +73,13 @@ Clique com o botão direito no ícone para **Show status**, **Open last transcri
 confirmar), **Pause recording for 1 hour** / **Resume recording** (pausa de 1 hora; o ícone mostra um selo
 cinza de pausa e a pausa continua valendo depois de reiniciar) e **Exit Earshot**.
 
-> Na primeira execução o SmartScreen do Windows pode alertar sobre editor desconhecido (o executável não é
-> assinado). Clique em **Mais informações → Executar assim mesmo**, ou compile a partir do código.
+> Na primeira execução o SmartScreen do Windows pode alertar sobre editor desconhecido (o instalador e o
+> executável não são assinados). Clique em **Mais informações → Executar assim mesmo**, ou compile a partir do
+> código.
+
+Para desinstalar: *Configurações → Aplicativos → Aplicativos instalados → Earshot → Desinstalar*. As
+configurações, os modelos, as vozes e as gravações ficam, a menos que você marque a opção de apagá-los
+(`uninstall.exe /S /DELETEDATA` faz isso sem perguntar); as transcrições nunca são apagadas.
 
 **Requisitos:** Windows 10/11 x64; o .NET já vem dentro do executável. GPU recomendada para os modelos
 grandes; sem GPU, use `large-v3-turbo-q5_0`.
