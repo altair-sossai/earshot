@@ -13,6 +13,8 @@ internal static class BackgroundMode
     public const string Variable = "EARSHOT_BACKGROUND";
     private static readonly string StopEventName = Earshot.Core.Configuration.EarshotPaths.KernelObjectName("Stop");
     private static readonly string RetryEventName = Earshot.Core.Configuration.EarshotPaths.KernelObjectName("Retry");
+    private static readonly string PauseEventName = Earshot.Core.Configuration.EarshotPaths.KernelObjectName("Pause");
+    private static readonly string SkipEventName = Earshot.Core.Configuration.EarshotPaths.KernelObjectName("Skip");
 
     public static bool IsBackgroundProcess => Environment.GetEnvironmentVariable(Variable) == "1";
 
@@ -83,6 +85,16 @@ internal static class BackgroundMode
 
     /// <summary>Invokes <paramref name="onRetry"/> each time another process calls <see cref="RequestRetry"/>.</summary>
     public static IDisposable ListenForRetry(Action onRetry) => Listen(RetryEventName, onRetry, once: false);
+
+    /// <summary>Asks the running recorder to reread the pause state ("earshot pause" / "earshot resume").</summary>
+    public static bool RequestPauseReload() => Signal(PauseEventName);
+
+    public static IDisposable ListenForPauseReload(Action onPause) => Listen(PauseEventName, onPause, once: false);
+
+    /// <summary>Asks the running recorder to stop and delete the meeting being recorded ("earshot skip").</summary>
+    public static bool RequestSkip() => Signal(SkipEventName);
+
+    public static IDisposable ListenForSkip(Action onSkip) => Listen(SkipEventName, onSkip, once: false);
 
     private static bool Signal(string name)
     {

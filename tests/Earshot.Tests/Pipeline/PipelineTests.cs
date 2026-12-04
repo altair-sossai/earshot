@@ -427,6 +427,100 @@ public class RecordingEngineTests
         await run;
     }
 
+    [Fact]
+    public async Task Discarding_deletes_the_meeting_and_records_nothing_until_the_next_one()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var zoom = MicUsage.FromRegistryKey("C:#x#zoom.exe", false);
+        var mic = new FakeMicSource { Active = [zoom] };
+        var starts = 0;
+        var transcriber = new FakeTranscriber();
+        var engine = new RecordingEngine(options, mic, () => { Interlocked.Increment(ref starts); return new FakeRecorder(); }, () => transcriber);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+
+        Assert.True(engine.DiscardCurrent());
+        Assert.Equal(EngineState.Listening, engine.Status.State);
+        await Task.Delay(2500, cts.Token); // the app still holds the microphone: no new session
+        Assert.Equal(1, Volatile.Read(ref starts));
+        Assert.Empty(new SessionStore(options.Output.AudioDir).All());
+        Assert.False(engine.DiscardCurrent());
+
+        mic.Active = [];
+        await Task.Delay(2500, cts.Token);
+        mic.Active = [zoom]; // the next meeting is recorded again
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        Assert.Equal(2, Volatile.Read(ref starts));
+        Assert.Equal(0, transcriber.Calls);
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Pausing_keeps_what_was_recorded_and_records_nothing_until_resumed()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var mic = new FakeMicSource { Active = [MicUsage.FromRegistryKey("C:#x#zoom.exe", false)] };
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber(), stateDirectory: temp.Path);
+        var written = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.TranscriptWritten += path => written.TrySetResult(path);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+
+        engine.Pause(TimeSpan.FromHours(1));
+        await written.Task.WaitAsync(cts.Token); // the part before the pause is transcribed
+        await Task.Delay(2500, cts.Token);
+        Assert.Equal(EngineState.Paused, engine.Status.State);
+        Assert.NotNull(engine.Status.PausedUntil);
+        Assert.True(File.Exists(Path.Combine(temp.Path, "pause.json")));
+
+        // A restart (e.g. an update) stays paused.
+        await cts.CancelAsync();
+        await run;
+        var restarted = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber(), stateDirectory: temp.Path);
+        using var cts2 = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run2 = restarted.RunAsync(cts2.Token);
+        await Task.Delay(2500, cts2.Token);
+        Assert.Equal(EngineState.Paused, restarted.Status.State);
+
+        restarted.Resume();
+        await WaitUntil(() => restarted.Status.State == EngineState.Recording, cts2.Token);
+        Assert.Null(restarted.Status.PausedUntil);
+        Assert.False(File.Exists(Path.Combine(temp.Path, "pause.json")));
+
+        await cts2.CancelAsync();
+        await run2;
+    }
+
+    [Fact]
+    public async Task A_pause_ends_by_itself()
+    {
+        using var temp = new TempDirectory();
+        var mic = new FakeMicSource { Active = [MicUsage.FromRegistryKey("C:#x#zoom.exe", false)] };
+        var time = new JumpingTime();
+        var engine = new RecordingEngine(Options(temp), mic, () => new FakeRecorder(), () => new FakeTranscriber(), time);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+        engine.Pause(TimeSpan.FromMinutes(30));
+        await Task.Delay(1500, cts.Token);
+        Assert.Equal(EngineState.Paused, engine.Status.State);
+
+        time.Offset = TimeSpan.FromMinutes(31);
+        await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+
+        await cts.CancelAsync();
+        await run;
+    }
+
     private sealed class JumpingTime : TimeProvider
     {
         public TimeSpan Offset { get; set; }

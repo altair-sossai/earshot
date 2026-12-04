@@ -12,7 +12,8 @@ namespace Earshot.Cli.Background;
 /// <summary>
 /// The notification-area icon of the background process: shows the state in its tooltip,
 /// shows a red dot while recording and an orange progress badge while transcribing, notifies when a recording starts or a transcript is ready,
-/// and offers a small menu (show status, open transcripts folder, retry failed transcriptions, exit).
+/// and offers a small menu (show status, open the last transcript or the folder, skip this meeting, pause,
+/// retry failed transcriptions, exit).
 /// </summary>
 internal sealed class TrayIcon : IDisposable
 {
@@ -26,6 +27,7 @@ internal sealed class TrayIcon : IDisposable
     private NotifyIcon? _icon;
     private Icon? _idleIcon;
     private Icon? _recordingIcon;
+    private Icon? _pausedIcon;
     private readonly Icon?[] _transcribingIcons = new Icon?[ProgressSteps + 1];
     private EngineState? _lastState;
     private string? _lastTranscript;
@@ -58,20 +60,33 @@ internal sealed class TrayIcon : IDisposable
 
             _idleIcon = LoadAppIcon();
             _recordingIcon = WithRecordingDot(_idleIcon);
+            _pausedIcon = WithPausedBadge(_idleIcon);
 
             var menu = new ContextMenuStrip();
             var show = new ToolStripMenuItem("Show status", null, (_, _) => ShowStatus()) { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) };
             menu.Items.Add(show);
+            var last = new ToolStripMenuItem("Open last transcript", null, (_, _) => OpenLastTranscript());
+            menu.Items.Add(last);
             menu.Items.Add(new ToolStripMenuItem("Open transcripts folder", null, (_, _) => OpenTranscripts()));
-            var retry = new ToolStripMenuItem("Retry failed transcriptions", null, (_, _) => Task.Run(_actions.RetryFailed)) { Visible = false };
-            menu.Items.Add(retry);
+            menu.Items.Add(new ToolStripSeparator());
+            var discard = new ToolStripMenuItem("Don't record this meeting", null, (_, _) => ConfirmDiscard());
+            var pause = new ToolStripMenuItem("Pause recording for 1 hour", null, (_, _) => Task.Run(() => _actions.Pause(TimeSpan.FromHours(1))));
+            var resume = new ToolStripMenuItem("Resume recording", null, (_, _) => Task.Run(_actions.Resume));
+            var retry = new ToolStripMenuItem("Retry failed transcriptions", null, (_, _) => Task.Run(_actions.RetryFailed));
+            menu.Items.AddRange([discard, pause, resume, retry]);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("Exit Earshot", null, (_, _) => _actions.Exit()));
             menu.Opening += (_, _) =>
             {
-                var failed = _status()?.Failed?.Count ?? 0;
-                retry.Visible = failed > 0;
-                retry.Text = $"Retry failed transcriptions ({failed})";
+                var status = _status();
+                var items = MenuState(status);
+                last.Enabled = items.OpenLast;
+                discard.Visible = items.Discard;
+                pause.Visible = items.Pause;
+                resume.Visible = items.Resume;
+                resume.Text = items.ResumeText;
+                retry.Visible = items.Retry;
+                retry.Text = items.RetryText;
             };
 
             _icon = new NotifyIcon
@@ -116,6 +131,7 @@ internal sealed class TrayIcon : IDisposable
         _icon.Icon = look.Badge switch
         {
             TrayBadge.Recording => _recordingIcon,
+            TrayBadge.Paused => _pausedIcon,
             TrayBadge.Transcribing => _transcribingIcons[look.Step] ??= WithTranscribingBadge(_idleIcon!, look.Step),
             _ => _idleIcon,
         };
@@ -195,6 +211,58 @@ internal sealed class TrayIcon : IDisposable
         }
     }
 
+    /// <summary>Which menu items apply to the recorder's current state.</summary>
+    internal static TrayMenuState MenuState(StatusSnapshot? status)
+    {
+        var failed = status?.Failed?.Count ?? 0;
+        var paused = status?.PausedUntil is not null;
+        return new TrayMenuState(
+            OpenLast: status is not null,
+            Discard: status?.State == EngineState.Recording,
+            Pause: status is not null && !paused,
+            Resume: paused,
+            ResumeText: status?.PausedUntil is { } until ? $"Resume recording (paused until {until:HH:mm})" : "Resume recording",
+            Retry: failed > 0,
+            RetryText: $"Retry failed transcriptions ({failed})");
+    }
+
+    private void ConfirmDiscard()
+    {
+        if (_status() is not { State: EngineState.Recording } status)
+        {
+            return;
+        }
+
+        var answer = MessageBox.Show(
+            $"Stop recording this meeting ({status.CurrentApp}, {Ui.FormatDuration(status.RecordingElapsed)}) and delete what was recorded?\n\n" +
+            "It will not be transcribed. Earshot records again when the next meeting starts.",
+            "Earshot",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question,
+            MessageBoxDefaultButton.Button2);
+        if (answer == DialogResult.Yes)
+        {
+            Task.Run(_actions.DiscardCurrent);
+        }
+    }
+
+    private void OpenLastTranscript()
+    {
+        if (_status() is not { } status)
+        {
+            return;
+        }
+
+        var path = status.LastTranscript is { } last && File.Exists(last) ? last : Earshot.Core.Output.RecentTranscripts.Latest(status.TranscriptsDir);
+        if (path is null)
+        {
+            ShowWarning("No transcript yet", "Earshot has not written any transcript in the transcripts folder yet.");
+            return;
+        }
+
+        Open(path);
+    }
+
     private void OpenTranscripts()
     {
         if (_status() is { } status)
@@ -241,6 +309,12 @@ internal sealed class TrayIcon : IDisposable
             ? $"transcribing {status.TranscribingProgress.ToString("P0", System.Globalization.CultureInfo.InvariantCulture)}{PhaseNote(status)}{waiting}"
             : status.QueueLength > 0 ? $"{status.QueueLength} meeting(s) waiting to be transcribed" : null;
 
+        if (status.PausedUntil is { } pausedUntil && status.State != EngineState.Recording)
+        {
+            var text = $"Earshot - paused until {pausedUntil:HH:mm} (right-click to resume)";
+            return (TrayBadge.Paused, 0, transcribingText is null ? text : $"{text}; {transcribingText}");
+        }
+
         if (status.State == EngineState.Recording)
         {
             var text = $"Earshot - recording {status.CurrentApp} ({Ui.FormatDuration(status.RecordingElapsed)})";
@@ -265,14 +339,23 @@ internal sealed class TrayIcon : IDisposable
             : "";
 
     /// <summary>The app icon with a red "recording" dot in the bottom-right corner.</summary>
-    private static Icon WithRecordingDot(Icon icon) => WithBadge(icon, g =>
+    internal static Icon WithRecordingDot(Icon icon) => WithBadge(icon, g =>
     {
         using var red = new SolidBrush(Color.FromArgb(230, 32, 32));
         g.FillEllipse(red, 17, 17, 13, 13);
     });
 
+    /// <summary>The app icon with a grey "paused" badge (two bars).</summary>
+    internal static Icon WithPausedBadge(Icon icon) => WithBadge(icon, g =>
+    {
+        using var grey = new SolidBrush(Color.FromArgb(120, 120, 120));
+        g.FillEllipse(grey, 17, 17, 13, 13);
+        g.FillRectangle(Brushes.White, 20, 20, 3, 7);
+        g.FillRectangle(Brushes.White, 24, 20, 3, 7);
+    });
+
     /// <summary>The app icon with an orange "transcribing" badge whose white pie grows with the progress.</summary>
-    private static Icon WithTranscribingBadge(Icon icon, int step) => WithBadge(icon, g =>
+    internal static Icon WithTranscribingBadge(Icon icon, int step) => WithBadge(icon, g =>
     {
         using var orange = new SolidBrush(Color.FromArgb(240, 120, 0));
         g.FillEllipse(orange, 17, 17, 13, 13);
@@ -328,11 +411,14 @@ internal sealed class TrayIcon : IDisposable
 }
 
 /// <summary>What the tray menu can ask the recorder to do.</summary>
-internal sealed record TrayActions(Action Exit, Action RetryFailed);
+internal sealed record TrayActions(Action Exit, Action RetryFailed, Action DiscardCurrent, Action<TimeSpan> Pause, Action Resume);
+
+internal sealed record TrayMenuState(bool OpenLast, bool Discard, bool Pause, bool Resume, string ResumeText, bool Retry, string RetryText);
 
 internal enum TrayBadge
 {
     None,
     Recording,
     Transcribing,
+    Paused,
 }

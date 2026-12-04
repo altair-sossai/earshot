@@ -209,7 +209,8 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             options,
             new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
             () => new DualTrackRecorder(options.Audio),
-            () => new WhisperTranscriber(options.Model, WithCurrentVocabulary(options.Transcription)));
+            () => new WhisperTranscriber(options.Model, WithCurrentVocabulary(options.Transcription)),
+            stateDirectory: EarshotPaths.LocalDir);
 
         StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now);
 
@@ -218,7 +219,14 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
         var retentionTask = RetentionLoopAsync(options, cts.Token);
         var statusTask = PublishStatusAsync(Snapshot, engineTask);
         using var retryListener = BackgroundMode.ListenForRetry(() => engine.RetryFailed());
-        using var trayIcon = tray ? new TrayIcon(() => StatusFile.Read(), options.Output.Notifications, new TrayActions(() => cts.Cancel(), () => engine.RetryFailed())) : null;
+        using var pauseListener = BackgroundMode.ListenForPauseReload(engine.ApplySavedPause);
+        using var skipListener = BackgroundMode.ListenForSkip(() => engine.DiscardCurrent());
+        using var trayIcon = tray ? new TrayIcon(() => StatusFile.Read(), options.Output.Notifications, new TrayActions(
+                () => cts.Cancel(),
+                () => engine.RetryFailed(),
+                () => engine.DiscardCurrent(),
+                engine.Pause,
+                engine.Resume)) : null;
         trayIcon?.Start();
         using var screenshots = ScreenshotHotkey.Start(options.Screenshots, engine.SaveScreenshot, trayIcon is null ? null : trayIcon.ShowWarning);
 

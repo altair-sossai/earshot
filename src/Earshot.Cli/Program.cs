@@ -125,6 +125,13 @@ app.Configure(config =>
         .WithDescription("Delete transcripts and recordings older than Retention.Days (runs automatically while 'run' is active).")
         .WithExample("cleanup", "--dry-run");
     config.AddCommand<StatusCommand>("status").WithDescription("Show configuration, pending sessions and recent transcripts.");
+    config.AddCommand<PauseCommand>("pause")
+        .WithDescription("Stop recording meetings for a while (default 60 minutes); also in the tray menu.")
+        .WithExample("pause", "--minutes", "30");
+    config.AddCommand<ResumeCommand>("resume").WithDescription("End a pause: record meetings again.");
+    config.AddCommand<SkipCommand>("skip")
+        .WithDescription("Stop recording the current meeting and delete it (it is not transcribed).")
+        .WithExample("skip", "--yes");
     config.AddCommand<RetryCommand>("retry")
         .WithDescription("Transcribe again the meetings whose transcription failed (their audio is kept).")
         .WithExample("retry")

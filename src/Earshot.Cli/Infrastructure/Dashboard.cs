@@ -48,6 +48,9 @@ internal static class Dashboard
             EngineState.Listening => status.Mode == TriggerMode.MicActivity
                 ? "[green]● Listening[/] [grey](waiting for an app to use the microphone)[/]"
                 : "[green]● Listening[/]",
+            EngineState.Paused => status.PausedUntil is { } until
+                ? $"[yellow]❚❚ Paused[/] [grey]until {until:HH:mm}: meetings are not recorded (tray icon → Resume recording)[/]"
+                : "[yellow]❚❚ Paused[/]",
             EngineState.Stopped => "[grey]■ Stopped[/]",
             _ => "[grey]… Starting[/]",
         };

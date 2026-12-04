@@ -446,20 +446,13 @@ public sealed class StatusCommand : Command<EmptyCommandSettings>
         }
 
         var transcriptsDir = Environment.ExpandEnvironmentVariables(options.Output.TranscriptsDir);
-        if (Directory.Exists(transcriptsDir))
+        var recent = RecentTranscripts.List(transcriptsDir, 5);
+        if (recent.Count > 0)
         {
-            var recent = new DirectoryInfo(transcriptsDir).EnumerateFiles("*.*", SearchOption.AllDirectories)
-                .Where(f => f.Extension is ".md" or ".txt" && !MeetingSummary.IsSummary(f.Name))
-                .OrderByDescending(f => f.LastWriteTime)
-                .Take(5)
-                .ToList();
-            if (recent.Count > 0)
+            AnsiConsole.MarkupLine("[bold]Recent transcripts[/]");
+            foreach (var file in recent)
             {
-                AnsiConsole.MarkupLine("[bold]Recent transcripts[/]");
-                foreach (var file in recent)
-                {
-                    AnsiConsole.MarkupLine($"  [grey]{file.LastWriteTime:yyyy-MM-dd HH:mm}[/] {Markup.Escape(file.FullName)}");
-                }
+                AnsiConsole.MarkupLine($"  [grey]{file.LastWriteTime:yyyy-MM-dd HH:mm}[/] {Markup.Escape(file.FullName)}");
             }
         }
 

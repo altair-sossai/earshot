@@ -12,6 +12,9 @@ public enum EngineState
     Starting,
     Listening,
     Recording,
+
+    /// <summary>The user paused recording (tray menu): meetings are not recorded until <see cref="EngineStatus.PausedUntil"/>.</summary>
+    Paused,
     Stopped,
 }
 
@@ -29,7 +32,8 @@ public sealed record EngineStatus(
     string? LastTranscript,
     string? LastError,
     IReadOnlyList<QueueEntry>? Queue = null,
-    IReadOnlyList<FailedEntry>? Failed = null);
+    IReadOnlyList<FailedEntry>? Failed = null,
+    DateTimeOffset? PausedUntil = null);
 
 /// <summary>
 /// The always-on loop: watches the microphone (or records continuously), records sessions to disk
@@ -58,6 +62,9 @@ public sealed class RecordingEngine
     private IAudioRecorder? _recorder;
     private SessionInfo? _current;
     private string? _micDeviceId;
+    private readonly string? _stateDirectory;
+    private DateTimeOffset? _pausedUntil;
+    private bool _skipCurrentMeeting;
     private DateTimeOffset? _lastTick;
     private TimeSpan _lastTickElapsed;
     private DateTimeOffset _lastStartFailure = DateTimeOffset.MinValue;
@@ -78,8 +85,10 @@ public sealed class RecordingEngine
         IMicUsageSource micSource,
         Func<IAudioRecorder> recorderFactory,
         Func<ITranscriber> transcriberFactory,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        string? stateDirectory = null)
     {
+        _stateDirectory = stateDirectory;
         _options = options;
         _micSource = micSource;
         _recorderFactory = recorderFactory;
@@ -126,7 +135,8 @@ public sealed class RecordingEngine
                     _lastTranscript,
                     _lastError,
                     QueueEntries(),
-                    _failed.Select(FailedEntry.From).ToList());
+                    _failed.Select(FailedEntry.From).ToList(),
+                    _pausedUntil);
             }
         }
     }
@@ -181,6 +191,7 @@ public sealed class RecordingEngine
         var worker = Task.Run(() => WorkerLoopAsync(cancellationToken), CancellationToken.None);
 
         SetState(EngineState.Listening);
+        ApplySavedPause();
         Log.Info($"Engine started in {_options.Trigger.Mode} mode.");
 
         try
@@ -228,7 +239,13 @@ public sealed class RecordingEngine
         {
             var now = _time.GetLocalNow();
             EndSessionAfterPause(now);
+            EndPauseWhenDue(now);
             var change = tracker.Update(now, _micSource.GetActive());
+            if (change is MicActivityEvent.Ended or MicActivityEvent.Switched)
+            {
+                _skipCurrentMeeting = false; // a discarded meeting is over (or another one began)
+            }
+
             switch (change)
             {
                 case MicActivityEvent.Started:
@@ -266,6 +283,7 @@ public sealed class RecordingEngine
         {
             var now = _time.GetLocalNow();
             EndSessionAfterPause(now);
+            EndPauseWhenDue(now);
             if (_current is null && now - _lastStartFailure >= RetryDelay)
             {
                 StartSession("continuous", continuous: true);
@@ -285,7 +303,7 @@ public sealed class RecordingEngine
     {
         lock (_gate)
         {
-            if (_current is not null)
+            if (_current is not null || _pausedUntil is not null || _skipCurrentMeeting)
             {
                 return;
             }
@@ -375,7 +393,140 @@ public sealed class RecordingEngine
         StopSession(discardIfShort: true, endedAt: lastTick, trimTo: recorded);
     }
 
-    private void StopSession(bool discardIfShort, DateTimeOffset? endedAt = null, TimeSpan? trimTo = null)
+    /// <summary>
+    /// Stops recording the current meeting and deletes it (audio and screenshots): it is never transcribed.
+    /// The meeting app keeps the microphone, so nothing more is recorded until it lets go (or another meeting starts).
+    /// Returns false when nothing was being recorded.
+    /// </summary>
+    public bool DiscardCurrent()
+    {
+        lock (_gate)
+        {
+            if (_current is null)
+            {
+                return false;
+            }
+
+            if (!_current.Continuous)
+            {
+                _skipCurrentMeeting = true;
+            }
+        }
+
+        StopSession(discardIfShort: false, delete: true);
+        return true;
+    }
+
+    /// <summary>Stops recording now (what was recorded is transcribed) and records nothing until <paramref name="duration"/> passes or <see cref="Resume"/>.</summary>
+    public void Pause(TimeSpan duration) => PauseUntil(_time.GetLocalNow() + duration, save: true);
+
+    private void PauseUntil(DateTimeOffset until, bool save)
+    {
+        lock (_gate)
+        {
+            _pausedUntil = until;
+        }
+
+        StopSession(discardIfShort: true);
+        SetState(EngineState.Paused);
+        if (save)
+        {
+            SavePause();
+        }
+
+        Log.Info($"Recording paused until {until:HH:mm}.");
+    }
+
+    public void Resume()
+    {
+        lock (_gate)
+        {
+            if (_pausedUntil is null)
+            {
+                return;
+            }
+
+            _pausedUntil = null;
+            if (_state == EngineState.Paused)
+            {
+                _state = EngineState.Listening;
+            }
+        }
+
+        SavePause();
+        Log.Info("Recording resumed.");
+    }
+
+    private void EndPauseWhenDue(DateTimeOffset now)
+    {
+        DateTimeOffset? until;
+        lock (_gate)
+        {
+            until = _pausedUntil;
+        }
+
+        if (until is { } end && now >= end)
+        {
+            Resume();
+        }
+    }
+
+    /// <summary>
+    /// Applies the pause saved in the state folder (by an earlier run, or by "earshot pause" / "earshot resume"):
+    /// a pause survives a restart (e.g. an automatic update), so Earshot does not start recording by surprise.
+    /// </summary>
+    public void ApplySavedPause()
+    {
+        if (_stateDirectory is null)
+        {
+            return;
+        }
+
+        var until = PauseState.Read(_stateDirectory);
+        if (until is { } value && value > _time.GetLocalNow())
+        {
+            DateTimeOffset? current;
+            lock (_gate)
+            {
+                current = _pausedUntil;
+            }
+
+            if (current != value)
+            {
+                PauseUntil(value, save: false);
+            }
+        }
+        else
+        {
+            Resume();
+            PauseState.Clear(_stateDirectory);
+        }
+    }
+
+    private void SavePause()
+    {
+        if (_stateDirectory is null)
+        {
+            return;
+        }
+
+        DateTimeOffset? until;
+        lock (_gate)
+        {
+            until = _pausedUntil;
+        }
+
+        if (until is { } value)
+        {
+            PauseState.Write(_stateDirectory, value);
+        }
+        else
+        {
+            PauseState.Clear(_stateDirectory);
+        }
+    }
+
+    private void StopSession(bool discardIfShort, DateTimeOffset? endedAt = null, TimeSpan? trimTo = null, bool delete = false)
     {
         SessionInfo session;
         lock (_gate)
@@ -408,6 +559,14 @@ public sealed class RecordingEngine
         }
 
         session.EndedAt = endedAt ?? _time.GetLocalNow();
+        if (delete)
+        {
+            Log.Info($"Session {session.Id} discarded by the user ({session.Duration.TotalMinutes:0.#} min, {session.Screenshots.Count} screenshot(s)).");
+            DeleteScreenshots(session);
+            SessionStore.Delete(session);
+            return;
+        }
+
         if (trimTo is { } keep)
         {
             foreach (var track in session.Tracks)
@@ -438,6 +597,32 @@ public sealed class RecordingEngine
         session.Status = SessionStatus.Pending;
         _store.Save(session);
         Enqueue(session);
+    }
+
+    private static void DeleteScreenshots(SessionInfo session)
+    {
+        foreach (var screenshot in session.Screenshots)
+        {
+            try
+            {
+                File.Delete(screenshot.FullPath(session));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Warning($"Could not delete a screenshot of {session.Id}: {ex.Message}");
+            }
+        }
+
+        try
+        {
+            if (session.OutputBase is { } folder && Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
+            {
+                Directory.Delete(folder);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     private void RecoverUnfinished()

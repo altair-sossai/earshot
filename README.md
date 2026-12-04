@@ -71,7 +71,10 @@ audio: "E:\\Earshot\\recordings\\20261202-140000-ms-teams"
    an orange badge fills up while it is transcribed, and then the transcript appears in your folder.
 
 That's it. If you enabled *start with Windows*, Earshot starts in the background (just the icon) every
-time you log on. Right-click the icon for **Show status**, **Open transcripts folder** and **Exit Earshot**.
+time you log on. Right-click the icon for **Show status**, **Open last transcript**, **Open transcripts folder**,
+**Don't record this meeting** (stops and deletes the meeting being recorded, after asking), **Pause recording
+for 1 hour** / **Resume recording** (the icon shows a grey pause badge meanwhile, and the pause survives a
+restart) and **Exit Earshot**.
 
 > Windows SmartScreen may warn about an unknown publisher the first time (the executable is not code-signed).
 > Click **More info → Run anyway**, or build it yourself from source.
@@ -114,6 +117,8 @@ earshot                       # start the background recorder (tray icon) and sh
 earshot run --background      # only the tray icon (what "start with Windows" uses)
 earshot run --foreground      # record inside this console window instead
 earshot stop                  # stop the background recorder
+earshot pause --minutes 30    # record no meetings for a while (also: earshot resume)
+earshot skip                  # stop recording the current meeting and delete it
 earshot record                # record right now, e.g. an in-person meeting (Enter stops)
 earshot transcribe call.m4a   # transcribe an existing audio file (wav, mp3, m4a, ...)
 earshot transcribe call.m4a --diarize --speakers 3

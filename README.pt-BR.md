@@ -63,7 +63,10 @@ relacionadas ao seu código e as dúvidas para confirmar com o cliente. Veja o
    sua pasta.
 
 Pronto. Se você ativou *iniciar com o Windows*, o Earshot abre em segundo plano (só o ícone) a cada logon.
-Clique com o botão direito no ícone para **Show status**, **Open transcripts folder** e **Exit Earshot**.
+Clique com o botão direito no ícone para **Show status**, **Open last transcript** (última transcrição),
+**Open transcripts folder**, **Don't record this meeting** (para e apaga a reunião em gravação, depois de
+confirmar), **Pause recording for 1 hour** / **Resume recording** (pausa de 1 hora; o ícone mostra um selo
+cinza de pausa e a pausa continua valendo depois de reiniciar) e **Exit Earshot**.
 
 > Na primeira execução o SmartScreen do Windows pode alertar sobre editor desconhecido (o executável não é
 > assinado). Clique em **Mais informações → Executar assim mesmo**, ou compile a partir do código.
@@ -106,6 +109,8 @@ earshot                       # inicia o gravador em segundo plano (ícone) e mo
 earshot run --background      # só o ícone na bandeja (usado ao iniciar com o Windows)
 earshot run --foreground      # grava dentro desta janela de console
 earshot stop                  # encerra o gravador em segundo plano
+earshot pause --minutes 30    # não grava reuniões por um tempo (e: earshot resume)
+earshot skip                  # para de gravar a reunião atual e a apaga
 earshot record                # grava agora, ex.: reunião presencial (Enter para parar)
 earshot transcribe call.m4a   # transcreve um arquivo de áudio (wav, mp3, m4a...)
 earshot transcribe call.m4a --diarize --speakers 3
