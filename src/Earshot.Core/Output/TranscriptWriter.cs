@@ -177,25 +177,20 @@ public static class TranscriptWriter
             builder.AppendLine();
         }
 
-        var pending = Pending(images);
-        void FlushImages(TimeSpan before)
+        foreach (var (segment, image) in Interleave(segments, images))
         {
-            while (pending.TryPeek(out var image) && image.Offset < before)
+            if (image is not null)
             {
-                pending.Dequeue();
                 builder.AppendLine(CultureInfo.InvariantCulture, $"![{MarkdownAlt(image)}]({MarkdownLink(image.Source)})");
-                builder.AppendLine();
             }
-        }
+            else
+            {
+                builder.AppendLine(CultureInfo.InvariantCulture, $"**[{FormatTime(segment!.Start)}] {segment.Speaker}:** {segment.Text}");
+            }
 
-        foreach (var segment in segments)
-        {
-            FlushImages(segment.Start);
-            builder.AppendLine(CultureInfo.InvariantCulture, $"**[{FormatTime(segment.Start)}] {segment.Speaker}:** {segment.Text}");
             builder.AppendLine();
         }
 
-        FlushImages(TimeSpan.MaxValue);
         return builder.ToString();
     }
 
@@ -219,24 +214,19 @@ public static class TranscriptWriter
             builder.AppendLine("(no speech detected)");
         }
 
-        var pending = Pending(images);
-        void FlushImages(TimeSpan before)
+        foreach (var (segment, image) in Interleave(segments, images))
         {
-            while (pending.TryPeek(out var image) && image.Offset < before)
+            if (image is not null)
             {
-                pending.Dequeue();
                 var window = image.Window is null ? "" : $" ({OneLine(image.Window)})";
                 builder.AppendLine(CultureInfo.InvariantCulture, $"[{FormatTime(image.Offset)}] Screenshot: {image.Source}{window}");
             }
+            else
+            {
+                builder.AppendLine(CultureInfo.InvariantCulture, $"[{FormatTime(segment!.Start)}] {segment.Speaker}: {segment.Text}");
+            }
         }
 
-        foreach (var segment in segments)
-        {
-            FlushImages(segment.Start);
-            builder.AppendLine(CultureInfo.InvariantCulture, $"[{FormatTime(segment.Start)}] {segment.Speaker}: {segment.Text}");
-        }
-
-        FlushImages(TimeSpan.MaxValue);
         builder.AppendLine();
         builder.AppendLine(CultureInfo.InvariantCulture, $"-- {TextMarker} {AppInfo.Version}");
         return builder.ToString();
@@ -341,7 +331,29 @@ public static class TranscriptWriter
     }
 
     /// <summary>Screenshots in time order; each one goes right before the first paragraph that starts after it.</summary>
-    private static Queue<TranscriptImage> Pending(IReadOnlyList<TranscriptImage>? images) => new((images ?? []).OrderBy(i => i.Offset));
+    /// <summary>
+    /// The lines of a transcript in order, each either a segment or a screenshot: a screenshot comes before the first
+    /// segment that starts after it was taken, and those taken after the last segment come at the end.
+    /// </summary>
+    private static IEnumerable<(TranscriptSegment? Segment, TranscriptImage? Image)> Interleave(
+        IReadOnlyList<TranscriptSegment> segments, IReadOnlyList<TranscriptImage>? images)
+    {
+        var pending = new Queue<TranscriptImage>((images ?? []).OrderBy(i => i.Offset));
+        for (var i = 0; i <= segments.Count; i++)
+        {
+            var before = i < segments.Count ? segments[i].Start : TimeSpan.MaxValue;
+            while (pending.TryPeek(out var image) && image.Offset < before)
+            {
+                pending.Dequeue();
+                yield return (null, image);
+            }
+
+            if (i < segments.Count)
+            {
+                yield return (segments[i], null);
+            }
+        }
+    }
 
     private static string MarkdownAlt(TranscriptImage image)
     {
