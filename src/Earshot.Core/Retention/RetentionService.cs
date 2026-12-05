@@ -106,7 +106,10 @@ public static partial class RetentionService
         return bytes;
     }
 
-    /// <summary>True when the file was written by Earshot (front matter or footer marker); never a meeting summary.</summary>
+    /// <summary>
+    /// True when the file was written by Earshot, by the same rule as the meeting list (the marker in the front matter,
+    /// or a text transcript's header and closing marker); never a meeting summary, nor notes that only mention the marker.
+    /// </summary>
     public static bool IsEarshotTranscript(string path)
     {
         if (MeetingSummary.IsSummary(path))
@@ -116,26 +119,9 @@ public static partial class RetentionService
 
         try
         {
-            using var reader = new StreamReader(path);
-            var buffer = new char[4096];
-            var head = new string(buffer, 0, reader.ReadBlock(buffer, 0, buffer.Length));
-            if (head.Contains(TranscriptWriter.MarkdownMarker, StringComparison.Ordinal))
-            {
-                return true;
-            }
-
-            // Text transcripts carry the marker in their last line.
-            var info = new FileInfo(path);
-            if (info.Length <= buffer.Length)
-            {
-                return head.Contains(TranscriptWriter.TextMarker, StringComparison.Ordinal);
-            }
-
-            reader.BaseStream.Seek(-Math.Min(info.Length, 512), SeekOrigin.End);
-            reader.DiscardBufferedData();
-            return reader.ReadToEnd().Contains(TranscriptWriter.TextMarker, StringComparison.Ordinal);
+            return TranscriptLibrary.IsEarshotTranscript(new FileInfo(path));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException)
         {
             return false;
         }

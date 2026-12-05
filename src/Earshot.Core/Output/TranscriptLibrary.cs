@@ -263,6 +263,16 @@ public static partial class TranscriptLibrary
         return new MeetingEntry(file.FullName, header.App, header.Title, header.Start, header.Duration, header.Language, summaryPath, details);
     }
 
+    /// <summary>
+    /// Whether Earshot wrote <paramref name="file"/>, by the rule the meeting list follows: the marker inside a Markdown
+    /// transcript's front matter, or a text transcript's header line and closing marker. Reading errors are the caller's.
+    /// </summary>
+    public static bool IsEarshotTranscript(FileInfo file)
+    {
+        var head = File.ReadLines(file.FullName).Take(30).ToArray();
+        return head.Length > 0 && head[0] == "---" ? TryParseMarkdownHeader(file, head, out _) : TryParseTextHeader(file, head, out _);
+    }
+
     /// <summary>What the header of a transcript says about its meeting.</summary>
     private readonly record struct TranscriptHeader(string App, string? Title, DateTimeOffset Start, TimeSpan? Duration, string? Language);
 
