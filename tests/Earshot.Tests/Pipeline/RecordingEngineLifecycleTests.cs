@@ -17,7 +17,7 @@ public class RecordingEngineLifecycleTests
         var options = Options(temp);
         options.Audio.KeepAudio = false;
         var mic = new FakeMicSource();
-        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber());
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => ScriptedTranscriber.Meeting());
         await using var harness = Start(engine, mic);
 
         await harness.StartMeeting(TestApps.Teams);
@@ -46,7 +46,7 @@ public class RecordingEngineLifecycleTests
         var options = Options(temp);
         Assert.True(options.Audio.KeepAudio); // default
         var mic = new FakeMicSource();
-        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber());
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => ScriptedTranscriber.Meeting());
         await using var harness = Start(engine, mic);
 
         await harness.StartMeeting(TestApps.Teams);
@@ -69,7 +69,7 @@ public class RecordingEngineLifecycleTests
     {
         using var temp = new TempDirectory();
         var mic = new FakeMicSource();
-        var engine = new RecordingEngine(Options(temp), mic, () => new FakeRecorder(), () => new FakeTranscriber());
+        var engine = new RecordingEngine(Options(temp), mic, () => new FakeRecorder(), () => ScriptedTranscriber.Meeting());
         await using var harness = Start(engine, mic);
 
         mic.Active = [MicUsage.FromRegistryKey("C:#Program Files#Google#Chrome#Application#chrome.exe", false)];
@@ -91,7 +91,7 @@ public class RecordingEngineLifecycleTests
     {
         using var temp = new TempDirectory();
         var mic = new FakeMicSource();
-        var engine = new RecordingEngine(Options(temp, minSession: 3600), mic, () => new FakeRecorder(), () => new FakeTranscriber()); // would be discarded without the screenshot
+        var engine = new RecordingEngine(Options(temp, minSession: 3600), mic, () => new FakeRecorder(), () => ScriptedTranscriber.Meeting()); // would be discarded without the screenshot
         await using var harness = Start(engine, mic);
         Assert.Null(engine.SaveScreenshot([1, 2, 3], "Before the meeting"));
 
@@ -121,7 +121,7 @@ public class RecordingEngineLifecycleTests
         using var temp = new TempDirectory();
         var options = Options(temp, minSession: 3600);
         var mic = new FakeMicSource();
-        var transcriber = new FakeTranscriber();
+        var transcriber = ScriptedTranscriber.Meeting();
         var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => transcriber);
         await using var harness = Start(engine, mic);
 
@@ -141,7 +141,7 @@ public class RecordingEngineLifecycleTests
         using var temp = new TempDirectory();
         var options = Options(temp);
         var mic = new FakeMicSource { Active = [TestApps.Chrome] };
-        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber());
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => ScriptedTranscriber.Meeting());
         await using var harness = Start(engine, mic);
 
         await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
@@ -157,7 +157,7 @@ public class RecordingEngineLifecycleTests
     {
         using var temp = new TempDirectory();
         var mic = new FakeMicSource();
-        var engine = new RecordingEngine(Options(temp, TriggerMode.Continuous), mic, () => new FakeRecorder(), () => new FakeTranscriber());
+        var engine = new RecordingEngine(Options(temp, TriggerMode.Continuous), mic, () => new FakeRecorder(), () => ScriptedTranscriber.Meeting());
         await using var harness = Start(engine, mic);
 
         await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
@@ -174,7 +174,7 @@ public class RecordingEngineLifecycleTests
         options.Output.FileNameTemplate = "{time:HHmm}-{app}-{title}";
         var mic = new FakeMicSource { Active = [MicUsage.FromRegistryKey("C:#x#ms-teams.exe", false)] };
         var titles = new FakeTitles { Titles = ["Chat | Microsoft Teams", "Sprint Review | Microsoft Teams"] };
-        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber(), titleSource: titles);
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => ScriptedTranscriber.Meeting(), titleSource: titles);
         await using var harness = Start(engine, mic);
 
         await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
@@ -193,7 +193,7 @@ public class RecordingEngineLifecycleTests
     {
         using var temp = new TempDirectory();
         var mic = new FakeMicSource { Active = [TestApps.Chrome] };
-        var engine = new RecordingEngine(Options(temp), mic, () => new FakeRecorder(fail: true), () => new FakeTranscriber());
+        var engine = new RecordingEngine(Options(temp), mic, () => new FakeRecorder(fail: true), () => ScriptedTranscriber.Meeting());
         await using var harness = Start(engine, mic);
 
         await harness.WaitUntil(() => engine.Status.LastError is not null);

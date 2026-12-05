@@ -1,4 +1,5 @@
 using Earshot.Core.Detection;
+using Earshot.Tests.Support;
 
 namespace Earshot.Tests.Detection;
 
@@ -31,11 +32,6 @@ public class MicUsageTests
 
 public class MicUsageSourceTests
 {
-    private sealed class Fixed(params MicUsage[] usages) : IMicUsageSource
-    {
-        public IReadOnlyList<MicUsage> GetActive() => usages;
-    }
-
     [Fact]
     public void Composite_merges_sources_without_duplicates()
     {
@@ -43,7 +39,7 @@ public class MicUsageSourceTests
         var chromeAgain = MicUsage.FromRegistryKey("D:#b#Chrome.exe", false);
         var teams = MicUsage.FromRegistryKey("MSTeams_x", true);
 
-        var active = new CompositeMicUsageSource(new Fixed(chrome), new Fixed(chromeAgain, teams)).GetActive();
+        var active = new CompositeMicUsageSource(new FakeMicSource { Active = [chrome] }, new FakeMicSource { Active = [chromeAgain, teams] }).GetActive();
 
         Assert.Equal(2, active.Count);
         Assert.Contains(active, u => u.AppName == "MSTeams");

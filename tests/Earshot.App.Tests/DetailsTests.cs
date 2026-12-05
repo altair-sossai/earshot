@@ -2,16 +2,15 @@ using Earshot.App.Services;
 using Earshot.App.ViewModels;
 using Earshot.Core.Configuration;
 using Earshot.Core.Output;
+using Earshot.Tests.Support;
 
 namespace Earshot.App.Tests;
 
 public sealed class DetailsTests : IDisposable
 {
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "earshot-app-tests", Guid.NewGuid().ToString("N"));
+    private readonly TempDirectory _temp = new();
 
-    public DetailsTests() => Directory.CreateDirectory(_directory);
-
-    public void Dispose() => Directory.Delete(_directory, recursive: true);
+    public void Dispose() => _temp.Dispose();
 
     [Fact]
     public void TheListReadsDetailsAsTheSettingsSay()
@@ -78,7 +77,7 @@ public sealed class DetailsTests : IDisposable
         page.ShowInList = false;
         page.FromSummary = false;
 
-        var saved = new ConfigStore(Path.Combine(_directory, "config.json")).Load().Details;
+        var saved = new ConfigStore(Path.Combine(_temp.Path, "config.json")).Load().Details;
         Assert.Equal((true, false, false, false), (saved.Generate, saved.UseGpu, saved.ShowInList, saved.FromSummary));
         Assert.False(page.Ready);
         Assert.False(page.CanDescribeAll);
@@ -162,7 +161,7 @@ public sealed class DetailsTests : IDisposable
             await page.RefreshModelsCommand.ExecuteAsync(null);
             Assert.Equal(["claude-opus-5-6-preview"], page.OtherModels); // the known ones are in the list already
 
-            var config = File.ReadAllText(Path.Combine(_directory, "config.json"));
+            var config = File.ReadAllText(Path.Combine(_temp.Path, "config.json"));
             Assert.Contains("\"Provider\": \"anthropic\"", config, StringComparison.Ordinal);
             Assert.Contains("claude-new-model", config, StringComparison.Ordinal);
             Assert.DoesNotContain("Q7rT", config, StringComparison.Ordinal);
@@ -194,12 +193,12 @@ public sealed class DetailsTests : IDisposable
 
     private SettingsService Settings()
     {
-        var settings = new SettingsService(new ConfigStore(Path.Combine(_directory, "config.json")));
+        var settings = new SettingsService(new ConfigStore(Path.Combine(_temp.Path, "config.json")));
         settings.Load();
         settings.Edit(o =>
         {
-            o.Output.TranscriptsDir = Path.Combine(_directory, "transcripts");
-            o.Model.Directory = Path.Combine(_directory, "models");
+            o.Output.TranscriptsDir = Path.Combine(_temp.Path, "transcripts");
+            o.Model.Directory = Path.Combine(_temp.Path, "models");
             o.Transcription.Enabled = false; // no Whisper model needed here
         });
         return settings;

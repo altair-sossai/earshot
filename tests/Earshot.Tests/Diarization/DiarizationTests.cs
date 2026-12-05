@@ -51,62 +51,26 @@ public class SpeakerAssignerTests
 
 public class SessionDiarizationTests
 {
-    private sealed class FakeTranscriber : ITranscriber
-    {
-        public string? LoadedRuntime => "Fake";
+    /// <summary>"Me" speaks first; two other people speak on the others' track.</summary>
+    private static ScriptedTranscriber FakeTranscriber() => new((file, speaker) => file == "me.wav"
+        ? [new(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), speaker, "Eu falo primeiro.")]
+        :
+        [
+            new(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(5), speaker, "Cliente A falando."),
+            new(TimeSpan.FromSeconds(6), TimeSpan.FromSeconds(8), speaker, "Cliente B respondendo."),
+        ]);
 
-        public Task<IReadOnlyList<TranscriptSegment>> TranscribeTrackAsync(string wavPath, string speaker, IProgress<double>? progress, CancellationToken cancellationToken)
-        {
-            IReadOnlyList<TranscriptSegment> result = Path.GetFileName(wavPath) == "me.wav"
-                ? [new(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), speaker, "Eu falo primeiro.")]
-                :
-                [
-                    new(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(5), speaker, "Cliente A falando."),
-                    new(TimeSpan.FromSeconds(6), TimeSpan.FromSeconds(8), speaker, "Cliente B respondendo."),
-                ];
-            return Task.FromResult(result);
-        }
-
-        public void Dispose()
-        {
-        }
-    }
-
-    private sealed class FakeDiarizer(bool fail = false) : ISpeakerDiarizer
-    {
-        public List<string> Calls { get; } = [];
-
-        public IReadOnlyList<SpeakerTurn> Diarize(string wavPath, IProgress<double>? progress, CancellationToken cancellationToken)
-        {
-            Calls.Add(Path.GetFileName(wavPath));
-            if (fail)
-            {
-                throw new InvalidOperationException("model broken");
-            }
-
-            progress?.Report(0.5);
-            return [new(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(5.5), 4), new(TimeSpan.FromSeconds(5.5), TimeSpan.FromSeconds(8), 9)];
-        }
-
-        public void Dispose()
-        {
-        }
-    }
+    /// <summary>Two speakers on the others' track: number 4, then number 9.</summary>
+    private static StubDiarizer FakeDiarizer(bool fail = false) =>
+        new([new(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(5.5), 4), new(TimeSpan.FromSeconds(5.5), TimeSpan.FromSeconds(8), 9)], fail);
 
     private static (EarshotOptions Options, SessionStore Store, SessionInfo Session) Setup(TempDirectory temp, bool diarization)
     {
-        var options = new EarshotOptions();
-        options.Output.AudioDir = temp.Combine("audio");
-        options.Output.TranscriptsDir = temp.Combine("transcripts");
+        var options = TestOptions.In(temp);
         options.Output.SpeakerLabelTemplate = "Pessoa {n}";
         options.Transcription.Diarization = diarization;
         var store = new SessionStore(options.Output.AudioDir);
-        var session = store.Create("teams", DateTimeOffset.Now);
-        session.Tracks.Add(new SessionTrack(TrackKind.Me, "me.wav"));
-        session.Tracks.Add(new SessionTrack(TrackKind.Others, "others.wav"));
-        session.EndedAt = session.StartedAt.AddMinutes(1);
-        AudioFactory.WriteSilentWav(Path.Combine(session.Directory, "me.wav"), TimeSpan.FromSeconds(1));
-        AudioFactory.WriteSilentWav(Path.Combine(session.Directory, "others.wav"), TimeSpan.FromSeconds(1));
+        var session = TestSessions.Create(store, "teams", DateTimeOffset.Now, TimeSpan.FromMinutes(1), TrackKind.Me, TrackKind.Others);
         return (options, store, session);
     }
 
@@ -115,9 +79,9 @@ public class SessionDiarizationTests
     {
         using var temp = new TempDirectory();
         var (options, store, session) = Setup(temp, diarization: true);
-        var diarizer = new FakeDiarizer();
+        var diarizer = FakeDiarizer();
 
-        var path = await new SessionTranscriber(options, store, () => new FakeTranscriber(), () => diarizer)
+        var path = await new SessionTranscriber(options, store, () => FakeTranscriber(), () => diarizer)
             .TranscribeAsync(session, writeWhenEmpty: true, null, CancellationToken.None);
 
         var text = await File.ReadAllTextAsync(path!);
@@ -132,9 +96,9 @@ public class SessionDiarizationTests
     {
         using var temp = new TempDirectory();
         var (options, store, session) = Setup(temp, diarization: false);
-        var diarizer = new FakeDiarizer();
+        var diarizer = FakeDiarizer();
 
-        var path = await new SessionTranscriber(options, store, () => new FakeTranscriber(), () => diarizer)
+        var path = await new SessionTranscriber(options, store, () => FakeTranscriber(), () => diarizer)
             .TranscribeAsync(session, writeWhenEmpty: true, null, CancellationToken.None);
 
         Assert.Empty(diarizer.Calls);
@@ -149,7 +113,7 @@ public class SessionDiarizationTests
         var voices = VoiceLibrary.Load(temp.Combine("voices.json"));
         voices.Add("Ana", [0, 1, 0]);
 
-        var path = await new SessionTranscriber(options, store, () => new FakeTranscriber(), () => new FakeDiarizer(), () => voices, () => new FakeEmbedder())
+        var path = await new SessionTranscriber(options, store, () => FakeTranscriber(), () => FakeDiarizer(), () => voices, () => new FakeEmbedder())
             .TranscribeAsync(session, writeWhenEmpty: true, null, CancellationToken.None);
 
         var text = await File.ReadAllTextAsync(path!);
@@ -171,7 +135,7 @@ public class SessionDiarizationTests
         var (options, store, session) = Setup(temp, diarization: true);
         var voices = VoiceLibrary.Load(temp.Combine("voices.json"));
 
-        var path = await new SessionTranscriber(options, store, () => new FakeTranscriber(), () => new FakeDiarizer(), () => voices, () => new FakeEmbedder())
+        var path = await new SessionTranscriber(options, store, () => FakeTranscriber(), () => FakeDiarizer(), () => voices, () => new FakeEmbedder())
             .TranscribeAsync(session, writeWhenEmpty: true, null, CancellationToken.None);
 
         Assert.Contains("Pessoa 2:** Cliente B respondendo.", await File.ReadAllTextAsync(path!), StringComparison.Ordinal);
@@ -186,7 +150,7 @@ public class SessionDiarizationTests
         var voices = VoiceLibrary.Load(temp.Combine("voices.json"));
         voices.Add("Ana", [0, 1, 0]);
 
-        var path = await new SessionTranscriber(options, store, () => new FakeTranscriber(), () => new FakeDiarizer(), () => voices, () => new FakeEmbedder(fail: true))
+        var path = await new SessionTranscriber(options, store, () => FakeTranscriber(), () => FakeDiarizer(), () => voices, () => new FakeEmbedder(fail: true))
             .TranscribeAsync(session, writeWhenEmpty: true, null, CancellationToken.None);
 
         Assert.Contains("Pessoa 2:** Cliente B respondendo.", await File.ReadAllTextAsync(path!), StringComparison.Ordinal);
@@ -210,7 +174,7 @@ public class SessionDiarizationTests
         using var temp = new TempDirectory();
         var (options, store, session) = Setup(temp, diarization: true);
 
-        var path = await new SessionTranscriber(options, store, () => new FakeTranscriber(), () => new FakeDiarizer(fail: true))
+        var path = await new SessionTranscriber(options, store, () => FakeTranscriber(), () => FakeDiarizer(fail: true))
             .TranscribeAsync(session, writeWhenEmpty: true, null, CancellationToken.None);
 
         Assert.Contains("Others:** Cliente A falando.", await File.ReadAllTextAsync(path!), StringComparison.Ordinal);

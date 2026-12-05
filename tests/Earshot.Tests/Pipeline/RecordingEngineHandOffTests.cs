@@ -19,7 +19,7 @@ public class RecordingEngineHandOffTests
         var report = temp.Combine("hook.txt");
         options.Output.OnSessionComplete = $"set EARSHOT_> \"{report}\"";
         var mic = new FakeMicSource();
-        var transcriber = new FakeTranscriber();
+        var transcriber = ScriptedTranscriber.Meeting();
         var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => transcriber);
         await using var harness = Start(engine, mic);
 
@@ -50,7 +50,7 @@ public class RecordingEngineHandOffTests
         var report = temp.Combine("hook.txt");
         options.Output.OnSessionComplete = $"set EARSHOT_> \"{report}\"";
         var mic = new FakeMicSource();
-        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber());
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => ScriptedTranscriber.Meeting());
         await using var harness = Start(engine, mic);
 
         await harness.StartMeeting(TestApps.Teams);
@@ -72,7 +72,7 @@ public class RecordingEngineHandOffTests
         options.Details.Generate = generate;
         var mic = new FakeMicSource();
         var described = new System.Collections.Concurrent.ConcurrentQueue<string>();
-        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber(), describe: (path, _) =>
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => ScriptedTranscriber.Meeting(), describe: (path, _) =>
         {
             Assert.True(File.Exists(path)); // the transcript is written first
             described.Enqueue(path);

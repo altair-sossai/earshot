@@ -13,7 +13,7 @@ public class RecordingEngineMicrophoneTests
         using var temp = new TempDirectory();
         var mic = new FakeMicSource { Active = [TestApps.Zoom with { DeviceId = "{headset}" }] };
         FakeRecorder? recorder = null;
-        var engine = new RecordingEngine(Options(temp), mic, () => recorder = new FakeRecorder(), () => new FakeTranscriber());
+        var engine = new RecordingEngine(Options(temp), mic, () => recorder = new FakeRecorder(), () => ScriptedTranscriber.Meeting());
         await using var harness = Start(engine, mic);
 
         await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
@@ -29,7 +29,7 @@ public class RecordingEngineMicrophoneTests
         var mic = new FakeMicSource { Active = [zoom with { DeviceId = "{laptop}" }] };
         FakeRecorder? recorder = null;
         var starts = 0;
-        var engine = new RecordingEngine(Options(temp), mic, () => { starts++; return recorder = new FakeRecorder(); }, () => new FakeTranscriber());
+        var engine = new RecordingEngine(Options(temp), mic, () => { starts++; return recorder = new FakeRecorder(); }, () => ScriptedTranscriber.Meeting());
         await using var harness = Start(engine, mic);
 
         await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);

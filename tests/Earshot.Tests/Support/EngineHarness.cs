@@ -53,9 +53,7 @@ internal sealed class EngineHarness : IAsyncDisposable
     /// <summary>The settings these tests start from: folders in <paramref name="temp"/>, a one-second poll and no grace period.</summary>
     public static EarshotOptions Options(TempDirectory temp, TriggerMode mode = TriggerMode.MicActivity, int minSession = 0)
     {
-        var options = new EarshotOptions();
-        options.Output.AudioDir = temp.Combine("audio");
-        options.Output.TranscriptsDir = temp.Combine("transcripts");
+        var options = TestOptions.In(temp);
         options.Output.FileNameTemplate = "{app}-{time:HHmmss}";
         options.Trigger.Mode = mode;
         options.Trigger.PollSeconds = 1;

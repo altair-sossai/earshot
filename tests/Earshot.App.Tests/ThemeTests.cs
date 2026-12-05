@@ -1,22 +1,21 @@
 using System.Windows.Media;
 using Earshot.App.Localization;
 using Earshot.App.Services;
+using Earshot.Tests.Support;
 
 namespace Earshot.App.Tests;
 
 /// <summary>Light or dark, the accent color and the interface language: remembered, and always readable.</summary>
 public sealed class ThemeTests : IDisposable
 {
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "earshot-app-tests", Guid.NewGuid().ToString("N"));
+    private readonly TempDirectory _temp = new();
 
-    public ThemeTests() => Directory.CreateDirectory(_directory);
-
-    public void Dispose() => Directory.Delete(_directory, recursive: true);
+    public void Dispose() => _temp.Dispose();
 
     [Fact]
     public void EverythingFollowsWindowsUntilTheUserPicks()
     {
-        var preferences = AppPreferences.Load(Path.Combine(_directory, "missing.json"));
+        var preferences = AppPreferences.Load(Path.Combine(_temp.Path, "missing.json"));
 
         Assert.Equal(ThemeChoice.System, preferences.Theme);
         Assert.Equal(AccentChoice.System, preferences.Accent);
@@ -26,7 +25,7 @@ public sealed class ThemeTests : IDisposable
     [Fact]
     public void ChoicesAreRemembered()
     {
-        var path = Path.Combine(_directory, "app.json");
+        var path = Path.Combine(_temp.Path, "app.json");
         new AppPreferences { Theme = ThemeChoice.Light, Accent = AccentChoice.Teal, Language = LanguageChoice.Spanish }.Save(path);
 
         var loaded = AppPreferences.Load(path);
@@ -40,7 +39,7 @@ public sealed class ThemeTests : IDisposable
     [Fact]
     public void ADamagedFileMeansTheDefaults()
     {
-        var path = Path.Combine(_directory, "app.json");
+        var path = Path.Combine(_temp.Path, "app.json");
         File.WriteAllText(path, "{ not json");
 
         Assert.Equal(ThemeChoice.System, AppPreferences.Load(path).Theme);

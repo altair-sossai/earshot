@@ -1,5 +1,6 @@
 using Earshot.Core.Audio;
 using Earshot.Core.Detection;
+using Earshot.Core.Diarization;
 using Earshot.Core.Pipeline;
 using Earshot.Core.Transcription;
 
@@ -69,20 +70,65 @@ internal sealed class FakeRecorder(bool fail = false, Func<TimeSpan>? elapsed = 
     public void Dispose() => Stop();
 }
 
-/// <summary>"Me" says one line at 1 s and "Others" another at 2 s; counts its calls.</summary>
-internal sealed class FakeTranscriber : ITranscriber
+/// <summary>
+/// A transcriber that answers each track from a script (given the track's file name and speaker), counting its calls. It reports
+/// half of a track done, waits for <see cref="Gate"/> when there is one, then reports the track done.
+/// </summary>
+internal sealed class ScriptedTranscriber(Func<string, string, IReadOnlyList<TranscriptSegment>> script) : ITranscriber
 {
     public int Calls;
 
-    public string? LoadedRuntime => "Fake";
+    public string? LoadedRuntime { get; init; } = "Fake";
 
-    public Task<IReadOnlyList<TranscriptSegment>> TranscribeTrackAsync(string wavPath, string speaker, IProgress<double>? progress, CancellationToken cancellationToken)
+    /// <summary>Each track waits for this task before it is done.</summary>
+    public Task? Gate { get; init; }
+
+    /// <summary>How far a live pass says the track is transcribed.</summary>
+    public TimeSpan Pretranscribed { get; init; }
+
+    /// <summary>"Me" says one line at 1 s and "Others" another at 2 s.</summary>
+    public static ScriptedTranscriber Meeting() => new((file, speaker) =>
+    {
+        var text = file == "me.wav" ? "I will handle the deployment." : "Please send the report tomorrow.";
+        var start = TimeSpan.FromSeconds(speaker == "Me" ? 1 : 2);
+        return [new TranscriptSegment(start, start + TimeSpan.FromSeconds(0.5), speaker, text)];
+    });
+
+    public async Task<IReadOnlyList<TranscriptSegment>> TranscribeTrackAsync(string wavPath, string speaker, IProgress<double>? progress, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref Calls);
-        var text = Path.GetFileName(wavPath) == "me.wav" ? "I will handle the deployment." : "Please send the report tomorrow.";
-        var start = TimeSpan.FromSeconds(speaker == "Me" ? 1 : 2);
+        progress?.Report(0.5);
+        if (Gate is not null)
+        {
+            await Gate.WaitAsync(cancellationToken);
+        }
+
         progress?.Report(1);
-        return Task.FromResult<IReadOnlyList<TranscriptSegment>>([new TranscriptSegment(start, start + TimeSpan.FromSeconds(0.5), speaker, text)]);
+        return script(Path.GetFileName(wavPath), speaker);
+    }
+
+    public Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken cancellationToken) => Task.FromResult(Pretranscribed);
+
+    public void Dispose()
+    {
+    }
+}
+
+/// <summary>A diarizer that finds the same turns in every track (or fails), noting each track it was given.</summary>
+internal sealed class StubDiarizer(IReadOnlyList<SpeakerTurn> turns, bool fail = false) : ISpeakerDiarizer
+{
+    public List<string> Calls { get; } = [];
+
+    public IReadOnlyList<SpeakerTurn> Diarize(string wavPath, IProgress<double>? progress, CancellationToken cancellationToken)
+    {
+        Calls.Add(Path.GetFileName(wavPath));
+        if (fail)
+        {
+            throw new InvalidOperationException("model broken");
+        }
+
+        progress?.Report(0.5);
+        return turns;
     }
 
     public void Dispose()

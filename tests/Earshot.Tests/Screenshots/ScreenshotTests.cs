@@ -131,9 +131,7 @@ public class ScreenshotTranscriptTests
     public void Retention_deletes_the_screenshots_of_old_transcripts_but_not_other_files()
     {
         using var temp = new TempDirectory();
-        var options = new EarshotOptions();
-        options.Output.TranscriptsDir = temp.Combine("transcripts");
-        options.Output.AudioDir = temp.Combine("audio");
+        var options = TestOptions.In(temp);
         var now = Start.AddDays(60);
 
         var shot = temp.Combine("00-12-34.png");

@@ -15,7 +15,7 @@ public class RecordingEnginePauseTests
         var mic = new FakeMicSource { Active = [TestApps.Zoom] };
         var time = new JumpingTime();
         var starts = 0;
-        var engine = new RecordingEngine(options, mic, () => { Interlocked.Increment(ref starts); return new FakeRecorder(); }, () => new FakeTranscriber(), time);
+        var engine = new RecordingEngine(options, mic, () => { Interlocked.Increment(ref starts); return new FakeRecorder(); }, () => ScriptedTranscriber.Meeting(), time);
         await using var harness = Start(engine, mic);
 
         await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
@@ -40,7 +40,7 @@ public class RecordingEnginePauseTests
         var options = Options(temp);
         var mic = new FakeMicSource { Active = [TestApps.Zoom] };
         var starts = 0;
-        var transcriber = new FakeTranscriber();
+        var transcriber = ScriptedTranscriber.Meeting();
         var engine = new RecordingEngine(options, mic, () => { Interlocked.Increment(ref starts); return new FakeRecorder(); }, () => transcriber);
         await using var harness = Start(engine, mic);
 
@@ -68,7 +68,7 @@ public class RecordingEnginePauseTests
         using var temp = new TempDirectory();
         var options = Options(temp);
         var mic = new FakeMicSource { Active = [TestApps.Zoom] };
-        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber(), stateDirectory: temp.Path);
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => ScriptedTranscriber.Meeting(), stateDirectory: temp.Path);
         await using (var harness = Start(engine, mic))
         {
             await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
@@ -84,7 +84,7 @@ public class RecordingEnginePauseTests
         }
 
         // A restart (e.g. an update) stays paused.
-        var restarted = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber(), stateDirectory: temp.Path);
+        var restarted = new RecordingEngine(options, mic, () => new FakeRecorder(), () => ScriptedTranscriber.Meeting(), stateDirectory: temp.Path);
         await using var again = Start(restarted, mic);
         await Task.Delay(2500, again.Token);
         Assert.Equal(EngineState.Paused, restarted.Status.State);
@@ -103,7 +103,7 @@ public class RecordingEnginePauseTests
         using var temp = new TempDirectory();
         var mic = new FakeMicSource { Active = [TestApps.Zoom] };
         var time = new JumpingTime();
-        var engine = new RecordingEngine(Options(temp), mic, () => new FakeRecorder(), () => new FakeTranscriber(), time);
+        var engine = new RecordingEngine(Options(temp), mic, () => new FakeRecorder(), () => ScriptedTranscriber.Meeting(), time);
         await using var harness = Start(engine, mic);
 
         await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);

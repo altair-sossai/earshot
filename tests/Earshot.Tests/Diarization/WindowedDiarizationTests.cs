@@ -145,7 +145,7 @@ public class LiveDiarizationTests
         using var temp = new TempDirectory();
         var (session, others) = Session(temp);
         using var diarizer = new BlockingDiarizer();
-        var live = new LiveTranscription(session, () => new NoTranscriber(), () => diarizer, () => [others]);
+        var live = new LiveTranscription(session, () => NoTranscriber(), () => diarizer, () => [others]);
 
         Assert.True(live.TryStartPass(TimeSpan.FromMinutes(12)));
         Assert.True(SpinWait.SpinUntil(() => diarizer.Calls.Count == 1, TimeSpan.FromSeconds(10)));
@@ -163,7 +163,7 @@ public class LiveDiarizationTests
         using var temp = new TempDirectory();
         var (session, others) = Session(temp);
         var diarizer = new BlockingDiarizer();
-        var live = new LiveTranscription(session, () => new NoTranscriber(), () => diarizer, () => [others]);
+        var live = new LiveTranscription(session, () => NoTranscriber(), () => diarizer, () => [others]);
         live.TryStartPass(TimeSpan.FromMinutes(12));
         Assert.True(SpinWait.SpinUntil(() => diarizer.Calls.Count == 1, TimeSpan.FromSeconds(10)));
 
@@ -182,7 +182,7 @@ public class LiveDiarizationTests
         using var temp = new TempDirectory();
         var (session, _) = Session(temp);
         using var diarizer = new BlockingDiarizer();
-        var live = new LiveTranscription(session, () => new NoTranscriber(), () => diarizer, () => []);
+        var live = new LiveTranscription(session, () => NoTranscriber(), () => diarizer, () => []);
 
         live.TryStartPass(TimeSpan.FromMinutes(12));
         Assert.True(SpinWait.SpinUntil(() => live.Passes == 1, TimeSpan.FromSeconds(10)));
@@ -194,27 +194,12 @@ public class LiveDiarizationTests
 
     private static (SessionInfo Session, string Others) Session(TempDirectory temp)
     {
-        var store = new SessionStore(temp.Combine("audio"));
-        var session = store.Create("teams", DateTimeOffset.Now);
-        session.Tracks.Add(new SessionTrack(TrackKind.Others, "others.wav"));
-        var others = Path.Combine(session.Directory, "others.wav");
-        AudioFactory.WriteSilentWav(others, TimeSpan.FromSeconds(1));
-        return (session, others);
+        var session = TestSessions.Create(new SessionStore(temp.Combine("audio")), "teams", DateTimeOffset.Now, length: null, TrackKind.Others);
+        return (session, session.TrackPath(session.Tracks[0]));
     }
 
-    private sealed class NoTranscriber : ITranscriber
-    {
-        public string? LoadedRuntime => null;
-
-        public Task<IReadOnlyList<TranscriptSegment>> TranscribeTrackAsync(string wavPath, string speaker, IProgress<double>? progress, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<TranscriptSegment>>([]);
-
-        public Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken cancellationToken) => Task.FromResult(TimeSpan.FromMinutes(11));
-
-        public void Dispose()
-        {
-        }
-    }
+    /// <summary>Hears nothing; a live pass covers 11 minutes.</summary>
+    private static ScriptedTranscriber NoTranscriber() => new((_, _) => []) { LoadedRuntime = null, Pretranscribed = TimeSpan.FromMinutes(11) };
 
     /// <summary>Diarizes one window, which takes until <see cref="Release"/> is set (sherpa cannot be interrupted).</summary>
     private sealed class BlockingDiarizer : ISpeakerDiarizer

@@ -1,8 +1,6 @@
 using Earshot.Cli.Infrastructure;
 using Earshot.Core.Audio;
 using Earshot.Core.Configuration;
-using Earshot.Core.Detection;
-using Earshot.Core.Diarization;
 using Earshot.Core.Pipeline;
 using Earshot.Core.Transcription;
 using Earshot.Tests.Support;
@@ -45,21 +43,13 @@ public class QueueProgressTests
     public async Task Session_transcription_reports_its_phases_in_order()
     {
         using var temp = new TempDirectory();
-        var options = new EarshotOptions();
-        options.Output.AudioDir = temp.Combine("audio");
-        options.Output.TranscriptsDir = temp.Combine("transcripts");
+        var options = TestOptions.In(temp);
         options.Transcription.Diarization = true;
         var store = new SessionStore(options.Output.AudioDir);
-        var session = store.Create("teams", DateTimeOffset.Now);
-        session.EndedAt = session.StartedAt.AddMinutes(1);
-        foreach (var (kind, file) in new[] { (TrackKind.Me, "me.wav"), (TrackKind.Others, "others.wav") })
-        {
-            session.Tracks.Add(new SessionTrack(kind, file));
-            AudioFactory.WriteSilentWav(Path.Combine(session.Directory, file), TimeSpan.FromSeconds(1));
-        }
+        var session = TestSessions.Create(store, "teams", DateTimeOffset.Now, TimeSpan.FromMinutes(1), TrackKind.Me, TrackKind.Others);
 
         var reports = new List<TranscriptionProgress>();
-        await new SessionTranscriber(options, store, () => new Transcriber(), () => new Diarizer())
+        await new SessionTranscriber(options, store, () => new ScriptedTranscriber(Hello), () => new StubDiarizer([new(TimeSpan.Zero, TimeSpan.FromSeconds(3), 0)]))
             .TranscribeAsync(session, writeWhenEmpty: true, new InlineProgress<TranscriptionProgress>(reports.Add), CancellationToken.None);
 
         var phases = reports.Select(r => r.Phase).Distinct().ToList();
@@ -74,22 +64,16 @@ public class QueueProgressTests
     public async Task The_engine_lists_the_meeting_being_transcribed_then_the_ones_waiting()
     {
         using var temp = new TempDirectory();
-        var options = new EarshotOptions();
-        options.Output.AudioDir = temp.Combine("audio");
-        options.Output.TranscriptsDir = temp.Combine("transcripts");
+        var options = TestOptions.In(temp);
         options.Trigger.PollSeconds = 1;
         var store = new SessionStore(options.Output.AudioDir);
         foreach (var minutes in new[] { 50, 20 })
         {
-            var crashed = store.Create("zoom", DateTimeOffset.Now.AddMinutes(-minutes));
-            crashed.EndedAt = crashed.StartedAt.AddMinutes(minutes / 10);
-            crashed.Tracks.Add(new SessionTrack(TrackKind.Me, "me.wav"));
-            store.Save(crashed);
-            AudioFactory.WriteSilentWav(Path.Combine(crashed.Directory, "me.wav"), TimeSpan.FromSeconds(1));
+            TestSessions.Create(store, "zoom", DateTimeOffset.Now.AddMinutes(-minutes), TimeSpan.FromMinutes(minutes / 10), TrackKind.Me);
         }
 
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var engine = new RecordingEngine(options, new NoMic(), () => throw new InvalidOperationException("no recording here"), () => new Transcriber(gate.Task));
+        var engine = new RecordingEngine(options, new FakeMicSource(), () => throw new InvalidOperationException("no recording here"), () => new ScriptedTranscriber(Hello) { Gate = gate.Task });
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var run = engine.RunAsync(cts.Token);
 
@@ -198,42 +182,7 @@ public class QueueProgressTests
         return writer.ToString();
     }
 
-    private sealed class NoMic : IMicUsageSource
-    {
-        public IReadOnlyList<MicUsage> GetActive() => [];
-    }
-
-    private sealed class Transcriber(Task? gate = null) : ITranscriber
-    {
-        public string? LoadedRuntime => "Fake";
-
-        public async Task<IReadOnlyList<TranscriptSegment>> TranscribeTrackAsync(string wavPath, string speaker, IProgress<double>? progress, CancellationToken cancellationToken)
-        {
-            progress?.Report(0.5);
-            if (gate is not null)
-            {
-                await gate.WaitAsync(cancellationToken);
-            }
-
-            progress?.Report(1);
-            return [new TranscriptSegment(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), speaker, "Olá.")];
-        }
-
-        public void Dispose()
-        {
-        }
-    }
-
-    private sealed class Diarizer : ISpeakerDiarizer
-    {
-        public IReadOnlyList<SpeakerTurn> Diarize(string wavPath, IProgress<double>? progress, CancellationToken cancellationToken)
-        {
-            progress?.Report(0.5);
-            return [new(TimeSpan.Zero, TimeSpan.FromSeconds(3), 0)];
-        }
-
-        public void Dispose()
-        {
-        }
-    }
+    /// <summary>Every track says "Olá." from 1 s to 2 s.</summary>
+    private static IReadOnlyList<TranscriptSegment> Hello(string file, string speaker) =>
+        [new TranscriptSegment(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), speaker, "Olá.")];
 }

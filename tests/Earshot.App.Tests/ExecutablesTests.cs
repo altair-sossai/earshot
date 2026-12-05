@@ -1,15 +1,14 @@
 using Earshot.Core.Platform;
+using Earshot.Tests.Support;
 
 namespace Earshot.App.Tests;
 
 /// <summary>The app and the command line find each other side by side in the install folder.</summary>
 public sealed class ExecutablesTests : IDisposable
 {
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "earshot-app-tests", Guid.NewGuid().ToString("N"));
+    private readonly TempDirectory _temp = new();
 
-    public ExecutablesTests() => Directory.CreateDirectory(_directory);
-
-    public void Dispose() => Directory.Delete(_directory, recursive: true);
+    public void Dispose() => _temp.Dispose();
 
     [Theory]
     [InlineData(@"C:\E\earshot-app.exe", @"C:\E\earshot-app.exe")]
@@ -22,8 +21,8 @@ public sealed class ExecutablesTests : IDisposable
     [Fact]
     public void FindsTheOtherProgramNextToIt()
     {
-        var cli = Path.Combine(_directory, Executables.CliFileName);
-        var app = Path.Combine(_directory, Executables.AppFileName);
+        var cli = Path.Combine(_temp.Path, Executables.CliFileName);
+        var app = Path.Combine(_temp.Path, Executables.AppFileName);
         File.WriteAllText(cli, "");
 
         Assert.Null(Executables.FindApp(cli));

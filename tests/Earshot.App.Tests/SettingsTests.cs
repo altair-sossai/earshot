@@ -1,20 +1,20 @@
 using Earshot.App.Services;
+using Earshot.App.Tests.Support;
 using Earshot.App.ViewModels;
 using Earshot.Core.Configuration;
 using Earshot.Core.Output;
+using Earshot.Tests.Support;
 
 namespace Earshot.App.Tests;
 
 /// <summary>Settings changed in the window are checked and saved like "earshot config set".</summary>
 public sealed class SettingsTests : IDisposable
 {
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "earshot-app-tests", Guid.NewGuid().ToString("N"));
+    private readonly TempDirectory _temp = new();
 
-    public SettingsTests() => Directory.CreateDirectory(_directory);
+    private string ConfigPath => Path.Combine(_temp.Path, "config.json");
 
-    private string ConfigPath => Path.Combine(_directory, "config.json");
-
-    public void Dispose() => Directory.Delete(_directory, recursive: true);
+    public void Dispose() => _temp.Dispose();
 
     [Fact]
     public void AValidChangeIsSaved()
@@ -138,7 +138,7 @@ public sealed class SettingsTests : IDisposable
     {
         var settings = Load();
         settings.Edit(o => o.Output.MeLabel = "Eu");
-        var transcript = Path.Combine(_directory, "older.md");
+        var transcript = Path.Combine(_temp.Path, "older.md");
         File.WriteAllText(transcript, """
             **[00:00:01] Me:** Good morning.
 
@@ -159,23 +159,5 @@ public sealed class SettingsTests : IDisposable
         settings.Load();
         settings.Save();
         return settings;
-    }
-
-    private sealed class StoppedEngine : EngineClient
-    {
-        public override string? CliPath => null;
-
-        public override bool IsRunning => false;
-    }
-
-    private sealed class NoDialogs : IDialogs
-    {
-        public Task<bool> ConfirmAsync(string title, string message, string yes) => Task.FromResult(false);
-
-        public Task AlertAsync(string title, string message) => Task.CompletedTask;
-
-        public string? PickFolder(string? initial) => null;
-
-        public string? PickFile(string filter) => null;
     }
 }

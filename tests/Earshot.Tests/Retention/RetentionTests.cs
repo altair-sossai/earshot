@@ -12,9 +12,7 @@ public class RetentionTests
 
     private static EarshotOptions Options(TempDirectory temp, int days = 7)
     {
-        var options = new EarshotOptions();
-        options.Output.TranscriptsDir = temp.Combine("transcripts");
-        options.Output.AudioDir = temp.Combine("audio");
+        var options = TestOptions.In(temp);
         options.Retention.Days = days;
         return options;
     }

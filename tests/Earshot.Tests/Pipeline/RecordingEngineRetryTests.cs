@@ -14,13 +14,10 @@ public class RecordingEngineRetryTests
         using var temp = new TempDirectory();
         var options = Options(temp);
         var store = new SessionStore(options.Output.AudioDir);
-        var crashed = store.Create("zoom", DateTimeOffset.Now.AddMinutes(-10));
-        crashed.Tracks.Add(new SessionTrack(TrackKind.Me, "me.wav"));
-        store.Save(crashed);
-        AudioFactory.WriteSilentWav(Path.Combine(crashed.Directory, "me.wav"), TimeSpan.FromSeconds(1));
+        TestSessions.Create(store, "zoom", DateTimeOffset.Now.AddMinutes(-10), length: null, TrackKind.Me);
 
         var mic = new FakeMicSource();
-        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber());
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => ScriptedTranscriber.Meeting());
         await using var harness = Start(engine, mic);
         var path = await harness.NextTranscriptAsync();
         Assert.Contains("zoom", Path.GetFileName(path), StringComparison.Ordinal);
@@ -35,7 +32,7 @@ public class RecordingEngineRetryTests
         var options = Options(temp);
         var store = new SessionStore(options.Output.AudioDir);
         var session = StoredSession(store, SessionStatus.Transcribing, attempts: SessionStore.MaxAttempts);
-        var transcriber = new FakeTranscriber();
+        var transcriber = ScriptedTranscriber.Meeting();
         var mic = new FakeMicSource();
         var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => transcriber);
         await using var harness = Start(engine, mic);
@@ -59,7 +56,7 @@ public class RecordingEngineRetryTests
         var store = new SessionStore(options.Output.AudioDir);
         var session = StoredSession(store, SessionStatus.Failed, attempts: SessionStore.MaxAttempts);
         var mic = new FakeMicSource();
-        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber());
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => ScriptedTranscriber.Meeting());
         await using var harness = Start(engine, mic);
 
         await harness.WaitUntil(() => engine.Status.Failed is { Count: 1 });
@@ -79,14 +76,9 @@ public class RecordingEngineRetryTests
 
     private static SessionInfo StoredSession(SessionStore store, SessionStatus status, int attempts)
     {
-        var session = store.Create("zoom", DateTimeOffset.Now.AddHours(-1));
-        session.EndedAt = session.StartedAt.AddMinutes(30);
+        var session = TestSessions.Create(store, "zoom", DateTimeOffset.Now.AddHours(-1), TimeSpan.FromMinutes(30), TrackKind.Me, TrackKind.Others);
         session.Status = status;
         session.Attempts = attempts;
-        session.Tracks.Add(new SessionTrack(TrackKind.Me, "me.wav"));
-        session.Tracks.Add(new SessionTrack(TrackKind.Others, "others.wav"));
-        AudioFactory.WriteSilentWav(Path.Combine(session.Directory, "me.wav"), TimeSpan.FromSeconds(1));
-        AudioFactory.WriteSilentWav(Path.Combine(session.Directory, "others.wav"), TimeSpan.FromSeconds(1));
         store.Save(session);
         return session;
     }

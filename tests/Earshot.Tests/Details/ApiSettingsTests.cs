@@ -14,29 +14,23 @@ public class ApiSettingsTests
     [Fact]
     public void The_vault_keeps_keys_in_the_credential_manager_apart_per_provider()
     {
-        var vault = new ApiKeyVault("EarshotTests." + Guid.NewGuid().ToString("N")[..12]);
-        try
-        {
-            Assert.Null(vault.Read(ApiCatalog.AnthropicId));
-            Assert.Null(vault.Hint(ApiCatalog.AnthropicId));
-            Assert.Null(vault.TryHint(ApiCatalog.AnthropicId));
-            Assert.False(vault.Remove(ApiCatalog.AnthropicId));
+        using var test = new TestVault();
+        var vault = test.Vault;
+        Assert.Null(vault.Read(ApiCatalog.AnthropicId));
+        Assert.Null(vault.Hint(ApiCatalog.AnthropicId));
+        Assert.Null(vault.TryHint(ApiCatalog.AnthropicId));
+        Assert.False(vault.Remove(ApiCatalog.AnthropicId));
 
-            vault.Save(ApiCatalog.AnthropicId, "  " + Key + "\n");
-            Assert.Equal(Key, vault.Read(ApiCatalog.AnthropicId));
-            Assert.Equal("…WXYZ", vault.Hint(ApiCatalog.AnthropicId));
-            Assert.Equal("…WXYZ", vault.TryHint(ApiCatalog.AnthropicId)); // only the end of the key, never the key
-            Assert.False(vault.Has(ApiCatalog.OpenAIId));
+        vault.Save(ApiCatalog.AnthropicId, "  " + Key + "\n");
+        Assert.Equal(Key, vault.Read(ApiCatalog.AnthropicId));
+        Assert.Equal("…WXYZ", vault.Hint(ApiCatalog.AnthropicId));
+        Assert.Equal("…WXYZ", vault.TryHint(ApiCatalog.AnthropicId)); // only the end of the key, never the key
+        Assert.False(vault.Has(ApiCatalog.OpenAIId));
 
-            vault.Save(ApiCatalog.AnthropicId, Key + "2");
-            Assert.Equal(Key + "2", vault.Read(ApiCatalog.AnthropicId));
-            Assert.True(vault.Remove(ApiCatalog.AnthropicId));
-            Assert.False(vault.Has(ApiCatalog.AnthropicId));
-        }
-        finally
-        {
-            vault.Remove(ApiCatalog.AnthropicId);
-        }
+        vault.Save(ApiCatalog.AnthropicId, Key + "2");
+        Assert.Equal(Key + "2", vault.Read(ApiCatalog.AnthropicId));
+        Assert.True(vault.Remove(ApiCatalog.AnthropicId));
+        Assert.False(vault.Has(ApiCatalog.AnthropicId));
     }
 
     [Theory]
@@ -46,7 +40,8 @@ public class ApiSettingsTests
     [InlineData("sk-ant-0123456789abcdéf", "characters")]
     public void The_vault_refuses_what_is_not_a_key(string key, string problem)
     {
-        var vault = new ApiKeyVault("EarshotTests." + Guid.NewGuid().ToString("N")[..12]);
+        using var test = new TestVault();
+        var vault = test.Vault;
         var error = Assert.Throws<ArgumentException>(() => vault.Save(ApiCatalog.OpenAIId, key));
         Assert.Contains(problem, error.Message, StringComparison.Ordinal);
         Assert.Null(vault.Read(ApiCatalog.OpenAIId));

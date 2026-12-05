@@ -114,9 +114,7 @@ public class MeetingDetailsTests
     public void Retention_deletes_the_details_with_their_transcript()
     {
         using var temp = new TempDirectory();
-        var options = new EarshotOptions();
-        options.Output.TranscriptsDir = temp.Combine("transcripts");
-        options.Output.AudioDir = temp.Combine("audio");
+        var options = TestOptions.In(temp);
         options.Retention.Days = 7;
         var now = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
         var start = now.AddDays(-10);

@@ -2,9 +2,11 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
 using Earshot.App.Services;
+using Earshot.App.Tests.Support;
 using Earshot.App.ViewModels;
 using Earshot.App.Views;
 using Earshot.Core.Configuration;
+using Earshot.Tests.Support;
 
 namespace Earshot.App.Tests;
 
@@ -14,20 +16,9 @@ namespace Earshot.App.Tests;
 /// </summary>
 public sealed class ViewsTests : IDisposable
 {
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "earshot-app-tests", Guid.NewGuid().ToString("N"));
+    private readonly TempDirectory _temp = new();
 
-    public ViewsTests() => Directory.CreateDirectory(_directory);
-
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(_directory, recursive: true);
-        }
-        catch (IOException)
-        {
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     [Fact]
     public void EveryPageAndWindowLoads() => OnUiThread(() =>
@@ -45,10 +36,10 @@ public sealed class ViewsTests : IDisposable
             application.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri(dictionary) });
         }
 
-        var settings = new SettingsService(new ConfigStore(Path.Combine(_directory, "config.json")));
+        var settings = new SettingsService(new ConfigStore(Path.Combine(_temp.Path, "config.json")));
         settings.Load();
-        settings.Edit(o => o.Output.TranscriptsDir = Path.Combine(_directory, "transcripts"));
-        var day = Directory.CreateDirectory(Path.Combine(_directory, "transcripts", "2026-12-04")).FullName;
+        settings.Edit(o => o.Output.TranscriptsDir = Path.Combine(_temp.Path, "transcripts"));
+        var day = Directory.CreateDirectory(Path.Combine(_temp.Path, "transcripts", "2026-12-04")).FullName;
         File.WriteAllText(Path.Combine(day, "0900-teams-planning.md"), """
             ---
             app: teams
@@ -286,25 +277,5 @@ public sealed class ViewsTests : IDisposable
         }
 
         return text + error.StackTrace;
-    }
-
-    private sealed class StoppedEngine : EngineClient
-    {
-        public override string? CliPath => null;
-
-        public override bool IsRunning => false;
-
-        public override bool Start() => false;
-    }
-
-    private sealed class NoDialogs : IDialogs
-    {
-        public Task<bool> ConfirmAsync(string title, string message, string yes) => Task.FromResult(false);
-
-        public Task AlertAsync(string title, string message) => Task.CompletedTask;
-
-        public string? PickFolder(string? initial) => null;
-
-        public string? PickFile(string filter) => null;
     }
 }

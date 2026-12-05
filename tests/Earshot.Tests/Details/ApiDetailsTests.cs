@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using System.Text.Json.Nodes;
 using Earshot.Core.Configuration;
 using Earshot.Core.Details;
@@ -30,7 +29,7 @@ public class ApiDetailsTests
     {
         using var temp = new TempDirectory();
         using var vault = new TestVault();
-        using var api = new FakeApi(request => Reply(provider, model, Answer));
+        using var api = new FakeHttpServer(request => Reply(provider, model, Answer));
         var (options, transcript) = Meeting(temp, provider, model);
         vault.Vault.Save(provider, Key);
 
@@ -85,7 +84,7 @@ public class ApiDetailsTests
         {
             using var temp = new TempDirectory();
             using var vault = new TestVault();
-            using var api = new FakeApi(_ => ((HttpStatusCode)status, $$$"""{"error":{"type":"error","message":"Incorrect API key provided: {{{Key[..8]}}}****{{{Key[^4..]}}}. You can find your API key at x."}}"""));
+            using var api = new FakeHttpServer(_ => ((HttpStatusCode)status, $$$"""{"error":{"type":"error","message":"Incorrect API key provided: {{{Key[..8]}}}****{{{Key[^4..]}}}. You can find your API key at x."}}"""));
             var (options, transcript) = Meeting(temp, provider.Id, provider.DefaultModel);
             vault.Vault.Save(provider.Id, Key);
 
@@ -105,7 +104,7 @@ public class ApiDetailsTests
         using var temp = new TempDirectory();
         using var vault = new TestVault();
         var stop = "refusal";
-        using var api = new FakeApi(_ => Reply(ApiCatalog.AnthropicId, "claude-opus-5-5", "", stop));
+        using var api = new FakeHttpServer(_ => Reply(ApiCatalog.AnthropicId, "claude-opus-5-5", "", stop));
         var (options, transcript) = Meeting(temp, ApiCatalog.AnthropicId, "claude-opus-5-5");
         vault.Vault.Save(ApiCatalog.AnthropicId, Key);
 
@@ -132,7 +131,7 @@ public class ApiDetailsTests
     [Fact]
     public async Task Tests_a_key_and_lists_the_text_models()
     {
-        using var api = new FakeApi(request => request.Path switch
+        using var api = new FakeHttpServer(request => request.Path switch
         {
             "/v1/models" when request.Headers.ContainsKey("anthropic-version") => (HttpStatusCode.OK, """{"data":[{"type":"model","id":"claude-opus-5-5","display_name":"Claude Opus 5.5","created_at":"2026-11-01T00:00:00Z"},{"type":"model","id":"claude-haiku-5-5","display_name":"Claude Haiku 5.5","created_at":"2026-10-01T00:00:00Z"}],"has_more":false,"first_id":"claude-opus-5-5","last_id":"claude-haiku-5-5"}"""),
             "/v1/models" => (HttpStatusCode.OK, """{"object":"list","data":[{"id":"gpt-6.2-astra","object":"model","created":1,"owned_by":"openai"},{"id":"gpt-6-realtime","object":"model","created":1,"owned_by":"openai"},{"id":"text-embedding-4","object":"model","created":1,"owned_by":"openai"}]}"""),
@@ -165,7 +164,7 @@ public class ApiDetailsTests
             {
                 using var temp = new TempDirectory();
                 using var vault = new TestVault();
-                using var api = new FakeApi(_ => Reply(provider.Id, provider.DefaultModel, Answer));
+                using var api = new FakeHttpServer(_ => Reply(provider.Id, provider.DefaultModel, Answer));
                 var (options, transcript) = Meeting(temp, provider.Id, provider.DefaultModel);
                 vault.Vault.Save(provider.Id, Key);
 
@@ -202,7 +201,7 @@ public class ApiDetailsTests
         }
 
         var fail = true;
-        using var api = new FakeApi(_ => fail
+        using var api = new FakeHttpServer(_ => fail
             ? (HttpStatusCode.Unauthorized, $$$"""{"error":{"message":"Incorrect API key provided: {{{Key}}}."}}""")
             : Reply(ApiCatalog.OpenAIId, "gpt-6.2-astra", Answer));
         var (options, transcript) = Meeting(temp, ApiCatalog.OpenAIId, "gpt-6.2-astra");
@@ -295,106 +294,5 @@ public class ApiDetailsTests
             ApiCatalog.OpenAIId => $$$"""{"id":"chatcmpl-1","object":"chat.completion","created":1764000000,"model":"{{{model}}}","choices":[{"index":0,"message":{"role":"assistant","content":{{{quoted}}} },"finish_reason":"{{{stop ?? "stop"}}}"}],"usage":{"prompt_tokens":900,"completion_tokens":80,"total_tokens":980}}""",
             _ => $$"""{"candidates":[{"content":{"role":"model","parts":[{"text":{{quoted}} }]},"finishReason":"{{stop ?? "STOP"}}","index":0}],"usageMetadata":{"promptTokenCount":900,"candidatesTokenCount":80,"totalTokenCount":980},"modelVersion":"{{model}}"}""",
         });
-    }
-
-    /// <summary>A vault of its own in the Credential Manager, emptied at the end.</summary>
-    private sealed class TestVault : IDisposable
-    {
-        public ApiKeyVault Vault { get; } = new("EarshotTests." + Guid.NewGuid().ToString("N")[..12]);
-
-        public void Dispose()
-        {
-            foreach (var provider in ApiCatalog.Providers)
-            {
-                Vault.Remove(provider.Id);
-            }
-        }
-    }
-
-    internal sealed record Request(string Path, Dictionary<string, string> Headers, JsonNode Body);
-
-    /// <summary>An HTTP server on localhost that records each request and answers with <paramref name="answer"/>.</summary>
-    internal sealed class FakeApi : IDisposable
-    {
-        private readonly HttpListener _listener;
-        private readonly Func<Request, (HttpStatusCode Status, string Body)> _answer;
-        private readonly CancellationTokenSource _stop = new();
-
-        public FakeApi(Func<Request, (HttpStatusCode Status, string Body)> answer)
-        {
-            _answer = answer;
-            for (var attempt = 0; ; attempt++)
-            {
-                // A port that is free now (another process may still take it: then try again with a new listener,
-                // since a listener that failed to start is disposed).
-                var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
-                probe.Start();
-                var port = ((IPEndPoint)probe.LocalEndpoint).Port;
-                probe.Stop();
-                Url = new Uri($"http://localhost:{port}/");
-                var listener = new HttpListener();
-                listener.Prefixes.Add(Url.ToString());
-                try
-                {
-                    listener.Start();
-                    _listener = listener;
-                    break;
-                }
-                catch (HttpListenerException) when (attempt < 10)
-                {
-                    listener.Close();
-                }
-            }
-
-            _ = Task.Run(ServeAsync);
-        }
-
-        public Uri Url { get; }
-
-        public List<Request> Requests { get; } = [];
-
-        public void Dispose()
-        {
-            _stop.Cancel();
-            _listener.Close();
-        }
-
-        private async Task ServeAsync()
-        {
-            while (!_stop.IsCancellationRequested)
-            {
-                HttpListenerContext context;
-                try
-                {
-                    context = await _listener.GetContextAsync();
-                }
-                catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException or InvalidOperationException)
-                {
-                    return;
-                }
-
-                using var reader = new StreamReader(context.Request.InputStream, Encoding.UTF8);
-                var text = await reader.ReadToEndAsync();
-                var headers = context.Request.Headers.AllKeys.OfType<string>().ToDictionary(k => k, k => context.Request.Headers[k] ?? "", StringComparer.OrdinalIgnoreCase);
-                var request = new Request(context.Request.RawUrl ?? "", headers, text.Length > 0 ? JsonNode.Parse(text)! : new JsonObject());
-                lock (Requests)
-                {
-                    Requests.Add(request);
-                }
-
-                if (Environment.GetEnvironmentVariable("EARSHOT_TEST_DUMP") is { Length: > 0 } dump)
-                {
-                    await File.AppendAllTextAsync(dump, $"{request.Path}\n{string.Join("\n", headers.Select(h => $"  {h.Key}: {h.Value}"))}\n{text}\n\n");
-                }
-
-                var (status, body) = _answer(request);
-                var bytes = Encoding.UTF8.GetBytes(body);
-                context.Response.StatusCode = (int)status;
-                context.Response.ContentType = "application/json";
-                context.Response.ContentLength64 = bytes.Length;
-                await context.Response.OutputStream.WriteAsync(bytes);
-                context.Response.Close();
-            }
-        }
     }
 }
