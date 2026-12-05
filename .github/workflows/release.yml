@@ -58,6 +58,11 @@ jobs:
           dotnet publish src/Earshot.Cli/Earshot.Cli.csproj -c Release -r win-x64 --self-contained
           -p:Version=${{ steps.version.outputs.version }} -o publish
 
+      - name: Publish the app
+        run: >
+          dotnet publish src/Earshot.App/Earshot.App.csproj -c Release -r win-x64 --self-contained
+          -p:Version=${{ steps.version.outputs.version }} -o publish-app
+
       - name: Package
         shell: pwsh
         run: |
@@ -65,14 +70,20 @@ jobs:
           Copy-Item publish/earshot.exe artifacts/earshot-win-x64.exe
           $hash = (Get-FileHash artifacts/earshot-win-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  earshot-win-x64.exe" | Set-Content -NoNewline -Encoding ascii artifacts/earshot-win-x64.exe.sha256
+          Copy-Item publish-app/earshot-app.exe artifacts/earshot-app-win-x64.exe
+          $hash = (Get-FileHash artifacts/earshot-app-win-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  earshot-app-win-x64.exe" | Set-Content -NoNewline -Encoding ascii artifacts/earshot-app-win-x64.exe.sha256
+          $appVersion = (Get-Item publish-app/earshot-app.exe).VersionInfo.ProductVersion
+          if (-not $appVersion.StartsWith('${{ steps.version.outputs.version }}')) { throw "The app reports version '$appVersion'" }
           $reported = (./publish/earshot.exe --version).Trim()
           if ($reported -ne '${{ steps.version.outputs.version }}') { throw "Executable reports version '$reported'" }
 
-      # The installer is for new users; "earshot update" keeps using earshot-win-x64.exe.
+      # The installer is for new users; "earshot update" keeps using earshot-win-x64.exe (and
+      # earshot-app-win-x64.exe for the app installed next to it).
       - name: Build and test the installer
         shell: pwsh
         run: |
-          ./installer/build.ps1 -Exe publish/earshot.exe -Version '${{ steps.version.outputs.version }}' -Out artifacts/earshot-setup.exe
+          ./installer/build.ps1 -Exe publish/earshot.exe -AppExe publish-app/earshot-app.exe -Version '${{ steps.version.outputs.version }}' -Out artifacts/earshot-setup.exe
           $hash = (Get-FileHash artifacts/earshot-setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  earshot-setup.exe" | Set-Content -NoNewline -Encoding ascii artifacts/earshot-setup.exe.sha256
 

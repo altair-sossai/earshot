@@ -1,9 +1,10 @@
 # Builds earshot-setup.exe from a published earshot.exe. On CI (or with -Test) it then installs it silently
 # into a temporary folder, checks the installed executable, the uninstall entry and the PATH, and uninstalls it.
 #
-#   ./installer/build.ps1 -Exe publish/earshot.exe -Version 1.2.3 -Out artifacts/earshot-setup.exe [-Test]
+#   ./installer/build.ps1 -Exe publish/earshot.exe [-AppExe publish-app/earshot-app.exe] -Version 1.2.3 -Out artifacts/earshot-setup.exe [-Test]
 param(
     [Parameter(Mandatory)] [string] $Exe,
+    [string] $AppExe,
     [Parameter(Mandatory)] [string] $Version,
     [Parameter(Mandatory)] [string] $Out,
     [switch] $Test
@@ -23,7 +24,9 @@ if (-not $makensis) {
 $exePath = (Resolve-Path $Exe).Path
 New-Item -ItemType Directory -Force (Split-Path -Parent $Out) | Out-Null
 $outPath = Join-Path (Resolve-Path (Split-Path -Parent $Out)).Path (Split-Path -Leaf $Out)
-& $makensis -V2 "-DVERSION=$Version" "-DEXE=$exePath" "-DOUTFILE=$outPath" (Join-Path $PSScriptRoot 'earshot.nsi')
+$defines = @("-DVERSION=$Version", "-DEXE=$exePath", "-DOUTFILE=$outPath")
+if ($AppExe) { $defines += "-DAPPEXE=$((Resolve-Path $AppExe).Path)" }
+& $makensis -V2 @defines (Join-Path $PSScriptRoot 'earshot.nsi')
 if ($LASTEXITCODE -ne 0) { throw "makensis failed ($LASTEXITCODE)" }
 Write-Host "Built $outPath ($([math]::Round((Get-Item $outPath).Length / 1MB)) MB)"
 
@@ -46,12 +49,17 @@ $reported = (& "$dir\earshot.exe" --version).Trim()
 if ($reported -ne $Version) { throw "Installed executable reports '$reported', expected '$Version'" }
 if ((Get-ItemProperty $key).DisplayVersion -ne $Version) { throw 'Uninstall entry missing or wrong' }
 if (-not ((Get-UserPath) -split ';' -contains $dir)) { throw 'The install folder was not added to PATH' }
+if ($AppExe) {
+    if (-not (Test-Path "$dir\earshot-app.exe")) { throw 'The app was not installed' }
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Programs'))\Earshot\Earshot.lnk")
+    if ($shortcut.TargetPath -ne "$dir\earshot-app.exe") { throw "The Start menu shortcut opens '$($shortcut.TargetPath)', not the app" }
+}
 
 # _?= runs the uninstaller in place and lets -Wait wait for it (normally it copies itself to %TEMP% and returns
 # at once); it then cannot delete itself, so uninstall.exe stays behind here.
 $uninstall = Start-Process "$dir\uninstall.exe" -ArgumentList '/S', "_?=$dir" -Wait -PassThru
 if ($uninstall.ExitCode -ne 0) { throw "Silent uninstall failed ($($uninstall.ExitCode))" }
-if ((Test-Path "$dir\earshot.exe") -or (Test-Path $key)) { throw 'Uninstall left files or its registry entry behind' }
+if ((Test-Path "$dir\earshot.exe") -or (Test-Path "$dir\earshot-app.exe") -or (Test-Path $key)) { throw 'Uninstall left files or its registry entry behind' }
 $pathAfter = Get-UserPath
 if ($pathAfter -cne $pathBefore) {
     Write-Host "PATH before uninstall test: [$pathBefore]"

@@ -37,6 +37,9 @@ jobs:
       - name: Publish (smoke test)
         run: dotnet publish src/Earshot.Cli/Earshot.Cli.csproj -c Release -r win-x64 --self-contained -o publish
 
+      - name: Publish the app (smoke test)
+        run: dotnet publish src/Earshot.App/Earshot.App.csproj -c Release -r win-x64 --self-contained -o publish-app
+
       - name: Run the published executable
         shell: pwsh
         run: |
@@ -46,4 +49,4 @@ jobs:
 
       - name: Build and test the installer
         shell: pwsh
-        run: ./installer/build.ps1 -Exe publish/earshot.exe -Version (./publish/earshot.exe --version).Trim() -Out installer-out/earshot-setup.exe
+        run: ./installer/build.ps1 -Exe publish/earshot.exe -AppExe publish-app/earshot-app.exe -Version (./publish/earshot.exe --version).Trim() -Out installer-out/earshot-setup.exe

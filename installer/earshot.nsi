@@ -1,7 +1,10 @@
 ; Earshot installer (NSIS 3, Unicode). Per-user: no administrator rights, installs to
 ; %LOCALAPPDATA%\Programs\Earshot (where "earshot update" keeps replacing the executable).
 ;
-; Build:  makensis /DVERSION=1.2.3 /DEXE=path\to\earshot.exe /DOUTFILE=path\to\earshot-setup.exe installer\earshot.nsi
+; Build:  makensis /DVERSION=1.2.3 /DEXE=path\to\earshot.exe [/DAPPEXE=path\to\earshot-app.exe] /DOUTFILE=path\to\earshot-setup.exe installer\earshot.nsi
+;
+; With APPEXE the Earshot app (a window over the same recorder, for people who prefer not to use a terminal)
+; is installed next to earshot.exe and the shortcuts open it; "earshot" keeps working in terminals.
 ;
 ; Silent:  earshot-setup.exe /S [/D=C:\other\folder]     (the folder must be the last argument)
 ;          uninstall.exe /S                              (keeps settings, models and recordings)
@@ -20,6 +23,12 @@ SetCompressor /SOLID lzma
 !endif
 !ifndef OUTFILE
   !define OUTFILE "earshot-setup.exe"
+!endif
+; What the shortcuts open: the app when it is part of the installer, else the command line.
+!ifdef APPEXE
+  !define SHORTCUT_EXE "earshot-app.exe"
+!else
+  !define SHORTCUT_EXE "earshot.exe"
 !endif
 
 !define APP "Earshot"
@@ -142,14 +151,20 @@ Section "-Install"
   Delete "$INSTDIR\earshot.exe.old"
   Rename "$INSTDIR\earshot.exe" "$INSTDIR\earshot.exe.old"
   File "/oname=earshot.exe" "${EXE}"
+!ifdef APPEXE
+  ; An open app window keeps running the old version and reopens itself as the new one.
+  Delete "$INSTDIR\earshot-app.exe.old"
+  Rename "$INSTDIR\earshot-app.exe" "$INSTDIR\earshot-app.exe.old"
+  File "/oname=earshot-app.exe" "${APPEXE}"
+!endif
   WriteUninstaller "$INSTDIR\uninstall.exe"
   !insertmacro UserPath add
 
   CreateDirectory "$SMPROGRAMS\${APP}"
-  CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\earshot.exe" "" "$INSTDIR\earshot.exe" 0
+  CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\${SHORTCUT_EXE}" "" "$INSTDIR\${SHORTCUT_EXE}" 0
   WriteINIStr "$SMPROGRAMS\${APP}\$(ManualName).url" "InternetShortcut" "URL" "$(ManualUrl)"
   CreateShortcut "$SMPROGRAMS\${APP}\$(UninstallName).lnk" "$INSTDIR\uninstall.exe"
-  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\earshot.exe" "" "$INSTDIR\earshot.exe" 0
+  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\${SHORTCUT_EXE}" "" "$INSTDIR\${SHORTCUT_EXE}" 0
 
   WriteRegStr HKCU "${APP_PATHS_KEY}" "" "$INSTDIR\earshot.exe"
   WriteRegStr HKCU "${APP_PATHS_KEY}" "Path" "$INSTDIR"
@@ -175,8 +190,13 @@ Section "-Install"
   ${EndIf}
 SectionEnd
 
-; Opens Earshot: the first-run setup when it was never configured, otherwise in the background (tray icon).
+; Opens Earshot: the app (its own first-run setup, then the window); without the app, the command line's
+; first-run setup when it was never configured, otherwise in the background (tray icon).
 Function Launch
+!ifdef APPEXE
+  Exec '"$INSTDIR\earshot-app.exe"'
+  Return
+!endif
   ReadEnvStr $0 "EARSHOT_HOME"
   ${If} $0 == ""
     StrCpy $0 "$APPDATA\Earshot"
@@ -204,8 +224,15 @@ Section "-un.Program"
     DeleteRegValue HKCU "${RUN_KEY}" "${APP}"
   ${EndIf}
 
+  ; The app window of this installation, if open (closing it never stops a recording).
+  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "Get-Process earshot-app -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '$INSTDIR\earshot-app.exe*' } | Stop-Process -Force"`
+  Pop $0
+
   Delete "$INSTDIR\earshot.exe"
   Delete "$INSTDIR\earshot.exe.old*"
+  Delete "$INSTDIR\earshot-app.exe"
+  Delete "$INSTDIR\earshot-app.exe.old*"
+  Delete "$INSTDIR\earshot-app.exe.new"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 
