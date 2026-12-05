@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
              xmlns:icons="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             xmlns:c="clr-namespace:Earshot.App.Controls"
              xmlns:l="clr-namespace:Earshot.App.Localization">
     <Grid Margin="24,6,24,16" MaxWidth="780">
         <Grid.RowDefinitions>
@@ -19,15 +20,17 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBox Style="{StaticResource E.TextBox}" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
                      mah:TextBoxHelper.Watermark="{l:T meetings.search}" mah:TextBoxHelper.ClearTextButton="True"
-                     AutomationProperties.Name="{l:T meetings.search}" />
-            <ComboBox Grid.Column="1" Style="{StaticResource E.Combo}" Margin="8,0,0,0" MinWidth="150" ItemsSource="{Binding Periods}"
+                     AutomationProperties.Name="{l:T meetings.search}" AutomationProperties.HelpText="{l:T meetings.search.info}" />
+            <c:HelpButton Grid.Column="1" Margin="6,0,0,0" Title="{l:T meetings.search}" Text="{l:T meetings.search.info}" />
+            <ComboBox Grid.Column="2" Style="{StaticResource E.Combo}" Margin="8,0,0,0" MinWidth="150" ItemsSource="{Binding Periods}"
                       DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Period}"
                       AutomationProperties.Name="{l:T meetings.period}" />
-            <Button Grid.Column="2" Style="{StaticResource E.IconButton}" Margin="6,0,0,0" Command="{Binding OpenFolderCommand}"
-                    ToolTip="{l:T general.open.folder}" AutomationProperties.Name="{l:T general.open.folder}">
+            <Button Grid.Column="3" Style="{StaticResource E.IconButton}" Margin="6,0,0,0" Command="{Binding OpenFolderCommand}"
+                    ToolTip="{l:T home.open.folder}" AutomationProperties.Name="{l:T home.open.folder}">
                 <icons:PackIconMaterial Kind="FolderOutline" Width="16" Height="16" />
             </Button>
         </Grid>

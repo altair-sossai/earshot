@@ -1,0 +1,81 @@
+<UserControl x:Class="Earshot.App.Views.TranscriptionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+             xmlns:icons="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             xmlns:c="clr-namespace:Earshot.App.Controls"
+             xmlns:l="clr-namespace:Earshot.App.Localization">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="24,6,24,24" MaxWidth="780">
+
+            <!-- Whether and how meetings become text. -->
+            <TextBlock Text="{l:T transcription.section.main, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="4,8,0,8" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T transcription.transcribe}" Info="{l:T transcription.transcribe.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding TranscribeMeetings}" AutomationProperties.Name="{l:T transcription.transcribe}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T transcription.language}" Info="{l:T transcription.language.info}" IsEnabled="{Binding TranscribeMeetings}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="200" ItemsSource="{Binding LanguageChoices}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding Language}" AutomationProperties.Name="{l:T transcription.language}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T transcription.live}" Info="{l:T transcription.live.info}" IsEnabled="{Binding TranscribeMeetings}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding WhileRecording}" AutomationProperties.Name="{l:T transcription.live}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T transcription.model}" Info="{l:T transcription.model.info}" Description="{Binding ModelName}">
+                    <Button Style="{StaticResource E.Button}" Content="{l:T common.change}"
+                            Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="models" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Accuracy. -->
+            <TextBlock Text="{l:T transcription.section.quality, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard IsEnabled="{Binding TranscribeMeetings}">
+                <c:SettingRow Label="{l:T transcription.vocabulary}" Info="{l:T transcription.vocabulary.info}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox Style="{StaticResource E.TextBox}" Width="200" Text="{Binding NewTerm, UpdateSourceTrigger=PropertyChanged}"
+                                 mah:TextBoxHelper.Watermark="{l:T transcription.vocabulary.hint}" AutomationProperties.Name="{l:T transcription.vocabulary}">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding AddTermCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Style="{StaticResource E.Button}" Margin="8,0,0,0" Content="{l:T common.add}" Command="{Binding AddTermCommand}" />
+                    </StackPanel>
+                </c:SettingRow>
+                <ItemsControl ItemsSource="{Binding Vocabulary}" Margin="16,0,16,10" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border CornerRadius="12" Padding="10,3,4,3" Margin="0,4,6,0" Background="{DynamicResource E.Input}"
+                                    BorderBrush="{DynamicResource E.CardBorder}" BorderThickness="1">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding}" Style="{StaticResource E.TextStyle}" VerticalAlignment="Center" />
+                                    <Button Style="{StaticResource E.IconButton}" Width="22" Height="22" Margin="4,0,0,0"
+                                            Command="{Binding DataContext.RemoveTermCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" ToolTip="{l:T common.remove}" AutomationProperties.Name="{l:T common.remove}">
+                                        <icons:PackIconMaterial Kind="Close" Width="9" Height="9" />
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <c:SettingRow Label="{l:T transcription.prompt}" Info="{l:T transcription.prompt.info}">
+                    <TextBox Style="{StaticResource E.TextBox}" Width="300" Text="{Binding InitialPrompt}" AutomationProperties.Name="{l:T transcription.prompt}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T transcription.vad}" Info="{l:T transcription.vad.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding UseVad}" AutomationProperties.Name="{l:T transcription.vad}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T transcription.hallucinations}" Info="{l:T transcription.hallucinations.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding FilterHallucinations}" AutomationProperties.Name="{l:T transcription.hallucinations}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T transcription.echo}" Info="{l:T transcription.echo.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding RemoveEcho}" AutomationProperties.Name="{l:T transcription.echo}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

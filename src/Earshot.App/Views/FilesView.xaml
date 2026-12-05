@@ -1,0 +1,67 @@
+<UserControl x:Class="Earshot.App.Views.FilesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+             xmlns:icons="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             xmlns:c="clr-namespace:Earshot.App.Controls"
+             xmlns:l="clr-namespace:Earshot.App.Localization">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="24,6,24,24" MaxWidth="780">
+
+            <!-- Transcripts. -->
+            <TextBlock Text="{l:T files.section.transcripts, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="4,8,0,8" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T files.folder}" Info="{l:T files.folder.info}" Description="{Binding TranscriptsDir}">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource E.IconButton}" Margin="0,0,6,0" Command="{Binding OpenTranscriptsCommand}"
+                                ToolTip="{l:T common.open}" AutomationProperties.Name="{l:T common.open}">
+                            <icons:PackIconMaterial Kind="FolderOpenOutline" Width="15" Height="15" />
+                        </Button>
+                        <Button Style="{StaticResource E.Button}" Content="{l:T common.change}" Command="{Binding ChooseTranscriptsDirCommand}" />
+                    </StackPanel>
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T files.audiofiles}" Info="{l:T files.audiofiles.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="260" ItemsSource="{Binding AudioChoices}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding TranscriptAudio}" AutomationProperties.Name="{l:T files.audiofiles}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Recordings. -->
+            <TextBlock Text="{l:T files.section.recordings, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T files.keepaudio}" Info="{l:T files.keepaudio.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding KeepAudio}" AutomationProperties.Name="{l:T files.keepaudio}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T files.recordings}" Info="{l:T files.recordings.info}" Description="{Binding RecordingsDir}">
+                    <Button Style="{StaticResource E.Button}" Content="{l:T common.open}" Command="{Binding OpenRecordingsCommand}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Clean-up. -->
+            <TextBlock Text="{l:T files.section.cleanup, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T files.retention}" Info="{l:T files.retention.info}">
+                    <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0" Maximum="3650" Interval="1" NumericInputMode="Numbers"
+                                       Value="{Binding RetentionDays}" AutomationProperties.Name="{l:T files.retention}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T files.deleteaudio}" Info="{l:T files.deleteaudio.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding DeleteAudio}" AutomationProperties.Name="{l:T files.deleteaudio}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T files.deletetranscripts}" Info="{l:T files.deletetranscripts.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding DeleteTranscripts}" AutomationProperties.Name="{l:T files.deletetranscripts}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Earshot's own files. -->
+            <TextBlock Text="{l:T files.section.earshot, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T files.config}" Info="{l:T files.config.info}" Description="{Binding ConfigPath}">
+                    <Button Style="{StaticResource E.Button}" Content="{l:T common.open}" Command="{Binding OpenConfigCommand}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T files.logs}" Info="{l:T files.logs.info}" Description="{Binding LogsDir}">
+                    <Button Style="{StaticResource E.Button}" Content="{l:T common.open}" Command="{Binding OpenLogsCommand}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

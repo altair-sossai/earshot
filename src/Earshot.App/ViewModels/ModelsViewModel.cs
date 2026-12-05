@@ -28,7 +28,7 @@ public sealed partial class ModelItem(ModelInfo info, ModelsViewModel owner) : O
 
     public string Name => Info.Name;
 
-    public string Description => Loc.Portuguese && Loc.T("model." + Info.Name) is var pt && pt != "model." + Info.Name ? pt : Info.Description;
+    public string Description => Loc.Optional("model." + Info.Name) ?? Info.Description;
 
     public string Size => Info.Size;
 
@@ -55,7 +55,7 @@ public sealed partial class ModelItem(ModelInfo info, ModelsViewModel owner) : O
     }
 }
 
-/// <summary>"Models": which Whisper model transcribes, the graphics card, and the speaker models.</summary>
+/// <summary>"Models": which Whisper model transcribes and the graphics card; also the speaker models' state (shown on "People").</summary>
 public sealed partial class ModelsViewModel : SettingsPage
 {
     [ObservableProperty]
@@ -76,19 +76,13 @@ public sealed partial class ModelsViewModel : SettingsPage
         set => Set(o => o.Model.UseGpu = value);
     }
 
-    public bool UseVad
-    {
-        get => O.Model.UseVad;
-        set => Set(o => o.Model.UseVad = value);
-    }
-
     public bool CudaInstalled => CudaRuntime.IsInstalled(O.Model);
 
     public string CudaText => CudaInstalled ? Loc.T("models.cuda.installed") : Loc.F("models.cuda.missing", CudaRuntime.DownloadSize / 1024 / 1024);
 
     public bool SpeakerModelsPresent => ModelCatalog.DiarizationModelsPresent(O.Model);
 
-    public string SpeakerModelsText => SpeakerModelsPresent ? Loc.T("models.speakers.ready") : Loc.T("models.speakers.missing");
+    public string SpeakerModelsText => SpeakerModelsPresent ? Loc.T("people.speakermodels.ready") : Loc.T("people.speakermodels.missing");
 
     public string ModelsFolder => ModelCatalog.Directory(O.Model);
 

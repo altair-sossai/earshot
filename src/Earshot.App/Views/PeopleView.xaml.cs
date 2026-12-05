@@ -2,7 +2,7 @@ using System.Windows.Controls;
 
 namespace Earshot.App.Views;
 
-public partial class VoicesView : UserControl
+public partial class PeopleView : UserControl
 {
-    public VoicesView() => InitializeComponent();
+    public PeopleView() => InitializeComponent();
 }

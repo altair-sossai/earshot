@@ -21,7 +21,7 @@ public sealed partial class MeetingItem(MeetingEntry meeting, IReadOnlyList<Foun
     {
         meeting.Start.ToString("g", Loc.Culture),
         meeting.Title is { Length: > 0 } ? meeting.App : null,
-        meeting.Duration is { } d ? GeneralViewModel.Format(d) : null,
+        meeting.Duration is { } d ? HomeViewModel.Format(d) : null,
     }.Where(s => s is not null));
 
     public IReadOnlyList<FoundLine> Lines { get; } = lines;

@@ -45,28 +45,32 @@ public sealed partial class MainViewModel : ObservableObject
         _dialogs = dialogs;
         Monitor = monitor;
         Notifier = notifier;
-        General = new GeneralViewModel(settings, notifier, monitor, dialogs);
+        Home = new HomeViewModel(settings, notifier, monitor, dialogs);
         Meetings = new MeetingsViewModel(settings);
-        Voices = new VoicesViewModel(settings, notifier, dialogs);
+        Recording = new RecordingViewModel(settings, notifier, monitor.Engine);
+        Transcription = new TranscriptionViewModel(settings, notifier);
         Models = new ModelsViewModel(settings, notifier);
-        Advanced = new AdvancedViewModel(settings, notifier, preferences);
+        People = new PeopleViewModel(settings, notifier, dialogs, Models);
+        Files = new FilesViewModel(settings, notifier, dialogs);
+        Preferences = new PreferencesViewModel(settings, notifier, preferences);
         Pages =
         [
-            new("general", Loc.T("nav.general"), PackIconMaterialKind.HomeOutline, General),
+            new("home", Loc.T("nav.home"), PackIconMaterialKind.HomeOutline, Home),
             new("meetings", Loc.T("nav.meetings"), PackIconMaterialKind.History, Meetings),
-            new("voices", Loc.T("nav.voices"), PackIconMaterialKind.AccountVoice, Voices),
+            new("recording", Loc.T("nav.recording"), PackIconMaterialKind.MicrophoneOutline, Recording),
+            new("transcription", Loc.T("nav.transcription"), PackIconMaterialKind.TextBoxEditOutline, Transcription),
+            new("people", Loc.T("nav.people"), PackIconMaterialKind.AccountVoice, People),
             new("models", Loc.T("nav.models"), PackIconMaterialKind.Chip, Models),
-            new("advanced", Loc.T("nav.advanced"), PackIconMaterialKind.CogOutline, Advanced),
+            new("files", Loc.T("nav.files"), PackIconMaterialKind.FolderOutline, Files),
+            new("preferences", Loc.T("nav.preferences"), PackIconMaterialKind.CogOutline, Preferences),
             new("about", Loc.T("nav.about"), PackIconMaterialKind.InformationOutline, new AboutViewModel()),
         ];
         _selected = Pages[0];
 
-        General.ModelsNeeded += () => _ = Models.DownloadSpeakerModels();
-        Voices.ModelsNeeded += () => _ = Models.DownloadSpeakerModels();
         Meetings.TeachVoiceRequested += meeting =>
         {
-            Selected = Pages.First(p => p.Key == "voices");
-            Voices.Load(meeting.Path);
+            Selected = Pages.First(p => p.Key == "people");
+            People.Load(meeting.Path);
         };
         settings.Reloaded += () => Models.Refresh();
         _ = StartedFrom; // read the app file's stamp now, before any update can replace it
@@ -78,15 +82,21 @@ public sealed partial class MainViewModel : ObservableObject
 
     public Notifier Notifier { get; }
 
-    public GeneralViewModel General { get; }
+    public HomeViewModel Home { get; }
 
     public MeetingsViewModel Meetings { get; }
 
-    public VoicesViewModel Voices { get; }
+    public RecordingViewModel Recording { get; }
+
+    public TranscriptionViewModel Transcription { get; }
+
+    public PeopleViewModel People { get; }
 
     public ModelsViewModel Models { get; }
 
-    public AdvancedViewModel Advanced { get; }
+    public FilesViewModel Files { get; }
+
+    public PreferencesViewModel Preferences { get; }
 
     public IReadOnlyList<NavItem> Pages { get; }
 
@@ -107,8 +117,14 @@ public sealed partial class MainViewModel : ObservableObject
             case MeetingsViewModel meetings:
                 _ = meetings.LoadAsync();
                 break;
-            case VoicesViewModel voices:
-                voices.Load();
+            case HomeViewModel home:
+                _ = home.LoadRecentAsync();
+                break;
+            case PeopleViewModel people:
+                people.Load();
+                break;
+            case TranscriptionViewModel transcription:
+                transcription.Refresh();
                 break;
             case ModelsViewModel models:
                 models.Refresh();
@@ -116,8 +132,15 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Opens a page by its key ("home", "people"...); an unknown key does nothing.</summary>
     [RelayCommand]
-    private void Navigate(string key) => Selected = Pages.First(p => p.Key == key);
+    public void Navigate(string? key)
+    {
+        if (Pages.FirstOrDefault(p => p.Key == key) is { } page)
+        {
+            Selected = page;
+        }
+    }
 
     [RelayCommand]
     private async Task RestartEngine()
@@ -133,7 +156,7 @@ public sealed partial class MainViewModel : ObservableObject
         Notifier.RestartPending = !restarted;
         if (!restarted)
         {
-            Notifier.Error(Loc.T("general.start.failed"));
+            Notifier.Error(Loc.T("home.start.failed"));
         }
 
         Monitor.Refresh();
@@ -201,7 +224,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void Refresh()
     {
         Kind = Monitor.Kind;
-        FooterState = GeneralViewModel.Describe(Kind, Monitor.Status).Title;
+        FooterState = HomeViewModel.Describe(Kind, Monitor.Status).Title;
         ModelsMissing = ModelSetup.Missing(_settings.Options).Count > 0;
         OnPropertyChanged(nameof(ModelText));
         OnPropertyChanged(nameof(IsStopped));

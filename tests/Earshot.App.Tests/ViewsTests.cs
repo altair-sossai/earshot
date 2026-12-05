@@ -9,7 +9,7 @@ using Earshot.Core.Configuration;
 namespace Earshot.App.Tests;
 
 /// <summary>
-/// Every page and window is built and laid out with the app's real styles, in both themes: a broken style or
+/// Every page and window is built and laid out with the app's real styles, in both themes and with other accents: a broken style or
 /// binding target in the XAML only shows up at run time, so it fails here instead of in front of a user.
 /// </summary>
 public sealed class ViewsTests : IDisposable
@@ -53,34 +53,94 @@ public sealed class ViewsTests : IDisposable
         var dialogs = new NoDialogs();
         var preferences = new AppPreferences();
 
-        Show(new GeneralView { DataContext = new GeneralViewModel(settings, notifier, monitor, dialogs) });
-        var meetings = new MeetingsViewModel(settings);
-        Show(new MeetingsView { DataContext = meetings });
-        var voices = new VoicesViewModel(settings, notifier, dialogs);
-        voices.Load();
-        Show(new VoicesView { DataContext = voices });
-        Show(new ModelsView { DataContext = new ModelsViewModel(settings, notifier) });
-        Show(new AdvancedView { DataContext = new AdvancedViewModel(settings, notifier, preferences) });
-        Show(new AboutView { DataContext = new AboutViewModel() });
-
-        var main = new MainWindow { DataContext = new MainViewModel(settings, monitor, notifier, dialogs, preferences) };
-        Layout(main);
-        foreach (var page in ((MainViewModel)main.DataContext).Pages)
+        // Both palettes, each with an accent of its own: every page, the window and the first-run window.
+        foreach (var look in new[]
         {
-            ((MainViewModel)main.DataContext).Selected = page;
-            Layout(main);
-        }
+            new AppPreferences { Theme = ThemeChoice.Dark, Accent = AccentChoice.Purple },
+            new AppPreferences { Theme = ThemeChoice.Light, Accent = AccentChoice.Orange },
+        })
+        {
+            ThemeService.Apply(application, look);
+            var window = (System.Windows.Media.SolidColorBrush)application.Resources["E.Window"];
+            Assert.Equal(look.Theme == ThemeChoice.Dark ? "#FF232325" : "#FFF4F5F7", window.Color.ToString());
+            Assert.Single(application.Resources.MergedDictionaries, d => ThemeService.IsPalette(d.Source));
 
-        main.Close();
-        var setup = new SetupWindow { DataContext = new SetupViewModel(settings, new StoppedEngine(), dialogs) };
-        Layout(setup);
-        setup.Close();
+            var home = new HomeViewModel(settings, notifier, monitor, dialogs);
+            Show(new HomeView { DataContext = home });
+            Show(new MeetingsView { DataContext = new MeetingsViewModel(settings) });
+            Show(new RecordingView { DataContext = new RecordingViewModel(settings, notifier, monitor.Engine) }, AssertEveryRowHasHelp);
+            Show(new TranscriptionView { DataContext = new TranscriptionViewModel(settings, notifier) }, AssertEveryRowHasHelp);
+            var people = new PeopleViewModel(settings, notifier, dialogs, new ModelsViewModel(settings, notifier));
+            people.Load();
+            Show(new PeopleView { DataContext = people }, AssertEveryRowHasHelp);
+            Show(new ModelsView { DataContext = new ModelsViewModel(settings, notifier) }, AssertEveryRowHasHelp);
+            Show(new FilesView { DataContext = new FilesViewModel(settings, notifier, dialogs) }, AssertEveryRowHasHelp);
+            Show(new PreferencesView { DataContext = new PreferencesViewModel(settings, notifier, preferences) }, AssertEveryRowHasHelp);
+            Show(new AboutView { DataContext = new AboutViewModel() });
+
+            var main = new MainWindow { DataContext = new MainViewModel(settings, monitor, notifier, dialogs, preferences) };
+            Layout(main);
+            foreach (var page in ((MainViewModel)main.DataContext).Pages)
+            {
+                ((MainViewModel)main.DataContext).Selected = page;
+                Layout(main);
+            }
+
+            main.Close();
+            var setup = new SetupWindow { DataContext = new SetupViewModel(settings, new StoppedEngine(), dialogs) };
+            Layout(setup);
+            setup.Close();
+        }
     });
 
-    private static void Show(Control view)
+    /// <summary>Each row of a settings page shows a "?" with what the setting does, read by screen readers too.</summary>
+    private static void AssertEveryRowHasHelp(Control view)
+    {
+        var rows = Descendants<Earshot.App.Controls.SettingRow>(view).ToList();
+        Assert.NotEmpty(rows);
+        foreach (var row in rows)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(row.Info), row.Label);
+            var help = Descendants<Earshot.App.Controls.HelpButton>(row).Single();
+            Assert.Equal(Visibility.Visible, help.Visibility);
+            Assert.Equal(row.Info, System.Windows.Automation.AutomationProperties.GetHelpText(help));
+            Assert.Contains(row.Label, System.Windows.Automation.AutomationProperties.GetName(help), StringComparison.Ordinal);
+            var tip = Assert.IsType<ToolTip>(help.ToolTip);
+            Assert.NotNull(tip.Content);
+            Assert.True(tip.StaysOpen); // WPF refuses a tooltip with StaysOpen = false when the mouse rests on it
+        }
+
+        // A click (or Enter) opens the help.
+        var first = Descendants<Earshot.App.Controls.HelpButton>(rows[0]).Single();
+        ((System.Windows.Automation.Provider.IInvokeProvider)new System.Windows.Automation.Peers.ButtonAutomationPeer(first).GetPattern(System.Windows.Automation.Peers.PatternInterface.Invoke)).Invoke();
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Assert.True(((ToolTip)first.ToolTip).IsOpen);
+        ((ToolTip)first.ToolTip).IsOpen = false;
+    }
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject parent)
+        where T : DependencyObject
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+            if (child is T match)
+            {
+                yield return match;
+            }
+
+            foreach (var descendant in Descendants<T>(child))
+            {
+                yield return descendant;
+            }
+        }
+    }
+
+    private static void Show(Control view, Action<Control>? check = null)
     {
         var window = new Window { Content = view, Width = 900, Height = 700, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Left = -10000 };
         Layout(window);
+        check?.Invoke(view);
         window.Close();
     }
 

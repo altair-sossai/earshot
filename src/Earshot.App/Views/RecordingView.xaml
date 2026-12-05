@@ -1,0 +1,67 @@
+<UserControl x:Class="Earshot.App.Views.RecordingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+             xmlns:icons="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             xmlns:c="clr-namespace:Earshot.App.Controls"
+             xmlns:l="clr-namespace:Earshot.App.Localization">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="24,6,24,24" MaxWidth="780">
+
+            <!-- When a recording starts and ends. -->
+            <TextBlock Text="{l:T recording.section.when, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="4,8,0,8" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T recording.startup}" Info="{l:T recording.startup.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding StartWithWindows}" IsEnabled="{Binding CliAvailable}"
+                                      AutomationProperties.Name="{l:T recording.startup}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T recording.trigger}" Info="{l:T recording.trigger.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="300" ItemsSource="{Binding TriggerModes}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding TriggerMode}" AutomationProperties.Name="{l:T recording.trigger}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T recording.start}" Info="{l:T recording.start.info}">
+                    <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0" Maximum="600" Interval="1" NumericInputMode="Numbers"
+                                       Value="{Binding StartSeconds}" AutomationProperties.Name="{l:T recording.start}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T recording.grace}" Info="{l:T recording.grace.info}">
+                    <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0" Maximum="600" Interval="1" NumericInputMode="Numbers"
+                                       Value="{Binding GraceSeconds}" AutomationProperties.Name="{l:T recording.grace}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T recording.minsession}" Info="{l:T recording.minsession.info}">
+                    <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0" Maximum="3600" Interval="5" NumericInputMode="Numbers"
+                                       Value="{Binding MinSessionSeconds}" AutomationProperties.Name="{l:T recording.minsession}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T recording.ignored}" Info="{l:T recording.ignored.info}">
+                    <TextBox Style="{StaticResource E.TextBox}" Width="300" Text="{Binding IgnoredApps}"
+                             mah:TextBoxHelper.Watermark="{l:T recording.ignored.hint}" AutomationProperties.Name="{l:T recording.ignored}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- What is recorded. -->
+            <TextBlock Text="{l:T recording.section.what, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T recording.mic}" Info="{l:T recording.mic.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="300" MaxWidth="360" ItemsSource="{Binding Microphones}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding Microphone}" AutomationProperties.Name="{l:T recording.mic}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T recording.system}" Info="{l:T recording.system.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding CaptureSystemAudio}" AutomationProperties.Name="{l:T recording.system}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Screenshots during a meeting. -->
+            <TextBlock Text="{l:T recording.section.screenshots, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T recording.screenshots}" Info="{l:T recording.screenshots.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding ScreenshotsEnabled}" AutomationProperties.Name="{l:T recording.screenshots}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T recording.hotkey}" Info="{l:T recording.hotkey.info}" IsEnabled="{Binding ScreenshotsEnabled}">
+                    <TextBox Style="{StaticResource E.TextBox}" Width="160" Text="{Binding ScreenshotHotkey}" AutomationProperties.Name="{l:T recording.hotkey}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T recording.sound}" Info="{l:T recording.sound.info}" IsEnabled="{Binding ScreenshotsEnabled}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding ScreenshotSound}" AutomationProperties.Name="{l:T recording.sound}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -12,7 +12,7 @@ namespace Earshot.App.ViewModels;
 /// <summary>A person Earshot recognizes by voice.</summary>
 public sealed record VoiceItem(string Name, string Detail);
 
-/// <summary>"Voices": people named in transcripts instead of "Speaker 2", taught from a past meeting or a recording.</summary>
+/// <summary>Known voices (on "People"): people named in transcripts instead of "Speaker 2", taught from a past meeting or a recording.</summary>
 public sealed partial class VoicesViewModel : ObservableObject
 {
     private readonly SettingsService _settings;
@@ -57,12 +57,19 @@ public sealed partial class VoicesViewModel : ObservableObject
     /// <summary>Raised when the speaker models must be downloaded first.</summary>
     public event Action? ModelsNeeded;
 
+    /// <summary>The speaker models or the diarization setting changed.</summary>
+    public void Refresh()
+    {
+        OnPropertyChanged(nameof(ModelsMissing));
+        OnPropertyChanged(nameof(DiarizationOff));
+    }
+
     public void Load(string? meetingPath = null)
     {
         Voices.Clear();
         foreach (var voice in VoiceLibrary.Load().Voices.OrderBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase))
         {
-            Voices.Add(new VoiceItem(voice.Name, Loc.F("voices.detail", voice.Samples.Count, voice.Added.ToString("d", Loc.Culture))));
+            Voices.Add(new VoiceItem(voice.Name, Loc.F("people.detail", voice.Samples.Count, voice.Added.ToString("d", Loc.Culture))));
         }
 
         Meetings.Clear();
@@ -79,7 +86,7 @@ public sealed partial class VoicesViewModel : ObservableObject
         Meeting = meetingPath is null ? Meetings.FirstOrDefault() : Meetings.FirstOrDefault(m => m.Value.Equals(meetingPath, StringComparison.OrdinalIgnoreCase));
         if (meetingPath is not null && Meeting is null)
         {
-            Result = Loc.T("voices.noaudio");
+            Result = Loc.T("people.noaudio");
         }
 
         OnPropertyChanged(nameof(HasVoices));
@@ -115,7 +122,7 @@ public sealed partial class VoicesViewModel : ObservableObject
     [RelayCommand]
     private async Task LearnFromAudio()
     {
-        if (_dialogs.PickFile(Loc.T("voices.audio.filter") + "|*.wav;*.mp3;*.m4a;*.aac;*.wma;*.mp4|*.*|*.*") is not { } file)
+        if (_dialogs.PickFile(Loc.T("people.audio.filter") + "|*.wav;*.mp3;*.m4a;*.aac;*.wma;*.mp4|*.*|*.*") is not { } file)
         {
             return;
         }
@@ -126,7 +133,7 @@ public sealed partial class VoicesViewModel : ObservableObject
     [RelayCommand]
     private async Task Remove(VoiceItem? voice)
     {
-        if (voice is null || !await _dialogs.ConfirmAsync(Loc.T("voices.remove.title"), Loc.F("voices.remove.message", voice.Name), Loc.T("voices.remove.yes")))
+        if (voice is null || !await _dialogs.ConfirmAsync(Loc.T("people.remove.title"), Loc.F("people.remove.message", voice.Name), Loc.T("people.remove.yes")))
         {
             return;
         }
@@ -147,25 +154,25 @@ public sealed partial class VoicesViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(Name))
         {
-            Result = Loc.T("voices.name.missing");
+            Result = Loc.T("people.name.missing");
             return;
         }
 
         if (ModelsMissing)
         {
-            Result = Loc.T("voices.models.missing");
+            Result = Loc.T("people.models.missing");
             return;
         }
 
         IsBusy = true;
-        Result = Loc.T("voices.learning");
+        Result = Loc.T("people.learning");
         try
         {
             var lesson = await Task.Run(() => teach(VoiceLibrary.Load()));
             Result = Describe(lesson);
             if (lesson.Succeeded)
             {
-                _notifier.Info(Loc.F("voices.learned", lesson.Voice!.Name));
+                _notifier.Info(Loc.F("people.learned", lesson.Voice!.Name));
                 Name = "";
             }
         }
@@ -189,16 +196,16 @@ public sealed partial class VoicesViewModel : ObservableObject
         }
 
         var text = lesson.FromMeetingPrints
-            ? Loc.F("voices.result.prints", voice.Name, voice.Samples.Count)
-            : Loc.F("voices.result.speech", voice.Name, lesson.Seconds.ToString("0", Loc.Culture), voice.Samples.Count);
+            ? Loc.F("people.result.prints", voice.Name, voice.Samples.Count)
+            : Loc.F("people.result.speech", voice.Name, lesson.Seconds.ToString("0", Loc.Culture), voice.Samples.Count);
         if (lesson.LittleSpeech)
         {
-            text += " " + Loc.T("voices.result.little");
+            text += " " + Loc.T("people.result.little");
         }
 
         foreach (var (name, score) in lesson.SimilarVoices ?? [])
         {
-            text += " " + Loc.F("voices.result.similar", name, score.ToString("0.00", Loc.Culture));
+            text += " " + Loc.F("people.result.similar", name, score.ToString("0.00", Loc.Culture));
         }
 
         return text;

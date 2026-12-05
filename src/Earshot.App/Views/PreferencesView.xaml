@@ -1,0 +1,75 @@
+<UserControl x:Class="Earshot.App.Views.PreferencesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+             xmlns:icons="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             xmlns:c="clr-namespace:Earshot.App.Controls"
+             xmlns:l="clr-namespace:Earshot.App.Localization">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="24,6,24,24" MaxWidth="780">
+
+            <!-- How the window looks and speaks. -->
+            <TextBlock Text="{l:T prefs.section.appearance, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="4,8,0,8" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T prefs.language}" Info="{l:T prefs.language.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="200" ItemsSource="{Binding Languages}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding UiLanguage}" AutomationProperties.Name="{l:T prefs.language}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T prefs.theme}" Info="{l:T prefs.theme.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="200" ItemsSource="{Binding Themes}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding Theme}" AutomationProperties.Name="{l:T prefs.theme}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T prefs.accent}" Info="{l:T prefs.accent.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="200" ItemsSource="{Binding Accents}"
+                              SelectedValuePath="Value" SelectedValue="{Binding Accent}" AutomationProperties.Name="{l:T prefs.accent}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="14" Height="14" Fill="{Binding Swatch}" Stroke="{DynamicResource E.CardBorder}" StrokeThickness="1"
+                                             VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Notifications. -->
+            <TextBlock Text="{l:T prefs.section.notifications, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T prefs.notifications}" Info="{l:T prefs.notifications.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding Notifications}" AutomationProperties.Name="{l:T prefs.notifications}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Updates. -->
+            <TextBlock Text="{l:T prefs.section.updates, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T prefs.autocheck}" Info="{l:T prefs.autocheck.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding AutoCheck}" AutomationProperties.Name="{l:T prefs.autocheck}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T prefs.autoinstall}" Info="{l:T prefs.autoinstall.info}" IsEnabled="{Binding AutoCheck}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding AutoInstall}" AutomationProperties.Name="{l:T prefs.autoinstall}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Integrations (advanced). -->
+            <TextBlock Text="{l:T prefs.section.integrations, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T prefs.mcp}" Info="{l:T prefs.mcp.info}" Description="{Binding McpCommand}">
+                    <Button Style="{StaticResource E.Button}" Command="{Binding CopyMcpCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <icons:PackIconMaterial Kind="ContentCopy" Width="13" Height="13" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="{l:T common.copy}" />
+                        </StackPanel>
+                    </Button>
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T prefs.hook}" Info="{l:T prefs.hook.info}">
+                    <TextBox Style="{StaticResource E.TextBox}" Width="300" Text="{Binding OnSessionComplete}"
+                             mah:TextBoxHelper.Watermark="{l:T prefs.hook.hint}" AutomationProperties.Name="{l:T prefs.hook}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

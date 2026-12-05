@@ -76,7 +76,7 @@ public sealed class SettingsTests : IDisposable
     public void AudioNextToTheTextMapsToTheConfiguration(string choice, string[] expected)
     {
         var settings = Load();
-        var page = new GeneralViewModel(settings, new Notifier(), new StatusMonitor(new StoppedEngine(), poll: false), new NoDialogs());
+        var page = new FilesViewModel(settings, new Notifier(), new NoDialogs());
 
         page.TranscriptAudio = choice;
 
@@ -88,7 +88,7 @@ public sealed class SettingsTests : IDisposable
     public void AllThreeAudioFiles()
     {
         var settings = Load();
-        var page = new GeneralViewModel(settings, new Notifier(), new StatusMonitor(new StoppedEngine(), poll: false), new NoDialogs());
+        var page = new FilesViewModel(settings, new Notifier(), new NoDialogs());
 
         page.TranscriptAudio = "all";
 
@@ -101,7 +101,7 @@ public sealed class SettingsTests : IDisposable
     {
         var settings = Load();
         var notifier = new Notifier();
-        var page = new GeneralViewModel(settings, notifier, new StatusMonitor(new StoppedEngine(), poll: false), new NoDialogs());
+        var page = new PeopleViewModel(settings, notifier, new NoDialogs(), new ModelsViewModel(settings, notifier));
 
         page.Speakers = 99;
 
@@ -114,7 +114,7 @@ public sealed class SettingsTests : IDisposable
     {
         var settings = Load();
         var notifier = new Notifier();
-        var page = new GeneralViewModel(settings, notifier, new StatusMonitor(new StoppedEngine(), poll: false), new NoDialogs());
+        var page = new RecordingViewModel(settings, notifier, new StoppedEngine());
 
         page.TriggerMode = TriggerMode.Continuous;
 

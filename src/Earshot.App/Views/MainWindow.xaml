@@ -15,11 +15,14 @@
                  BorderThickness="1" BorderBrush="{DynamicResource E.CardBorder}">
 
     <mah:MetroWindow.Resources>
-        <DataTemplate DataType="{x:Type vm:GeneralViewModel}"><v:GeneralView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HomeViewModel}"><v:HomeView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:MeetingsViewModel}"><v:MeetingsView /></DataTemplate>
-        <DataTemplate DataType="{x:Type vm:VoicesViewModel}"><v:VoicesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:RecordingViewModel}"><v:RecordingView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TranscriptionViewModel}"><v:TranscriptionView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PeopleViewModel}"><v:PeopleView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ModelsViewModel}"><v:ModelsView /></DataTemplate>
-        <DataTemplate DataType="{x:Type vm:AdvancedViewModel}"><v:AdvancedView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:FilesViewModel}"><v:FilesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PreferencesViewModel}"><v:PreferencesView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:AboutViewModel}"><v:AboutView /></DataTemplate>
 
         <!-- The recorder's state as a colored dot. -->
@@ -84,8 +87,8 @@
                 <Border Style="{StaticResource E.CardStyle}" Background="{DynamicResource E.Banner}" BorderBrush="{DynamicResource E.BannerBorder}"
                         Margin="0,0,0,8" Visibility="{Binding IsStopped, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource E.AccentButton}" Content="{l:T general.start}"
-                                Command="{Binding General.StartCommand}" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource E.AccentButton}" Content="{l:T home.start}"
+                                Command="{Binding Home.StartCommand}" />
                         <TextBlock Style="{StaticResource E.TextStyle}" Text="{l:T banner.stopped}" VerticalAlignment="Center" Margin="0,0,12,0" />
                     </DockPanel>
                 </Border>

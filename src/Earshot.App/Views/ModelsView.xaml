@@ -69,22 +69,6 @@
                         <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding UseGpu}" AutomationProperties.Name="{l:T models.gpu}" />
                     </StackPanel>
                 </c:SettingRow>
-                <c:SettingRow Label="{l:T models.vad}" Info="{l:T models.vad.info}">
-                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding UseVad}" AutomationProperties.Name="{l:T models.vad}" />
-                </c:SettingRow>
-            </c:SettingsCard>
-
-            <!-- Speakers. -->
-            <TextBlock Text="{l:T models.section.speakers, Upper=True}" Style="{StaticResource E.SectionHeader}" />
-            <c:SettingsCard>
-                <c:SettingRow Label="{l:T models.speakers}" Info="{l:T models.speakers.info}" Description="{Binding SpeakerModelsText}">
-                    <Grid>
-                        <Button Style="{StaticResource E.Button}" Content="{l:T models.download}" Command="{Binding DownloadSpeakerModelsCommand}"
-                                Visibility="{Binding SpeakerModelsPresent, Converter={StaticResource InverseBoolToVisibility}}" />
-                        <icons:PackIconMaterial Kind="CheckCircle" Width="18" Height="18" Foreground="{DynamicResource E.Ok}"
-                                                Visibility="{Binding SpeakerModelsPresent, Converter={StaticResource BoolToVisibility}}" />
-                    </Grid>
-                </c:SettingRow>
                 <c:SettingRow Label="{l:T models.folder}" Info="{l:T models.folder.info}" Description="{Binding ModelsFolder}">
                     <Button Style="{StaticResource E.Button}" Content="{l:T common.open}" Command="{Binding OpenFolderCommand}" />
                 </c:SettingRow>
