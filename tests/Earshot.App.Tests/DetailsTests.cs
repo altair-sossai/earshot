@@ -86,6 +86,84 @@ public sealed class DetailsTests : IDisposable
         Assert.Contains("details", ModelSetup.Missing(settings.Options)); // the banner offers the download
     }
 
+    [Fact]
+    public async Task AnAiProviderNeedsItsKeyWhichStaysInTheVaultOnly()
+    {
+        var settings = Settings();
+        var notifier = new Notifier();
+        var vault = new Earshot.Core.Platform.ApiKeyVault("EarshotAppTests." + Guid.NewGuid().ToString("N")[..12]);
+        const string key = "sk-ant-app-test-0123456789Q7rT";
+        try
+        {
+            var page = new ModelsViewModel(settings, notifier, null, vault).Details;
+            var tested = new List<(string Provider, string Model, string Key)>();
+            page.TestKey = (provider, model, k, _) =>
+            {
+                tested.Add((provider, model, k));
+                return Task.FromResult<string?>(null);
+            };
+            page.ListModels = (_, _, _) => Task.FromResult<IReadOnlyList<string>>(["claude-opus-5-5", "claude-opus-5-6-preview"]);
+
+            Assert.True(page.UsesLocal);
+            Assert.Null(page.PrivacyText);
+            Assert.Equal(4, page.Providers.Count);
+
+            page.Provider = "anthropic";
+            Assert.True(page.UsesApi);
+            Assert.False(page.Ready);
+            Assert.False(page.HasKey);
+            Assert.Contains("Anthropic (Claude)", page.PrivacyText, StringComparison.Ordinal);
+            Assert.Equal(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"], page.ApiModels.Select(m => m.Id));
+            Assert.Equal("claude-opus-5-5", page.ApiModel);
+            Assert.Contains("0.10", page.CostText, StringComparison.Ordinal);
+
+            await page.SaveKeyAsync("not a key");
+            Assert.True(notifier.IsError);
+            Assert.False(page.HasKey);
+
+            await page.SaveKeyAsync(key);
+            Assert.True(page.HasKey);
+            Assert.True(page.Ready);
+            Assert.Contains("…Q7rT", page.KeyText, StringComparison.Ordinal);
+            Assert.Equal([("anthropic", "claude-opus-5-5", key)], tested); // checked right away
+            Assert.False(notifier.IsError);
+
+            page.ApiModel = "claude-haiku-5-5";
+            Assert.Contains("0.003", page.CostText, StringComparison.Ordinal);
+            page.ApiModel = "claude-new-model";
+            Assert.NotNull(page.CostText);
+            await page.RefreshModelsCommand.ExecuteAsync(null);
+            Assert.Contains(page.ApiModels, m => m.Id == "claude-opus-5-6-preview");
+
+            var config = File.ReadAllText(Path.Combine(_directory, "config.json"));
+            Assert.Contains("\"Provider\": \"anthropic\"", config, StringComparison.Ordinal);
+            Assert.Contains("claude-new-model", config, StringComparison.Ordinal);
+            Assert.DoesNotContain("Q7rT", config, StringComparison.Ordinal);
+
+            page.RemoveKeyCommand.Execute(null);
+            Assert.False(page.HasKey);
+            Assert.Null(vault.Read("anthropic"));
+
+            page.Provider = "local";
+            Assert.True(page.UsesLocal);
+            Assert.Empty(page.ApiModels);
+        }
+        finally
+        {
+            vault.Remove("anthropic");
+        }
+    }
+
+    [Fact]
+    public void AMeetingSaysWhichProviderWroteItsDetails()
+    {
+        var start = new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.FromHours(-3));
+        var details = MeetingDetails.Clean("Status da SEFIN", [], [], "Resumo.", "openai", "gpt-6.2-astra");
+        var item = new MeetingItem(new MeetingEntry("a.md", "teams", "Daily", start, TimeSpan.FromMinutes(10), "pt", null, details), [], 0);
+        Assert.Contains("OpenAI (GPT)", item.DetailsSource, StringComparison.Ordinal);
+        Assert.Contains("gpt-6.2-astra", item.DetailsSource, StringComparison.Ordinal);
+    }
+
     private SettingsService Settings()
     {
         var settings = new SettingsService(new ConfigStore(Path.Combine(_directory, "config.json")));

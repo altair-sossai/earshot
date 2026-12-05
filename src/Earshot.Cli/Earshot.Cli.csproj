@@ -41,6 +41,13 @@
     <TrimmerRootAssembly Include="System.Windows.Forms.Primitives" />
     <TrimmerRootAssembly Include="System.Private.Windows.Core" />
     <TrimmerRootAssembly Include="System.Drawing.Common" />
+    <!-- The AI providers' SDKs (meeting details through an API) serialize their requests by reflection. -->
+    <TrimmerRootAssembly Include="Anthropic" />
+    <TrimmerRootAssembly Include="OpenAI" />
+    <TrimmerRootAssembly Include="System.ClientModel" />
+    <TrimmerRootAssembly Include="Google.GenAI" />
+    <TrimmerRootAssembly Include="Microsoft.Extensions.AI.Abstractions" />
+    <TrimmerRootAssembly Include="Microsoft.Extensions.AI.OpenAI" />
   </ItemGroup>
 
   <!-- The Whisper.net runtime packages ship native libraries for every platform as content files

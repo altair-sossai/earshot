@@ -55,7 +55,7 @@ audio: "E:\\Earshot\\recordings\\20261202-140000-ms-teams"
 | **Hands-free** | Detects meetings by watching which apps use the microphone; starts and stops by itself, one transcript per meeting even when calls are back to back. |
 | **Both sides of the call** | Your microphone (*Me*) and the computer's sound (*Others*) are recorded as separate tracks and merged in time order. |
 | **Who said what** | Optional speaker diarization tells the other participants apart: *Speaker 1*, *Speaker 2*… |
-| **100% local** | Whisper (whisper.cpp) and the diarization models run on your machine. No account, no telemetry, no cloud. |
+| **100% local** | Whisper (whisper.cpp) and the diarization models run on your machine. No account, no telemetry, no cloud (unless you choose an AI provider for [meeting details](#meeting-details)). |
 | **GPU accelerated** | Vulkan on any GPU out of the box, preferring the dedicated one; optional CUDA for NVIDIA (`earshot gpu install`), or CPU. |
 | **Clean output** | Voice-activity detection skips silence; echo from speakers and common Whisper hallucinations are removed. |
 | **Audio alongside, then cleaned up** | Each transcript gets the meeting's audio (`.mp3`, same name) to play back a doubtful passage; transcripts, screenshots and audio are kept for 30 days (configurable), then deleted automatically. |
@@ -374,8 +374,8 @@ wrote almost the same text as `large-v3-q5_0`, more slowly. Both remain availabl
 To find a meeting weeks later without opening it, each one can have a **subject**, a few **tags** (projects,
 clients, systems), the **people** who took part and a **short summary**. The app's Meetings page shows them on
 every meeting (a click on a tag looks for the others with it), and the search, `earshot search` and the MCP
-server look into them too. They come from two places, both configurable on the **Models** page (or under
-`Details` in the configuration):
+server look into them too. They come from your AI agent and, if you want, from a language model that writes
+them after each meeting, all configurable on the **Models** page (or under `Details` in the configuration):
 
 - **Your AI agent.** When an agent analyzes a meeting with the [bundled skill](#from-transcript-to-tasks-ai-agents),
   it writes them at the top of the meeting's summary (`1400-ms-teams.summary.md`) as YAML front matter. These
@@ -402,6 +402,44 @@ server look into them too. They come from two places, both configurable on the *
   A small model is good at subjects and tags, less so at who said what: speaker labels are anonymous, so its
   summary sometimes credits the wrong person. Names in the vocabulary help it spell, and Earshot keeps only the
   people whose names are actually said in the meeting.
+- **Or an AI provider's API** (optional, `Details.Provider`): Anthropic (Claude), OpenAI (GPT) or Google
+  (Gemini), with your own API key, instead of the model on your computer. The details are usually better,
+  in a few seconds and without a graphics card, but **each meeting's transcript is sent to the provider**
+  (the text only, with the vocabulary; no audio, screenshots or settings) and the provider charges your
+  account. Choose it on the Models page, paste the key there and pick a model; the page shows what an hour of
+  meeting costs with each one (December 2026 prices):
+
+  | Provider | Models in the list (first: most capable) | About per hour of meeting |
+  |---|---|---|
+  | Anthropic (Claude) | `claude-opus-5-5` (default), `claude-sonnet-5-5`, `claude-haiku-5-5` | US$ 0.10 / 0.05 / 0.003 |
+  | OpenAI (GPT) | `gpt-6.2-astra` (default), `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna` | US$ 0.20 / 0.05 / 0.03 / 0.003 |
+  | Google (Gemini) | `gemini-4-carbon`, `gemini-4-hydrogen`, `gemini-3.8-flash` (default), `gemini-3.5-flash-lite` | US$ 0.10 / 0.04 / 0.04 / 0.01 |
+
+  *Update list* adds every other text model your key can use, and any model ID can be typed. How the key is
+  kept:
+
+  - It is stored in the **Windows Credential Manager** (what Windows recommends for desktop apps): encrypted
+    by Windows with your sign-in, on this computer only, as `Earshot/anthropic` (or `openai`, `google`).
+    Never in Earshot's files, logs, status or MCP server, and never shown again in full (only `…x9F2`).
+    Remove it on the Models page, with `earshot details key <provider> --remove`, or in Control Panel →
+    Credential Manager.
+  - It is typed only in the app (a password box), never on the command line, so it stays out of shell history.
+  - It is sent only to the provider's own address (`api.anthropic.com`, `api.openai.com`,
+    `generativelanguage.googleapis.com`), over HTTPS. Earshot refuses any other host, even if an environment
+    variable such as `ANTHROPIC_BASE_URL` points elsewhere, and removes key-like text from error messages.
+  - Like any secret a desktop program keeps, it is safe from other people and other computers, not from a
+    malicious program already running as you. Set a **spending limit** on the provider's site.
+
+  If the provider fails (no credit, key refused, offline), the meeting gets no details and a warning in the
+  log; Earshot does not fall back to the model on your computer. With Claude Opus and Sonnet, a request a
+  safety filter declines is answered by another Claude model in the same call (Anthropic's server-side
+  fallback) instead of failing.
+
+  ```powershell
+  earshot details models                                   # local models, providers, prices, which keys are saved
+  earshot details key --test                               # check the saved keys (a one-word request, no meeting)
+  earshot details run --provider anthropic --model claude-haiku-5-5   # older meetings, this time with a given model
+  ```
 
 ## From transcript to tasks (AI agents)
 
@@ -527,9 +565,11 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `Updates.AutoCheck` / `AutoInstall` | `true` / `true` | Self-update from GitHub Releases. |
 | `Details.ShowInList` | `true` | Show each meeting's [details](#meeting-details) in the app's list. |
 | `Details.FromSummary` | `true` | Use the details an AI agent writes at the top of a meeting's summary (they win over the local ones). |
-| `Details.Generate` | `false` | Write the details with a local language model after each meeting. |
-| `Details.Model` | `qwen3.5-4b` | Language model (`earshot details models`). |
-| `Details.UseGpu` | `true` | Run the language model on the graphics card. |
+| `Details.Generate` | `false` | Write the details after each meeting (with `Details.Provider`). |
+| `Details.Provider` | `local` | Who writes them: `local` (the language model on this computer), `anthropic`, `openai` or `google` (their API, with a key saved in the app). |
+| `Details.Model` | `qwen3.5-4b` | Local language model (`earshot details models`). |
+| `Details.UseGpu` | `true` | Run the local language model on the graphics card. |
+| `Details.AnthropicModel` / `OpenAIModel` / `GoogleModel` | `claude-opus-5-5` / `gpt-6.2-astra` / `gemini-3.8-flash` | Each provider's model (any model ID it offers). |
 
 Retention only deletes transcript files written by Earshot (it checks a marker inside the file), along with
 their screenshots, audio, `.summary.md` and `.details.json`, never
@@ -597,7 +637,8 @@ transcribed**, and follow the laws that apply to you (GDPR, LGPD, one/two-party 
 
 - Audio and transcripts stay on your computer.
 - Earshot sends no information about you or your meetings anywhere: no telemetry, no account. Its only
-  network access is downloading what it needs:
+  network access is downloading what it needs (and, only if you choose one, an AI provider for meeting
+  details, below):
   - models, when you choose or download one (Hugging Face, GitHub);
   - updates: the check of GitHub Releases, which you can turn off with `Updates.AutoCheck = false` (or in the
     app's *Preferences*);
@@ -605,6 +646,10 @@ transcribed**, and follow the laws that apply to you (GDPR, LGPD, one/two-party 
     NuGet, NVIDIA's CUDA runtime from developer.download.nvidia.com);
   - the optional language model for [meeting details](#meeting-details), only when you download it (the model
     from Hugging Face, llama.cpp from GitHub). It runs offline and sends nothing.
+- If you choose an AI provider for [meeting details](#meeting-details) (`Details.Provider`), each meeting's
+  transcript text and your vocabulary are sent to that provider's API (Anthropic, OpenAI or Google) with
+  your key, and the provider's own terms apply to them. Nothing is sent until you choose a provider and
+  save its key.
 - `Output.OnSessionComplete` runs a command you choose when a meeting ends. Whatever that command does
   with the meeting (copying it elsewhere, for example) is up to you.
 - Logs (`%LOCALAPPDATA%\Earshot\logs`) contain operational metadata only, never what was said.
@@ -671,6 +716,9 @@ Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [code 
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0); [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0) (MIT);
   [WeSpeaker](https://github.com/wenet-e2e/wespeaker) ResNet34 VoxCeleb speaker model (CC BY 4.0).
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT); Qwen 3.5 and Gemma 4 language models (Apache 2.0).
+- The AI providers' official SDKs: [Anthropic](https://github.com/anthropics/anthropic-sdk-csharp) (Apache 2.0),
+  [OpenAI](https://github.com/openai/openai-dotnet) (MIT), [Google Gen AI](https://github.com/googleapis/dotnet-genai)
+  (Apache 2.0), behind [Microsoft.Extensions.AI](https://github.com/dotnet/extensions) (MIT).
 - Silero VAD (MIT), [NAudio](https://github.com/naudio/NAudio) (MIT), [Spectre.Console](https://spectreconsole.net) (MIT).
 - [MahApps.Metro](https://github.com/MahApps/MahApps.Metro) and its IconPacks (MIT), [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) (MIT).
 - The app's layout was inspired by [Handy](https://github.com/cjpais/Handy) (only the arrangement of the window; no code in common).

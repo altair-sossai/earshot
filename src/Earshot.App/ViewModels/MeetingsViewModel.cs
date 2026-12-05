@@ -56,7 +56,8 @@ public sealed partial class MeetingItem(MeetingEntry meeting, IReadOnlyList<Foun
     {
         null => null,
         { Source: Earshot.Core.Output.DetailsSource.Agent } => Loc.T("meetings.details.agent"),
-        var d => Loc.F("meetings.details.local", d.Model ?? ""),
+        { Source: Earshot.Core.Output.DetailsSource.Local } d => Loc.F("meetings.details.local", d.Model ?? ""),
+        var d => Loc.F("meetings.details.api", Earshot.Core.Details.ApiCatalog.Find(d.Source)?.Name ?? d.Source, d.Model ?? ""),
     };
 
     /// <summary>What a screen reader says for the meeting in the list.</summary>

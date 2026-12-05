@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Earshot.Core.Configuration;
 using Earshot.Core.Diagnostics;
 using Earshot.Core.Output;
+using Earshot.Core.Platform;
 
 namespace Earshot.Core.Details;
 
@@ -10,7 +11,9 @@ public sealed record DescribedMeeting(string TranscriptPath, MeetingDetails? Det
 
 /// <summary>
 /// Writes meetings' details with the local language model: starts llama.cpp once for a batch, reads each transcript
-/// (in parts when it does not fit the model's context), and saves "&lt;name&gt;.details.json" next to it.
+/// (in parts when it does not fit the model's context), and saves "&lt;name&gt;.details.json" next to it. With an AI
+/// provider chosen ("Details.Provider"), <see cref="DescribeAllAsync"/> sends each transcript to its API instead
+/// (<see cref="ApiDetails"/>).
 /// </summary>
 public sealed class DetailsGenerator : IAsyncDisposable
 {
@@ -48,13 +51,41 @@ public sealed class DetailsGenerator : IAsyncDisposable
     }
 
     /// <summary>
-    /// Writes the details of every meeting in <paramref name="transcripts"/>, one at a time. A meeting that fails is
-    /// reported and skipped; the others go on.
+    /// Why the details cannot be written now with the chosen provider (the local model is not downloaded, there is no
+    /// API key), or null when they can.
     /// </summary>
-    public static async Task<IReadOnlyList<DescribedMeeting>> DescribeAllAsync(
+    public static string? Problem(EarshotOptions options, ApiKeyVault? vault = null)
+    {
+        if (options.Details.UsesApi)
+        {
+            return ApiDetails.Problem(options, vault);
+        }
+
+        return DetailsCatalog.Missing(options) is { Count: > 0 } missing
+            ? $"{string.Join(" and ", missing.Select(m => m.Name))} is not downloaded (download it on the Models page or with 'earshot details download')"
+            : null;
+    }
+
+    /// <summary>
+    /// Writes the details of every meeting in <paramref name="transcripts"/>, one at a time, with the chosen provider.
+    /// A meeting that fails is reported and skipped; the others go on. There is no fallback from a provider to the
+    /// local model: a meeting the API could not describe gets no details.
+    /// </summary>
+    public static Task<IReadOnlyList<DescribedMeeting>> DescribeAllAsync(
         EarshotOptions options,
         IReadOnlyList<string> transcripts,
         Action<DescribedMeeting>? onEach,
+        CancellationToken cancellationToken) =>
+        DescribeAllAsync(options, transcripts, onEach, null, null, cancellationToken);
+
+    /// <param name="vault">Tests only: a vault of their own.</param>
+    /// <param name="testServer">Tests only: a fake provider on this computer.</param>
+    internal static async Task<IReadOnlyList<DescribedMeeting>> DescribeAllAsync(
+        EarshotOptions options,
+        IReadOnlyList<string> transcripts,
+        Action<DescribedMeeting>? onEach,
+        ApiKeyVault? vault,
+        Uri? testServer,
         CancellationToken cancellationToken)
     {
         var results = new List<DescribedMeeting>();
@@ -63,16 +94,33 @@ public sealed class DetailsGenerator : IAsyncDisposable
             return results;
         }
 
+        if (options.Details.UsesApi)
+        {
+            using var api = ApiDetails.Create(options, vault, testServer);
+            Log.Info($"Writing the details of {transcripts.Count} meeting(s) with {api.ProviderId} ({api.Model}).");
+            return await DescribeEachAsync(transcripts, api.DescribeAsync, results, onEach, cancellationToken);
+        }
+
         // One language model at a time on this computer (the recorder and the app may both want one).
         await using var turn = await TakeTurnAsync(cancellationToken);
         await using var generator = await StartAsync(options, cancellationToken);
+        return await DescribeEachAsync(transcripts, generator.DescribeAsync, results, onEach, cancellationToken);
+    }
+
+    private static async Task<IReadOnlyList<DescribedMeeting>> DescribeEachAsync(
+        IReadOnlyList<string> transcripts,
+        Func<string, CancellationToken, Task<MeetingDetails>> describe,
+        List<DescribedMeeting> results,
+        Action<DescribedMeeting>? onEach,
+        CancellationToken cancellationToken)
+    {
         foreach (var path in transcripts)
         {
             var watch = Stopwatch.StartNew();
             DescribedMeeting result;
             try
             {
-                var details = await generator.DescribeAsync(path, cancellationToken);
+                var details = await describe(path, cancellationToken);
                 MeetingDetailsFile.Write(path, details);
                 result = new DescribedMeeting(path, details, null, watch.Elapsed);
                 Log.Info($"Details of {Path.GetFileName(path)} written in {watch.Elapsed.TotalSeconds:0.0}s: {MeetingDetailsFile.Describe(details)}");

@@ -12,19 +12,34 @@ namespace Earshot.Core.Details;
 public static partial class DetailsPrompt
 {
     /// <summary>The shape of the answer: the model can only write JSON like this.</summary>
-    public static JsonObject Schema() => new()
+    /// <param name="limits">
+    /// Also cap the lists' length. The local model honors it; providers' APIs accept only part of JSON Schema, so they
+    /// get the plain shape (the lists are capped when read anyway).
+    /// </param>
+    public static JsonObject Schema(bool limits = true) => new()
     {
         ["type"] = "object",
         ["properties"] = new JsonObject
         {
             ["subject"] = new JsonObject { ["type"] = "string" },
-            ["tags"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["maxItems"] = 6 },
-            ["people"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["maxItems"] = MeetingDetails.MaxPeople },
+            ["tags"] = List(limits ? 6 : null),
+            ["people"] = List(limits ? MeetingDetails.MaxPeople : null),
             ["summary"] = new JsonObject { ["type"] = "string" },
         },
         ["required"] = new JsonArray("subject", "tags", "people", "summary"),
         ["additionalProperties"] = false,
     };
+
+    private static JsonObject List(int? max)
+    {
+        var list = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" } };
+        if (max is { } count)
+        {
+            list["maxItems"] = count;
+        }
+
+        return list;
+    }
 
     public static string System(string? language) => $"""
         You read meeting transcripts made by speech recognition and write short details that help someone find the meeting later in a list of meetings.
@@ -164,7 +179,7 @@ public static partial class DetailsPrompt
     /// case ignored; the list of names and terms tempts small models to list everyone in it) and never generic speaker
     /// labels; "tags" leaves out generic words and the people.
     /// </summary>
-    public static MeetingDetails Parse(string answer, EarshotOptions options, string model, string? transcript = null)
+    public static MeetingDetails Parse(string answer, EarshotOptions options, string model, string? transcript = null, string source = DetailsSource.Local)
     {
         var json = answer.Trim();
         var start = json.IndexOf('{');
@@ -198,7 +213,7 @@ public static partial class DetailsPrompt
             var normalized = TranscriptLibrary.Normalize(t);
             return t is not null && !GenericTags.Contains(normalized) && !names.Contains(normalized);
         });
-        return MeetingDetails.Clean(Text(node["subject"]), tags, people, Text(node["summary"]), DetailsSource.Local, model, DateTimeOffset.Now);
+        return MeetingDetails.Clean(Text(node["subject"]), tags, people, Text(node["summary"]), source, model, DateTimeOffset.Now);
     }
 
     /// <summary>English name of a language code ("pt" is "Portuguese"); the transcript's language when unknown.</summary>

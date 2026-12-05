@@ -7,8 +7,8 @@ using Earshot.Core.Diagnostics;
 namespace Earshot.App.Services;
 
 /// <summary>
-/// Writes meetings' details with the local language model from the app (older meetings, or one again), one batch at a
-/// time; the recorder does it by itself after each new meeting. Shared by the Meetings and Models pages.
+/// Writes meetings' details (local language model or AI provider) from the app (older meetings, or one again), one
+/// batch at a time; the recorder does it by itself after each new meeting. Shared by the Meetings and Models pages.
 /// </summary>
 public sealed partial class DetailsService : ObservableObject
 {
@@ -23,8 +23,8 @@ public sealed partial class DetailsService : ObservableObject
     /// <summary>Raised on the UI thread after a meeting's details were written.</summary>
     public event Action<string>? Described;
 
-    /// <summary>Whether llama.cpp and the chosen model are downloaded.</summary>
-    public static bool Ready(EarshotOptions options) => DetailsCatalog.Missing(options).Count == 0;
+    /// <summary>Whether the details can be written now: the local model is downloaded, or the provider has a key.</summary>
+    public static bool Ready(EarshotOptions options, Earshot.Core.Platform.ApiKeyVault? vault = null) => DetailsGenerator.Problem(options, vault) is null;
 
     /// <summary>Writes the details of <paramref name="transcripts"/>. Returns how many failed; null when it could not start.</summary>
     public async Task<(int Written, int Failed, string? Error)> RunAsync(EarshotOptions options, IReadOnlyList<string> transcripts)
@@ -63,7 +63,7 @@ public sealed partial class DetailsService : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException or HttpRequestException or UnauthorizedAccessException)
         {
-            Log.Warning($"Could not run the language model from the app: {ex.Message}");
+            Log.Warning($"Could not write meeting details from the app: {ex.Message}");
             return (written, failed, ex.Message);
         }
         finally

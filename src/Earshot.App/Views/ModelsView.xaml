@@ -88,7 +88,60 @@
                 <c:SettingRow Label="{l:T details.generate}" Info="{l:T details.generate.info}">
                     <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding Generate}" AutomationProperties.Name="{l:T details.generate}" />
                 </c:SettingRow>
-                <c:SettingRow Label="{l:T details.gpu}" Info="{l:T details.gpu.info}">
+                <c:SettingRow Label="{l:T details.provider}" Info="{l:T details.provider.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="280" ItemsSource="{Binding Providers}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding Provider}" AutomationProperties.Name="{l:T details.provider}" />
+                </c:SettingRow>
+
+                <!-- An AI provider: what is sent, the key (in the Windows Credential Manager) and the model. -->
+                <Border Margin="18,4,18,8" Padding="12,9" CornerRadius="6" BorderThickness="1"
+                        Background="{DynamicResource E.Banner}" BorderBrush="{DynamicResource E.BannerBorder}"
+                        Visibility="{Binding UsesApi, Converter={StaticResource BoolToVisibility}}">
+                    <DockPanel>
+                        <icons:PackIconMaterial Kind="ShieldAlertOutline" Width="16" Height="16" Margin="0,1,10,0" VerticalAlignment="Top" />
+                        <TextBlock Text="{Binding PrivacyText}" Style="{StaticResource E.TextStyle}" TextWrapping="Wrap" />
+                    </DockPanel>
+                </Border>
+                <c:SettingRow Label="{l:T details.key}" Info="{l:T details.key.info}" Description="{Binding KeyText}"
+                              Visibility="{Binding UsesApi, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal">
+                        <PasswordBox x:Name="KeyBox" Width="200" Height="32" VerticalContentAlignment="Center"
+                                     Background="{DynamicResource E.Input}" BorderBrush="{DynamicResource E.CardBorder}"
+                                     mah:TextBoxHelper.Watermark="{l:T details.key.placeholder}" mah:ControlsHelper.CornerRadius="6"
+                                     KeyDown="KeyBox_KeyDown" AutomationProperties.Name="{l:T details.key}" />
+                        <Button Style="{StaticResource E.AccentButton}" Margin="6,0,0,0" Content="{l:T details.key.save}" Click="SaveKey_Click" />
+                        <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Content="{l:T details.key.check}" Command="{Binding CheckKeyCommand}"
+                                Visibility="{Binding HasKey, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Content="{l:T details.key.remove}" Command="{Binding RemoveKeyCommand}"
+                                Visibility="{Binding HasKey, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Style="{StaticResource E.LinkButton}" Margin="10,0,0,0" Content="{l:T details.key.get}" Command="{Binding OpenKeysPageCommand}"
+                                VerticalAlignment="Center" Visibility="{Binding HasKey, Converter={StaticResource InverseBoolToVisibility}}" />
+                        <mah:ProgressRing Width="18" Height="18" Margin="10,0,0,0" IsActive="{Binding IsCheckingKey}" Foreground="{DynamicResource E.Accent}"
+                                          Visibility="{Binding IsCheckingKey, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T details.api.modelrow}" Info="{l:T details.api.modelrow.info}" Description="{Binding CostText}"
+                              Visibility="{Binding UsesApi, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox Style="{StaticResource E.Combo}" Width="300" IsEditable="True" ItemsSource="{Binding ApiModels}"
+                                  TextSearch.TextPath="Id" Text="{Binding ApiModel, UpdateSourceTrigger=LostFocus}"
+                                  AutomationProperties.Name="{l:T details.api.modelrow}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Id}" />
+                                        <TextBlock Text="{Binding Label}" FontSize="11" Opacity="0.7" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Content="{l:T details.api.models.refresh}" Command="{Binding RefreshModelsCommand}"
+                                Visibility="{Binding HasKey, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </c:SettingRow>
+
+                <c:SettingRow Label="{l:T details.gpu}" Info="{l:T details.gpu.info}"
+                              Visibility="{Binding UsesLocal, Converter={StaticResource BoolToVisibility}}">
                     <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding UseGpu}" AutomationProperties.Name="{l:T details.gpu}" />
                 </c:SettingRow>
                 <c:SettingRow Label="{l:T details.all}" Info="{l:T details.all.info}" Description="{Binding StatusText}">
@@ -104,55 +157,57 @@
                 </c:SettingRow>
             </c:SettingsCard>
 
-            <TextBlock Text="{l:T details.models, Upper=True}" Style="{StaticResource E.SectionHeader}" />
-            <TextBlock Text="{l:T details.models.intro}" Style="{StaticResource E.SubTextStyle}" TextWrapping="Wrap" Margin="4,0,0,10" />
-            <Border Style="{StaticResource E.CardStyle}" Padding="0" DataContext="{Binding Details}">
-                <ItemsControl ItemsSource="{Binding Models}" AlternationCount="100000">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border x:Name="Row" BorderBrush="{DynamicResource E.Divider}" BorderThickness="0,1,0,0" Padding="18,11">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding Name}" Style="{StaticResource E.TextStyle}" FontWeight="SemiBold" />
-                                            <TextBlock Text="{Binding Size}" Style="{StaticResource E.SubTextStyle}" Margin="8,1,0,0" />
-                                            <Border CornerRadius="4" Padding="6,1" Margin="8,0,0,0" Background="{DynamicResource E.AccentFill}"
-                                                    Visibility="{Binding IsInUse, Converter={StaticResource BoolToVisibility}}">
-                                                <TextBlock Text="{l:T models.inuse}" FontSize="11" Foreground="{DynamicResource E.OnAccent}" />
-                                            </Border>
-                                        </StackPanel>
-                                        <TextBlock Text="{Binding Description}" Style="{StaticResource E.SubTextStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                        <ProgressBar Value="{Binding Progress, Mode=OneWay}" Style="{StaticResource E.Meter}" Margin="0,6,0,0"
-                                                     Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisibility}}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Style="{StaticResource E.Button}" Command="{Binding DownloadCommand}"
-                                                Visibility="{Binding CanDownload, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{l:T models.download}">
+            <StackPanel DataContext="{Binding Details}" Visibility="{Binding UsesLocal, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{l:T details.models, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+                <TextBlock Text="{l:T details.models.intro}" Style="{StaticResource E.SubTextStyle}" TextWrapping="Wrap" Margin="4,0,0,10" />
+                <Border Style="{StaticResource E.CardStyle}" Padding="0">
+                    <ItemsControl ItemsSource="{Binding Models}" AlternationCount="100000">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="Row" BorderBrush="{DynamicResource E.Divider}" BorderThickness="0,1,0,0" Padding="18,11">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                             <StackPanel Orientation="Horizontal">
-                                                <icons:PackIconMaterial Kind="Download" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                                <TextBlock Text="{l:T models.download}" />
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource E.TextStyle}" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding Size}" Style="{StaticResource E.SubTextStyle}" Margin="8,1,0,0" />
+                                                <Border CornerRadius="4" Padding="6,1" Margin="8,0,0,0" Background="{DynamicResource E.AccentFill}"
+                                                        Visibility="{Binding IsInUse, Converter={StaticResource BoolToVisibility}}">
+                                                    <TextBlock Text="{l:T models.inuse}" FontSize="11" Foreground="{DynamicResource E.OnAccent}" />
+                                                </Border>
                                             </StackPanel>
-                                        </Button>
-                                        <Button Style="{StaticResource E.AccentButton}" Content="{l:T models.use}" Command="{Binding UseCommand}"
-                                                Visibility="{Binding CanUse, Converter={StaticResource BoolToVisibility}}" />
-                                        <icons:PackIconMaterial Kind="CheckCircle" Width="18" Height="18" Foreground="{DynamicResource E.Ok}"
-                                                                Visibility="{Binding IsInUse, Converter={StaticResource BoolToVisibility}}" />
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                            <DataTemplate.Triggers>
-                                <Trigger Property="ItemsControl.AlternationIndex" Value="0">
-                                    <Setter TargetName="Row" Property="BorderThickness" Value="0" />
-                                </Trigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </Border>
+                                            <TextBlock Text="{Binding Description}" Style="{StaticResource E.SubTextStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                            <ProgressBar Value="{Binding Progress, Mode=OneWay}" Style="{StaticResource E.Meter}" Margin="0,6,0,0"
+                                                         Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisibility}}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Style="{StaticResource E.Button}" Command="{Binding DownloadCommand}"
+                                                    Visibility="{Binding CanDownload, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{l:T models.download}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <icons:PackIconMaterial Kind="Download" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                    <TextBlock Text="{l:T models.download}" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Style="{StaticResource E.AccentButton}" Content="{l:T models.use}" Command="{Binding UseCommand}"
+                                                    Visibility="{Binding CanUse, Converter={StaticResource BoolToVisibility}}" />
+                                            <icons:PackIconMaterial Kind="CheckCircle" Width="18" Height="18" Foreground="{DynamicResource E.Ok}"
+                                                                    Visibility="{Binding IsInUse, Converter={StaticResource BoolToVisibility}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <Trigger Property="ItemsControl.AlternationIndex" Value="0">
+                                        <Setter TargetName="Row" Property="BorderThickness" Value="0" />
+                                    </Trigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </StackPanel>
             <mah:ProgressRing Width="20" Height="20" Margin="0,12,0,0" HorizontalAlignment="Left" IsActive="{Binding IsDownloadingSpeakers}"
                               Foreground="{DynamicResource E.Accent}" Visibility="{Binding IsDownloadingSpeakers, Converter={StaticResource BoolToVisibility}}" />
         </StackPanel>

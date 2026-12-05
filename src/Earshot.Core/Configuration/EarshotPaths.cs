@@ -36,17 +36,24 @@ public static class EarshotPaths
     /// </summary>
     public static string KernelObjectName(string name) => KernelObjectName(name, Home);
 
-    internal static string KernelObjectName(string name, string? home)
+    internal static string KernelObjectName(string name, string? home) => InstanceName(@"Local\Earshot." + name, home);
+
+    /// <summary>
+    /// <paramref name="name"/> for this Earshot: as is normally, with a suffix derived from <c>EARSHOT_HOME</c> when it is
+    /// set, so a portable or test copy has its own (locks, stored API keys).
+    /// </summary>
+    public static string InstanceName(string name) => InstanceName(name, Home);
+
+    internal static string InstanceName(string name, string? home)
     {
-        var prefix = @"Local\Earshot." + name;
         if (home is null)
         {
-            return prefix;
+            return name;
         }
 
         var normalized = Path.GetFullPath(home).TrimEnd('\\', '/').ToUpperInvariant();
         var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(normalized));
-        return prefix + "." + Convert.ToHexString(hash, 0, 8);
+        return name + "." + Convert.ToHexString(hash, 0, 8);
     }
 
     public static string DefaultTranscriptsDir =>

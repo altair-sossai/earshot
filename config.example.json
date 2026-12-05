@@ -80,6 +80,10 @@
     "FromSummary": true,
     "Generate": false,
     "Model": "qwen3.5-4b",
-    "UseGpu": true
+    "UseGpu": true,
+    "Provider": "local",
+    "AnthropicModel": "claude-opus-5-5",
+    "OpenAIModel": "gpt-6.2-astra",
+    "GoogleModel": "gemini-3.8-flash"
   }
 }

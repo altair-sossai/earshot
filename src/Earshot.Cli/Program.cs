@@ -139,15 +139,20 @@ app.Configure(config =>
     });
     config.AddBranch("details", branch =>
     {
-        branch.SetDescription("Subject, tags, people and a short summary of each meeting, written by a local language model.");
+        branch.SetDescription("Subject, tags, people and a short summary of each meeting, written by a local language model or an AI provider's API.");
         branch.SetDefaultCommand<DetailsModelsCommand>();
-        branch.AddCommand<DetailsModelsCommand>("models").WithDescription("List the language models (default).");
+        branch.AddCommand<DetailsModelsCommand>("models").WithDescription("List the local language models and the AI providers' models (default).");
         branch.AddCommand<DetailsDownloadCommand>("download")
             .WithDescription("Download llama.cpp and a language model (3 to 6 GB).")
             .WithExample("details", "download", "qwen3.5-9b");
         branch.AddCommand<DetailsRunCommand>("run")
             .WithDescription("Write the details of the meetings that have none (or of the given transcripts).")
-            .WithExample("details", "run", "--since", "7d");
+            .WithExample("details", "run", "--since", "7d")
+            .WithExample("details", "run", "--provider", "anthropic", "--model", "claude-haiku-5-5");
+        branch.AddCommand<DetailsKeyCommand>("key")
+            .WithDescription("Show which AI providers have an API key saved, test them, or remove one. Keys are added only in the app (Models page).")
+            .WithExample("details", "key", "--test")
+            .WithExample("details", "key", "openai", "--remove");
     });
     config.AddCommand<CleanupCommand>("cleanup")
         .WithDescription("Delete transcripts and recordings older than Retention.Days (runs automatically while 'run' is active).")

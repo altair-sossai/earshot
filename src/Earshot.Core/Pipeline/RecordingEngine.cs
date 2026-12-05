@@ -948,14 +948,14 @@ public sealed class RecordingEngine
     }
 
     /// <summary>
-    /// Writes the meeting's subject, tags, people and summary with the local language model ("Details.Generate"),
-    /// after its transcript, in the same queue so meetings are handled one at a time.
+    /// Writes the meeting's subject, tags, people and summary ("Details.Generate") with the local language model or
+    /// the chosen AI provider, after its transcript, in the same queue so meetings are handled one at a time.
     /// </summary>
     private async Task DescribeAsync(string transcriptPath, CancellationToken cancellationToken)
     {
-        if (DetailsCatalog.Missing(_options) is { Count: > 0 } missing)
+        if (DetailsGenerator.Problem(_options) is { } problem)
         {
-            Log.Warning($"Meeting details are on, but {string.Join(" and ", missing.Select(m => m.Name))} is not downloaded: download it on the Models page or with 'earshot details download'.");
+            Log.Warning($"Meeting details are on, but {problem}.");
             return;
         }
 

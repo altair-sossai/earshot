@@ -26,7 +26,7 @@ public static class ModelSetup
             missing.Add("diarization");
         }
 
-        if (options.Details.Generate && Earshot.Core.Details.DetailsCatalog.Missing(options).Count > 0)
+        if (options.Details.Generate && !options.Details.UsesApi && Earshot.Core.Details.DetailsCatalog.Missing(options).Count > 0)
         {
             missing.Add("details");
         }

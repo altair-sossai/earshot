@@ -125,7 +125,7 @@ search only today, the last 7 days or the last 30 days.
 
 Each meeting can also show its **details**: a subject (in place of the window title), a short summary, the
 people who took part and a few tags. **Click a tag** to see the other meetings with it. The details come from
-your AI assistant's summary or from a language model on your computer (see [Models](#models)); the search looks
+your AI assistant's summary or from a language model: on your computer or an AI provider you choose (see [Models](#models)); the search looks
 into them too.
 
 On each meeting:
@@ -133,7 +133,7 @@ On each meeting:
 | Button | What it does |
 |---|---|
 | **Open** | Opens the transcript. |
-| Tag icon | Writes (again) this meeting's details with the language model on your computer (only when it is downloaded). |
+| Tag icon | Writes (again) this meeting's details with the chosen language model (only when it is downloaded, or the provider's key is saved). |
 | Document icon | Opens the summary, when there is one (written by an AI assistant, see [With AI](#using-it-with-an-ai-assistant)). |
 | Person icon | Goes to the People page to teach the voice of someone in this meeting. |
 | Folder icon | Shows the file in its folder. |
@@ -216,9 +216,18 @@ Further down, **Meeting details** decides what the Meetings page shows about eac
 - *Show in the list of meetings*: the subject, summary, people and tags on each meeting.
 - *Use the details of AI agents' summaries*: when your AI assistant analyzes a meeting, it writes them at the
   top of its summary. These are the best ones.
-- *Write them on this computer after each meeting*: a small **language model** writes them a few seconds after
-  each transcript, without sending anything to the internet. Download one under **Language model** first
-  (**qwen3.5-4b**, 3 GB, is recommended; it also works without a graphics card, only slower).
+- *Write them after each meeting*: a language model writes them a few seconds after each transcript.
+- *Who writes them*:
+  - **This computer**: a small **language model**, without sending anything to the internet. Download one
+    under **Language model** first (**qwen3.5-4b**, 3 GB, is recommended; it also works without a graphics
+    card, only slower).
+  - **Anthropic (Claude)**, **OpenAI (GPT)** or **Google (Gemini)**: their API, with your own key. Usually
+    better details, but **each meeting's transcript is sent to that company**, and it charges your account
+    (the page shows about how much per hour of meeting). Create a key on the company's site (*Get a key*),
+    paste it in *API key* and click **Save**: Earshot keeps it in the Windows Credential Manager, checks it
+    and shows only its last characters. Then pick a *Model* (*Update list* shows all the ones your key can
+    use). Set a spending limit on the company's site. If the company fails, the meeting simply gets no
+    details.
 - *Older meetings* → **Write details** does the same for every meeting that has none yet.
 
 A small model is good at subjects and tags, but its summary sometimes credits the wrong person, because it does

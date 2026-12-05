@@ -127,15 +127,15 @@ buscar solo hoy, en los últimos 7 días o en los últimos 30 días.
 
 Cada reunión también puede mostrar sus **detalles**: un asunto (en lugar del título de la ventana), un resumen
 corto, las personas que participaron y algunas etiquetas. **Haz clic en una etiqueta** para ver las demás
-reuniones que la tienen. Los detalles vienen del resumen de tu asistente de IA o de un modelo de lenguaje en tu
-equipo (mira [Modelos](#modelos)); la búsqueda también los revisa.
+reuniones que la tienen. Los detalles vienen del resumen de tu asistente de IA o de un modelo de lenguaje: en tu
+equipo o de un proveedor de IA que elijas (mira [Modelos](#modelos)); la búsqueda también los revisa.
 
 En cada reunión:
 
 | Botón | Qué hace |
 |---|---|
 | **Abrir** | Abre la transcripción. |
-| Icono de etiqueta | Escribe (de nuevo) los detalles de esta reunión con el modelo de lenguaje de tu equipo (solo cuando está descargado). |
+| Icono de etiqueta | Escribe (de nuevo) los detalles de esta reunión con el modelo de lenguaje elegido (solo cuando está descargado, o la clave del proveedor está guardada). |
 | Icono de documento | Abre el resumen, cuando lo hay (escrito por un asistente de IA, mira [Con IA](#usarlo-con-un-asistente-de-ia)). |
 | Icono de persona | Va a la página Personas para enseñar la voz de alguien de esta reunión. |
 | Icono de carpeta | Muestra el archivo en su carpeta. |
@@ -221,9 +221,19 @@ Más abajo, **Detalles de las reuniones** decide qué muestra la página Reunion
 - *Mostrar en la lista de reuniones*: el asunto, el resumen, las personas y las etiquetas de cada reunión.
 - *Usar los detalles de los resúmenes de agentes de IA*: cuando tu asistente de IA analiza una reunión, los
   escribe al principio de su resumen. Son los mejores.
-- *Escribirlos en este equipo después de cada reunión*: un pequeño **modelo de lenguaje** los escribe unos
-  segundos después de cada transcripción, sin enviar nada a internet. Descarga uno en **Modelo de lenguaje**
-  antes (se recomienda **qwen3.5-4b**, de 3 GB; también funciona sin tarjeta gráfica, solo que más lento).
+- *Escribirlos después de cada reunión*: un modelo de lenguaje los escribe unos segundos después de cada
+  transcripción.
+- *Quién los escribe*:
+  - **Este equipo**: un pequeño **modelo de lenguaje**, sin enviar nada a internet. Descarga uno en **Modelo de
+    lenguaje** antes (se recomienda **qwen3.5-4b**, de 3 GB; también funciona sin tarjeta gráfica, solo que más
+    lento).
+  - **Anthropic (Claude)**, **OpenAI (GPT)** o **Google (Gemini)**: su API, con tu propia clave. Suele dar
+    mejores detalles, pero **la transcripción de cada reunión se envía a esa empresa**, que la cobra en tu
+    cuenta (la página muestra cuánto cuesta, más o menos, cada hora de reunión). Crea una clave en el sitio de
+    la empresa (*Obtener clave*), pégala en *Clave de API* y haz clic en **Guardar**: Earshot la guarda en el
+    Administrador de credenciales de Windows, la prueba y muestra solo sus últimos caracteres. Después elige el
+    *Modelo* (*Actualizar lista* muestra todos los que tu clave puede usar). Define un límite de gasto en el
+    sitio de la empresa. Si la empresa falla, la reunión simplemente se queda sin detalles.
 - *Reuniones anteriores* → **Escribir detalles** hace lo mismo con todas las reuniones que aún no los tienen.
 
 Un modelo pequeño acierta con el asunto y las etiquetas, pero su resumen a veces atribuye una frase a la persona

@@ -46,7 +46,7 @@ mostra passo a passo, com imagens ([English](docs/manual.md), [español](docs/ma
 | **Sem as mãos** | Detecta reuniões pelos apps que usam o microfone; começa e termina sozinho, uma transcrição por reunião mesmo quando uma emenda na outra. |
 | **Os dois lados** | Seu microfone (*Me*) e o som do computador (*Others*) viram trilhas separadas, unidas em ordem cronológica. |
 | **Quem falou o quê** | Diarização opcional diferencia os outros participantes: *Pessoa 1*, *Pessoa 2*… |
-| **100% local** | Whisper e os modelos de diarização rodam na sua máquina. Sem conta, sem telemetria, sem nuvem. |
+| **100% local** | Whisper e os modelos de diarização rodam na sua máquina. Sem conta, sem telemetria, sem nuvem (a menos que você escolha um provedor de IA para os [detalhes das reuniões](#detalhes-das-reuniões)). |
 | **Acelerado por GPU** | Vulkan em qualquer GPU, preferindo a dedicada; CUDA opcional para NVIDIA (`earshot gpu install`), ou CPU. |
 | **Saída limpa** | Detecção de voz pula o silêncio; eco dos alto-falantes e alucinações comuns do Whisper são removidos. |
 | **Áudio ao lado, depois limpo** | Cada transcrição ganha o áudio da reunião (`.mp3`, mesmo nome) para dar play num trecho duvidoso; transcrições, prints e áudio ficam 30 dias (configurável) e depois são apagados sozinhos. |
@@ -362,8 +362,9 @@ testes: `earshot transcribe <arquivo> --model large-v3 --from 10:00 --to 12:00 -
 Para achar uma reunião semanas depois sem abri-la, cada uma pode ter um **assunto**, algumas **tags** (projetos,
 clientes, sistemas), as **pessoas** que participaram e um **resumo curto**. A página Reuniões do aplicativo
 mostra isso em cada reunião (um clique numa tag procura as outras com ela), e a busca, o `earshot search` e o
-servidor MCP também procuram neles. Eles vêm de dois lugares, ambos configuráveis na página **Modelos** (ou em
-`Details` na configuração):
+servidor MCP também procuram neles. Eles vêm do seu agente de IA e, se você quiser, de um modelo de linguagem
+que os escreve depois de cada reunião, tudo configurável na página **Modelos** (ou em `Details` na
+configuração):
 
 - **Seu agente de IA.** Quando um agente analisa a reunião com a [skill incluída](#da-transcrição-às-tarefas-agentes-de-ia),
   ele os escreve no topo do resumo da reunião (`1400-ms-teams.summary.md`) como front matter YAML. São os
@@ -390,6 +391,47 @@ servidor MCP também procuram neles. Eles vêm de dois lugares, ambos configurá
   Um modelo pequeno vai bem em assunto e tags, nem tanto em quem disse o quê: os rótulos de quem fala são
   anônimos, então o resumo às vezes atribui uma fala à pessoa errada. Os nomes do vocabulário ajudam na
   grafia, e o Earshot só mantém as pessoas cujo nome é de fato dito na reunião.
+- **Ou a API de um provedor de IA** (opcional, `Details.Provider`): Anthropic (Claude), OpenAI (GPT) ou Google
+  (Gemini), com a sua própria chave de API, no lugar do modelo do seu computador. Os detalhes costumam ser
+  melhores, em poucos segundos e sem placa de vídeo, mas **a transcrição de cada reunião é enviada ao
+  provedor** (só o texto, com o vocabulário; nenhum áudio, captura de tela ou configuração) e o provedor cobra
+  na sua conta. Escolha na página Modelos, cole a chave ali e escolha um modelo; a página mostra quanto custa
+  uma hora de reunião com cada um (preços de dezembro de 2026):
+
+  | Provedor | Modelos da lista (o primeiro é o mais capaz) | Cerca de, por hora de reunião |
+  |---|---|---|
+  | Anthropic (Claude) | `claude-opus-5-5` (padrão), `claude-sonnet-5-5`, `claude-haiku-5-5` | US$ 0,10 / 0,05 / 0,003 |
+  | OpenAI (GPT) | `gpt-6.2-astra` (padrão), `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna` | US$ 0,20 / 0,05 / 0,03 / 0,003 |
+  | Google (Gemini) | `gemini-4-carbon`, `gemini-4-hydrogen`, `gemini-3.8-flash` (padrão), `gemini-3.5-flash-lite` | US$ 0,10 / 0,04 / 0,04 / 0,01 |
+
+  *Atualizar lista* acrescenta todos os outros modelos de texto que a sua chave pode usar, e dá para digitar
+  qualquer ID de modelo. Como a chave é guardada:
+
+  - Fica no **Gerenciador de Credenciais do Windows** (o que o Windows recomenda para aplicativos de desktop):
+    criptografada pelo Windows com o seu login, só neste computador, como `Earshot/anthropic` (ou `openai`,
+    `google`). Nunca nos arquivos, registros, status ou servidor MCP do Earshot, e nunca é mostrada inteira de
+    novo (só `…x9F2`). Remova na página Modelos, com `earshot details key <provedor> --remove` ou em Painel de
+    Controle → Gerenciador de Credenciais.
+  - É digitada só no aplicativo (um campo de senha), nunca na linha de comando, para ficar fora do histórico
+    do terminal.
+  - Só é enviada ao endereço do próprio provedor (`api.anthropic.com`, `api.openai.com`,
+    `generativelanguage.googleapis.com`), por HTTPS. O Earshot recusa qualquer outro endereço, mesmo que uma
+    variável de ambiente como `ANTHROPIC_BASE_URL` aponte para outro lugar, e tira das mensagens de erro
+    qualquer texto com cara de chave.
+  - Como todo segredo guardado por um programa de desktop, ela está protegida de outras pessoas e de outros
+    computadores, não de um programa malicioso já rodando com o seu usuário. Defina um **limite de gastos**
+    no site do provedor.
+
+  Se o provedor falhar (sem crédito, chave recusada, sem internet), a reunião fica sem detalhes e com um aviso
+  no registro; o Earshot não volta para o modelo do seu computador. Com o Claude Opus e o Sonnet, um pedido
+  que um filtro de segurança recusa é respondido por outro modelo Claude na mesma chamada (o fallback do
+  servidor da Anthropic) em vez de falhar.
+
+  ```powershell
+  earshot details models                                   # modelos locais, provedores, preços, quais chaves estão salvas
+  earshot details key --test                               # testa as chaves salvas (um pedido de uma palavra, sem reunião)
+  earshot details run --provider anthropic --model claude-haiku-5-5   # reuniões anteriores, desta vez com um modelo escolhido
+  ```
 
 ## Da transcrição às tarefas (agentes de IA)
 
@@ -518,7 +560,8 @@ legislação aplicável (LGPD, GDPR…).
 
 - Áudio e transcrições ficam no seu computador.
 - O Earshot não envia nenhuma informação sobre você ou suas reuniões: sem telemetria, sem conta. Ele só
-  acessa a rede para baixar o que precisa:
+  acessa a rede para baixar o que precisa (e, só se você escolher um, para um provedor de IA dos detalhes das
+  reuniões, abaixo):
   - modelos, quando você escolhe ou baixa um (Hugging Face, GitHub);
   - atualizações: a verificação das releases no GitHub, que pode ser desligada com `Updates.AutoCheck = false`
     (ou nas *Preferências* do aplicativo);
@@ -526,6 +569,10 @@ legislação aplicável (LGPD, GDPR…).
     do NuGet, e o runtime CUDA da NVIDIA, de developer.download.nvidia.com);
   - o modelo de linguagem opcional dos [detalhes das reuniões](#detalhes-das-reuniões), só quando você o baixa
     (o modelo, do Hugging Face, e o llama.cpp, do GitHub). Ele roda offline e não envia nada.
+- Se você escolher um provedor de IA para os [detalhes das reuniões](#detalhes-das-reuniões)
+  (`Details.Provider`), o texto da transcrição de cada reunião e o seu vocabulário são enviados à API desse
+  provedor (Anthropic, OpenAI ou Google) com a sua chave, e valem os termos do próprio provedor. Nada é
+  enviado até você escolher um provedor e salvar a chave dele.
 - `Output.OnSessionComplete` roda um comando escolhido por você quando a reunião termina. O que esse comando
   faz com a reunião (copiá-la para outro lugar, por exemplo) é decisão sua.
 - Os logs (`%LOCALAPPDATA%\Earshot\logs`) só têm metadados, nunca o que foi dito.

@@ -40,6 +40,46 @@ public sealed class DetailsOptions
 
     /// <summary>Run the language model on the graphics card (much faster). Off = processor only.</summary>
     public bool UseGpu { get; set; } = true;
+
+    /// <summary>
+    /// Who writes the details: "local" (the language model on this computer; nothing leaves it) or an AI provider's API
+    /// ("anthropic", "openai", "google"), which receives each meeting's transcript. A provider needs its API key, kept in
+    /// the Windows Credential Manager (set on the app's Models page), never in this file.
+    /// </summary>
+    public string Provider { get; set; } = "local";
+
+    /// <summary>Anthropic model (e.g. "claude-opus-5-5"); any model ID the provider offers.</summary>
+    public string AnthropicModel { get; set; } = "claude-opus-5-5";
+
+    /// <summary>OpenAI model (e.g. "gpt-6.2-astra").</summary>
+    public string OpenAIModel { get; set; } = "gpt-6.2-astra";
+
+    /// <summary>Google model (e.g. "gemini-3.8-flash").</summary>
+    public string GoogleModel { get; set; } = "gemini-3.8-flash";
+
+    /// <summary>The model chosen for <paramref name="provider"/>.</summary>
+    public string ApiModel(string provider) => provider switch
+    {
+        "anthropic" => AnthropicModel,
+        "openai" => OpenAIModel,
+        "google" => GoogleModel,
+        _ => Model,
+    };
+
+    public void SetApiModel(string provider, string model)
+    {
+        switch (provider)
+        {
+            case "anthropic": AnthropicModel = model; break;
+            case "openai": OpenAIModel = model; break;
+            case "google": GoogleModel = model; break;
+            default: Model = model; break;
+        }
+    }
+
+    /// <summary>Whether an AI provider's API writes the details (rather than the model on this computer).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool UsesApi => !string.Equals(Provider, "local", StringComparison.OrdinalIgnoreCase);
 }
 
 public sealed class ScreenshotOptions

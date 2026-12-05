@@ -61,10 +61,10 @@ public sealed partial class ModelsViewModel : SettingsPage
     [ObservableProperty]
     private bool _isDownloadingSpeakers;
 
-    public ModelsViewModel(SettingsService settings, Notifier notifier, DetailsService? details = null)
+    public ModelsViewModel(SettingsService settings, Notifier notifier, DetailsService? details = null, Earshot.Core.Platform.ApiKeyVault? vault = null)
         : base(settings, notifier)
     {
-        Details = new DetailsSettingsViewModel(settings, notifier, details ?? new DetailsService());
+        Details = new DetailsSettingsViewModel(settings, notifier, details ?? new DetailsService(), vault);
         Models = new ObservableCollection<ModelItem>(ModelCatalog.Models.Select(m => new ModelItem(m, this)));
         Refresh();
     }

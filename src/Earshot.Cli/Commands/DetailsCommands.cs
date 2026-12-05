@@ -4,12 +4,13 @@ using Earshot.Core.Configuration;
 using Earshot.Core.Details;
 using Earshot.Core.Output;
 using Earshot.Core.Pipeline;
+using Earshot.Core.Platform;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
 namespace Earshot.Cli.Commands;
 
-/// <summary>Lists the language models for meeting details: size, downloaded, in use.</summary>
+/// <summary>Lists the language models for meeting details (size, downloaded, in use) and the AI providers' models.</summary>
 public sealed class DetailsModelsCommand : Command<EmptyCommandSettings>
 {
     public override int Execute(CommandContext context, EmptyCommandSettings settings, CancellationToken cancellationToken)
@@ -29,8 +30,32 @@ public sealed class DetailsModelsCommand : Command<EmptyCommandSettings>
         }
 
         AnsiConsole.Write(table);
-        Ui.Info($"llama.cpp: {(DetailsCatalog.RuntimeInstalled(options.Model) ? "installed" : "not installed")} ({DetailsCatalog.RuntimeFolder}). " +
-                $"Writing details after each meeting: {(options.Details.Generate ? "on" : "off")} (Details.Generate).");
+        Ui.Info($"llama.cpp: {(DetailsCatalog.RuntimeInstalled(options.Model) ? "installed" : "not installed")} ({DetailsCatalog.RuntimeFolder}).");
+
+        var vault = new ApiKeyVault();
+        var providers = new Table().Border(TableBorder.Rounded).AddColumns("AI provider", "Model", "", "About per hour of meeting");
+        foreach (var provider in ApiCatalog.Providers)
+        {
+            var chosen = options.Details.ApiModel(provider.Id);
+            var key = DetailsKeyCommand.Hint(vault, provider.Id) is { } hint ? $"key {Markup.Escape(hint)}" : "[grey]no key[/]";
+            foreach (var model in provider.Models)
+            {
+                var first = model == provider.Models[0];
+                var state = (model.Id.Equals(chosen, StringComparison.OrdinalIgnoreCase) ? (provider.Id == ApiCatalog.Find(options.Details.Provider)?.Id ? "[green]in use[/]" : "chosen") : "") +
+                            (model.Tier == ApiModelTier.Best ? " most capable" : model.Tier == ApiModelTier.Cheapest ? " cheapest" : "");
+                providers.AddRow(first ? $"{Markup.Escape(provider.Name)}\n{key}" : "", Markup.Escape(model.Id), state.Trim(), model.HourCostText(System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            if (provider.Find(chosen) is null)
+            {
+                providers.AddRow("", Markup.Escape(chosen), "chosen", "see the provider's prices");
+            }
+        }
+
+        AnsiConsole.Write(providers);
+        var by = ApiCatalog.Find(options.Details.Provider) is { } api ? $"{api.Name}, {options.Details.ApiModel(api.Id)}" : $"this computer, {options.Details.Model}";
+        Ui.Info($"Details are written by: {by} (Details.Provider). After each meeting: {(options.Details.Generate ? "on" : "off")} (Details.Generate).");
+        Ui.Info("API keys are added in the app (Models page) and kept in the Windows Credential Manager. An AI provider receives each meeting's transcript.");
         return 0;
     }
 }
@@ -120,8 +145,12 @@ public sealed class DetailsRunSettings : CommandSettings
     [Description("Write them again for meetings that already have them.")]
     public bool Force { get; init; }
 
+    [CommandOption("--provider <ID>")]
+    [Description("Who writes them this time: local, anthropic, openai or google (default: Details.Provider).")]
+    public string? Provider { get; init; }
+
     [CommandOption("--model <NAME>")]
-    [Description("Language model to use this time (default: Details.Model).")]
+    [Description("Model to use this time: a local language model, or the provider's model ID (default: the configured one).")]
     public string? Model { get; init; }
 
     [CommandOption("--cpu")]
@@ -129,7 +158,7 @@ public sealed class DetailsRunSettings : CommandSettings
     public bool Cpu { get; init; }
 }
 
-/// <summary>Writes the details of meetings with the local language model (older meetings, or again).</summary>
+/// <summary>Writes the details of meetings with the local language model or an AI provider (older meetings, or again).</summary>
 public sealed class DetailsRunCommand : AsyncCommand<DetailsRunSettings>
 {
     public override async Task<int> ExecuteAsync(CommandContext context, DetailsRunSettings settings, CancellationToken cancellationToken)
@@ -140,15 +169,39 @@ public sealed class DetailsRunCommand : AsyncCommand<DetailsRunSettings>
             return 1;
         }
 
+        if (settings.Provider is { } providerId)
+        {
+            if (!ApiCatalog.IsProvider(providerId))
+            {
+                Ui.Error($"Unknown provider '{providerId}'. Valid: {ApiCatalog.Local}, {string.Join(", ", ApiCatalog.Providers.Select(p => p.Id))}.");
+                return 1;
+            }
+
+            options.Details.Provider = providerId.ToLowerInvariant();
+        }
+
+        var api = ApiCatalog.Find(options.Details.Provider);
         if (settings.Model is { } name)
         {
-            if (DetailsCatalog.Find(name) is not { } chosen)
+            if (api is not null)
+            {
+                if (!ApiCatalog.IsModelId(name))
+                {
+                    Ui.Error($"'{name}' is not a model ID (see 'earshot details models').");
+                    return 1;
+                }
+
+                options.Details.SetApiModel(api.Id, name);
+            }
+            else if (DetailsCatalog.Find(name) is { } chosen)
+            {
+                options.Details.Model = chosen.Name;
+            }
+            else
             {
                 Ui.Error($"Unknown language model '{name}'. Valid: {string.Join(", ", DetailsCatalog.Models.Select(m => m.Name))}.");
                 return 1;
             }
-
-            options.Details.Model = chosen.Name;
         }
 
         if (settings.Cpu)
@@ -156,9 +209,15 @@ public sealed class DetailsRunCommand : AsyncCommand<DetailsRunSettings>
             options.Details.UseGpu = false;
         }
 
-        if (DetailsCatalog.Missing(options) is { Count: > 0 } missing)
+        if (api is null && DetailsCatalog.Missing(options) is { Count: > 0 } missing)
         {
             Ui.Error($"{string.Join(" and ", missing.Select(m => m.Name))} is not downloaded: run 'earshot details download{(settings.Model is null ? "" : " " + options.Details.Model)}'.");
+            return 1;
+        }
+
+        if (api is not null && DetailsGenerator.Problem(options) is { } problem)
+        {
+            Ui.Error($"Cannot write details with {api.Name}: {problem}.");
             return 1;
         }
 
@@ -200,7 +259,9 @@ public sealed class DetailsRunCommand : AsyncCommand<DetailsRunSettings>
             return 0;
         }
 
-        Ui.Info($"Writing the details of {transcripts.Count} meeting(s) with {options.Details.Model} ({(options.Details.UseGpu ? "graphics card" : "processor")}).");
+        Ui.Info(api is not null
+            ? $"Writing the details of {transcripts.Count} meeting(s) with {api.Name}, {options.Details.ApiModel(api.Id)}: each transcript is sent to it."
+            : $"Writing the details of {transcripts.Count} meeting(s) with {options.Details.Model} ({(options.Details.UseGpu ? "graphics card" : "processor")}).");
         using var cts = Ui.CancelOnCtrlC(cancellationToken);
         var done = 0;
         var failed = 0;
@@ -238,7 +299,7 @@ public sealed class DetailsRunCommand : AsyncCommand<DetailsRunSettings>
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException or HttpRequestException)
         {
-            Ui.Error($"Could not run the language model: {ex.Message}");
+            Ui.Error($"Could not write the details: {ex.Message}");
             return 1;
         }
 
@@ -246,3 +307,106 @@ public sealed class DetailsRunCommand : AsyncCommand<DetailsRunSettings>
     }
 }
 
+public sealed class DetailsKeySettings : CommandSettings
+{
+    [CommandArgument(0, "[provider]")]
+    [Description("anthropic, openai or google (default: all).")]
+    public string? Provider { get; init; }
+
+    [CommandOption("--remove")]
+    [Description("Delete the provider's key from the Windows Credential Manager.")]
+    public bool Remove { get; init; }
+
+    [CommandOption("--test")]
+    [Description("Check each saved key with its configured model (a one-word request; no meeting is sent).")]
+    public bool Test { get; init; }
+}
+
+/// <summary>
+/// Which AI providers have an API key (only its last characters), or removes one. Keys are never typed here: the app
+/// takes them, so they stay out of the shell's history and of other programs' sight.
+/// </summary>
+public sealed class DetailsKeyCommand : AsyncCommand<DetailsKeySettings>
+{
+    public override async Task<int> ExecuteAsync(CommandContext context, DetailsKeySettings settings, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ApiProvider> providers = ApiCatalog.Providers;
+        if (settings.Provider is { } id)
+        {
+            if (ApiCatalog.Find(id) is not { } provider)
+            {
+                Ui.Error($"Unknown provider '{id}'. Valid: {string.Join(", ", ApiCatalog.Providers.Select(p => p.Id))}.");
+                return 1;
+            }
+
+            providers = [provider];
+        }
+        else if (settings.Remove)
+        {
+            Ui.Error("Say which provider's key to remove, e.g. 'earshot details key openai --remove'.");
+            return 1;
+        }
+
+        var options = settings.Test ? Ui.LoadValidConfig(new ConfigStore()) : null;
+        if (settings.Test && options is null)
+        {
+            return 1;
+        }
+
+        var vault = new ApiKeyVault();
+        var failed = false;
+        try
+        {
+            foreach (var provider in providers)
+            {
+                if (settings.Test)
+                {
+                    if (vault.Read(provider.Id) is not { } key)
+                    {
+                        AnsiConsole.MarkupLine($"{Markup.Escape(provider.Name)}: [grey]no key[/]");
+                        continue;
+                    }
+
+                    var model = options!.Details.ApiModel(provider.Id);
+                    var problem = await ApiDetails.TestAsync(provider.Id, model, key, cancellationToken);
+                    failed |= problem is not null;
+                    AnsiConsole.MarkupLine($"{Markup.Escape(provider.Name)}, {Markup.Escape(model)}: {(problem is null ? "[green]works[/]" : $"[red]{Markup.Escape(problem)}[/]")}");
+                }
+                else if (settings.Remove)
+                {
+                    Ui.Info(vault.Remove(provider.Id) ? $"Removed the {provider.Name} key." : $"There was no {provider.Name} key.");
+                }
+                else
+                {
+                    var hint = vault.Hint(provider.Id);
+                    AnsiConsole.MarkupLine($"{Markup.Escape(provider.Name)}: {(hint is null ? "[grey]no key[/]" : $"[green]key {Markup.Escape(hint)}[/]")} [grey]({Markup.Escape(vault.TargetOf(provider.Id))})[/]");
+                }
+            }
+        }
+        catch (Win32Exception ex)
+        {
+            Ui.Error($"Windows could not use the Credential Manager: {ex.Message}");
+            return 1;
+        }
+
+        if (!settings.Remove)
+        {
+            Ui.Info("Add or change a key in the app: Models page → Meeting details. Keys are never typed in the command line.");
+        }
+
+        return failed ? 1 : 0;
+    }
+
+    /// <summary>The end of the provider's key, or null (none, or the Credential Manager could not be read).</summary>
+    internal static string? Hint(ApiKeyVault vault, string provider)
+    {
+        try
+        {
+            return vault.Hint(provider);
+        }
+        catch (Win32Exception)
+        {
+            return null;
+        }
+    }
+}

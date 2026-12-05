@@ -13,6 +13,11 @@ public static class DetailsSource
 
     /// <summary>A language model running on this computer ("earshot details").</summary>
     public const string Local = "local";
+
+    // Otherwise an AI provider's API wrote them: the provider's ID ("anthropic", "openai", "google").
+
+    /// <summary>Whether an AI provider's API wrote the details.</summary>
+    public static bool IsApi(string source) => source is not (Agent or Local);
 }
 
 /// <summary>
@@ -123,7 +128,7 @@ public static class MeetingDetailsFile
             var stored = JsonSerializer.Deserialize<Stored>(File.ReadAllText(path), Json);
             return stored is null
                 ? null
-                : MeetingDetails.Clean(stored.Subject, stored.Tags, stored.People, stored.Summary, DetailsSource.Local, stored.Model, stored.CreatedAt);
+                : MeetingDetails.Clean(stored.Subject, stored.Tags, stored.People, stored.Summary, Source(stored.Source), stored.Model, stored.CreatedAt);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -135,7 +140,7 @@ public static class MeetingDetailsFile
     public static string Write(string transcriptPath, MeetingDetails details)
     {
         var path = PathOf(transcriptPath);
-        var stored = new Stored(details.Subject, details.Tags.ToList(), details.People.ToList(), details.Summary, details.Model, details.CreatedAt);
+        var stored = new Stored(details.Subject, details.Tags.ToList(), details.People.ToList(), details.Summary, details.Model, details.CreatedAt, details.Source == DetailsSource.Local ? null : details.Source);
         var temp = path + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(stored, Json) + "\n", new UTF8Encoding(false));
         File.Move(temp, path, overwrite: true);
@@ -317,7 +322,12 @@ public static class MeetingDetailsFile
         List<string>? People,
         string? Summary,
         string? Model,
-        DateTimeOffset? CreatedAt);
+        DateTimeOffset? CreatedAt,
+        string? Source = null);
+
+    /// <summary>Who wrote a ".details.json": the model on this computer (no "source"), or an AI provider's API.</summary>
+    private static string Source(string? stored) =>
+        stored is { Length: > 0 and <= 40 } && stored.All(char.IsAsciiLetterOrDigit) && stored != DetailsSource.Agent ? stored.ToLowerInvariant() : DetailsSource.Local;
 
     /// <summary>For "earshot search" and logs: "Subject · tag, tag".</summary>
     public static string Describe(MeetingDetails details) =>

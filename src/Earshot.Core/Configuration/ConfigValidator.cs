@@ -142,6 +142,19 @@ public static class ConfigValidator
             errors.Add($"Details.Model: unknown language model '{options.Details.Model}'. Valid: {string.Join(", ", Details.DetailsCatalog.Models.Select(m => m.Name))}.");
         }
 
+        if (!Details.ApiCatalog.IsProvider(options.Details.Provider))
+        {
+            errors.Add($"Details.Provider: unknown provider '{options.Details.Provider}'. Valid: {Details.ApiCatalog.Local}, {string.Join(", ", Details.ApiCatalog.Providers.Select(p => p.Id))}.");
+        }
+
+        foreach (var (key, model) in new[] { ("AnthropicModel", options.Details.AnthropicModel), ("OpenAIModel", options.Details.OpenAIModel), ("GoogleModel", options.Details.GoogleModel) })
+        {
+            if (!Details.ApiCatalog.IsModelId(model))
+            {
+                errors.Add($"Details.{key} must be a model ID such as the ones in 'earshot details models' (letters, digits and . _ - : /).");
+            }
+        }
+
         if (options.Updates.CheckIntervalHours is < 1 or > 24 * 30)
         {
             errors.Add("Updates.CheckIntervalHours must be between 1 and 720.");
