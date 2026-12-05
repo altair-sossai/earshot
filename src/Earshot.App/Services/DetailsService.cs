@@ -8,7 +8,7 @@ namespace Earshot.App.Services;
 
 /// <summary>
 /// Writes meetings' details (local language model or AI provider) from the app (older meetings, or one again), one
-/// batch at a time; the recorder does it by itself after each new meeting. Shared by the Meetings and Models pages.
+/// batch at a time; the recorder does it by itself after each new meeting. Shared by the Meetings and AI summaries pages.
 /// </summary>
 public sealed partial class DetailsService : ObservableObject
 {

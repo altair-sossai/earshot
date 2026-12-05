@@ -36,7 +36,7 @@ public sealed record MeetingDetails(
 {
     public bool IsEmpty => Subject is null && Tags.Count == 0 && People.Count == 0 && Summary is null;
 
-    /// <summary>Everything in one line, for searching.</summary>
+    /// <summary>Every field that has a value, one per line, for searching.</summary>
     public string Text => string.Join('\n', new[] { Subject, string.Join(' ', Tags), string.Join(' ', People), Summary }.Where(s => s is { Length: > 0 }));
 
     /// <summary>Fields of <paramref name="other"/> fill what this one lacks.</summary>

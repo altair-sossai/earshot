@@ -439,12 +439,6 @@
         <Setter Property="HorizontalContentAlignment" Value="Left" />
     </Style>
 
-    <Style x:Key="E.Slider" TargetType="Slider" BasedOn="{StaticResource MahApps.Styles.Slider}">
-        <Setter Property="Width" Value="160" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="IsMoveToPointEnabled" Value="True" />
-    </Style>
-
     <!-- A list of choices laid out in the page (no scroll bar of its own: the page scrolls). -->
     <Style x:Key="E.ChoiceList" TargetType="ListBox">
         <Setter Property="Background" Value="Transparent" />

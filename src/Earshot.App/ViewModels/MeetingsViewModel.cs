@@ -114,7 +114,10 @@ public sealed partial class MeetingsViewModel : ObservableObject, IPageShown
         };
     }
 
-    /// <summary>Whether a meeting's details can be written now (the local model is downloaded and not busy).</summary>
+    /// <summary>
+    /// Whether a meeting's details can be written now: none are being written, and the chosen provider is ready (the local
+    /// model is downloaded, or the AI provider has an API key).
+    /// </summary>
     public bool CanDescribe => !_details.IsRunning && DetailsService.Ready(_settings.Options);
 
     public DetailsService Details => _details;
