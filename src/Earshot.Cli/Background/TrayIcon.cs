@@ -29,11 +29,8 @@ internal sealed class TrayIcon : IDisposable
     private Icon? _recordingIcon;
     private Icon? _pausedIcon;
     private readonly Icon?[] _transcribingIcons = new Icon?[ProgressSteps + 1];
-    private EngineState? _lastState;
-    private string? _lastTranscript;
-    private string? _lastError;
+    private TrayMemory _last;
     private string? _balloonFile;
-    private int? _lastFailed;
 
     public TrayIcon(Func<StatusSnapshot?> status, Func<bool> notifications, TrayActions actions)
     {
@@ -62,32 +59,7 @@ internal sealed class TrayIcon : IDisposable
             _recordingIcon = WithRecordingDot(_idleIcon);
             _pausedIcon = WithPausedBadge(_idleIcon);
 
-            var menu = new ContextMenuStrip();
-            var show = new ToolStripMenuItem(Earshot.Core.Platform.Executables.FindApp() is null ? "Show status" : "Open Earshot", null, (_, _) => ShowStatus()) { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) };
-            menu.Items.Add(show);
-            var last = new ToolStripMenuItem("Open last transcript", null, (_, _) => OpenLastTranscript());
-            menu.Items.Add(last);
-            menu.Items.Add(new ToolStripMenuItem("Open transcripts folder", null, (_, _) => OpenTranscripts()));
-            menu.Items.Add(new ToolStripSeparator());
-            var discard = new ToolStripMenuItem("Don't record this meeting", null, (_, _) => ConfirmDiscard());
-            var pause = new ToolStripMenuItem("Pause recording for 1 hour", null, (_, _) => Task.Run(() => _actions.Pause(TimeSpan.FromHours(1))));
-            var resume = new ToolStripMenuItem("Resume recording", null, (_, _) => Task.Run(_actions.Resume));
-            var retry = new ToolStripMenuItem("Retry failed transcriptions", null, (_, _) => Task.Run(_actions.RetryFailed));
-            menu.Items.AddRange([discard, pause, resume, retry]);
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(new ToolStripMenuItem("Exit Earshot", null, (_, _) => _actions.Exit()));
-            menu.Opening += (_, _) =>
-            {
-                var status = _status();
-                var items = MenuState(status);
-                last.Enabled = items.OpenLast;
-                discard.Visible = items.Discard;
-                pause.Visible = items.Pause;
-                resume.Visible = items.Resume;
-                resume.Text = items.ResumeText;
-                retry.Visible = items.Retry;
-                retry.Text = items.RetryText;
-            };
+            var menu = BuildMenu();
 
             _icon = new NotifyIcon
             {
@@ -119,6 +91,39 @@ internal sealed class TrayIcon : IDisposable
         }
     }
 
+    /// <summary>The right-click menu; what it offers follows the state each time it opens (<see cref="MenuState"/>).</summary>
+    private ContextMenuStrip BuildMenu()
+    {
+        var menu = new ContextMenuStrip();
+        var show = new ToolStripMenuItem(Earshot.Core.Platform.Executables.FindApp() is null ? "Show status" : "Open Earshot", null, (_, _) => ShowStatus()) { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) };
+        menu.Items.Add(show);
+        var last = new ToolStripMenuItem("Open last transcript", null, (_, _) => OpenLastTranscript());
+        menu.Items.Add(last);
+        menu.Items.Add(new ToolStripMenuItem("Open transcripts folder", null, (_, _) => OpenTranscripts()));
+        menu.Items.Add(new ToolStripSeparator());
+        var discard = new ToolStripMenuItem("Don't record this meeting", null, (_, _) => ConfirmDiscard());
+        var pause = new ToolStripMenuItem("Pause recording for 1 hour", null, (_, _) => Task.Run(() => _actions.Pause(TimeSpan.FromHours(1))));
+        var resume = new ToolStripMenuItem("Resume recording", null, (_, _) => Task.Run(_actions.Resume));
+        var retry = new ToolStripMenuItem("Retry failed transcriptions", null, (_, _) => Task.Run(_actions.RetryFailed));
+        menu.Items.AddRange([discard, pause, resume, retry]);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem("Exit Earshot", null, (_, _) => _actions.Exit()));
+        menu.Opening += (_, _) =>
+        {
+            var status = _status();
+            var items = MenuState(status);
+            last.Enabled = items.OpenLast;
+            discard.Visible = items.Discard;
+            pause.Visible = items.Pause;
+            resume.Visible = items.Resume;
+            resume.Text = items.ResumeText;
+            retry.Visible = items.Retry;
+            retry.Text = items.RetryText;
+        };
+
+        return menu;
+    }
+
     private void Refresh()
     {
         if (_icon is null || _status() is not { } status)
@@ -126,7 +131,6 @@ internal sealed class TrayIcon : IDisposable
             return;
         }
 
-        var recording = status.State == EngineState.Recording;
         var look = Describe(status);
         _icon.Icon = look.Badge switch
         {
@@ -139,36 +143,49 @@ internal sealed class TrayIcon : IDisposable
 
         if (_notifications())
         {
-            if (recording && _lastState is not null and not EngineState.Recording)
+            foreach (var notice in Notices(_last, status))
             {
-                Notify("Recording started", $"{status.CurrentApp} is using the microphone. Earshot is recording this meeting.", null, ToolTipIcon.Info);
-            }
-
-            if (status.LastTranscript is { } transcript && transcript != _lastTranscript && _lastState is not null)
-            {
-                Notify("Transcript ready", Path.GetFileName(transcript) + " (click to open)", transcript, ToolTipIcon.Info);
-            }
-
-            var failed = status.Failed?.Count ?? 0;
-            if (failed > (_lastFailed ?? failed) && status.Failed is { Count: > 0 } list)
-            {
-                var meeting = list[^1];
-                Notify(
-                    "Transcription failed",
-                    $"The meeting of {meeting.StartedAt:dd/MM HH:mm} ({meeting.App}) could not be transcribed. Its audio is kept: right-click this icon and choose Retry.",
-                    null,
-                    ToolTipIcon.Error);
-            }
-            else if (status.LastError is { } error && error != _lastError && _lastState is not null)
-            {
-                Notify("Earshot problem", error, null, ToolTipIcon.Warning);
+                Notify(notice.Title, notice.Text, notice.File, notice.Kind);
             }
         }
 
-        _lastFailed = status.Failed?.Count ?? 0;
-        _lastState = status.State;
-        _lastTranscript = status.LastTranscript;
-        _lastError = status.LastError;
+        _last = TrayMemory.Of(status);
+    }
+
+    /// <summary>
+    /// The balloons a new status calls for, in the order they are shown (a later one replaces an earlier one): a recording
+    /// that started, a transcript that is ready, then a transcription that failed or else a new problem. Nothing is said
+    /// about what was already so when the tray first looked (<paramref name="previous"/> is empty then).
+    /// </summary>
+    internal static IReadOnlyList<TrayNotice> Notices(TrayMemory previous, StatusSnapshot current)
+    {
+        var notices = new List<TrayNotice>();
+        if (current.State == EngineState.Recording && previous.State is not null and not EngineState.Recording)
+        {
+            notices.Add(new("Recording started", $"{current.CurrentApp} is using the microphone. Earshot is recording this meeting.", null, ToolTipIcon.Info));
+        }
+
+        if (current.LastTranscript is { } transcript && transcript != previous.Transcript && previous.State is not null)
+        {
+            notices.Add(new("Transcript ready", Path.GetFileName(transcript) + " (click to open)", transcript, ToolTipIcon.Info));
+        }
+
+        var failed = current.Failed?.Count ?? 0;
+        if (failed > (previous.Failed ?? failed) && current.Failed is { Count: > 0 } list)
+        {
+            var meeting = list[^1];
+            notices.Add(new(
+                "Transcription failed",
+                $"The meeting of {meeting.StartedAt:dd/MM HH:mm} ({meeting.App}) could not be transcribed. Its audio is kept: right-click this icon and choose Retry.",
+                null,
+                ToolTipIcon.Error));
+        }
+        else if (current.LastError is { } error && error != previous.Error && previous.State is not null)
+        {
+            notices.Add(new("Earshot problem", error, null, ToolTipIcon.Warning));
+        }
+
+        return notices;
     }
 
     /// <summary>Shows a warning balloon from any thread (ignored when notifications are off).</summary>
@@ -427,3 +444,12 @@ internal enum TrayBadge
     Transcribing,
     Paused,
 }
+
+/// <summary>What the tray remembers of the last status it showed, to tell what is new in the next one.</summary>
+internal readonly record struct TrayMemory(EngineState? State, string? Transcript, string? Error, int? Failed)
+{
+    public static TrayMemory Of(StatusSnapshot status) => new(status.State, status.LastTranscript, status.LastError, status.Failed?.Count ?? 0);
+}
+
+/// <summary>A balloon of the tray icon; clicking it opens <see cref="File"/> when there is one.</summary>
+internal sealed record TrayNotice(string Title, string Text, string? File, ToolTipIcon Kind);
