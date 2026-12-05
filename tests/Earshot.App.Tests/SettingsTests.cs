@@ -121,6 +121,18 @@ public sealed class SettingsTests : IDisposable
         Assert.True(notifier.RestartPending);
     }
 
+    [Fact]
+    public void AMicrophoneThatIsNotConnectedDoesNotLookLikeTheDefault()
+    {
+        var settings = Load();
+        settings.Edit(o => o.Audio.MicDevice = "Earshot test mic 0d1e");
+
+        var page = new RecordingViewModel(settings, new Notifier(), new StoppedEngine());
+
+        Assert.Equal("Earshot test mic 0d1e", page.Microphone);
+        Assert.Contains(page.Microphones, m => m.Value == "Earshot test mic 0d1e" && m.Label.Contains("Earshot test mic 0d1e", StringComparison.Ordinal) && m.Label != m.Value);
+    }
+
     private SettingsService Load()
     {
         var settings = new SettingsService(new ConfigStore(ConfigPath));

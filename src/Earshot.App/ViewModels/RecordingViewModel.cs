@@ -17,8 +17,21 @@ public sealed class RecordingViewModel : SettingsPage
     {
         _engine = engine;
         _startWithWindows = StartupRegistration.IsEnabled;
-        Microphones = [new Choice<string?>(null, Loc.T("recording.mic.default")), .. SafeInputs().Select(d => new Choice<string?>(d.Name, d.Name))];
+        var inputs = SafeInputs();
+        Microphones = [new Choice<string?>(null, Loc.T("recording.mic.default")), .. inputs.Select(d => new Choice<string?>(d.Name, d.Name))];
+
+        // A microphone set by id or part of its name ("earshot config set Audio.MicDevice jabra") shows as the device
+        // it picks; one that is not connected stays in the list, marked, instead of looking like the default.
+        _configuredMic = O.Audio.MicDevice is { Length: > 0 } mic
+            ? inputs.FirstOrDefault(d => d.Id.Equals(mic, StringComparison.OrdinalIgnoreCase) || d.Name.Contains(mic, StringComparison.OrdinalIgnoreCase))?.Name ?? mic
+            : null;
+        if (_configuredMic is not null && !Microphones.Any(c => c.Value == _configuredMic))
+        {
+            Microphones = [.. Microphones, new Choice<string?>(_configuredMic, Loc.F("recording.mic.missing", _configuredMic))];
+        }
     }
+
+    private readonly string? _configuredMic;
 
     public IReadOnlyList<Choice<TriggerMode>> TriggerModes { get; } =
     [
@@ -91,7 +104,8 @@ public sealed class RecordingViewModel : SettingsPage
 
     public string? Microphone
     {
-        get => O.Audio.MicDevice;
+        // Set by part of a name: the device in the list it picks.
+        get => O.Audio.MicDevice is { Length: > 0 } mic && !Microphones.Any(m => m.Value == mic) ? _configuredMic : O.Audio.MicDevice;
         set => Set(o => o.Audio.MicDevice = value);
     }
 

@@ -280,9 +280,17 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
         private void StartCapture()
         {
             // Not disposed here: the capture keeps using the device's audio client.
-            var device = AudioDevices.Find(deviceSelector, input: !loopback)
-                ?? (deviceSelector is not null ? AudioDevices.Find(null, input: !loopback) : null)
-                ?? throw new InvalidOperationException(loopback ? "No audio output device found for loopback capture." : "No microphone found.");
+            var device = AudioDevices.Find(deviceSelector, input: !loopback);
+            if (device is null && !string.IsNullOrWhiteSpace(deviceSelector))
+            {
+                Log.Warning($"{(loopback ? "Output" : "Microphone")} '{deviceSelector}' not found (unplugged, disabled or renamed): using the Windows default.");
+                device = AudioDevices.Find(null, input: !loopback);
+            }
+
+            if (device is null)
+            {
+                throw new InvalidOperationException(loopback ? "No audio output device found for loopback capture." : "No microphone found.");
+            }
 
             // NAudio 3 marks the event-based capture classes obsolete in favour of WasapiRecorder;
             // they remain supported and battle-tested. Migrating is tracked as a future improvement.
