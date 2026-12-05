@@ -6,7 +6,9 @@ namespace Earshot.Core.Platform;
 public static class StartupRegistration
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "Earshot";
+    /// <summary>EARSHOT_STARTUP_NAME renames the registry value, so tests never touch the real one.</summary>
+    private static string ValueName =>
+        Environment.GetEnvironmentVariable("EARSHOT_STARTUP_NAME") is { Length: > 0 } name ? name : "Earshot";
 
     public static string? GetCommand()
     {
