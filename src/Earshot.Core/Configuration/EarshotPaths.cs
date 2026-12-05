@@ -23,6 +23,10 @@ public static class EarshotPaths
 
     public static string ModelsDir => Path.Combine(LocalDir, "models");
 
+    /// <summary>Whether two paths name the same folder (Windows paths: case and a trailing separator do not matter).</summary>
+    public static bool SameFolder(string a, string b) =>
+        string.Equals(Path.GetFullPath(a).TrimEnd(Path.DirectorySeparatorChar), Path.GetFullPath(b).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase);
+
     public static string LogsDir => Path.Combine(LocalDir, "logs");
 
     public static string UpdatesDir => Path.Combine(LocalDir, "updates");

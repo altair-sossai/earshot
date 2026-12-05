@@ -82,6 +82,28 @@ public class SessionStoreTests
     }
 
     [Fact]
+    public void Folder_names_that_clash_get_a_number_when_created_and_when_moved()
+    {
+        using var temp = new TempDirectory();
+        var store = new SessionStore(temp.Combine("C", "recordings"));
+        var start = new DateTimeOffset(2026, 12, 2, 9, 30, 0, TimeSpan.Zero);
+
+        var names = Enumerable.Range(0, 3).Select(_ => Path.GetFileName(store.Create("chrome", start).Directory)).ToList();
+
+        Assert.Equal(["20261202-093000-chrome", "20261202-093000-chrome-2", "20261202-093000-chrome-3"], names);
+
+        var target = temp.Combine("E", "recordings");
+        Directory.CreateDirectory(Path.Combine(target, "20261202-093000-chrome"));
+        Directory.CreateDirectory(Path.Combine(target, "20261202-093000-chrome-2"));
+        var moved = store.MoveAll(target + "\\");
+
+        Assert.Equal(
+            ["20261202-093000-chrome-2-2", "20261202-093000-chrome-3", "20261202-093000-chrome-3-2"],
+            moved.Select(s => Path.GetFileName(s.Directory)).Order(StringComparer.Ordinal).ToList());
+        Assert.Empty(new SessionStore(temp.Combine("C", "recordings")).MoveAll(temp.Combine("C", "recordings") + "\\"));
+    }
+
+    [Fact]
     public void Ignores_folders_without_valid_metadata()
     {
         using var temp = new TempDirectory();

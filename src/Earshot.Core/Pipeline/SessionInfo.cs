@@ -89,12 +89,7 @@ public sealed class SessionStore(string audioDir)
     {
         var safeApp = FileNameTemplate.SanitizeSegment(app);
         var id = startedAt.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + safeApp;
-        var directory = Path.Combine(AudioDir, id);
-        for (var i = 2; System.IO.Directory.Exists(directory); i++)
-        {
-            directory = Path.Combine(AudioDir, $"{id}-{i}");
-        }
-
+        var directory = UniqueDirectory(AudioDir, id);
         System.IO.Directory.CreateDirectory(directory);
         var session = new SessionInfo
         {
@@ -167,6 +162,18 @@ public sealed class SessionStore(string audioDir)
     /// <summary>The meetings whose transcription failed every attempt (kept, with their audio, until retried).</summary>
     public IReadOnlyList<SessionInfo> FindFailed() => All().Where(s => s.Status == SessionStatus.Failed).ToList();
 
+    /// <summary>The folder <paramref name="name"/> in <paramref name="parent"/>, or "-2", "-3"... when that one exists.</summary>
+    private static string UniqueDirectory(string parent, string name)
+    {
+        var directory = Path.Combine(parent, name);
+        for (var i = 2; System.IO.Directory.Exists(directory); i++)
+        {
+            directory = Path.Combine(parent, $"{name}-{i}");
+        }
+
+        return directory;
+    }
+
     public IReadOnlyList<SessionInfo> All()
     {
         if (!System.IO.Directory.Exists(AudioDir))
@@ -189,7 +196,7 @@ public sealed class SessionStore(string audioDir)
     public IReadOnlyList<SessionInfo> MoveAll(string destination, Action<string>? progress = null)
     {
         var target = Path.GetFullPath(destination);
-        if (string.Equals(Path.GetFullPath(AudioDir).TrimEnd(Path.DirectorySeparatorChar), target.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+        if (EarshotPaths.SameFolder(AudioDir, target))
         {
             return [];
         }
@@ -199,13 +206,7 @@ public sealed class SessionStore(string audioDir)
         foreach (var session in All())
         {
             progress?.Invoke(session.Id);
-            var name = Path.GetFileName(session.Directory);
-            var newDirectory = Path.Combine(target, name);
-            for (var i = 2; System.IO.Directory.Exists(newDirectory); i++)
-            {
-                newDirectory = Path.Combine(target, $"{name}-{i}");
-            }
-
+            var newDirectory = UniqueDirectory(target, Path.GetFileName(session.Directory));
             MoveDirectory(session.Directory, newDirectory);
             if (session.TranscriptPath is { } transcript)
             {

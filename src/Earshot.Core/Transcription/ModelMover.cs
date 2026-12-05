@@ -1,3 +1,5 @@
+using Earshot.Core.Configuration;
+using Earshot.Core.Details;
 using Earshot.Core.Diagnostics;
 
 namespace Earshot.Core.Transcription;
@@ -16,7 +18,7 @@ public static class ModelMover
     {
         var source = Path.GetFullPath(from);
         var target = Path.GetFullPath(to);
-        if (string.Equals(source.TrimEnd('\\'), target.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+        if (EarshotPaths.SameFolder(source, target))
         {
             return [];
         }
@@ -39,10 +41,7 @@ public static class ModelMover
             }
             else
             {
-                // Copy to a temporary name first so an interrupted move never leaves a truncated model.
-                var temp = destination + ".moving";
-                File.Copy(file.FullName, temp, overwrite: true);
-                File.Move(temp, destination, overwrite: true);
+                CopySafely(file.FullName, destination);
                 file.Delete();
             }
 
@@ -54,41 +53,18 @@ public static class ModelMover
         if (CudaRuntime.IsInstalled(cudaSource))
         {
             var library = CudaRuntime.LibraryDirectory(cudaSource);
-            var libraryTarget = CudaRuntime.LibraryDirectory(Path.Combine(target, CudaRuntime.FolderName));
-            Directory.CreateDirectory(libraryTarget);
-            long size = 0;
-            foreach (var name in CudaRuntime.Files)
-            {
-                onFile?.Invoke(name);
-                var file = new FileInfo(Path.Combine(library, name));
-                size += file.Length;
-                var temp = Path.Combine(libraryTarget, name + ".moving");
-                File.Copy(file.FullName, temp, overwrite: true);
-                File.Move(temp, Path.Combine(libraryTarget, name), overwrite: true);
-            }
-
-            Directory.Delete(cudaSource, recursive: true);
+            var files = CudaRuntime.Files.Select(name => new FileInfo(Path.Combine(library, name)));
+            var size = MoveFolder(cudaSource, files, CudaRuntime.LibraryDirectory(Path.Combine(target, CudaRuntime.FolderName)), onFile);
             moved.Add(new MovedModel(CudaRuntime.FolderName, size));
         }
 
         // So does llama.cpp, which runs the language model of meeting details.
-        var llamaSource = Path.Combine(source, Details.DetailsCatalog.RuntimeFolder);
+        var llamaSource = Path.Combine(source, DetailsCatalog.RuntimeFolder);
         if (Directory.Exists(llamaSource))
         {
-            onFile?.Invoke(Details.DetailsCatalog.RuntimeFolder);
-            var llamaTarget = Path.Combine(target, Details.DetailsCatalog.RuntimeFolder);
-            Directory.CreateDirectory(llamaTarget);
-            long size = 0;
-            foreach (var file in new DirectoryInfo(llamaSource).EnumerateFiles())
-            {
-                size += file.Length;
-                var temp = Path.Combine(llamaTarget, file.Name + ".moving");
-                File.Copy(file.FullName, temp, overwrite: true);
-                File.Move(temp, Path.Combine(llamaTarget, file.Name), overwrite: true);
-            }
-
-            Directory.Delete(llamaSource, recursive: true);
-            moved.Add(new MovedModel(Details.DetailsCatalog.RuntimeFolder, size));
+            onFile?.Invoke(DetailsCatalog.RuntimeFolder);
+            var size = MoveFolder(llamaSource, new DirectoryInfo(llamaSource).EnumerateFiles(), Path.Combine(target, DetailsCatalog.RuntimeFolder), onFile: null);
+            moved.Add(new MovedModel(DetailsCatalog.RuntimeFolder, size));
         }
 
         if (!Directory.EnumerateFileSystemEntries(source).Any())
@@ -104,5 +80,32 @@ public static class ModelMover
 
         Log.Info($"Moved {moved.Count} model file(s) to the new models folder.");
         return moved;
+    }
+
+    /// <summary>
+    /// Copies <paramref name="files"/> into <paramref name="targetDirectory"/>, then deletes <paramref name="folder"/>
+    /// (where they came from) with everything in it. Returns how many bytes were copied.
+    /// </summary>
+    private static long MoveFolder(string folder, IEnumerable<FileInfo> files, string targetDirectory, Action<string>? onFile)
+    {
+        Directory.CreateDirectory(targetDirectory);
+        long size = 0;
+        foreach (var file in files)
+        {
+            onFile?.Invoke(file.Name);
+            size += file.Length;
+            CopySafely(file.FullName, Path.Combine(targetDirectory, file.Name));
+        }
+
+        Directory.Delete(folder, recursive: true);
+        return size;
+    }
+
+    /// <summary>Copies to a temporary name first, so an interrupted move never leaves a truncated file.</summary>
+    private static void CopySafely(string file, string destination)
+    {
+        var temp = destination + ".moving";
+        File.Copy(file, temp, overwrite: true);
+        File.Move(temp, destination, overwrite: true);
     }
 }
