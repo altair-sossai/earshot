@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
-using Earshot.App.Services;
 using Earshot.Core;
+using Earshot.Core.Platform;
 
 namespace Earshot.App.ViewModels;
 

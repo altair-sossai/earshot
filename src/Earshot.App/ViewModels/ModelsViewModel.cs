@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Earshot.App.Localization;
 using Earshot.App.Services;
+using Earshot.Core.Platform;
 using Earshot.Core.Transcription;
 
 namespace Earshot.App.ViewModels;

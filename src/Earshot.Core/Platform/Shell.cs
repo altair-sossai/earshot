@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using Earshot.Core.Diagnostics;
 
-namespace Earshot.App.Services;
+namespace Earshot.Core.Platform;
 
-/// <summary>Opens files, folders and links with what Windows uses for them.</summary>
+/// <summary>Opens files, folders and links with what Windows uses for them (for the app and the tray icon).</summary>
 public static class Shell
 {
     public static void Open(string target)

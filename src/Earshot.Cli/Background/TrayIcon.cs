@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -6,6 +5,7 @@ using Earshot.Cli.Infrastructure;
 using Earshot.Core;
 using Earshot.Core.Diagnostics;
 using Earshot.Core.Pipeline;
+using Earshot.Core.Platform;
 
 namespace Earshot.Cli.Background;
 
@@ -84,7 +84,7 @@ internal sealed class TrayIcon : IDisposable
     private ContextMenuStrip BuildMenu()
     {
         var menu = new ContextMenuStrip();
-        var show = new ToolStripMenuItem(Earshot.Core.Platform.Executables.FindApp() is null ? "Show status" : "Open Earshot", null, (_, _) => ShowStatus()) { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) };
+        var show = new ToolStripMenuItem(Executables.FindApp() is null ? "Show status" : "Open Earshot", null, (_, _) => ShowStatus()) { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) };
         menu.Items.Add(show);
         var last = new ToolStripMenuItem("Open last transcript", null, (_, _) => OpenLastTranscript());
         menu.Items.Add(last);
@@ -204,7 +204,7 @@ internal sealed class TrayIcon : IDisposable
     {
         if (_balloonFile is { } file && File.Exists(file))
         {
-            Open(file);
+            Shell.Open(file);
         }
     }
 
@@ -212,13 +212,13 @@ internal sealed class TrayIcon : IDisposable
     {
         // The Earshot app when it is installed; otherwise a new console window running "earshot" shows the live
         // dashboard of this process. Either way an open window comes to the front instead of a second one.
-        if (Earshot.Core.Platform.Executables.FindApp() is { } app)
+        if (Executables.FindApp() is { } app)
         {
-            Open(app);
+            Shell.Open(app);
         }
         else if (Environment.ProcessPath is { } exe)
         {
-            Open(exe);
+            Shell.Open(exe);
         }
     }
 
@@ -271,27 +271,14 @@ internal sealed class TrayIcon : IDisposable
             return;
         }
 
-        Open(path);
+        Shell.Open(path);
     }
 
     private void OpenTranscripts()
     {
         if (_status() is { } status)
         {
-            Directory.CreateDirectory(status.TranscriptsDir);
-            Open(status.TranscriptsDir);
-        }
-    }
-
-    private static void Open(string target)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            Log.Warning($"Could not open '{target}': {ex.Message}");
+            Shell.OpenFolder(status.TranscriptsDir);
         }
     }
 

@@ -5,6 +5,7 @@ using Earshot.App.Localization;
 using Earshot.App.Services;
 using Earshot.Core;
 using Earshot.Core.Output;
+using Earshot.Core.Platform;
 
 namespace Earshot.App.ViewModels;
 

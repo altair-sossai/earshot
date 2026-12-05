@@ -7,6 +7,7 @@ using Earshot.Core;
 using Earshot.Core.Configuration;
 using Earshot.Core.Output;
 using Earshot.Core.Pipeline;
+using Earshot.Core.Platform;
 
 namespace Earshot.App.ViewModels;
 
