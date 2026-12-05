@@ -11,7 +11,8 @@ la terminal, los comandos están al final, en [Para usuarios técnicos](#para-us
 
 **En este manual:** [Instalar](#instalar) · [Primera vez](#la-primera-vez) · [El día a día](#el-día-a-día) ·
 [Ayuda](#ayuda-en-cada-opción) · [Inicio](#inicio) · [Reuniones](#reuniones) · [Grabación](#grabación) ·
-[Transcripción](#transcripción) · [Personas](#personas) · [Modelos](#modelos) · [Archivos](#archivos) ·
+[Transcripción](#transcripción) · [Modelos](#modelos) · [Personas](#personas) ·
+[Resúmenes con IA](#resúmenes-con-ia) · [Archivos](#archivos) ·
 [Preferencias](#preferencias) · [Acerca de](#acerca-de) · [El icono](#el-icono-junto-al-reloj) ·
 [Las transcripciones](#dónde-se-guardan-las-transcripciones) · [Con IA](#usarlo-con-un-asistente-de-ia) ·
 [Actualizar](#actualizaciones) · [Desinstalar](#desinstalar) · [Privacidad](#privacidad-y-consentimiento) ·
@@ -76,9 +77,11 @@ termina la llamada, la transcripción está lista.
 - **Cada cambio se aplica al momento**, sin guardar ni reiniciar. Para las pocas opciones que necesitan
   reiniciar, una barra arriba ofrece reiniciar Earshot.
 
-Las páginas de la izquierda siguen lo que sueles necesitar: **Inicio** y **Reuniones** para el día a día;
-**Grabación**, **Transcripción** y **Personas** para lo que se graba y cómo se convierte en texto; **Modelos** y
-**Archivos** para lo que queda en el disco; **Preferencias** para la propia ventana.
+Las páginas de la izquierda siguen lo que sueles necesitar: **Inicio** y **Reuniones** para el día a día. Debajo,
+en **Configuración**: **Grabación**, **Transcripción**, **Modelos** y **Personas** para lo que se graba y cómo se
+convierte en texto; **Resúmenes con IA** para el asunto, las etiquetas y el resumen de cada reunión; **Archivos**
+para dónde se guarda todo; **Preferencias** para la propia ventana; y **Acerca de**. Cada página de
+configuración empieza con su nombre y una frase sobre para qué sirve.
 
 ## Ayuda en cada opción
 
@@ -127,15 +130,16 @@ buscar solo hoy, en los últimos 7 días o en los últimos 30 días.
 
 Cada reunión también puede mostrar sus **detalles**: un asunto (en lugar del título de la ventana), un resumen
 corto, las personas que participaron y algunas etiquetas. **Haz clic en una etiqueta** para ver las demás
-reuniones que la tienen. Los detalles vienen del resumen de tu asistente de IA o de un modelo de lenguaje: en tu
-equipo o de un proveedor de IA que elijas (mira [Modelos](#modelos)); la búsqueda también los revisa.
+reuniones que la tienen. Los detalles vienen del resumen de tu asistente de IA o de un modelo de lenguaje, en tu
+equipo o en un proveedor de IA que elijas (mira [Resúmenes con IA](#resúmenes-con-ia)); la búsqueda también los
+revisa.
 
 En cada reunión:
 
 | Botón | Qué hace |
 |---|---|
 | **Abrir** | Abre la transcripción. |
-| Icono de etiqueta | Escribe (de nuevo) los detalles de esta reunión con el modelo de lenguaje elegido (solo cuando está descargado, o la clave del proveedor está guardada). |
+| Icono de etiqueta | Escribe (de nuevo) los detalles de esta reunión, con quien elegiste en la página Resúmenes con IA (cuando esté listo allí). |
 | Icono de documento | Abre el resumen, cuando lo hay (escrito por un asistente de IA, mira [Con IA](#usarlo-con-un-asistente-de-ia)). |
 | Icono de persona | Va a la página Personas para enseñar la voz de alguien de esta reunión. |
 | Icono de carpeta | Muestra el archivo en su carpeta. |
@@ -171,6 +175,23 @@ Cómo la voz se convierte en texto.
   clic en *Agregar*. **Contexto**: una frase sobre el tema de tus reuniones. **Omitir silencios**, **Quitar
   frases inventadas** y **Quitar eco**: déjalos activados.
 
+## Modelos
+
+El modelo es lo que convierte la voz en texto. Los modelos más grandes cometen menos errores pero son más lentos.
+Se ejecutan en tu equipo: nada va a internet.
+
+![Página Modelos](images/es/app-models.jpg)
+
+- **Descargar** descarga un modelo; **Usar** pasa a usarlo a partir de la próxima reunión. El que está en uso
+  tiene la etiqueta **En uso**.
+- **Sin tarjeta gráfica**, **large-v3-turbo-q5_0** es la mejor opción: casi la misma precisión, mucho más rápido.
+- En **Velocidad**, *Usar la tarjeta gráfica* transcribe muchas veces más rápido. Cualquier tarjeta funciona; en
+  tarjetas NVIDIA, **Instalar...** (una descarga, una sola vez) lo hace aún más rápido. *Carpeta de modelos*
+  muestra dónde se guardan.
+
+Los modelos de lenguaje que escriben los resúmenes de las reuniones están en la página
+[Resúmenes con IA](#resúmenes-con-ia).
+
 ## Personas
 
 Quién dijo qué. Con **Distinguir quién habló** activado, los demás participantes aparecen como *Persona 1*,
@@ -202,42 +223,54 @@ archivo...**.
 Para aprender de una reunión, Earshot necesita su grabación original: deja **Guardar las grabaciones** activado
 (página Archivos). Solo se guarda una "huella" numérica de la voz, nunca el audio.
 
-## Modelos
+## Resúmenes con IA
 
-El modelo es lo que convierte la voz en texto. Los modelos más grandes cometen menos errores pero son más lentos.
+Earshot puede dar a cada reunión un **asunto**, algunas **etiquetas**, las **personas** que participaron y un
+**resumen corto**. Aparecen debajo de cada reunión en la página Reuniones, y la búsqueda también los encuentra.
 
-![Página Modelos](images/es/app-models.jpg)
+![Página Resúmenes con IA](images/es/app-ai.jpg)
 
-- **Descargar** descarga un modelo; **Usar** pasa a usarlo a partir de la próxima reunión. El que está en uso
-  tiene la etiqueta **En uso**.
-- **Sin tarjeta gráfica**, **large-v3-turbo-q5_0** es la mejor opción: casi la misma precisión, mucho más rápido.
-- En **Velocidad**, *Usar la tarjeta gráfica* instala el soporte que acelera la transcripción en tarjetas NVIDIA
-  (las demás tarjetas se usan sin instalar nada). *Carpeta de modelos* muestra dónde se guardan.
+La línea de arriba dice, en una frase, si los resúmenes están activados y quién los escribe. Si falta algo (un
+modelo que descargar, una clave que guardar), dice qué.
 
-### Detalles de las reuniones
+**Detalles de las reuniones**
 
-Más abajo, **Detalles de las reuniones** decide qué muestra la página Reuniones de cada reunión:
-
-- *Mostrar en la lista de reuniones*: el asunto, el resumen, las personas y las etiquetas de cada reunión.
-- *Usar los detalles de los resúmenes de agentes de IA*: cuando tu asistente de IA analiza una reunión, los
-  escribe al principio de su resumen. Son los mejores.
-- *Escribirlos después de cada reunión*: un modelo de lenguaje los escribe unos segundos después de cada
-  transcripción.
-- *Quién los escribe*:
-  - **Este equipo**: un pequeño **modelo de lenguaje**, sin enviar nada a internet. Descarga uno en **Modelo de
-    lenguaje** antes (se recomienda **qwen3.5-4b**, de 3 GB; también funciona sin tarjeta gráfica, solo que más
-    lento).
-  - **Anthropic (Claude)**, **OpenAI (GPT)** o **Google (Gemini)**: su API, con tu propia clave. Suele dar
-    mejores detalles, pero **la transcripción de cada reunión se envía a esa empresa**, que la cobra en tu
-    cuenta (la página muestra cuánto cuesta, más o menos, cada hora de reunión). Crea una clave en el sitio de
-    la empresa (*Obtener clave*), pégala en *Clave de API* y haz clic en **Guardar**: Earshot la guarda en el
-    Administrador de credenciales de Windows, la prueba y muestra solo sus últimos caracteres. Después elige el
-    *Modelo* (*Actualizar lista* muestra todos los que tu clave puede usar). Define un límite de gasto en el
-    sitio de la empresa. Si la empresa falla, la reunión simplemente se queda sin detalles.
+- *Escribir después de cada reunión*: unos segundos después de que cada transcripción esté lista, se escriben
+  sus detalles.
+- *Mostrar en la lista de Reuniones*: desactívalo para una lista más corta (no se borra nada).
 - *Reuniones anteriores* → **Escribir detalles** hace lo mismo con todas las reuniones que aún no los tienen.
+  **Detener** lo para.
 
-Un modelo pequeño acierta con el asunto y las etiquetas, pero su resumen a veces atribuye una frase a la persona
-equivocada, porque no sabe quién es cada "Persona".
+**Quién los escribe**: haz clic en una de las cuatro tarjetas.
+
+- **Este equipo**: gratis y privado, nada sale del equipo. Descarga un modelo de lenguaje en la lista que
+  aparece (**qwen3.5-4b**, de 3 GB, es el recomendado; también funciona sin tarjeta gráfica, solo que más
+  despacio) y haz clic en **Usar**. *Usar la tarjeta gráfica* hace que tarde segundos en lugar de minutos.
+- **Anthropic (Claude)**, **OpenAI (GPT)** o **Google (Gemini)**: suelen dar mejores resúmenes, pero **el texto
+  de cada transcripción se envía a esa empresa**, que cobra en tu cuenta. El aviso amarillo dice exactamente qué
+  se envía. Después, dos pasos:
+  1. **Clave de API**: haz clic en **Obtener clave** (abre el sitio de la empresa), crea una clave allí, pégala
+     en el cuadro y haz clic en **Guardar** (o pulsa **Enter**). Earshot la guarda cifrada en el Administrador
+     de credenciales de Windows, solo en este equipo, y a partir de entonces muestra solo sus últimos caracteres
+     (por ejemplo *…x9F2*). Nunca se escribe en los archivos ni en los registros de Earshot. **Probar**
+     comprueba que funciona, **Cambiar** pega una nueva, y la papelera la quita de este equipo.
+  2. **Modelo**: elige uno de la lista. Cada uno muestra cuánto cuesta, más o menos, una hora de reunión;
+     incluso los más baratos funcionan bien aquí. **Otro modelo** acepta cualquier nombre de modelo que ofrezca
+     la empresa, y **Cargar mis modelos** lista los que tu clave puede usar.
+
+  Pon un límite de gasto en el sitio de la empresa. Si la empresa falla, la reunión simplemente se queda sin
+  resumen.
+
+Un modelo pequeño en este equipo acierta con el asunto y las etiquetas, pero su resumen a veces atribuye una
+frase a la persona equivocada, porque no sabe quién es cada "Persona".
+
+**Agentes de IA**
+
+- *Usar los resúmenes de los agentes*: cuando un agente de IA (Claude Code, Codex...) analiza una reunión con la
+  skill de Earshot, guarda un resumen junto a la transcripción. Esos detalles suelen ser los mejores, así que se
+  muestran ellos.
+- *Buscar desde Claude Code*: **Copiar** copia un comando; ejecútalo una vez en una terminal y Claude Code podrá
+  buscar y leer tus reuniones cuando se lo pidas ("¿qué decidimos el lunes?").
 
 ## Archivos
 
@@ -263,7 +296,10 @@ Cómo se ve la ventana y cómo te habla.
 | **Apariencia** | *Idioma* (Igual que Windows, Português (Brasil), English, Español: la ventana se vuelve a abrir en esta página en el nuevo idioma). *Tema*: claro, oscuro o igual que Windows. *Color de énfasis*: el color de los botones y de la página seleccionada, el de Windows o uno de la lista. El texto sobre él siempre se mantiene legible. |
 | **Notificaciones** | *Avisos de Windows* cuando empieza una grabación y cuando una transcripción está lista. |
 | **Actualizaciones** | *Buscar actualizaciones* e *Instalar actualizaciones automáticamente* (solo cuando no hay una reunión en curso). |
-| **Integraciones** | *Usar con Claude Code (MCP)* copia el comando que conecta la búsqueda de reuniones con un asistente. *Comando después de cada reunión* ejecuta un comando tuyo con la transcripción (para copiarla a otro lugar automáticamente). |
+| **Avanzado** | *Comando después de cada reunión* ejecuta un programa o script tuyo cada vez que una transcripción está lista (para copiarla a otro lugar automáticamente). Déjalo vacío si no estás seguro. |
+
+Conectar Claude Code con tus reuniones está en la página [Resúmenes con IA](#resúmenes-con-ia), en **Agentes de
+IA**.
 
 Con *Igual que Windows*, un cambio en Windows (**Configuración → Personalización → Colores**) aparece en la
 ventana al momento.
@@ -348,7 +384,8 @@ borra** el desinstalador: borra su carpeta tú mismo si quieres.
 - **Avisa a los participantes** de que la reunión se está grabando y transcribiendo, y sigue las normas de tu
   empresa y la ley (RGPD, LGPD...).
 - El audio y las transcripciones se quedan en tu equipo. Earshot solo se conecta a internet para descargar modelos
-  y buscar actualizaciones.
+  y buscar actualizaciones, salvo que elijas un proveedor de IA en la página
+  [Resúmenes con IA](#resúmenes-con-ia): entonces el texto de cada transcripción se envía a ese proveedor.
 - Los registros de Earshot nunca contienen lo que se dijo.
 
 ## Problemas comunes
@@ -363,6 +400,8 @@ borra** el desinstalador: borra su carpeta tú mismo si quieres.
 | Demasiadas o muy pocas personas | Indica el **Número de personas** (página Personas). |
 | Un juego u otra aplicación inicia grabaciones | Agrega la aplicación a **Aplicaciones ignoradas** (página Grabación). |
 | Las pruebas de micrófono se convierten en grabaciones | Sube **Empezar después de** (página Grabación), por ejemplo a 15 segundos. |
+| Las reuniones no tienen asunto ni resumen | Mira la línea de arriba de la página **Resúmenes con IA**: dice qué falta (un modelo que descargar, una clave que guardar). Con un proveedor, haz clic en **Probar** junto a la clave. |
+| El resumen atribuye frases a la persona equivocada | Enseña las voces (página Personas), o elige un proveedor de IA (página Resúmenes con IA). |
 
 ¿Sigues con problemas? Abre una [incidencia en GitHub](https://github.com/altair-sossai/earshot/issues) contando
 lo que pasó (sin pegar el contenido de las reuniones). Los registros están en `%LOCALAPPDATA%\Earshot\logs`.

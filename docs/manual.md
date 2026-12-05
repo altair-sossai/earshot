@@ -11,7 +11,8 @@ If you prefer the terminal, the commands are at the end, in [For technical users
 
 **In this guide:** [Install](#install) · [First run](#the-first-run) · [Day to day](#day-to-day) ·
 [Help](#help-on-every-option) · [Home](#home) · [Meetings](#meetings) · [Recording](#recording) ·
-[Transcription](#transcription) · [People](#people) · [Models](#models) · [Files](#files) ·
+[Transcription](#transcription) · [Models](#models) · [People](#people) · [AI summaries](#ai-summaries) ·
+[Files](#files) ·
 [Preferences](#preferences) · [About](#about) · [The icon](#the-icon-near-the-clock) ·
 [Transcripts](#where-transcripts-are-saved) · [With AI](#using-it-with-an-ai-assistant) ·
 [Updates](#updates) · [Uninstall](#uninstall) · [Privacy](#privacy-and-consent) ·
@@ -75,9 +76,11 @@ ends the transcript is ready.
 - **Every change applies right away**, without saving or restarting. For the few options that need a restart, a
   bar at the top offers to restart Earshot.
 
-The pages on the left follow what you usually need: **Home** and **Meetings** for every day; **Recording**,
-**Transcription** and **People** for what is recorded and how it becomes text; **Models** and **Files** for
-what is on disk; **Preferences** for the window itself.
+The pages on the left follow what you usually need: **Home** and **Meetings** for every day. Below them, under
+**Settings**: **Recording**, **Transcription**, **Models** and **People** for what is recorded and how it becomes
+text; **AI summaries** for the subject, tags and summary of each meeting; **Files** for where everything is
+kept; **Preferences** for the window itself; and **About**. Every settings page opens with its name and one
+sentence on what it is for.
 
 ## Help on every option
 
@@ -125,15 +128,15 @@ search only today, the last 7 days or the last 30 days.
 
 Each meeting can also show its **details**: a subject (in place of the window title), a short summary, the
 people who took part and a few tags. **Click a tag** to see the other meetings with it. The details come from
-your AI assistant's summary or from a language model: on your computer or an AI provider you choose (see [Models](#models)); the search looks
-into them too.
+your AI assistant's summary or from a language model, on your computer or at an AI provider you choose (see
+[AI summaries](#ai-summaries)); the search looks into them too.
 
 On each meeting:
 
 | Button | What it does |
 |---|---|
 | **Open** | Opens the transcript. |
-| Tag icon | Writes (again) this meeting's details with the chosen language model (only when it is downloaded, or the provider's key is saved). |
+| Tag icon | Writes (again) this meeting's details, with whoever you chose on the AI summaries page (once it is ready there). |
 | Document icon | Opens the summary, when there is one (written by an AI assistant, see [With AI](#using-it-with-an-ai-assistant)). |
 | Person icon | Goes to the People page to teach the voice of someone in this meeting. |
 | Folder icon | Shows the file in its folder. |
@@ -168,6 +171,21 @@ How speech becomes text.
   click *Add*. **Context**: a sentence about what your meetings are about. **Skip silence**, **Remove made-up
   phrases** and **Remove echo**: leave them on.
 
+## Models
+
+The model is what turns speech into text. Bigger models make fewer mistakes but are slower. They run on your
+computer: nothing goes to the internet.
+
+![Models page](images/en/app-models.jpg)
+
+- **Download** downloads a model; **Use** switches to it from the next meeting on. The one in use has the
+  **In use** tag.
+- **Without a graphics card**, **large-v3-turbo-q5_0** is the best choice: almost the same accuracy, much faster.
+- Under **Speed**, *Use the graphics card* transcribes many times faster. Any card works; on NVIDIA cards,
+  **Install...** (a one-time download) makes it faster still. *Models folder* shows where they are kept.
+
+The language models that write the meeting summaries are on the [AI summaries](#ai-summaries) page.
+
 ## People
 
 Who said what. With **Tell speakers apart** on, the other participants show up as *Speaker 1*, *Speaker 2*...
@@ -197,41 +215,50 @@ that person's voice (20 seconds or more): **From an audio file → Choose file..
 To learn from a meeting, Earshot needs its original recording: leave **Keep the recordings** on (Files page).
 Only a numeric "fingerprint" of the voice is stored, never the audio.
 
-## Models
+## AI summaries
 
-The model is what turns speech into text. Bigger models make fewer mistakes but are slower.
+Earshot can give each meeting a **subject**, a few **tags**, the **people** who took part and a **short
+summary**. They show up under each meeting on the Meetings page, and the search finds them.
 
-![Models page](images/en/app-models.jpg)
+![AI summaries page](images/en/app-ai.jpg)
 
-- **Download** downloads a model; **Use** switches to it from the next meeting on. The one in use has the
-  **In use** tag.
-- **Without a graphics card**, **large-v3-turbo-q5_0** is the best choice: almost the same accuracy, much faster.
-- Under **Speed**, *Use the graphics card* installs the support that speeds up transcription on NVIDIA cards
-  (other cards are used without installing anything). *Models folder* shows where they are kept.
+The line at the top tells you, in one sentence, whether summaries are on and who writes them. If something is
+missing (a model to download, a key to save), it says what.
 
-### Meeting details
+**Meeting details**
 
-Further down, **Meeting details** decides what the Meetings page shows about each meeting:
+- *Write after each meeting*: a few seconds after each transcript is ready, its details are written.
+- *Show in the Meetings list*: turn it off for a shorter list (nothing is deleted).
+- *Older meetings* → **Write details** does the same for every meeting that has none yet. **Stop** stops it.
 
-- *Show in the list of meetings*: the subject, summary, people and tags on each meeting.
-- *Use the details of AI agents' summaries*: when your AI assistant analyzes a meeting, it writes them at the
-  top of its summary. These are the best ones.
-- *Write them after each meeting*: a language model writes them a few seconds after each transcript.
-- *Who writes them*:
-  - **This computer**: a small **language model**, without sending anything to the internet. Download one
-    under **Language model** first (**qwen3.5-4b**, 3 GB, is recommended; it also works without a graphics
-    card, only slower).
-  - **Anthropic (Claude)**, **OpenAI (GPT)** or **Google (Gemini)**: their API, with your own key. Usually
-    better details, but **each meeting's transcript is sent to that company**, and it charges your account
-    (the page shows about how much per hour of meeting). Create a key on the company's site (*Get a key*),
-    paste it in *API key* and click **Save**: Earshot keeps it in the Windows Credential Manager, checks it
-    and shows only its last characters. Then pick a *Model* (*Update list* shows all the ones your key can
-    use). Set a spending limit on the company's site. If the company fails, the meeting simply gets no
-    details.
-- *Older meetings* → **Write details** does the same for every meeting that has none yet.
+**Who writes them**: click one of the four cards.
 
-A small model is good at subjects and tags, but its summary sometimes credits the wrong person, because it does
-not know who each "Speaker" is.
+- **This computer**: free and private, nothing leaves the computer. Download a language model in the list that
+  appears (**qwen3.5-4b**, 3 GB, is recommended; it also works without a graphics card, only slower) and click
+  **Use**. *Use the graphics card* makes it take seconds instead of minutes.
+- **Anthropic (Claude)**, **OpenAI (GPT)** or **Google (Gemini)**: usually better summaries, but **the text of
+  each transcript is sent to that company**, and it charges your account. The yellow notice says exactly what is
+  sent. Then, two steps:
+  1. **API key**: click **Get a key** (it opens the company's site), create a key there, paste it in the box
+     and click **Save** (or press **Enter**). Earshot keeps it encrypted in the Windows Credential Manager, only
+     on this computer, and from then on shows only its last characters (for example *…x9F2*). It is never
+     written in Earshot's files or logs. **Test** checks that it works, **Replace** pastes a new one, and the
+     bin removes it from this computer.
+  2. **Model**: pick one of the list. Each one shows about how much an hour of meeting costs; even the cheapest
+     ones do well here. **Another model** takes any model name the company offers, and **Load my models** lists
+     the ones your key can use.
+
+  Set a spending limit on the company's site. If the company fails, the meeting simply gets no summary.
+
+A small model on this computer is good at subjects and tags, but its summary sometimes credits the wrong person,
+because it does not know who each "Speaker" is.
+
+**AI agents**
+
+- *Use the agents' summaries*: when an AI agent (Claude Code, Codex...) analyzes a meeting with Earshot's skill,
+  it saves a summary next to the transcript. Those details are usually the best, so they are shown instead.
+- *Search from Claude Code*: **Copy** copies a command; run it once in a terminal and Claude Code can search and
+  read your meetings when you ask ("what did we decide on Monday?").
 
 ## Files
 
@@ -257,7 +284,9 @@ How the window looks and talks to you.
 | **Appearance** | *Language* (Same as Windows, Português (Brasil), English, Español: the window reopens on this page in the new language). *Theme*: light, dark or the same as Windows. *Accent color*: the color of buttons and the selected page, Windows' own or one of the list. Text on it is always kept readable. |
 | **Notifications** | *Windows notifications* when a recording starts and when a transcript is ready. |
 | **Updates** | *Check for updates* and *Install updates automatically* (only when no meeting is in progress). |
-| **Integrations** | *Use with Claude Code (MCP)* copies the command that connects the meeting search to an assistant. *Command after each meeting* runs a command of yours with the transcript (to copy it somewhere else automatically). |
+| **Advanced** | *Command after each meeting* runs a program or script of yours whenever a transcript is ready (to copy it somewhere else automatically). Leave it empty if unsure. |
+
+Connecting Claude Code to your meetings is on the [AI summaries](#ai-summaries) page, under **AI agents**.
 
 With *Same as Windows*, a change in Windows (**Settings → Personalization → Colors**) shows up in the window right
 away.
@@ -340,7 +369,9 @@ if you want.
 
 - **Tell the participants** that the meeting is being recorded and transcribed, and follow your company's rules
   and the law (GDPR, LGPD...).
-- Audio and transcripts stay on your computer. Earshot only goes online to download models and check for updates.
+- Audio and transcripts stay on your computer. Earshot only goes online to download models and check for updates,
+  unless you choose an AI provider on the [AI summaries](#ai-summaries) page: then the text of each transcript
+  is sent to that provider.
 - Earshot's logs never contain what was said.
 
 ## Troubleshooting
@@ -355,6 +386,8 @@ if you want.
 | Too many or too few speakers | Set the **Number of people** (People page). |
 | A game or another app starts recordings | Add the app to **Ignored apps** (Recording page). |
 | Microphone tests become recordings | Raise **Start after** (Recording page), for example to 15 seconds. |
+| Meetings get no subject or summary | Look at the line at the top of the **AI summaries** page: it says what is missing (a model to download, a key to save). With a provider, click **Test** next to the key. |
+| The summaries credit the wrong person | Teach the voices (People page), or choose an AI provider (AI summaries page). |
 
 Still stuck? Open a [GitHub issue](https://github.com/altair-sossai/earshot/issues) describing what happened
 (without pasting meeting content). Logs are in `%LOCALAPPDATA%\Earshot\logs`.
