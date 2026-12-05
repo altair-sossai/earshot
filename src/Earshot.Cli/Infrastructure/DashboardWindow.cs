@@ -1,82 +1,34 @@
 using System.Diagnostics;
 using Earshot.Core;
+using Earshot.Core.Platform;
 
 namespace Earshot.Cli.Infrastructure;
 
 /// <summary>
-/// Keeps a single dashboard window: opening Earshot again (from the tray icon, the Start menu or a terminal)
-/// brings the open dashboard to the front instead of stacking another window, and a dashboard left open
-/// across an update replaces itself with the new version.
+/// Keeps a single Earshot window: opening Earshot again (from the tray icon, the Start menu or a terminal)
+/// brings the open window (this dashboard or the Earshot app) to the front instead of stacking another, a
+/// dashboard gives way when the Earshot app opens, and a dashboard left open across an update replaces itself
+/// with the new version.
 /// </summary>
 internal static class DashboardWindow
 {
-    /// <summary>Kernel object names; tests use their own so a real dashboard does not interfere.</summary>
-    internal static string Name { get; set; } = Earshot.Core.Configuration.EarshotPaths.KernelObjectName("Dashboard");
+    /// <summary>Kernel object names; tests use their own so a real window does not interfere.</summary>
+    internal static string Name
+    {
+        get => FrontWindow.Name;
+        set => FrontWindow.Name = value;
+    }
 
-    private static string MutexName => Name;
-
-    private static string ShowEventName => Name + ".Show";
-
-    private static Thread? _holder;
-    private static ManualResetEventSlim? _stop;
+    /// <summary>Raised (on another thread) when the Earshot app opens and asks this dashboard to close.</summary>
+    public static event Action? CloseRequested;
 
     /// <summary>
-    /// Claims the dashboard role. When another dashboard is open, asks it to come to the front and returns
-    /// false: this process should then just exit. <paramref name="wait"/> covers a dashboard that is handing
-    /// over to a newer version and is about to close.
+    /// Claims the window role. When another window is open, asks it to come to the front and returns false:
+    /// this process should then just exit. <paramref name="wait"/> covers a dashboard that is handing over to
+    /// a newer version and is about to close.
     /// </summary>
-    public static bool TryClaim(TimeSpan wait = default)
-    {
-        // A mutex belongs to the thread that took it (and is freed if the process dies), while the dashboard's
-        // async code hops threads: one dedicated thread takes it, answers "show" requests and releases it.
-        var claimed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var stop = new ManualResetEventSlim();
-        var holder = new Thread(() => Hold(wait, claimed, stop)) { IsBackground = true, Name = "Earshot dashboard" };
-        holder.Start();
-        if (claimed.Task.GetAwaiter().GetResult())
-        {
-            _holder = holder;
-            _stop = stop;
-            return true;
-        }
-
-        stop.Dispose();
-        if (EventWaitHandle.TryOpenExisting(ShowEventName, out var show))
-        {
-            ConsoleWindow.AllowAnyToTakeForeground();
-            show.Set();
-            show.Dispose();
-        }
-
-        return false;
-    }
-
-    private static void Hold(TimeSpan wait, TaskCompletionSource<bool> claimed, ManualResetEventSlim stop)
-    {
-        using var mutex = new Mutex(initiallyOwned: false, MutexName);
-        try
-        {
-            if (!mutex.WaitOne(wait))
-            {
-                claimed.SetResult(false);
-                return;
-            }
-        }
-        catch (AbandonedMutexException)
-        {
-            // The previous dashboard was closed abruptly (or handed over and exited): the role is ours.
-        }
-
-        using var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
-        claimed.SetResult(true);
-        var handles = new[] { show, stop.WaitHandle };
-        while (WaitHandle.WaitAny(handles) == 0)
-        {
-            ConsoleWindow.BringToFront();
-        }
-
-        mutex.ReleaseMutex();
-    }
+    public static bool TryClaim(TimeSpan wait = default) =>
+        FrontWindow.TryClaim(ConsoleWindow.BringToFront, () => CloseRequested?.Invoke(), wait);
 
     /// <summary>
     /// True when the recorder runs a newer version than this window, and the executable on disk (updated in
@@ -102,11 +54,5 @@ internal static class DashboardWindow
         Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
     }
 
-    public static void Release()
-    {
-        _stop?.Set();
-        _holder?.Join(TimeSpan.FromSeconds(2));
-        _holder = null;
-        _stop = null;
-    }
+    public static void Release() => FrontWindow.Release();
 }

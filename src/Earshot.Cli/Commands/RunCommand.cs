@@ -101,11 +101,27 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
         var handover = Environment.GetEnvironmentVariable(DashboardHandoverVariable) == "1";
         if (!DashboardWindow.TryClaim(handover ? TimeSpan.FromSeconds(10) : TimeSpan.Zero))
         {
+            Ui.Info("Earshot is already open in another window (the Earshot app or a dashboard): it was brought to the front.");
             return 0;
         }
 
+        // The Earshot app opened: it shows the same recorder, so this window gives way (one window at a time).
+        var gaveWay = false;
+        void GiveWay()
+        {
+            gaveWay = true;
+            cts.Cancel();
+        }
+
+        DashboardWindow.CloseRequested += GiveWay;
         await DashboardAsync(cts.Token);
+        DashboardWindow.CloseRequested -= GiveWay;
         DashboardWindow.Release();
+        if (gaveWay)
+        {
+            Ui.Info("Earshot is open in its app window. Recording goes on in the background.");
+        }
+
         return 0;
     }
 

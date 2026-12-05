@@ -1,58 +1,16 @@
+using Earshot.Core.Platform;
+
 namespace Earshot.Cli.Infrastructure;
 
-/// <summary>Prevents two "run" instances from recording the same meeting twice.</summary>
+/// <summary>Prevents two recorders (this command line or the Earshot app) from recording the same meeting twice.</summary>
 internal static class SingleInstance
 {
-    private static readonly string Name = Earshot.Core.Configuration.EarshotPaths.KernelObjectName("Run");
-    private static Mutex? _mutex;
+    /// <summary>True when another Earshot process is recording/watching (holds the lock).</summary>
+    public static bool IsRunningElsewhere() => EngineControl.IsRunningElsewhere();
 
-    /// <summary>True when another Earshot process is recording/watching (holds the mutex).</summary>
-    public static bool IsRunningElsewhere()
-    {
-        if (_mutex is not null)
-        {
-            return false;
-        }
+    public static bool TryAcquire() => EngineControl.TryAcquire();
 
-        if (!Mutex.TryOpenExisting(Name, out var existing))
-        {
-            return false;
-        }
-
-        existing.Dispose();
-        return true;
-    }
-
-    public static bool TryAcquire()
-    {
-        _mutex = new Mutex(initiallyOwned: true, Name, out var createdNew);
-        if (!createdNew)
-        {
-            _mutex.Dispose();
-            _mutex = null;
-        }
-
-        return createdNew;
-    }
-
-    public static void Release()
-    {
-        if (_mutex is null)
-        {
-            return;
-        }
-
-        try
-        {
-            _mutex.ReleaseMutex();
-        }
-        catch (ApplicationException)
-        {
-        }
-
-        _mutex.Dispose();
-        _mutex = null;
-    }
+    public static void Release() => EngineControl.Release();
 }
 
 /// <summary>Set by "run" when a downloaded update should be installed after shutdown.</summary>
