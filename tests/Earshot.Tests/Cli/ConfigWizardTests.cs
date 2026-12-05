@@ -1,5 +1,6 @@
 using Earshot.Cli.Commands;
 using Earshot.Core.Configuration;
+using Earshot.Core.Transcription;
 using Earshot.Tests.Support;
 using Spectre.Console;
 using Spectre.Console.Testing;
@@ -80,5 +81,57 @@ public class ConfigWizardTests
         Assert.Equal(7, read.Retention.Days);
         Assert.False(read.Updates.AutoInstall);
         Assert.Equal(start.Updates.AutoCheck, read.Updates.AutoCheck);
+    }
+
+    [Fact]
+    public void The_models_already_downloaded_are_marked_in_the_list()
+    {
+        using var temp = new TempDirectory();
+        var store = new ConfigStore(temp.Combine("config.json"));
+        var start = new EarshotOptions();
+        start.Model.Directory = temp.Combine("models");
+        start.Transcription.Diarization = false;
+        store.Save(start);
+        Directory.CreateDirectory(start.Model.Directory);
+        File.WriteAllText(ModelCatalog.FilePath(start.Model, ModelCatalog.Find(start.Model.Name)!), "model");
+
+        var (saved, output) = Run(store, start.Model.Directory);
+
+        Assert.NotNull(saved);
+        Assert.Contains(start.Model.Name, output, StringComparison.Ordinal);
+        Assert.Contains("[downloaded]", output, StringComparison.Ordinal);
+    }
+
+    /// <summary>The wizard with the current answers kept, but the models folder and the folders it requires.</summary>
+    private static (EarshotOptions? Saved, string Output) Run(ConfigStore store, string modelsFolder)
+    {
+        var console = new TestConsole().Interactive();
+        console.Profile.Width = 200;
+        console.Input.PushKey(ConsoleKey.Enter); // language
+        console.Input.PushKey(ConsoleKey.Enter); // model
+        console.Input.PushTextWithEnter(modelsFolder);
+        console.Input.PushKey(ConsoleKey.Enter); // record
+        console.Input.PushKey(ConsoleKey.Enter); // microphone
+        console.Input.PushTextWithEnter("n"); // what the computer plays
+        console.Input.PushTextWithEnter("n"); // tell the participants apart
+        console.Input.PushTextWithEnter(Path.Combine(Path.GetDirectoryName(store.Path)!, "transcripts"));
+        console.Input.PushTextWithEnter(Path.Combine(Path.GetDirectoryName(store.Path)!, "recordings"));
+        console.Input.PushTextWithEnter("");
+        console.Input.PushTextWithEnter("me");
+        console.Input.PushTextWithEnter("y"); // keep the original recordings
+        console.Input.PushTextWithEnter("7");
+        console.Input.PushTextWithEnter("n"); // install updates
+        console.Input.PushTextWithEnter("n"); // start at logon, when asked
+
+        var before = AnsiConsole.Console;
+        AnsiConsole.Console = console;
+        try
+        {
+            return (ConfigWizardCommand.RunWizard(store), console.Output);
+        }
+        finally
+        {
+            AnsiConsole.Console = before;
+        }
     }
 }

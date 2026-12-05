@@ -104,8 +104,8 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
             .Title("Which [green]Whisper model[/]? Bigger = more accurate and slower.")
             .PageSize(12)
             .AddChoices(ModelCatalog.Models.OrderByDescending(m => m.Name == options.Model.Name))
-            .UseConverter(m => $"{m.Name,-20} {m.Size,8}  {m.Description}" +
-                               (File.Exists(ModelCatalog.FilePath(options.Model, m)) ? " [downloaded]" : "")));
+            .UseConverter(m => Markup.Escape($"{m.Name,-20} {m.Size,8}  {m.Description}" +
+                                             (File.Exists(ModelCatalog.FilePath(options.Model, m)) ? " [downloaded]" : ""))));
         options.Model.Name = model.Name;
         options.Model.Path = null;
     }
