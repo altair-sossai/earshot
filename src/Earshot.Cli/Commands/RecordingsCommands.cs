@@ -53,11 +53,8 @@ public sealed class RecordingsExportCommand : Command<RecordingsExportSettings>
             return 1;
         }
 
-        var kinds = settings.Audio is null
-            ? options.Output.TranscriptAudio
-            : settings.Audio.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
-        var unknown = kinds.FirstOrDefault(k => !TranscriptAudioKinds.All.Contains(k, StringComparer.OrdinalIgnoreCase));
-        if (unknown is not null || kinds.Count == 0)
+        var kinds = settings.Audio is null ? options.Output.TranscriptAudio : TranscriptAudioKinds.Split(settings.Audio);
+        if (!kinds.All(TranscriptAudioKinds.IsKnown) || kinds.Count == 0)
         {
             Ui.Error($"Choose the audio to save: {string.Join(", ", TranscriptAudioKinds.All)}.");
             return 1;

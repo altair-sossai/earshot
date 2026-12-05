@@ -97,7 +97,7 @@ public static class ConfigValidator
 
         foreach (var kind in output.TranscriptAudio)
         {
-            if (!TranscriptAudioKinds.All.Contains(kind, StringComparer.OrdinalIgnoreCase))
+            if (!TranscriptAudioKinds.IsKnown(kind))
             {
                 errors.Add($"Output.TranscriptAudio: unknown audio '{kind}'. Valid: {string.Join(", ", TranscriptAudioKinds.All)} (or empty for none).");
             }

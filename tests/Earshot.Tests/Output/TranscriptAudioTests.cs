@@ -39,6 +39,19 @@ public class TranscriptAudioTests
     }
 
     [Fact]
+    public void Audio_kinds_are_read_from_a_comma_separated_list_in_any_case()
+    {
+        Assert.True(TranscriptAudioKinds.TryParse(" meeting, Me ,,OTHERS ", out var kinds));
+        Assert.Equal(["meeting", "Me", "OTHERS"], kinds); // as written
+        Assert.True(TranscriptAudioKinds.TryParse(" , ", out var none));
+        Assert.Empty(none);
+        Assert.False(TranscriptAudioKinds.TryParse("Me,Both", out var unknown));
+        Assert.Equal(["Me", "Both"], unknown);
+        Assert.True(TranscriptAudioKinds.IsKnown("others"));
+        Assert.False(TranscriptAudioKinds.IsKnown("Meeting "));
+    }
+
+    [Fact]
     public void Meeting_audio_mixes_both_sides_on_the_same_clock()
     {
         using var temp = new TempDirectory();

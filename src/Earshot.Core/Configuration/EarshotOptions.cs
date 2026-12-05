@@ -337,6 +337,19 @@ public static class TranscriptAudioKinds
     public const string Others = "Others";
 
     public static readonly IReadOnlyList<string> All = [Meeting, Me, Others];
+
+    /// <summary>Whether <paramref name="kind"/> is one of <see cref="All"/> (in any case).</summary>
+    public static bool IsKnown(string kind) => All.Contains(kind, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The kinds of a comma-separated list ("Meeting, Me"), as written; empty entries are left out.</summary>
+    public static List<string> Split(string text) => [.. text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)];
+
+    /// <summary>The kinds of a comma-separated list; false when one of them is unknown (an empty list is fine).</summary>
+    public static bool TryParse(string text, out List<string> kinds)
+    {
+        kinds = Split(text);
+        return kinds.All(IsKnown);
+    }
 }
 
 public sealed class UpdateOptions

@@ -40,6 +40,20 @@ public class CommandTests
         Assert.Contains("0902-ms-teams.md", result.Output, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Me, nope")]
+    [InlineData(" , ")]
+    public void Exporting_recordings_needs_known_audio(string audio)
+    {
+        using var cli = new CliRunner();
+        cli.Configure(_ => { });
+
+        var result = cli.Run("recordings", "export", "--audio", audio);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("Choose the audio to save: Meeting, Me, Others.", Flat(result), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Status_without_pending_meetings_or_transcripts_shows_only_the_settings()
     {
