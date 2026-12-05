@@ -34,9 +34,14 @@ app.Configure(config =>
     config.SetApplicationVersion(AppInfo.Version);
     config.SetExceptionHandler((ex, _) =>
     {
-        Log.Error("Unhandled error.", ex);
-        Log.Exception("Unhandled error details:", ex);
-        AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+        // Wrong input (an unknown option, a value a command refuses) is the user's to fix, not an error of Earshot's.
+        if (ex is not CommandParseException and not CommandRuntimeException)
+        {
+            Log.Error("Unhandled error.", ex);
+            Log.Exception("Unhandled error details:", ex);
+        }
+
+        Ui.Error(ex.Message);
         return 1;
     });
 

@@ -109,6 +109,22 @@ public class CommandTests
     }
 
     [Fact]
+    public void Wrong_input_is_reported_like_every_other_error()
+    {
+        using var cli = new CliRunner();
+        cli.Configure(_ => { });
+
+        var days = cli.Run("cleanup", "--dry-run", "--days", "0");
+        var file = cli.Run("transcribe", cli.Combine("missing.wav"));
+
+        Assert.Equal(1, days.ExitCode);
+        Assert.StartsWith("✗ --days must be at least 1.", days.Output.TrimStart(), StringComparison.Ordinal);
+        Assert.Equal(1, file.ExitCode);
+        Assert.StartsWith("✗ File not found:", file.Output.TrimStart(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Error:", days.Output + file.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Control_commands_without_earshot_running_say_so_and_succeed()
     {
         using var cli = new CliRunner();
