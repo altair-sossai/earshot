@@ -41,6 +41,19 @@ public sealed class RunSettings : CommandSettings
 ///   (e.g. at logon) it hands over to an invisible copy of itself and exits;
 /// - --foreground (or non-interactive output): record inside this process, like a classic CLI.
 /// </summary>
+/// <summary>How the recorder runs: invisible with an icon near the clock, or in this console, plain or with the live status.</summary>
+internal enum EngineHostMode
+{
+    /// <summary>"earshot run --background": no window, an icon in the notification area.</summary>
+    Tray,
+
+    /// <summary>In this process without a live console (output redirected): one line, then nothing but the log.</summary>
+    Console,
+
+    /// <summary>"earshot run --foreground" in a console: the live status, redrawn twice a second.</summary>
+    LiveConsole,
+}
+
 public sealed class RunCommand : AsyncCommand<RunSettings>
 {
     private const int EventLines = 8;
@@ -55,7 +68,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
         {
             if (BackgroundMode.IsBackgroundProcess)
             {
-                return await RunEngineAsync(tray: true, liveUi: false, cancellationToken);
+                return await RunEngineAsync(EngineHostMode.Tray, cancellationToken);
             }
 
             if (SingleInstance.IsRunningElsewhere())
@@ -69,7 +82,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
 
         if (settings.Foreground || !Ui.Interactive)
         {
-            return await RunEngineAsync(tray: false, liveUi: Ui.Interactive, cancellationToken);
+            return await RunEngineAsync(Ui.Interactive ? EngineHostMode.LiveConsole : EngineHostMode.Console, cancellationToken);
         }
 
         // Interactive default: background recorder + dashboard in this window.
@@ -151,38 +164,78 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
     {
         var footer = "[grey]Earshot keeps running as an icon near the clock: close or minimize this window anytime.\n" +
                      "To stop recording: right-click the icon → Exit Earshot, or run 'earshot stop'.[/]";
-        await AnsiConsole.Live(RenderSnapshot(StatusFile.Read(), footer))
+        await ShowLiveAsync(
+            AnsiConsole.Console,
+            footer,
+            () => StatusFile.Read(),
+            done: () => cancellationToken.IsCancellationRequested,
+            wait: async () =>
+            {
+                try
+                {
+                    await Task.Delay(500, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+            },
+            leave: snapshot =>
+            {
+                if (snapshot is null || snapshot.IsStale(DateTimeOffset.Now) || !DashboardWindow.IsOutdated(snapshot.Version))
+                {
+                    return false;
+                }
+
+                // Earshot was updated and restarted while this window stayed open: reopen as the new version.
+                Environment.SetEnvironmentVariable(DashboardHandoverVariable, "1");
+                DashboardWindow.ReopenWithNewVersion();
+                return true;
+            });
+    }
+
+    /// <summary>
+    /// Shows the recorder's status in <paramref name="console"/>, read and redrawn after each <paramref name="wait"/>, until
+    /// <paramref name="done"/>. <paramref name="leave"/> can end it on a snapshot, which is then not shown; with
+    /// <paramref name="showLast"/>, the status once done is drawn last. Each status shown is handed to <paramref name="shown"/>
+    /// (by default, the window's title).
+    /// </summary>
+    internal static Task ShowLiveAsync(
+        IAnsiConsole console,
+        string footer,
+        Func<StatusSnapshot?> read,
+        Func<bool> done,
+        Func<Task> wait,
+        Func<StatusSnapshot?, bool>? leave = null,
+        bool showLast = false,
+        Action<StatusSnapshot?>? shown = null) =>
+        console.Live(RenderSnapshot(read(), footer))
             .AutoClear(false)
             .Overflow(VerticalOverflow.Ellipsis)
             .StartAsync(async live =>
             {
-                while (!cancellationToken.IsCancellationRequested)
+                while (!done())
                 {
-                    var snapshot = StatusFile.Read();
-                    if (snapshot is not null && !snapshot.IsStale(DateTimeOffset.Now) && DashboardWindow.IsOutdated(snapshot.Version))
+                    var snapshot = read();
+                    if (leave?.Invoke(snapshot) == true)
                     {
-                        // Earshot was updated and restarted while this window stayed open: reopen as the new version.
-                        Environment.SetEnvironmentVariable(DashboardHandoverVariable, "1");
-                        DashboardWindow.ReopenWithNewVersion();
                         return;
                     }
 
                     live.UpdateTarget(RenderSnapshot(snapshot, footer));
-                    UpdateTitle(snapshot);
-                    try
-                    {
-                        await Task.Delay(500, cancellationToken);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                    }
+                    (shown ?? UpdateTitle)(snapshot);
+                    await wait();
+                }
+
+                if (showLast)
+                {
+                    live.UpdateTarget(RenderSnapshot(read(), footer));
                 }
             });
-    }
 
     /// <summary>The recorder: detection, recording, transcription, updates and retention.</summary>
-    private async Task<int> RunEngineAsync(bool tray, bool liveUi, CancellationToken cancellationToken)
+    private async Task<int> RunEngineAsync(EngineHostMode mode, CancellationToken cancellationToken)
     {
+        var liveUi = mode == EngineHostMode.LiveConsole;
         if (!SingleInstance.TryAcquire())
         {
             if (liveUi)
@@ -242,7 +295,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
         using var retryListener = BackgroundMode.ListenForRetry(() => engine.RetryFailed());
         using var pauseListener = BackgroundMode.ListenForPauseReload(engine.ApplySavedPause);
         using var skipListener = BackgroundMode.ListenForSkip(() => engine.DiscardCurrent());
-        using var trayIcon = tray ? new TrayIcon(() => StatusFile.Read(), () => options.Output.Notifications, new TrayActions(
+        using var trayIcon = mode == EngineHostMode.Tray ? new TrayIcon(() => StatusFile.Read(), () => options.Output.Notifications, new TrayActions(
                 () => cts.Cancel(),
                 () => engine.RetryFailed(),
                 () => engine.DiscardCurrent(),
@@ -256,30 +309,17 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             if (liveUi)
             {
                 const string footer = "[grey]Ctrl+C to stop. Closing the window also stops safely.[/]";
-                await AnsiConsole.Live(RenderSnapshot(Snapshot(), footer))
-                    .AutoClear(false)
-                    .Overflow(VerticalOverflow.Ellipsis)
-                    .StartAsync(async live =>
-                    {
-                        while (!engineTask.IsCompleted)
-                        {
-                            var snapshot = Snapshot();
-                            live.UpdateTarget(RenderSnapshot(snapshot, footer));
-                            UpdateTitle(snapshot);
-                            await Task.WhenAny(engineTask, Task.Delay(500, CancellationToken.None));
-                        }
-
-                        live.UpdateTarget(RenderSnapshot(Snapshot(), footer));
-                    });
+                await ShowLiveAsync(
+                    AnsiConsole.Console,
+                    footer,
+                    Snapshot,
+                    done: () => engineTask.IsCompleted,
+                    wait: () => Task.WhenAny(engineTask, Task.Delay(500, CancellationToken.None)),
+                    showLast: true);
             }
-            else
+            else if (mode == EngineHostMode.Console)
             {
-                if (!tray)
-                {
-                    AnsiConsole.MarkupLine($"Earshot {AppInfo.Version} running ({options.Trigger.Mode}). Press Ctrl+C to stop.");
-                }
-
-                await engineTask;
+                AnsiConsole.MarkupLine($"Earshot {AppInfo.Version} running ({options.Trigger.Mode}). Press Ctrl+C to stop.");
             }
 
             await engineTask;
