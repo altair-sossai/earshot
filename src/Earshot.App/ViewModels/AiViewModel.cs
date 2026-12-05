@@ -11,49 +11,19 @@ using MahApps.Metro.IconPacks;
 namespace Earshot.App.ViewModels;
 
 /// <summary>A language model for meeting details: downloaded or not, in use or not.</summary>
-public sealed partial class LanguageModelItem(LanguageModel info, AiViewModel owner) : ObservableObject
+public sealed class LanguageModelItem(LanguageModel info, AiViewModel owner) : DownloadableModel
 {
-    [ObservableProperty]
-    private bool _isDownloaded;
-
-    [ObservableProperty]
-    private bool _isInUse;
-
-    [ObservableProperty]
-    private bool _isDownloading;
-
-    [ObservableProperty]
-    private double _progress;
-
     public LanguageModel Info { get; } = info;
 
-    public string Name => Info.Name;
+    public override string Name => Info.Name;
 
-    public string Description => Loc.Optional("details.model." + Info.Name) ?? Info.Description;
+    public override string Description => Loc.Optional("details.model." + Info.Name) ?? Info.Description;
 
-    public string Size => Info.SizeText;
+    public override string Size => Info.SizeText;
 
-    public bool CanDownload => !IsDownloaded && !IsDownloading;
+    protected override Task DownloadThisAsync() => owner.DownloadAsync(this);
 
-    public bool CanUse => IsDownloaded && !IsInUse;
-
-    partial void OnIsDownloadedChanged(bool value) => Changed();
-
-    partial void OnIsInUseChanged(bool value) => Changed();
-
-    partial void OnIsDownloadingChanged(bool value) => Changed();
-
-    [RelayCommand]
-    private Task Download() => owner.DownloadAsync(this);
-
-    [RelayCommand]
-    private void Use() => owner.Use(this);
-
-    private void Changed()
-    {
-        OnPropertyChanged(nameof(CanDownload));
-        OnPropertyChanged(nameof(CanUse));
-    }
+    protected override void UseThis() => owner.Use(this);
 }
 
 /// <summary>Who can write the details, as a card: this computer or an AI provider.</summary>
@@ -588,34 +558,28 @@ public sealed partial class AiViewModel : SettingsPage
     }
 
     /// <summary>Downloads a language model, and llama.cpp when it is missing.</summary>
-    public async Task DownloadAsync(LanguageModelItem model)
-    {
-        model.IsDownloading = true;
-        model.Progress = 0;
-        try
-        {
-            if (!DetailsCatalog.RuntimeInstalled(O.Model))
+    public Task DownloadAsync(LanguageModelItem model) =>
+        DownloadableModel.RunDownloadAsync(
+            model,
+            async progress =>
             {
-                await DetailsSetup.InstallRuntimeAsync(O.Model, null, CancellationToken.None);
-            }
+                if (!DetailsCatalog.RuntimeInstalled(O.Model))
+                {
+                    await DetailsSetup.InstallRuntimeAsync(O.Model, null, CancellationToken.None);
+                }
 
-            await DetailsSetup.DownloadModelAsync(O.Model, model.Info, new Progress<double>(v => model.Progress = v), CancellationToken.None);
-            Notifier.Info(Loc.F("models.downloaded", model.Name));
-            if (!Models.Any(m => m.IsInUse && File.Exists(DetailsCatalog.ModelPath(O.Model, m.Info))))
+                await DetailsSetup.DownloadModelAsync(O.Model, model.Info, progress, CancellationToken.None);
+            },
+            Notifier,
+            Refresh,
+            downloaded: () =>
             {
-                Use(model);
-            }
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            Notifier.Error(Loc.F("models.download.failed", model.Name, ex.Message));
-        }
-        finally
-        {
-            model.IsDownloading = false;
-            Refresh();
-        }
-    }
+                // The first model downloaded is the one used, unless one in use is already there.
+                if (!Models.Any(m => m.IsInUse && File.Exists(DetailsCatalog.ModelPath(O.Model, m.Info))))
+                {
+                    Use(model);
+                }
+            });
 
     public void Use(LanguageModelItem model)
     {

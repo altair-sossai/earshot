@@ -10,49 +10,19 @@ using Earshot.Core.Transcription;
 namespace Earshot.App.ViewModels;
 
 /// <summary>A Whisper model: downloaded or not, in use or not.</summary>
-public sealed partial class ModelItem(ModelInfo info, ModelsViewModel owner) : ObservableObject
+public sealed class ModelItem(ModelInfo info, ModelsViewModel owner) : DownloadableModel
 {
-    [ObservableProperty]
-    private bool _isDownloaded;
-
-    [ObservableProperty]
-    private bool _isInUse;
-
-    [ObservableProperty]
-    private bool _isDownloading;
-
-    [ObservableProperty]
-    private double _progress;
-
     public ModelInfo Info { get; } = info;
 
-    public string Name => Info.Name;
+    public override string Name => Info.Name;
 
-    public string Description => Loc.Optional("model." + Info.Name) ?? Info.Description;
+    public override string Description => Loc.Optional("model." + Info.Name) ?? Info.Description;
 
-    public string Size => Info.Size;
+    public override string Size => Info.Size;
 
-    public bool CanDownload => !IsDownloaded && !IsDownloading;
+    protected override Task DownloadThisAsync() => owner.DownloadAsync(this);
 
-    public bool CanUse => IsDownloaded && !IsInUse;
-
-    partial void OnIsDownloadedChanged(bool value) => Changed();
-
-    partial void OnIsInUseChanged(bool value) => Changed();
-
-    partial void OnIsDownloadingChanged(bool value) => Changed();
-
-    [RelayCommand]
-    private Task Download() => owner.DownloadAsync(this);
-
-    [RelayCommand]
-    private void Use() => owner.Use(this);
-
-    private void Changed()
-    {
-        OnPropertyChanged(nameof(CanDownload));
-        OnPropertyChanged(nameof(CanUse));
-    }
+    protected override void UseThis() => owner.Use(this);
 }
 
 /// <summary>"Models": which Whisper model transcribes and the graphics card; also the speaker models' state (shown on "People").</summary>
@@ -101,25 +71,8 @@ public sealed partial class ModelsViewModel : SettingsPage
         OnPropertyChanged(nameof(ModelsFolder));
     }
 
-    public async Task DownloadAsync(ModelItem model)
-    {
-        model.IsDownloading = true;
-        model.Progress = 0;
-        try
-        {
-            await ModelSetup.DownloadModelAsync(O, model.Info, new Progress<double>(v => model.Progress = v), CancellationToken.None);
-            Notifier.Info(Loc.F("models.downloaded", model.Name));
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            Notifier.Error(Loc.F("models.download.failed", model.Name, ex.Message));
-        }
-        finally
-        {
-            model.IsDownloading = false;
-            Refresh();
-        }
-    }
+    public Task DownloadAsync(ModelItem model) =>
+        DownloadableModel.RunDownloadAsync(model, progress => ModelSetup.DownloadModelAsync(O, model.Info, progress, CancellationToken.None), Notifier, Refresh);
 
     public void Use(ModelItem model)
     {
