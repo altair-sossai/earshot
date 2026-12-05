@@ -33,7 +33,7 @@ public class ApiDetailsTests
         var (options, transcript) = Meeting(temp, provider, model);
         vault.Vault.Save(provider, Key);
 
-        using var details = ApiDetails.Create(options, vault.Vault, api.Url);
+        using var details = ApiDetails.Create(options, new ApiConnection(vault.Vault, api.Url));
         var written = await details.DescribeAsync(transcript, CancellationToken.None);
 
         Assert.Equal("Progress Tracker offline", written.Subject);
@@ -88,7 +88,7 @@ public class ApiDetailsTests
             var (options, transcript) = Meeting(temp, provider.Id, provider.DefaultModel);
             vault.Vault.Save(provider.Id, Key);
 
-            using var details = ApiDetails.Create(options, vault.Vault, api.Url);
+            using var details = ApiDetails.Create(options, new ApiConnection(vault.Vault, api.Url));
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => details.DescribeAsync(transcript, CancellationToken.None));
 
             Assert.Contains(expected, error.Message, StringComparison.Ordinal);
@@ -108,7 +108,7 @@ public class ApiDetailsTests
         var (options, transcript) = Meeting(temp, ApiCatalog.AnthropicId, "claude-opus-5-5");
         vault.Vault.Save(ApiCatalog.AnthropicId, Key);
 
-        using var details = ApiDetails.Create(options, vault.Vault, api.Url);
+        using var details = ApiDetails.Create(options, new ApiConnection(vault.Vault, api.Url));
         Assert.Contains("declined", (await Assert.ThrowsAsync<InvalidDataException>(() => details.DescribeAsync(transcript, CancellationToken.None))).Message, StringComparison.Ordinal);
         stop = "max_tokens";
         Assert.Contains("cut off", (await Assert.ThrowsAsync<InvalidDataException>(() => details.DescribeAsync(transcript, CancellationToken.None))).Message, StringComparison.Ordinal);
@@ -122,7 +122,7 @@ public class ApiDetailsTests
         var (options, _) = Meeting(temp, ApiCatalog.OpenAIId, "gpt-6.2-astra");
 
         Assert.Contains("no OpenAI (GPT) API key", ApiDetails.Problem(options, vault.Vault), StringComparison.Ordinal);
-        Assert.Throws<InvalidOperationException>(() => ApiDetails.Create(options, vault.Vault, null));
+        Assert.Throws<InvalidOperationException>(() => ApiDetails.Create(options, new ApiConnection(vault.Vault)));
         vault.Vault.Save(ApiCatalog.OpenAIId, Key);
         Assert.Null(ApiDetails.Problem(options, vault.Vault));
         await Task.CompletedTask;
@@ -140,11 +140,11 @@ public class ApiDetailsTests
             _ => (HttpStatusCode.Unauthorized, """{"error":{"message":"bad key"}}"""),
         });
 
-        Assert.Equal(["claude-opus-5-5", "claude-haiku-5-5"], await ApiDetails.ListModelsAsync(ApiCatalog.AnthropicId, Key, api.Url, CancellationToken.None));
-        Assert.Equal(["gpt-6.2-astra"], await ApiDetails.ListModelsAsync(ApiCatalog.OpenAIId, Key, api.Url, CancellationToken.None));
-        Assert.Equal(["gemini-3.8-flash"], await ApiDetails.ListModelsAsync(ApiCatalog.GoogleId, Key, api.Url, CancellationToken.None));
-        Assert.Null(await ApiDetails.TestAsync(ApiCatalog.AnthropicId, "claude-haiku-5-5", Key, api.Url, CancellationToken.None));
-        Assert.Contains("refused the API key", await ApiDetails.TestAsync(ApiCatalog.OpenAIId, "gpt-6-luna", Key, api.Url, CancellationToken.None), StringComparison.Ordinal);
+        Assert.Equal(["claude-opus-5-5", "claude-haiku-5-5"], await ApiDetails.ListModelsAsync(ApiCatalog.AnthropicId, Key, new ApiConnection(TestServer: api.Url), CancellationToken.None));
+        Assert.Equal(["gpt-6.2-astra"], await ApiDetails.ListModelsAsync(ApiCatalog.OpenAIId, Key, new ApiConnection(TestServer: api.Url), CancellationToken.None));
+        Assert.Equal(["gemini-3.8-flash"], await ApiDetails.ListModelsAsync(ApiCatalog.GoogleId, Key, new ApiConnection(TestServer: api.Url), CancellationToken.None));
+        Assert.Null(await ApiDetails.TestAsync(ApiCatalog.AnthropicId, "claude-haiku-5-5", Key, new ApiConnection(TestServer: api.Url), CancellationToken.None));
+        Assert.Contains("refused the API key", await ApiDetails.TestAsync(ApiCatalog.OpenAIId, "gpt-6-luna", Key, new ApiConnection(TestServer: api.Url), CancellationToken.None), StringComparison.Ordinal);
         Assert.All(api.Requests, r => Assert.DoesNotContain(Key, r.Body.ToJsonString(), StringComparison.Ordinal));
     }
 
@@ -165,12 +165,12 @@ public class ApiDetailsTests
             _ => (HttpStatusCode.Unauthorized, """{"error":{"message":"bad key"}}"""),
         });
 
-        Assert.Equal(["claude-a", "claude-b", "claude-c"], await ApiDetails.ListModelsAsync(ApiCatalog.AnthropicId, Key, api.Url, CancellationToken.None));
+        Assert.Equal(["claude-a", "claude-b", "claude-c"], await ApiDetails.ListModelsAsync(ApiCatalog.AnthropicId, Key, new ApiConnection(TestServer: api.Url), CancellationToken.None));
         paging = false;
         var before = api.Requests.Count;
-        Assert.Equal(many, await ApiDetails.ListModelsAsync(ApiCatalog.AnthropicId, Key, api.Url, CancellationToken.None));
+        Assert.Equal(many, await ApiDetails.ListModelsAsync(ApiCatalog.AnthropicId, Key, new ApiConnection(TestServer: api.Url), CancellationToken.None));
         Assert.Equal(before + 1, api.Requests.Count); // past 500: the next page is not asked for
-        Assert.Equal(501, (await ApiDetails.ListModelsAsync(ApiCatalog.GoogleId, Key, api.Url, CancellationToken.None)).Count);
+        Assert.Equal(501, (await ApiDetails.ListModelsAsync(ApiCatalog.GoogleId, Key, new ApiConnection(TestServer: api.Url), CancellationToken.None)).Count);
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public class ApiDetailsTests
                 var (options, transcript) = Meeting(temp, provider.Id, provider.DefaultModel);
                 vault.Vault.Save(provider.Id, Key);
 
-                using var details = ApiDetails.Create(options, vault.Vault, api.Url);
+                using var details = ApiDetails.Create(options, new ApiConnection(vault.Vault, api.Url));
                 await details.DescribeAsync(transcript, CancellationToken.None);
 
                 // It reached the fake, so it was addressed to the provider's own host (the guard refuses any other).
@@ -234,13 +234,13 @@ public class ApiDetailsTests
         Log.Written += Capture;
         try
         {
-            var failed = Assert.Single(await DetailsGenerator.DescribeAllAsync(options, [transcript], null, vault.Vault, api.Url, CancellationToken.None));
+            var failed = Assert.Single(await DetailsGenerator.DescribeAllAsync(options, [transcript], null, new ApiConnection(vault.Vault, api.Url), CancellationToken.None));
             Assert.Null(failed.Details);
             Assert.Contains("refused the API key", failed.Error, StringComparison.Ordinal);
             Assert.Null(MeetingDetailsFile.Read(transcript)); // no details, and no fallback to the local model
 
             fail = false;
-            var written = Assert.Single(await DetailsGenerator.DescribeAllAsync(options, [transcript], null, vault.Vault, api.Url, CancellationToken.None));
+            var written = Assert.Single(await DetailsGenerator.DescribeAllAsync(options, [transcript], null, new ApiConnection(vault.Vault, api.Url), CancellationToken.None));
             Assert.NotNull(written.Details);
         }
         finally

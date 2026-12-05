@@ -54,15 +54,14 @@ public sealed partial class ApiDetails : IDisposable
     /// The writer for the provider in <see cref="DetailsOptions.Provider"/>. Throws <see cref="InvalidOperationException"/>
     /// when it has no key.
     /// </summary>
-    public static ApiDetails Create(EarshotOptions options, ApiKeyVault? vault = null) => Create(options, vault, null);
+    public static ApiDetails Create(EarshotOptions options, ApiKeyVault? vault = null) => Create(options, new ApiConnection(vault));
 
-    /// <param name="testServer">Tests only: where the requests go instead of the provider (a local fake).</param>
-    internal static ApiDetails Create(EarshotOptions options, ApiKeyVault? vault, Uri? testServer)
+    internal static ApiDetails Create(EarshotOptions options, ApiConnection connection)
     {
         var provider = ApiCatalog.Find(options.Details.Provider) ?? throw new InvalidOperationException($"Unknown provider '{options.Details.Provider}'.");
-        var key = (vault ?? new ApiKeyVault()).Read(provider.Id)
+        var key = (connection.Vault ?? new ApiKeyVault()).Read(provider.Id)
             ?? throw new InvalidOperationException($"There is no {provider.Name} API key: add it on the Models page of the Earshot app.");
-        return new ApiDetails(options, provider, options.Details.ApiModel(provider.Id), key, testServer);
+        return new ApiDetails(options, provider, options.Details.ApiModel(provider.Id), key, connection.TestServer);
     }
 
     /// <summary>Why the details cannot be written through the API now (no key), or null when they can.</summary>
@@ -104,12 +103,12 @@ public sealed partial class ApiDetails : IDisposable
     /// is not stored.
     /// </summary>
     public static Task<string?> TestAsync(string providerId, string model, string key, CancellationToken cancellationToken) =>
-        TestAsync(providerId, model, key, null, cancellationToken);
+        TestAsync(providerId, model, key, ApiConnection.Default, cancellationToken);
 
-    internal static async Task<string?> TestAsync(string providerId, string model, string key, Uri? testServer, CancellationToken cancellationToken)
+    internal static async Task<string?> TestAsync(string providerId, string model, string key, ApiConnection connection, CancellationToken cancellationToken)
     {
         var provider = ApiCatalog.Find(providerId) ?? throw new ArgumentException($"Unknown provider '{providerId}'.", nameof(providerId));
-        var (http, guard) = CreateHttp(testServer);
+        var (http, guard) = CreateHttp(connection.TestServer);
         using var _ = http;
         using var client = CreateChatClient(provider, model, key, http);
         try
@@ -125,12 +124,12 @@ public sealed partial class ApiDetails : IDisposable
 
     /// <summary>The text models this key can use, as the provider lists them (newest first when the provider says).</summary>
     public static Task<IReadOnlyList<string>> ListModelsAsync(string providerId, string key, CancellationToken cancellationToken) =>
-        ListModelsAsync(providerId, key, null, cancellationToken);
+        ListModelsAsync(providerId, key, ApiConnection.Default, cancellationToken);
 
-    internal static async Task<IReadOnlyList<string>> ListModelsAsync(string providerId, string key, Uri? testServer, CancellationToken cancellationToken)
+    internal static async Task<IReadOnlyList<string>> ListModelsAsync(string providerId, string key, ApiConnection connection, CancellationToken cancellationToken)
     {
         var provider = ApiCatalog.Find(providerId) ?? throw new ArgumentException($"Unknown provider '{providerId}'.", nameof(providerId));
-        var (http, guard) = CreateHttp(testServer);
+        var (http, guard) = CreateHttp(connection.TestServer);
         using var _ = http;
         List<string> ids;
         try

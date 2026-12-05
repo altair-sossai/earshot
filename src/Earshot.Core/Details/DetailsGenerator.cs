@@ -83,16 +83,13 @@ public sealed class DetailsGenerator : IAsyncDisposable
         IReadOnlyList<string> transcripts,
         Action<DescribedMeeting>? onEach,
         CancellationToken cancellationToken) =>
-        DescribeAllAsync(options, transcripts, onEach, null, null, cancellationToken);
+        DescribeAllAsync(options, transcripts, onEach, ApiConnection.Default, cancellationToken);
 
-    /// <param name="vault">Tests only: a vault of their own.</param>
-    /// <param name="testServer">Tests only: a fake provider on this computer.</param>
     internal static async Task<IReadOnlyList<DescribedMeeting>> DescribeAllAsync(
         EarshotOptions options,
         IReadOnlyList<string> transcripts,
         Action<DescribedMeeting>? onEach,
-        ApiKeyVault? vault,
-        Uri? testServer,
+        ApiConnection connection,
         CancellationToken cancellationToken)
     {
         var results = new List<DescribedMeeting>();
@@ -103,7 +100,7 @@ public sealed class DetailsGenerator : IAsyncDisposable
 
         if (options.Details.UsesApi)
         {
-            using var api = ApiDetails.Create(options, vault, testServer);
+            using var api = ApiDetails.Create(options, connection);
             Log.Info($"Writing the details of {transcripts.Count} meeting(s) with {api.ProviderId} ({api.Model}).");
             return await DescribeEachAsync(transcripts, api.DescribeAsync, results, onEach, cancellationToken);
         }
