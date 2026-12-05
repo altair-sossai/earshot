@@ -24,6 +24,10 @@ public sealed class SessionTranscriber(
     /// <summary>Telling speakers apart, when it is on, is the second and last step.</summary>
     private const int DiarizeStep = 2;
 
+    /// <summary>Transcribes with Whisper, telling speakers apart and naming the voices Earshot was taught.</summary>
+    public static SessionTranscriber For(EarshotOptions options, SessionStore store) =>
+        new(options, store, () => new WhisperTranscriber(options.Model, options.Transcription), voices: () => VoiceLibrary.Load());
+
     /// <summary>Name of the audio saved in the session folder when transcription is off ("meeting.me.mp3"...).</summary>
     public const string RecordOnlyBaseName = "meeting";
 

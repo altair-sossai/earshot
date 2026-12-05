@@ -110,11 +110,19 @@ internal static class Ui
         return true;
     }
 
+    /// <summary>A progress bar for work that takes a while: what is done, how much, and for how long.</summary>
+    public static Progress TaskProgress() =>
+        AnsiConsole.Progress().Columns(new TaskDescriptionColumn(), new ProgressBarColumn(), new PercentageColumn(), new ElapsedTimeColumn());
+
+    /// <summary>A progress bar for downloads, left on screen: how much, how fast, and how long is left.</summary>
+    public static Progress DownloadProgress() =>
+        AnsiConsole.Progress()
+            .AutoClear(false)
+            .Columns(new TaskDescriptionColumn(), new ProgressBarColumn(), new PercentageColumn(), new DownloadedColumn(), new TransferSpeedColumn(), new RemainingTimeColumn());
+
     public static async Task DownloadModelAsync(ModelInfo model, string path, CancellationToken cancellationToken)
     {
-        await AnsiConsole.Progress()
-            .AutoClear(false)
-            .Columns(new TaskDescriptionColumn(), new ProgressBarColumn(), new PercentageColumn(), new DownloadedColumn(), new TransferSpeedColumn(), new RemainingTimeColumn())
+        await DownloadProgress()
             .StartAsync(async context =>
             {
                 var task = context.AddTask($"Downloading {model.Name}", maxValue: 1);

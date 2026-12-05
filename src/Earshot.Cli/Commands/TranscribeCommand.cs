@@ -143,8 +143,7 @@ public sealed class TranscribeCommand : AsyncCommand<TranscribeSettings>
 
             using var transcriber = new WhisperTranscriber(options.Model, options.Transcription);
             IReadOnlyList<TranscriptSegment> segments = [];
-            await AnsiConsole.Progress()
-                .Columns(new TaskDescriptionColumn(), new ProgressBarColumn(), new PercentageColumn(), new ElapsedTimeColumn())
+            await Ui.TaskProgress()
                 .StartAsync(async progressContext =>
                 {
                     var task = progressContext.AddTask($"Transcribing {Markup.Escape(Path.GetFileName(input))}", maxValue: 1);
@@ -156,8 +155,7 @@ public sealed class TranscribeCommand : AsyncCommand<TranscribeSettings>
             {
                 using var diarizer = new SherpaSpeakerDiarizer(options.Model, options.Transcription);
                 IReadOnlyList<SpeakerTurn> turns = [];
-                await AnsiConsole.Progress()
-                    .Columns(new TaskDescriptionColumn(), new ProgressBarColumn(), new PercentageColumn(), new ElapsedTimeColumn())
+                await Ui.TaskProgress()
                     .StartAsync(async progressContext =>
                     {
                         var task = progressContext.AddTask("Identifying speakers", maxValue: 1);

@@ -80,7 +80,7 @@ public sealed class RetryCommand : AsyncCommand<RetrySettings>
             return 1;
         }
 
-        var transcriber = new SessionTranscriber(options, store, () => new WhisperTranscriber(options.Model, options.Transcription), voices: () => Earshot.Core.Diarization.VoiceLibrary.Load());
+        var transcriber = SessionTranscriber.For(options, store);
         var errors = 0;
         foreach (var session in failed)
         {
@@ -90,8 +90,7 @@ public sealed class RetryCommand : AsyncCommand<RetrySettings>
             try
             {
                 string? path = null;
-                await AnsiConsole.Progress()
-                    .Columns(new TaskDescriptionColumn(), new ProgressBarColumn(), new PercentageColumn(), new ElapsedTimeColumn())
+                await Ui.TaskProgress()
                     .StartAsync(async progressContext =>
                     {
                         var task = progressContext.AddTask($"{session.StartedAt:HH:mm} {Markup.Escape(session.App)}", maxValue: 1);

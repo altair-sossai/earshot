@@ -103,9 +103,7 @@ public sealed class GpuInstallCommand : AsyncCommand<GpuInstallSettings>
             using var cts = Ui.CancelOnCtrlC(cancellationToken);
             try
             {
-                await AnsiConsole.Progress()
-                    .AutoClear(false)
-                    .Columns(new TaskDescriptionColumn(), new ProgressBarColumn(), new PercentageColumn(), new DownloadedColumn(), new TransferSpeedColumn(), new RemainingTimeColumn())
+                await Ui.DownloadProgress()
                     .StartAsync(async progress =>
                     {
                         var tasks = CudaRuntime.Packages.ToDictionary(p => p, p => progress.AddTask(Markup.Escape(p.Name), maxValue: p.Size));
