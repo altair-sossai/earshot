@@ -37,26 +37,26 @@
 
                 <TextBlock Text="{l:T setup.section.transcription, Upper=True}" Style="{StaticResource E.SectionHeader}" />
                 <c:SettingsCard>
-                    <c:SettingRow Label="{l:T general.language}" Info="{l:T general.language.info}">
+                    <c:SettingRow Label="{l:T transcription.language}" Info="{l:T transcription.language.info}">
                         <ComboBox Style="{StaticResource E.Combo}" MinWidth="180" ItemsSource="{Binding Languages}" DisplayMemberPath="Label"
-                                  SelectedValuePath="Value" SelectedValue="{Binding Language}" AutomationProperties.Name="{l:T general.language}" />
+                                  SelectedValuePath="Value" SelectedValue="{Binding Language}" AutomationProperties.Name="{l:T transcription.language}" />
                     </c:SettingRow>
                     <c:SettingRow Label="{l:T setup.model}" Info="{l:T setup.model.info}" Description="{Binding ModelDescription}">
                         <ComboBox Style="{StaticResource E.Combo}" MinWidth="180" ItemsSource="{Binding Models}" DisplayMemberPath="Label"
                                   SelectedValuePath="Value" SelectedValue="{Binding Model}" AutomationProperties.Name="{l:T setup.model}" />
                     </c:SettingRow>
-                    <c:SettingRow Label="{l:T general.diarization}" Info="{l:T general.diarization.info}">
-                        <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding Diarization}" AutomationProperties.Name="{l:T general.diarization}" />
+                    <c:SettingRow Label="{l:T people.diarization}" Info="{l:T people.diarization.info}">
+                        <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding Diarization}" AutomationProperties.Name="{l:T people.diarization}" />
                     </c:SettingRow>
                 </c:SettingsCard>
 
-                <TextBlock Text="{l:T general.section.files, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+                <TextBlock Text="{l:T setup.section.files, Upper=True}" Style="{StaticResource E.SectionHeader}" />
                 <c:SettingsCard>
-                    <c:SettingRow Label="{l:T general.folder}" Info="{l:T general.folder.info}" Description="{Binding TranscriptsDir}">
+                    <c:SettingRow Label="{l:T files.folder}" Info="{l:T files.folder.info}" Description="{Binding TranscriptsDir}">
                         <Button Style="{StaticResource E.Button}" Content="{l:T common.change}" Command="{Binding ChooseFolderCommand}" />
                     </c:SettingRow>
-                    <c:SettingRow Label="{l:T general.startup}" Info="{l:T general.startup.info}">
-                        <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding StartWithWindows}" AutomationProperties.Name="{l:T general.startup}" />
+                    <c:SettingRow Label="{l:T recording.startup}" Info="{l:T recording.startup.info}">
+                        <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding StartWithWindows}" AutomationProperties.Name="{l:T recording.startup}" />
                     </c:SettingRow>
                 </c:SettingsCard>
 

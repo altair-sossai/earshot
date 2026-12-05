@@ -3,7 +3,8 @@ using Earshot.App.Localization;
 
 namespace Earshot.App.Tests;
 
-/// <summary>Every text the app shows exists in both languages, with the same placeholders.</summary>
+/// <summary>Every text the app shows exists in English, Portuguese and Spanish, with the same placeholders.</summary>
+[Collection("Language")]
 public sealed partial class LocalizationTests
 {
     [Fact]
@@ -33,26 +34,26 @@ public sealed partial class LocalizationTests
     }
 
     [Fact]
-    public void EveryStringHasBothLanguagesAndTheSamePlaceholders()
+    public void EveryStringHasAllThreeLanguagesAndTheSamePlaceholders()
     {
-        foreach (var (key, (en, pt)) in Strings.Table)
+        foreach (var (key, (en, pt, es)) in Strings.Table)
         {
-            Assert.False(string.IsNullOrWhiteSpace(pt), key);
+            Assert.False(string.IsNullOrWhiteSpace(pt), key + " (pt)");
+            Assert.False(string.IsNullOrWhiteSpace(es), key + " (es)");
             if (!key.StartsWith("model.", StringComparison.Ordinal))
             {
-                // Model descriptions only need Portuguese: English comes from the model catalog.
-                Assert.False(string.IsNullOrWhiteSpace(en), key);
+                // Model descriptions in English come from the model catalog.
+                Assert.False(string.IsNullOrWhiteSpace(en), key + " (en)");
             }
 
-            if (en.Length > 0)
-            {
-                Assert.True(Placeholders(en) == Placeholders(pt), $"{key}: placeholders differ");
-            }
+            var expected = Placeholders(en.Length > 0 ? en : pt);
+            Assert.True(expected == Placeholders(pt), $"{key}: placeholders differ (pt)");
+            Assert.True(expected == Placeholders(es), $"{key}: placeholders differ (es)");
         }
     }
 
     [Fact]
-    public void EveryModelHasAPortugueseDescription()
+    public void EveryModelHasADescriptionInEveryLanguage()
     {
         foreach (var model in Earshot.Core.Transcription.ModelCatalog.Models)
         {
@@ -63,19 +64,91 @@ public sealed partial class LocalizationTests
     [Fact]
     public void LanguageFollowsTheSwitch()
     {
-        var before = Loc.Portuguese;
+        var before = Loc.Language;
         try
         {
-            Loc.Portuguese = true;
-            Assert.Equal("Geral", Loc.T("nav.general"));
+            Loc.Language = AppLanguage.Portuguese;
+            Assert.Equal("Início", Loc.T("nav.home"));
             Assert.Equal("Reuniões na fila: 2", Loc.F("state.working.detail", 2));
-            Loc.Portuguese = false;
-            Assert.Equal("General", Loc.T("nav.general"));
+            Loc.Language = AppLanguage.Spanish;
+            Assert.Equal("Inicio", Loc.T("nav.home"));
+            Assert.Equal("Reuniones en cola: 2", Loc.F("state.working.detail", 2));
+            Loc.Language = AppLanguage.English;
+            Assert.Equal("Home", Loc.T("nav.home"));
             Assert.Equal("no.such.key", Loc.T("no.such.key"));
         }
         finally
         {
-            Loc.Portuguese = before;
+            Loc.Language = before;
+        }
+    }
+
+    [Fact]
+    public void ModelDescriptionsFallBackToTheCatalogInEnglish()
+    {
+        var before = Loc.Language;
+        try
+        {
+            Loc.Language = AppLanguage.English;
+            Assert.Null(Loc.Optional("model.base"));
+            Loc.Language = AppLanguage.Spanish;
+            Assert.Equal("Muy rápido, para pruebas.", Loc.Optional("model.base"));
+            Assert.Null(Loc.Optional("no.such.key"));
+        }
+        finally
+        {
+            Loc.Language = before;
+        }
+    }
+
+    [Theory]
+    [InlineData("pt", AppLanguage.Portuguese)]
+    [InlineData("PT", AppLanguage.Portuguese)]
+    [InlineData("es", AppLanguage.Spanish)]
+    [InlineData(" en ", AppLanguage.English)]
+    [InlineData("fr", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void LanguageCodes(string? code, AppLanguage? expected) => Assert.Equal(expected, Loc.FromCode(code));
+
+    [Fact]
+    public void AChosenLanguageWinsOverWindows()
+    {
+        if (Environment.GetEnvironmentVariable(Loc.Variable) is { Length: > 0 })
+        {
+            return; // the variable overrides every choice (it is how tests pick a language)
+        }
+
+        Assert.Equal(AppLanguage.Spanish, Loc.Resolve(LanguageChoice.Spanish));
+        Assert.Equal(AppLanguage.Portuguese, Loc.Resolve(LanguageChoice.Portuguese));
+        Assert.Equal(AppLanguage.English, Loc.Resolve(LanguageChoice.English));
+
+        // "Same as Windows": the display language when the app speaks it, else English.
+        var windows = Loc.FromCode(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) ?? AppLanguage.English;
+        Assert.Equal(windows, Loc.Resolve(LanguageChoice.System));
+    }
+
+    [Fact]
+    public void WindowsInAnotherLanguageMeansEnglish()
+    {
+        var before = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo("de-DE");
+            if (Environment.GetEnvironmentVariable(Loc.Variable) is not { Length: > 0 })
+            {
+                Assert.Equal(AppLanguage.English, Loc.Resolve(LanguageChoice.System));
+            }
+
+            System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo("es-MX");
+            if (Environment.GetEnvironmentVariable(Loc.Variable) is not { Length: > 0 })
+            {
+                Assert.Equal(AppLanguage.Spanish, Loc.Resolve(LanguageChoice.System));
+            }
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = before;
         }
     }
 

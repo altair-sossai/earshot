@@ -48,7 +48,7 @@ public sealed partial class SetupViewModel : ObservableObject
         _engine = engine;
         _dialogs = dialogs;
         var options = settings.Options;
-        _language = Loc.Portuguese && options.Transcription.Language == "auto" ? "pt" : options.Transcription.Language;
+        _language = options.Transcription.Language == "auto" && Loc.Language != AppLanguage.English ? Loc.Code(Loc.Language) : options.Transcription.Language;
         _model = options.Model.Name;
         _transcriptsDir = options.Output.TranscriptsDir;
         _diarization = true;
@@ -57,13 +57,11 @@ public sealed partial class SetupViewModel : ObservableObject
             .ToList();
     }
 
-    public IReadOnlyList<Choice<string>> Languages => GeneralViewModel.Languages;
+    public IReadOnlyList<Choice<string>> Languages => TranscriptionViewModel.Languages;
 
     public IReadOnlyList<Choice<string>> Models { get; }
 
-    public string ModelDescription => ModelCatalog.Find(Model) is { } m
-        ? (Loc.Portuguese && Loc.T("model." + m.Name) is var pt && pt != "model." + m.Name ? pt : m.Description)
-        : "";
+    public string ModelDescription => ModelCatalog.Find(Model) is { } m ? Loc.Optional("model." + m.Name) ?? m.Description : "";
 
     /// <summary>Raised when everything is set up and the recorder runs.</summary>
     public event Action? Completed;
@@ -80,21 +78,25 @@ public sealed partial class SetupViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Names in the transcripts in the meetings' language ("Eu", "Pessoa 1"...) when they are still the defaults.
+    /// Names in the transcripts in the meetings' language ("Eu", "Pessoa 1"; "Yo", "Persona 1"...) when they are
+    /// still the defaults (English).
     /// </summary>
-    internal static void UseLabelsFor(EarshotOptions options, bool portuguese)
+    internal static void UseLabelsFor(EarshotOptions options, string language)
     {
         var defaults = new OutputOptions();
         var output = options.Output;
-        if (!portuguese || output.MeLabel != defaults.MeLabel || output.OthersLabel != defaults.OthersLabel ||
+        if (output.MeLabel != defaults.MeLabel || output.OthersLabel != defaults.OthersLabel ||
             output.SpeakerLabelTemplate != defaults.SpeakerLabelTemplate)
         {
             return;
         }
 
-        output.MeLabel = "Eu";
-        output.OthersLabel = "Outros";
-        output.SpeakerLabelTemplate = "Pessoa {n}";
+        (output.MeLabel, output.OthersLabel, output.SpeakerLabelTemplate) = language switch
+        {
+            "pt" => ("Eu", "Outros", "Pessoa {n}"),
+            "es" => ("Yo", "Otros", "Persona {n}"),
+            _ => (output.MeLabel, output.OthersLabel, output.SpeakerLabelTemplate),
+        };
     }
 
     [RelayCommand]
@@ -108,7 +110,7 @@ public sealed partial class SetupViewModel : ObservableObject
             o.Model.Path = null;
             o.Output.TranscriptsDir = TranscriptsDir;
             o.Transcription.Diarization = Diarization;
-            UseLabelsFor(o, Language == "pt" || (Language == "auto" && Loc.Portuguese));
+            UseLabelsFor(o, Language == "auto" ? Loc.Code(Loc.Language) : Language);
         });
         if (!result.Saved)
         {
@@ -135,10 +137,10 @@ public sealed partial class SetupViewModel : ObservableObject
                 StartupRegistration.Enable(cli);
             }
 
-            ProgressText = Loc.T("general.starting");
+            ProgressText = Loc.T("home.starting");
             if (!await Task.Run(_engine.Start))
             {
-                Error = Loc.T("general.start.failed");
+                Error = Loc.T("home.start.failed");
                 return;
             }
 

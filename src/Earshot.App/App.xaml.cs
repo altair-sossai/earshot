@@ -19,8 +19,11 @@ namespace Earshot.App;
 /// </summary>
 public partial class App : Application
 {
-    /// <summary>Set when this process replaces an older app window (after an update).</summary>
+    /// <summary>Set when this process replaces an older app window (after an update or a language change).</summary>
     private const string HandoverVariable = "EARSHOT_APP_HANDOVER";
+
+    /// <summary>The page the reopened window shows first (its key, e.g. "preferences").</summary>
+    private const string PageVariable = "EARSHOT_APP_PAGE";
 
     private readonly AppPreferences _preferences = AppPreferences.Load();
     private MainWindow? _main;
@@ -31,7 +34,8 @@ public partial class App : Application
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandledException;
         new UpdateService(executablePath: Environment.ProcessPath).CleanUpOldVersion();
-        ThemeService.Apply(this, _preferences.Theme);
+        Loc.Language = Loc.Resolve(_preferences.Language);
+        ThemeService.Apply(this, _preferences);
 
         if (!ClaimWindow())
         {
@@ -99,7 +103,10 @@ public partial class App : Application
         var notifier = new Notifier();
         var monitor = new StatusMonitor(engine);
         var model = new MainViewModel(settings, monitor, notifier, new Dialogs(), _preferences);
-        model.RestartAppRequested += ReopenAsNewVersion;
+        model.RestartAppRequested += () => Reopen("The app was updated; reopening the window as the new version.");
+        model.Preferences.ReopenRequested += () => Reopen("The interface language changed; reopening the window.", "preferences");
+        model.Navigate(Environment.GetEnvironmentVariable(PageVariable));
+        Environment.SetEnvironmentVariable(PageVariable, null);
         _main = new MainWindow { DataContext = model };
         _main.Closed += (_, _) => ExitApp(0);
         MainWindow = _main;
@@ -139,8 +146,11 @@ public partial class App : Application
         window.Focus();
     }
 
-    /// <summary>The app on disk was updated with the recorder: open the new version in this window's place.</summary>
-    private void ReopenAsNewVersion()
+    /// <summary>
+    /// Opens a new window in this one's place: after an update (the app on disk is the new version) or to show
+    /// another language (texts are read once, when the window opens).
+    /// </summary>
+    private void Reopen(string reason, string? page = null)
     {
         if (_reopening || Environment.ProcessPath is not { } running)
         {
@@ -150,9 +160,14 @@ public partial class App : Application
         var exe = Executables.InstalledPath(running); // not the ".old" file this window still runs from
 
         _reopening = true; // the status is read twice a second: start the new window only once
-        Log.Info("The app was updated; reopening the window as the new version.");
+        Log.Info(reason);
         var info = new ProcessStartInfo(exe) { UseShellExecute = false };
         info.Environment[HandoverVariable] = "1";
+        if (page is not null)
+        {
+            info.Environment[PageVariable] = page;
+        }
+
         FrontWindow.AllowAnyToTakeForeground();
         Process.Start(info);
         ExitApp(0);
