@@ -237,13 +237,14 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
     private sealed class CaptureTrack(TrackKind kind, string path, string? deviceSelector, bool loopback, Func<TimeSpan> clock) : IDisposable
     {
         private const int MaxRestarts = 20;
+        private static readonly TimeSpan StableCapture = TimeSpan.FromMinutes(1);
         private readonly Lock _sync = new();
 #pragma warning disable CS0618 // see Start()
         private WasapiCapture? _capture;
 #pragma warning restore CS0618
         private TrackWriter? _writer;
         private volatile bool _stopping;
-        private int _restarts;
+        private readonly RestartBudget _restarts = new(MaxRestarts, StableCapture);
 
         public float Level => _writer?.Level ?? 0;
 
@@ -295,6 +296,7 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
             _capture.DataAvailable += OnData;
             _capture.RecordingStopped += OnStopped;
             _capture.StartRecording();
+            _restarts.Started(clock());
             DeviceId = device.ID;
             Log.Info($"Capturing {kind} from '{device.FriendlyName}' ({_capture.WaveFormat.SampleRate} Hz, {_capture.WaveFormat.Channels} ch).");
         }
@@ -386,9 +388,9 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
 
         private void ScheduleRestart()
         {
-            if (_restarts++ >= MaxRestarts)
+            if (!_restarts.TryTake(clock()))
             {
-                Log.Error($"{kind} capture gave up after {MaxRestarts} restarts.");
+                Log.Error($"{kind} capture gave up after {MaxRestarts} restarts in a row.");
                 return;
             }
 
