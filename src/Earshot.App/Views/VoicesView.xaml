@@ -1,0 +1,89 @@
+<UserControl x:Class="Earshot.App.Views.VoicesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+             xmlns:icons="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             xmlns:c="clr-namespace:Earshot.App.Controls"
+             xmlns:l="clr-namespace:Earshot.App.Localization">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="24,6,24,24" MaxWidth="780">
+
+            <TextBlock Text="{l:T voices.intro}" Style="{StaticResource E.SubTextStyle}" TextWrapping="Wrap" Margin="4,10,0,0" />
+
+            <Border Style="{StaticResource E.CardStyle}" Margin="0,12,0,0" Background="{DynamicResource E.Banner}" BorderBrush="{DynamicResource E.BannerBorder}"
+                    Visibility="{Binding ModelsMissing, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource E.AccentButton}" Content="{l:T banner.models.download}" Command="{Binding DownloadModelsCommand}" />
+                    <TextBlock Text="{l:T voices.models.missing}" Style="{StaticResource E.TextStyle}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource E.CardStyle}" Margin="0,12,0,0" Background="{DynamicResource E.Banner}" BorderBrush="{DynamicResource E.BannerBorder}"
+                    Visibility="{Binding DiarizationOff, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{l:T voices.diarization.off}" Style="{StaticResource E.TextStyle}" TextWrapping="Wrap" />
+            </Border>
+
+            <!-- The people Earshot knows. -->
+            <TextBlock Text="{l:T voices.known, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <Border Style="{StaticResource E.CardStyle}" Padding="18,14" Visibility="{Binding HasVoices, Converter={StaticResource InverseBoolToVisibility}}">
+                <TextBlock Text="{l:T voices.none}" Style="{StaticResource E.SubTextStyle}" TextWrapping="Wrap" />
+            </Border>
+            <Border Style="{StaticResource E.CardStyle}" Padding="0" Visibility="{Binding HasVoices, Converter={StaticResource BoolToVisibility}}">
+                <ItemsControl ItemsSource="{Binding Voices}" AlternationCount="100000">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="Row" BorderBrush="{DynamicResource E.Divider}" BorderThickness="0,1,0,0" Padding="18,10">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource E.IconButton}"
+                                            Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" ToolTip="{l:T voices.remove}" AutomationProperties.Name="{l:T voices.remove}">
+                                        <icons:PackIconMaterial Kind="DeleteOutline" Width="15" Height="15" />
+                                    </Button>
+                                    <icons:PackIconMaterial Kind="AccountCircleOutline" Width="22" Height="22" VerticalAlignment="Center"
+                                                            Foreground="{DynamicResource E.Accent}" Margin="0,0,12,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource E.TextStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource E.SubTextStyle}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <Trigger Property="ItemsControl.AlternationIndex" Value="0">
+                                    <Setter TargetName="Row" Property="BorderThickness" Value="0" />
+                                </Trigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+            <!-- Teach a voice. -->
+            <TextBlock Text="{l:T voices.teach, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard IsEnabled="{Binding IsBusy, Converter={StaticResource Not}}">
+                <c:SettingRow Label="{l:T voices.name}" Info="{l:T voices.name.info}">
+                    <TextBox Style="{StaticResource E.TextBox}" Width="260" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                             mah:TextBoxHelper.Watermark="{l:T voices.name.hint}" AutomationProperties.Name="{l:T voices.name}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T voices.meeting}" Info="{l:T voices.meeting.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" Width="320" ItemsSource="{Binding Meetings}" DisplayMemberPath="Label"
+                              SelectedItem="{Binding Meeting}" AutomationProperties.Name="{l:T voices.meeting}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T voices.speaker}" Info="{l:T voices.speaker.info}">
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox Style="{StaticResource E.Combo}" Width="170" ItemsSource="{Binding Speakers}" SelectedItem="{Binding Speaker}"
+                                  AutomationProperties.Name="{l:T voices.speaker}" />
+                        <Button Style="{StaticResource E.AccentButton}" Margin="8,0,0,0" Content="{l:T voices.learn}" Command="{Binding LearnFromMeetingCommand}" />
+                    </StackPanel>
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T voices.fromfile}" Info="{l:T voices.fromfile.info}">
+                    <Button Style="{StaticResource E.Button}" Content="{l:T voices.fromfile.button}" Command="{Binding LearnFromAudioCommand}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <StackPanel Orientation="Horizontal" Margin="4,10,0,0">
+                <mah:ProgressRing Width="16" Height="16" Margin="0,0,8,0" IsActive="{Binding IsBusy}" Foreground="{DynamicResource E.Accent}"
+                                  Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="{Binding Result}" Style="{StaticResource E.TextStyle}" TextWrapping="Wrap" MaxWidth="740" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

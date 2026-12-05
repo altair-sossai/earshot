@@ -63,7 +63,7 @@ internal sealed class TrayIcon : IDisposable
             _pausedIcon = WithPausedBadge(_idleIcon);
 
             var menu = new ContextMenuStrip();
-            var show = new ToolStripMenuItem("Show status", null, (_, _) => ShowStatus()) { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) };
+            var show = new ToolStripMenuItem(Earshot.Core.Platform.Executables.FindApp() is null ? "Show status" : "Open Earshot", null, (_, _) => ShowStatus()) { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) };
             menu.Items.Add(show);
             var last = new ToolStripMenuItem("Open last transcript", null, (_, _) => OpenLastTranscript());
             menu.Items.Add(last);
@@ -204,8 +204,13 @@ internal sealed class TrayIcon : IDisposable
 
     private static void ShowStatus()
     {
-        // A new console window running "earshot" shows the live dashboard of this process.
-        if (Environment.ProcessPath is { } exe)
+        // The Earshot app when it is installed; otherwise a new console window running "earshot" shows the live
+        // dashboard of this process. Either way an open window comes to the front instead of a second one.
+        if (Earshot.Core.Platform.Executables.FindApp() is { } app)
+        {
+            Open(app);
+        }
+        else if (Environment.ProcessPath is { } exe)
         {
             Open(exe);
         }

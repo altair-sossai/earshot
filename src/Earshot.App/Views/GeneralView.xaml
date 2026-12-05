@@ -1,0 +1,221 @@
+<UserControl x:Class="Earshot.App.Views.GeneralView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+             xmlns:icons="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             xmlns:c="clr-namespace:Earshot.App.Controls"
+             xmlns:l="clr-namespace:Earshot.App.Localization">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="24,6,24,24" MaxWidth="780">
+
+            <!-- What Earshot is doing right now. -->
+            <TextBlock Text="{l:T general.status, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="4,8,0,8" />
+            <Border Style="{StaticResource E.CardStyle}" Padding="18,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Width="40" Height="40" VerticalAlignment="Top" Margin="0,2,14,0">
+                        <Ellipse x:Name="Halo" Opacity="0.18">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{DynamicResource E.Ok}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Stopped"><Setter Property="Fill" Value="{DynamicResource E.Idle}" /></DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Starting"><Setter Property="Fill" Value="{DynamicResource E.Idle}" /></DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Paused"><Setter Property="Fill" Value="{DynamicResource E.Idle}" /></DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Recording"><Setter Property="Fill" Value="{DynamicResource E.Recording}" /></DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Working"><Setter Property="Fill" Value="{DynamicResource E.Working}" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <icons:PackIconMaterial Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <icons:PackIconMaterial.Style>
+                                <Style TargetType="icons:PackIconMaterial">
+                                    <Setter Property="Kind" Value="EarHearing" />
+                                    <Setter Property="Foreground" Value="{DynamicResource E.Ok}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Stopped">
+                                            <Setter Property="Kind" Value="PowerStandby" />
+                                            <Setter Property="Foreground" Value="{DynamicResource E.Idle}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Starting">
+                                            <Setter Property="Kind" Value="ProgressClock" />
+                                            <Setter Property="Foreground" Value="{DynamicResource E.Idle}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Paused">
+                                            <Setter Property="Kind" Value="Pause" />
+                                            <Setter Property="Foreground" Value="{DynamicResource E.Idle}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Recording">
+                                            <Setter Property="Kind" Value="RecordCircle" />
+                                            <Setter Property="Foreground" Value="{DynamicResource E.Recording}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Working">
+                                            <Setter Property="Kind" Value="TextBoxEditOutline" />
+                                            <Setter Property="Foreground" Value="{DynamicResource E.Working}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </icons:PackIconMaterial.Style>
+                        </icons:PackIconMaterial>
+                    </Grid>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding StateTitle}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource E.Text}" />
+                        <TextBlock Text="{Binding StateDetail}" Style="{StaticResource E.SubTextStyle}" Margin="0,2,0,0" />
+                        <Grid Margin="0,10,0,0" Visibility="{Binding IsRecording, Converter={StaticResource BoolToVisibility}}" MaxWidth="320" HorizontalAlignment="Left">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="180" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition />
+                                <RowDefinition />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="{l:T general.level.mic}" Style="{StaticResource E.SubTextStyle}" Margin="0,0,10,4" />
+                            <ProgressBar Grid.Column="1" Value="{Binding MicLevel, Mode=OneWay}" Style="{StaticResource E.Meter}" />
+                            <TextBlock Grid.Row="1" Text="{l:T general.level.system}" Style="{StaticResource E.SubTextStyle}" Margin="0,0,10,0" />
+                            <ProgressBar Grid.Row="1" Grid.Column="1" Value="{Binding SystemLevel, Mode=OneWay}" Style="{StaticResource E.Meter}" />
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Command="{Binding SkipCommand}"
+                                Visibility="{Binding IsRecording, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Orientation="Horizontal">
+                                <icons:PackIconMaterial Kind="DeleteOutline" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBlock Text="{l:T general.skip}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Command="{Binding PauseCommand}"
+                                Visibility="{Binding CanPause, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Orientation="Horizontal">
+                                <icons:PackIconMaterial Kind="Pause" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBlock Text="{l:T general.pause}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource E.AccentButton}" Margin="6,0,0,0" Command="{Binding ResumeCommand}"
+                                Visibility="{Binding IsPaused, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Orientation="Horizontal">
+                                <icons:PackIconMaterial Kind="Play" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBlock Text="{l:T general.resume}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource E.AccentButton}" Margin="6,0,0,0" Command="{Binding StartCommand}"
+                                Visibility="{Binding IsStopped, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Orientation="Horizontal">
+                                <icons:PackIconMaterial Kind="Play" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBlock Text="{l:T general.start}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Meetings being transcribed. -->
+            <Border Style="{StaticResource E.CardStyle}" Margin="0,10,0,0" Visibility="{Binding HasQueue, Converter={StaticResource BoolToVisibility}}">
+                <ItemsControl ItemsSource="{Binding Queue}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,4">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Style="{StaticResource E.SubTextStyle}" />
+                                    <TextBlock Text="{Binding Title}" Style="{StaticResource E.TextStyle}" FontWeight="SemiBold" />
+                                </DockPanel>
+                                <ProgressBar Value="{Binding Progress, Mode=OneWay}" Style="{StaticResource E.Meter}" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+            <Border Style="{StaticResource E.CardStyle}" Margin="0,10,0,0" Background="{DynamicResource E.Banner}" BorderBrush="{DynamicResource E.BannerBorder}"
+                    Visibility="{Binding HasFailed, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource E.Button}" Content="{l:T general.retry}" Command="{Binding RetryCommand}" />
+                    <TextBlock Text="{Binding FailedText}" Style="{StaticResource E.TextStyle}" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Margin="2,10,0,0">
+                <Button Style="{StaticResource E.Button}" Command="{Binding OpenLastTranscriptCommand}" Margin="0,0,8,0">
+                    <StackPanel Orientation="Horizontal">
+                        <icons:PackIconMaterial Kind="FileDocumentOutline" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="{l:T general.open.last}" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource E.Button}" Command="{Binding OpenTranscriptsFolderCommand}">
+                    <StackPanel Orientation="Horizontal">
+                        <icons:PackIconMaterial Kind="FolderOutline" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="{l:T general.open.folder}" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <!-- Recording. -->
+            <TextBlock Text="{l:T general.section.recording, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T general.startup}" Info="{l:T general.startup.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding StartWithWindows}" IsEnabled="{Binding CliAvailable}"
+                                      AutomationProperties.Name="{l:T general.startup}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T general.trigger}" Info="{l:T general.trigger.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="300" ItemsSource="{Binding TriggerModes}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding TriggerMode}" AutomationProperties.Name="{l:T general.trigger}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T general.mic}" Info="{l:T general.mic.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="300" ItemsSource="{Binding Microphones}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding Microphone}" AutomationProperties.Name="{l:T general.mic}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T general.system}" Info="{l:T general.system.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding CaptureSystemAudio}" AutomationProperties.Name="{l:T general.system}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Transcription. -->
+            <TextBlock Text="{l:T general.section.transcription, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T general.transcribe}" Info="{l:T general.transcribe.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding TranscribeMeetings}" AutomationProperties.Name="{l:T general.transcribe}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T general.language}" Info="{l:T general.language.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" ItemsSource="{x:Static vmns:GeneralViewModel.Languages}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding Language}" AutomationProperties.Name="{l:T general.language}"
+                              xmlns:vmns="clr-namespace:Earshot.App.ViewModels" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T general.live}" Info="{l:T general.live.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding WhileRecording}" AutomationProperties.Name="{l:T general.live}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T general.diarization}" Info="{l:T general.diarization.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding Diarization}" AutomationProperties.Name="{l:T general.diarization}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T general.speakers}" Info="{l:T general.speakers.info}">
+                    <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0" Maximum="20" Interval="1" NumericInputMode="Numbers"
+                                       Value="{Binding Speakers}" AutomationProperties.Name="{l:T general.speakers}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Files. -->
+            <TextBlock Text="{l:T general.section.files, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T general.folder}" Info="{l:T general.folder.info}" Description="{Binding TranscriptsDir}">
+                    <Button Style="{StaticResource E.Button}" Content="{l:T common.change}" Command="{Binding ChooseTranscriptsDirCommand}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T general.keepaudio}" Info="{l:T general.keepaudio.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding KeepAudio}" AutomationProperties.Name="{l:T general.keepaudio}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T general.audiofiles}" Info="{l:T general.audiofiles.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="260" ItemsSource="{Binding AudioChoices}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding TranscriptAudio}" AutomationProperties.Name="{l:T general.audiofiles}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T general.notifications}" Info="{l:T general.notifications.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding Notifications}" AutomationProperties.Name="{l:T general.notifications}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,54 @@
+<UserControl x:Class="Earshot.App.Views.AboutView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             xmlns:c="clr-namespace:Earshot.App.Controls"
+             xmlns:l="clr-namespace:Earshot.App.Localization">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="24,6,24,24" MaxWidth="780">
+            <Border Style="{StaticResource E.CardStyle}" Padding="20,18" Margin="0,8,0,0">
+                <DockPanel>
+                    <Image DockPanel.Dock="Left" Source="pack://application:,,,/earshot-app;component/Assets/logo.png" Width="56" Height="56"
+                           RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,16,0" VerticalAlignment="Top" />
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource E.PageTitle}" Margin="0">
+                            <Run Text="Earshot" />
+                            <Run Text="{Binding Version, Mode=OneWay}" FontSize="13" FontWeight="Normal" Foreground="{DynamicResource E.SubText}" />
+                        </TextBlock>
+                        <TextBlock Text="{l:T about.tagline}" Style="{StaticResource E.TextStyle}" Margin="0,6,0,0" />
+                        <TextBlock Text="{l:T about.privacy}" Style="{StaticResource E.SubTextStyle}" Margin="0,8,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <TextBlock Text="{l:T about.section.help, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T about.guide}" Description="{l:T about.guide.info}">
+                    <Button Style="{StaticResource E.Button}" Content="{l:T common.open}" Command="{Binding OpenLinkCommand}" CommandParameter="{l:T about.guide.link}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T about.site}" Description="{x:Static vm:AboutViewModel.Repository}" xmlns:vm="clr-namespace:Earshot.App.ViewModels">
+                    <Button Style="{StaticResource E.Button}" Content="{l:T common.open}" Command="{Binding OpenLinkCommand}" CommandParameter="/" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T about.issue}" Description="{l:T about.issue.info}">
+                    <Button Style="{StaticResource E.Button}" Content="{l:T common.open}" Command="{Binding OpenLinkCommand}" CommandParameter="/issues/new" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T about.releases}" Description="{l:T about.releases.info}">
+                    <Button Style="{StaticResource E.Button}" Content="{l:T common.open}" Command="{Binding OpenLinkCommand}" CommandParameter="/releases" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <TextBlock Text="{l:T about.section.credits, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <Border Style="{StaticResource E.CardStyle}" Padding="18,14">
+                <StackPanel>
+                    <TextBlock Text="{l:T about.credits}" Style="{StaticResource E.TextStyle}" />
+                    <TextBlock Style="{StaticResource E.SubTextStyle}" Margin="0,10,0,0">
+                        <Run Text="{l:T about.layout}" />
+                        <Hyperlink Command="{Binding OpenLinkCommand}" CommandParameter="https://github.com/cjpais/Handy"
+                                   Foreground="{DynamicResource E.Accent}">Handy</Hyperlink><Run Text="." />
+                    </TextBlock>
+                    <TextBlock Text="{l:T about.license}" Style="{StaticResource E.SubTextStyle}" Margin="0,6,0,0" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

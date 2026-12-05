@@ -1,0 +1,182 @@
+<UserControl x:Class="Earshot.App.Views.AdvancedView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+             xmlns:icons="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             xmlns:c="clr-namespace:Earshot.App.Controls"
+             xmlns:l="clr-namespace:Earshot.App.Localization">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="24,6,24,24" MaxWidth="780">
+
+            <!-- Appearance. -->
+            <TextBlock Text="{l:T advanced.section.appearance, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="4,8,0,8" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T advanced.theme}" Info="{l:T advanced.theme.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="160" ItemsSource="{Binding Themes}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding Theme}" AutomationProperties.Name="{l:T advanced.theme}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Transcription. -->
+            <TextBlock Text="{l:T general.section.transcription, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T advanced.vocabulary}" Info="{l:T advanced.vocabulary.info}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox Style="{StaticResource E.TextBox}" Width="200" Text="{Binding NewTerm, UpdateSourceTrigger=PropertyChanged}"
+                                 mah:TextBoxHelper.Watermark="{l:T advanced.vocabulary.hint}" AutomationProperties.Name="{l:T advanced.vocabulary}">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding AddTermCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Style="{StaticResource E.Button}" Margin="8,0,0,0" Content="{l:T common.add}" Command="{Binding AddTermCommand}" />
+                    </StackPanel>
+                </c:SettingRow>
+                <ItemsControl ItemsSource="{Binding Vocabulary}" Margin="16,2,16,12">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border CornerRadius="12" Padding="10,3,4,3" Margin="0,4,6,0" Background="{DynamicResource E.Input}"
+                                    BorderBrush="{DynamicResource E.CardBorder}" BorderThickness="1">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding}" Style="{StaticResource E.TextStyle}" VerticalAlignment="Center" />
+                                    <Button Style="{StaticResource E.IconButton}" Padding="3" Margin="4,0,0,0"
+                                            Command="{Binding DataContext.RemoveTermCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" ToolTip="{l:T common.remove}" AutomationProperties.Name="{l:T common.remove}">
+                                        <icons:PackIconMaterial Kind="Close" Width="9" Height="9" />
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <c:SettingRow Label="{l:T advanced.prompt}" Info="{l:T advanced.prompt.info}">
+                    <TextBox Style="{StaticResource E.TextBox}" Width="300" Text="{Binding InitialPrompt}" AutomationProperties.Name="{l:T advanced.prompt}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.hallucinations}" Info="{l:T advanced.hallucinations.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding FilterHallucinations}" AutomationProperties.Name="{l:T advanced.hallucinations}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.echo}" Info="{l:T advanced.echo.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding RemoveEcho}" AutomationProperties.Name="{l:T advanced.echo}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Speakers. -->
+            <TextBlock Text="{l:T models.section.speakers, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T advanced.melabel}" Info="{l:T advanced.melabel.info}">
+                    <TextBox Style="{StaticResource E.TextBox}" Width="200" Text="{Binding MeLabel}" AutomationProperties.Name="{l:T advanced.melabel}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.speakerlabel}" Info="{l:T advanced.speakerlabel.info}">
+                    <TextBox Style="{StaticResource E.TextBox}" Width="200" Text="{Binding SpeakerLabel}" AutomationProperties.Name="{l:T advanced.speakerlabel}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.diarizemic}" Info="{l:T advanced.diarizemic.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding DiarizeMicrophone}" AutomationProperties.Name="{l:T advanced.diarizemic}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.diarthreshold}" Info="{l:T advanced.diarthreshold.info}">
+                    <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0.3" Maximum="0.95" Interval="0.05" StringFormat="0.00"
+                                       Value="{Binding DiarizationThreshold}" AutomationProperties.Name="{l:T advanced.diarthreshold}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.voicethreshold}" Info="{l:T advanced.voicethreshold.info}">
+                    <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0.3" Maximum="0.95" Interval="0.05" StringFormat="0.00"
+                                       Value="{Binding VoiceThreshold}" AutomationProperties.Name="{l:T advanced.voicethreshold}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Detection. -->
+            <TextBlock Text="{l:T advanced.section.detection, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T advanced.start}" Info="{l:T advanced.start.info}">
+                    <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0" Maximum="600" Interval="1" NumericInputMode="Numbers"
+                                       Value="{Binding StartSeconds}" AutomationProperties.Name="{l:T advanced.start}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.grace}" Info="{l:T advanced.grace.info}">
+                    <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0" Maximum="600" Interval="1" NumericInputMode="Numbers"
+                                       Value="{Binding GraceSeconds}" AutomationProperties.Name="{l:T advanced.grace}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.minsession}" Info="{l:T advanced.minsession.info}">
+                    <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0" Maximum="3600" Interval="5" NumericInputMode="Numbers"
+                                       Value="{Binding MinSessionSeconds}" AutomationProperties.Name="{l:T advanced.minsession}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.ignored}" Info="{l:T advanced.ignored.info}">
+                    <TextBox Style="{StaticResource E.TextBox}" Width="300" Text="{Binding IgnoredApps}"
+                             mah:TextBoxHelper.Watermark="{l:T advanced.ignored.hint}" AutomationProperties.Name="{l:T advanced.ignored}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Clean-up. -->
+            <TextBlock Text="{l:T advanced.section.retention, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T advanced.retention}" Info="{l:T advanced.retention.info}">
+                    <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0" Maximum="3650" Interval="1" NumericInputMode="Numbers"
+                                       Value="{Binding RetentionDays}" AutomationProperties.Name="{l:T advanced.retention}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.deleteaudio}" Info="{l:T advanced.deleteaudio.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding DeleteAudio}" AutomationProperties.Name="{l:T advanced.deleteaudio}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.deletetranscripts}" Info="{l:T advanced.deletetranscripts.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding DeleteTranscripts}" AutomationProperties.Name="{l:T advanced.deletetranscripts}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Screenshots. -->
+            <TextBlock Text="{l:T advanced.section.screenshots, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T advanced.screenshots}" Info="{l:T advanced.screenshots.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding ScreenshotsEnabled}" AutomationProperties.Name="{l:T advanced.screenshots}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.hotkey}" Info="{l:T advanced.hotkey.info}">
+                    <TextBox Style="{StaticResource E.TextBox}" Width="160" Text="{Binding ScreenshotHotkey}" AutomationProperties.Name="{l:T advanced.hotkey}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.sound}" Info="{l:T advanced.sound.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding ScreenshotSound}" AutomationProperties.Name="{l:T advanced.sound}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Updates. -->
+            <TextBlock Text="{l:T advanced.section.updates, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T advanced.autocheck}" Info="{l:T advanced.autocheck.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding AutoCheck}" AutomationProperties.Name="{l:T advanced.autocheck}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.autoinstall}" Info="{l:T advanced.autoinstall.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding AutoInstall}" AutomationProperties.Name="{l:T advanced.autoinstall}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Integrations. -->
+            <TextBlock Text="{l:T advanced.section.integrations, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T advanced.hook}" Info="{l:T advanced.hook.info}">
+                    <TextBox Style="{StaticResource E.TextBox}" Width="300" Text="{Binding OnSessionComplete}"
+                             mah:TextBoxHelper.Watermark="{l:T advanced.hook.hint}" AutomationProperties.Name="{l:T advanced.hook}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.mcp}" Info="{l:T advanced.mcp.info}" Description="{Binding McpCommand}">
+                    <Button Style="{StaticResource E.Button}" Command="{Binding CopyMcpCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <icons:PackIconMaterial Kind="ContentCopy" Width="13" Height="13" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="{l:T common.copy}" />
+                        </StackPanel>
+                    </Button>
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Files. -->
+            <TextBlock Text="{l:T advanced.section.files, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T advanced.config}" Info="{l:T advanced.config.info}">
+                    <Button Style="{StaticResource E.Button}" Content="{l:T common.open}" Command="{Binding OpenConfigCommand}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.recordings}" Info="{l:T advanced.recordings.info}">
+                    <Button Style="{StaticResource E.Button}" Content="{l:T common.open}" Command="{Binding OpenRecordingsCommand}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T advanced.logs}" Info="{l:T advanced.logs.info}">
+                    <Button Style="{StaticResource E.Button}" Content="{l:T common.open}" Command="{Binding OpenLogsCommand}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

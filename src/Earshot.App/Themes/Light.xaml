@@ -1,0 +1,23 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Light palette: same layout, Earshot's blue as the accent. -->
+    <SolidColorBrush x:Key="E.Window" Color="#F4F5F7" />
+    <SolidColorBrush x:Key="E.Sidebar" Color="#ECEDF0" />
+    <SolidColorBrush x:Key="E.Card" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="E.CardBorder" Color="#E0E2E6" />
+    <SolidColorBrush x:Key="E.Divider" Color="#ECEDF0" />
+    <SolidColorBrush x:Key="E.Text" Color="#1F2328" />
+    <SolidColorBrush x:Key="E.SubText" Color="#5C636E" />
+    <SolidColorBrush x:Key="E.Header" Color="#6B7280" />
+    <SolidColorBrush x:Key="E.Hover" Color="#E4E6EA" />
+    <SolidColorBrush x:Key="E.Accent" Color="#0E9BD6" />
+    <SolidColorBrush x:Key="E.AccentFill" Color="#1784B4" />
+    <SolidColorBrush x:Key="E.OnAccent" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="E.Input" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="E.Recording" Color="#D93A33" />
+    <SolidColorBrush x:Key="E.Working" Color="#C98200" />
+    <SolidColorBrush x:Key="E.Ok" Color="#1E9E5A" />
+    <SolidColorBrush x:Key="E.Idle" Color="#8A9099" />
+    <SolidColorBrush x:Key="E.Banner" Color="#FFF6DD" />
+    <SolidColorBrush x:Key="E.BannerBorder" Color="#E8CF8A" />
+</ResourceDictionary>

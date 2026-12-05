@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Earshot.App/Earshot.App.csproj" />
     <Project Path="src/Earshot.Cli/Earshot.Cli.csproj" />
     <Project Path="src/Earshot.Core/Earshot.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Earshot.App.Tests/Earshot.App.Tests.csproj" />
     <Project Path="tests/Earshot.Tests/Earshot.Tests.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">
