@@ -187,7 +187,12 @@ stops safely: an ongoing recording is finalized and transcribed on the next star
    meeting is kept beside the audio (`*.chunks.json`) and reused only when it matches exactly, so the
    transcript is the same as one made after the meeting.
 4. **Speakers.** With diarization on, the *Others* track is split by voice (pyannote segmentation +
-   speaker embeddings + clustering) and each line gets the speaker that talked during it.
+   speaker embeddings + clustering) and each line gets the speaker that talked during it. The track is
+   diarized in 10-minute windows (`Transcription.DiarizationWindowMinutes`), each one as soon as it is
+   recorded (beside the live transcription, with a few CPU threads), and the windows' speakers are
+   joined by their voice prints. When a meeting ends only its last window is left: after a 75-minute
+   call the transcript was ready in under 2 minutes instead of about 12. The windows are kept beside
+   the audio (`*.diarization.json`) and reused only with the same settings.
 5. **Output.** Lines are ordered by time, consecutive lines of the same speaker are joined, and the
    transcript is written using `Output.FileNameTemplate`, with the meeting's audio next to it (`.mp3`).
    When the meeting app shows the meeting's name in its window (a Teams meeting window, a Google Meet or
@@ -413,7 +418,8 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `Transcription.Diarization` | `false` | Tell the other participants apart. |
 | `Transcription.DiarizeMicrophone` | `false` | Also tell apart people sharing your microphone (in-person). |
 | `Transcription.Speakers` | `0` | Expected number of other speakers (`0` = automatic). |
-| `Transcription.DiarizationThreshold` | `0.5` | Automatic detection: higher = fewer speakers. |
+| `Transcription.DiarizationThreshold` | `0.5` | Automatic detection: higher = fewer speakers (within each window and when joining them). |
+| `Transcription.DiarizationWindowMinutes` | `10` | Speakers are told apart in windows this long, while the meeting is recorded, so only the last one is left at the end. `0` = the whole track at once, after the meeting (slower; try it if voices get mixed up). |
 | `Transcription.VoiceThreshold` | `0.95` | How alike (0-1) a voice must be to one taught with `earshot voices add` to get that name. Lower it (e.g. `0.9`) if known people stay *Speaker N*; raise it if someone gets a wrong name. |
 | `Trigger.Mode` | `MicActivity` | `MicActivity` or `Continuous`. |
 | `Trigger.StartSeconds` | `0` | Start a session only after an app has held the microphone this long, so mic tests and short voice messages don't start one. The first seconds are not recorded. |
@@ -502,7 +508,7 @@ transcribed**, and follow the laws that apply to you (GDPR, LGPD, one/two-party 
 | Wrong words for names and jargon | `earshot vocabulary add <terms>`; set `Transcription.Language` instead of `auto`. |
 | Transcription is slow | Run `earshot gpu` to see the GPU used; on NVIDIA, `earshot gpu install`; without a GPU, use `large-v3-turbo-q5_0`. Set `EARSHOT_LOG_LEVEL=Debug` to log why a runtime was skipped. |
 | Nothing is recorded | Run `earshot devices`; make sure the meeting app is not in `IgnoredApps`; check `%LOCALAPPDATA%\Earshot\logs`. |
-| Too many / too few speakers | Set `Transcription.Speakers`, or tune `Transcription.DiarizationThreshold` (higher = fewer). |
+| Too many / too few speakers | Set `Transcription.Speakers`, or tune `Transcription.DiarizationThreshold` (higher = fewer). If two people get the same label, try `Transcription.DiarizationWindowMinutes = 0` (the whole track at once, slower). |
 
 ## Building from source
 

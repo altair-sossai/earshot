@@ -53,6 +53,11 @@ public static class ConfigValidator
             errors.Add("Transcription.Speakers must be between 0 (automatic) and 20.");
         }
 
+        if (options.Transcription.DiarizationWindowMinutes is < 0 or (> 0 and < 2) or > 240)
+        {
+            errors.Add("Transcription.DiarizationWindowMinutes must be 0 (whole track) or between 2 and 240 (default 10).");
+        }
+
         if (options.Transcription.DiarizationThreshold is <= 0 or >= 2)
         {
             errors.Add("Transcription.DiarizationThreshold must be between 0 and 2 (default 0.5).");

@@ -170,7 +170,12 @@ earshot skill install         # skill de reuniões para os seus agentes de IA (t
    transcrição feita depois da reunião. Num PC sem GPU que fique lento durante as chamadas, desligue com
    `earshot config set Transcription.WhileRecording false`.
 4. **Falantes.** Com a diarização ligada, a trilha *Others* é separada por voz e cada fala recebe o falante
-   correspondente.
+   correspondente. A trilha é separada em janelas de 10 minutos (`Transcription.DiarizationWindowMinutes`;
+   `0` = a trilha inteira de uma vez, depois da reunião), cada uma assim que é gravada (junto com a
+   transcrição ao vivo, usando poucos núcleos do processador), e os falantes das janelas são unidos pela
+   impressão de voz. Quando a reunião acaba, só falta a última janela: depois de uma chamada de 75 minutos
+   a transcrição ficou pronta em menos de 2 minutos, em vez de cerca de 12. As janelas ficam ao lado do
+   áudio (`*.diarization.json`) e só são reaproveitadas com as mesmas configurações.
 5. **Saída.** As falas são ordenadas por tempo, falas seguidas da mesma pessoa são unidas, e o arquivo é
    gravado conforme `Output.FileNameTemplate`, com o áudio da reunião ao lado (`.mp3`). Quando o app
    mostra o nome da reunião na janela (janela de reunião do Teams, aba do Google Meet ou do Teams), ele entra
@@ -429,7 +434,7 @@ legislação aplicável (LGPD, GDPR…).
 | Nomes e jargões errados | `earshot vocabulary add <termos>` e fixe `Transcription.Language` em vez de `auto`. |
 | Transcrição lenta | Rode `earshot gpu` para ver a GPU usada; com NVIDIA, `earshot gpu install`; sem GPU, use `large-v3-turbo-q5_0`. `EARSHOT_LOG_LEVEL=Debug` registra por que um runtime foi pulado. |
 | Nada é gravado | Rode `earshot devices`; confira se o app não está em `IgnoredApps`; veja `%LOCALAPPDATA%\Earshot\logs`. |
-| Pessoas de mais ou de menos | Defina `Transcription.Speakers` ou ajuste `Transcription.DiarizationThreshold` (maior = menos pessoas). |
+| Pessoas de mais ou de menos | Defina `Transcription.Speakers` ou ajuste `Transcription.DiarizationThreshold` (maior = menos pessoas). Se duas pessoas recebem o mesmo rótulo, experimente `Transcription.DiarizationWindowMinutes = 0` (a trilha inteira de uma vez, mais lento). |
 
 ## Compilando
 

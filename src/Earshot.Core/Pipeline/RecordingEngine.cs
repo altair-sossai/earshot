@@ -63,6 +63,9 @@ public sealed class RecordingEngine
     private readonly Func<ITranscriber> _transcriberFactory;
     private LiveTranscription? _live;
     private Task _liveStopping = Task.CompletedTask;
+
+    /// <summary>Completes when the last live transcription let go of every file, its diarization included.</summary>
+    private Task _liveReleased = Task.CompletedTask;
     private readonly TimeProvider _time;
     private readonly Channel<SessionInfo> _queue = Channel.CreateUnbounded<SessionInfo>();
     private readonly Lock _gate = new();
@@ -446,7 +449,12 @@ public sealed class RecordingEngine
                 return;
             }
 
-            var live = _live ??= new LiveTranscription(_current, _transcriberFactory);
+            var session = _current;
+            var live = _live ??= new LiveTranscription(
+                session,
+                _transcriberFactory,
+                _transcriber.CreateLiveDiarizer,
+                () => _transcriber.DiarizationPaths(session));
             if (live.LastPass is not { } last || recorded - last >= LivePassInterval)
             {
                 live.TryStartPass(recorded);
@@ -454,7 +462,11 @@ public sealed class RecordingEngine
         }
     }
 
-    /// <summary>Stops the live transcription (if any); the task completes when its model is unloaded.</summary>
+    /// <summary>
+    /// Stops the live transcription (if any); the task completes when its model is unloaded. A window still being
+    /// diarized goes on (see <see cref="_liveReleased"/>): the transcription that follows waits for it only when
+    /// it needs it.
+    /// </summary>
     private Task StopLive()
     {
         lock (_gate)
@@ -463,17 +475,18 @@ public sealed class RecordingEngine
             {
                 _live = null;
                 _liveStopping = Task.Run(live.StopAsync);
+                _liveReleased = _liveStopping.ContinueWith(_ => live.Diarizing, TaskScheduler.Default).Unwrap();
             }
 
             return _liveStopping;
         }
     }
 
-    private static void WaitForLive(Task stopping)
+    private static void WaitForLive(Task stopping, TimeSpan? timeout = null)
     {
         try
         {
-            stopping.Wait(TimeSpan.FromSeconds(30));
+            stopping.Wait(timeout ?? TimeSpan.FromSeconds(30));
         }
         catch (AggregateException)
         {
@@ -680,10 +693,17 @@ public sealed class RecordingEngine
 
         session.EndedAt = endedAt ?? _time.GetLocalNow();
         var liveStopped = StopLive();
+        Task released;
+        lock (_gate)
+        {
+            released = _liveReleased;
+        }
+
         if (delete || trimTo is not null || (discardIfShort && !liveStopped.IsCompleted))
         {
-            // Files are about to be deleted or cut: let the live transcription let go of them first.
-            WaitForLive(liveStopped);
+            // Files are about to be deleted or cut: let the live transcription let go of them first. Cutting
+            // needs the track to itself, so it also waits for a window being diarized (a minute or so at most).
+            WaitForLive(trimTo is null ? liveStopped : released, trimTo is null ? null : TimeSpan.FromMinutes(3));
         }
 
         if (delete)
@@ -691,6 +711,12 @@ public sealed class RecordingEngine
             Log.Info($"Session {session.Id} discarded by the user ({session.Duration.TotalMinutes:0.#} min, {session.Screenshots.Count} screenshot(s)).");
             DeleteScreenshots(session);
             SessionStore.Delete(session);
+            if (!released.IsCompleted)
+            {
+                // A window still being diarized keeps the track open and then saves its result: delete that too.
+                _ = released.ContinueWith(_ => SessionStore.Delete(session), TaskScheduler.Default);
+            }
+
             return;
         }
 

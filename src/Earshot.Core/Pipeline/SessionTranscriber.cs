@@ -21,7 +21,16 @@ public sealed class SessionTranscriber(
     /// <summary>Name of the audio saved in the session folder when transcription is off ("meeting.me.mp3"...).</summary>
     public const string RecordOnlyBaseName = "meeting";
 
-    private readonly Func<ISpeakerDiarizer> _diarizerFactory = diarizerFactory ?? (() => new SherpaSpeakerDiarizer(options.Model, options.Transcription));
+    private readonly Func<ISpeakerDiarizer> _diarizerFactory = diarizerFactory ?? (() => new SherpaSpeakerDiarizer(options.Model, options.Transcription, useCache: true));
+
+    private readonly Func<ISpeakerDiarizer> _liveDiarizerFactory = diarizerFactory ?? (() => new SherpaSpeakerDiarizer(options.Model, options.Transcription, useCache: true, background: true));
+
+    /// <summary>A diarizer for a meeting being recorded (<see cref="ISpeakerDiarizer.Prediarize"/>).</summary>
+    internal ISpeakerDiarizer CreateLiveDiarizer() => _liveDiarizerFactory();
+
+    /// <summary>The tracks of <paramref name="session"/> whose speakers are told apart.</summary>
+    internal IReadOnlyList<string> DiarizationPaths(SessionInfo session) =>
+        DiarizationTargets(session.Tracks.ToList()).Select(t => Path.Combine(session.Directory, t.FileName)).ToList();
     private readonly Func<IVoiceEmbedder> _embedderFactory = embedderFactory ?? (() => new SherpaVoiceEmbedder(options.Model));
 
     /// <summary>Returns the transcript path, or null when nothing was written (empty continuous chunk).</summary>

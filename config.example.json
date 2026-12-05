@@ -25,6 +25,7 @@
     "DiarizeMicrophone": false,
     "Speakers": 0,
     "DiarizationThreshold": 0.5,
+    "DiarizationWindowMinutes": 10,
     "VoiceThreshold": 0.95
   },
   "Trigger": {

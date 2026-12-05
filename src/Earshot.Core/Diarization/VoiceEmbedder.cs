@@ -13,16 +13,19 @@ public interface IVoiceEmbedder : IDisposable
 }
 
 /// <summary>Voice prints with the same model the diarization clusters with (sherpa-onnx, CPU, local).</summary>
-public sealed class SherpaVoiceEmbedder(ModelOptions model) : IVoiceEmbedder
+public sealed class SherpaVoiceEmbedder(ModelOptions model, int? threads = null) : IVoiceEmbedder
 {
     /// <summary>Less speech than this gives an unreliable print.</summary>
     public static readonly TimeSpan MinSpeech = TimeSpan.FromSeconds(3);
 
     private SpeakerEmbeddingExtractor? _extractor;
 
-    public float[]? Embed(string wavPath, IReadOnlyList<SpeakerTurn> turns)
+    public float[]? Embed(string wavPath, IReadOnlyList<SpeakerTurn> turns) => Embed(wavPath, turns, MinSpeech);
+
+    /// <summary>The voice print of the speech in <paramref name="turns"/>; null when it is shorter than <paramref name="minSpeech"/>.</summary>
+    public float[]? Embed(string wavPath, IReadOnlyList<SpeakerTurn> turns, TimeSpan minSpeech)
     {
-        if (turns.Sum(t => (t.End - t.Start).TotalSeconds) < MinSpeech.TotalSeconds)
+        if (turns.Count == 0 || turns.Sum(t => (t.End - t.Start).TotalSeconds) < minSpeech.TotalSeconds)
         {
             return null;
         }
@@ -61,7 +64,7 @@ public sealed class SherpaVoiceEmbedder(ModelOptions model) : IVoiceEmbedder
         var config = new SpeakerEmbeddingExtractorConfig
         {
             Model = path,
-            NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 1, 8),
+            NumThreads = threads ?? Math.Clamp(Environment.ProcessorCount / 2, 1, 8),
             Provider = "cpu",
         };
         return new SpeakerEmbeddingExtractor(config);

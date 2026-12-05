@@ -122,7 +122,16 @@ public sealed class TranscriptionOptions
     /// <summary>Expected number of other speakers; 0 = detect automatically.</summary>
     public int Speakers { get; set; }
 
-    /// <summary>Clustering threshold for automatic detection: higher = fewer speakers.</summary>
+    /// <summary>
+    /// A track is diarized in windows this long, each as soon as it is recorded, and their speakers are joined by
+    /// voice: when a meeting ends only its last window is left. 0 = the whole track at once, after the meeting.
+    /// </summary>
+    public int DiarizationWindowMinutes { get; set; } = 10;
+
+    /// <summary>
+    /// Clustering threshold for automatic detection: higher = fewer speakers. Applies within each window a track is
+    /// diarized in and when the windows' speakers are joined.
+    /// </summary>
     public float DiarizationThreshold { get; set; } = 0.5f;
 
     /// <summary>

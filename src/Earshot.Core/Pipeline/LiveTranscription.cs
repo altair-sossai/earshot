@@ -1,21 +1,31 @@
 using Earshot.Core.Diagnostics;
+using Earshot.Core.Diarization;
 using Earshot.Core.Transcription;
 
 namespace Earshot.Core.Pipeline;
 
 /// <summary>
-/// Transcribes the meeting being recorded, a little behind, into each track's <see cref="ChunkCache"/>, so that
-/// when the meeting ends only its last minutes are left. One pass at a time; the model stays loaded until
+/// Transcribes the meeting being recorded, a little behind, into each track's <see cref="ChunkCache"/>, and
+/// diarizes the tracks that tell speakers apart (<see cref="ISpeakerDiarizer.Prediarize"/>), so that when the
+/// meeting ends only its last minutes are left. One pass at a time; the model stays loaded until
 /// <see cref="StopAsync"/>.
 /// </summary>
-internal sealed class LiveTranscription(SessionInfo session, Func<ITranscriber> transcriberFactory)
+/// <param name="diarizePaths">The tracks to diarize, asked at each pass (the settings may change during a meeting).</param>
+internal sealed class LiveTranscription(
+    SessionInfo session,
+    Func<ITranscriber> transcriberFactory,
+    Func<ISpeakerDiarizer>? diarizerFactory = null,
+    Func<IReadOnlyList<string>>? diarizePaths = null)
 {
     private const int MaxFailures = 3;
 
     private readonly CancellationTokenSource _stop = new();
     private ITranscriber? _transcriber;
+    private ISpeakerDiarizer? _diarizer;
     private Task _pass = Task.CompletedTask;
+    private Task _diarizing = Task.CompletedTask;
     private int _failures;
+    private int _diarizationFailures;
 
     public string SessionId => session.Id;
 
@@ -60,6 +70,7 @@ internal sealed class LiveTranscription(SessionInfo session, Func<ITranscriber> 
 
             Covered = covered == TimeSpan.MaxValue ? TimeSpan.Zero : covered;
             Passes++;
+            StartDiarizing();
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested)
         {
@@ -73,7 +84,61 @@ internal sealed class LiveTranscription(SessionInfo session, Func<ITranscriber> 
         }
     }
 
-    /// <summary>Cancels the running pass, waits for it and unloads the model.</summary>
+    /// <summary>How far every diarized track is diarized already.</summary>
+    public TimeSpan Diarized { get; private set; }
+
+    /// <summary>The diarization running beside the passes (it runs on the CPU, Whisper on the GPU).</summary>
+    internal Task Diarizing => _diarizing;
+
+    /// <summary>Diarizes what is recorded of the tracks that tell speakers apart, unless that is running already.</summary>
+    private void StartDiarizing()
+    {
+        if (diarizerFactory is null || diarizePaths is null || !_diarizing.IsCompleted ||
+            _stop.IsCancellationRequested || _diarizationFailures >= MaxFailures)
+        {
+            return;
+        }
+
+        var paths = diarizePaths().Where(File.Exists).ToList();
+        if (paths.Count == 0)
+        {
+            return;
+        }
+
+        var token = _stop.Token;
+        _diarizing = Task.Run(() => Diarize(paths, token));
+    }
+
+    private void Diarize(IReadOnlyList<string> paths, CancellationToken cancellationToken)
+    {
+        try
+        {
+            _diarizer ??= diarizerFactory!();
+            var diarized = TimeSpan.MaxValue;
+            foreach (var path in paths)
+            {
+                var upTo = _diarizer.Prediarize(path, cancellationToken);
+                diarized = upTo < diarized ? upTo : diarized;
+            }
+
+            Diarized = diarized == TimeSpan.MaxValue ? TimeSpan.Zero : diarized;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            // Nothing is lost: what is not diarized now is diarized when the meeting ends.
+            _diarizationFailures++;
+            Log.Warning($"Could not tell the speakers of {session.Id} apart while recording ({ex.Message}); " +
+                        (_diarizationFailures >= MaxFailures ? "they are told apart when the meeting ends." : "trying again in a moment."));
+        }
+    }
+
+    /// <summary>
+    /// Cancels the running pass, waits for it and unloads the model. A window being diarized cannot be stopped:
+    /// it finishes on its own (the final diarization waits for it and uses it) and then frees its model.
+    /// </summary>
     public async Task StopAsync()
     {
         await _stop.CancelAsync();
@@ -88,10 +153,20 @@ internal sealed class LiveTranscription(SessionInfo session, Func<ITranscriber> 
 
         _transcriber?.Dispose();
         _transcriber = null;
-        _stop.Dispose();
+        _ = _diarizing.ContinueWith(
+            _ =>
+            {
+                _diarizer?.Dispose();
+                _diarizer = null;
+                _stop.Dispose();
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.None,
+            TaskScheduler.Default);
         if (Passes > 0)
         {
-            Log.Info($"Transcribed {Covered:hh\\:mm\\:ss} of {session.Id} while recording.");
+            Log.Info($"Transcribed {Covered:hh\\:mm\\:ss} of {session.Id} while recording" +
+                     (Diarized > TimeSpan.Zero ? $"; told its speakers apart up to {Diarized:hh\\:mm\\:ss}." : "."));
         }
     }
 }
