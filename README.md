@@ -76,7 +76,8 @@ New to Earshot? The [user guide](docs/manual.md) walks through everything in pla
    Start menu and desktop shortcuts to the **Earshot app**, an entry in *Installed apps* and `earshot` on your
    PATH, and opens the app at the end. Prefer no installer? Download **`earshot-win-x64.exe`** (and, for the
    window, **`earshot-app-win-x64.exe`**), save them as `earshot.exe` and `earshot-app.exe` in the same folder
-   and double-click either one.
+   and double-click either one. Releases are built from this repository by GitHub Actions: see the
+   [code signing policy](#code-signing-policy).
 2. A short setup asks for the meeting language, the Whisper model, where to save
    transcripts and whether to start with Windows (the app shows a welcome window; `earshot` asks in the
    terminal, with a few more questions). The model is downloaded once (about 1 GB for the default).
@@ -525,14 +526,41 @@ one is running just reports that it is already running. A copy started with its 
 separate (its own lock, `earshot stop` and dashboard), so a portable or test copy can run beside the
 installed one.
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+*Status: the application to the SignPath Foundation is pending; until it is approved, release files are not
+signed and Windows SmartScreen may warn about them.*
+
+- **What is signed:** the files of each [release](https://github.com/altair-sossai/earshot/releases):
+  `earshot-win-x64.exe`, `earshot-app-win-x64.exe` and `earshot-setup.exe`. They are built from this
+  repository by GitHub Actions ([release workflow](.github/workflows/release.yml)), never on a personal machine.
+  Third-party components keep their own signatures (or none); models and the optional NVIDIA GPU runtime are
+  downloaded later, at the user's request, and are not part of the signed files.
+- **Team roles:**
+  - Committers and reviewers: [Altair Sossai](https://github.com/altair-sossai)
+  - Approvers: [Altair Sossai](https://github.com/altair-sossai)
+
+  Changes from anyone else (pull requests) are reviewed by a committer before they are merged, and every
+  release is approved for signing by an approver.
+- **Privacy:** this program will not transfer any information to other networked systems unless specifically
+  requested by the user or the person installing or operating it. What it downloads, and from where, is listed
+  under [Privacy and consent](#privacy-and-consent).
+
 ## Privacy and consent
 
 Earshot records conversations. **Tell the other participants that the meeting is being recorded and
 transcribed**, and follow the laws that apply to you (GDPR, LGPD, one/two-party consent rules…).
 
 - Audio and transcripts stay on your computer.
-- The only network access is downloading models (Hugging Face, GitHub) and checking for updates
-  (GitHub), which you can turn off with `Updates.AutoCheck = false`.
+- Earshot sends no information about you or your meetings anywhere: no telemetry, no account. Its only
+  network access is downloading what it needs:
+  - models, when you choose or download one (Hugging Face, GitHub);
+  - updates: the check of GitHub Releases, which you can turn off with `Updates.AutoCheck = false` (or in the
+    app's *Preferences*);
+  - the optional NVIDIA GPU runtime, only when you run `earshot gpu install` (whisper.cpp's CUDA build from
+    NuGet, NVIDIA's CUDA runtime from developer.download.nvidia.com).
 - `Output.OnSessionComplete` runs a command you choose when a meeting ends. Whatever that command does
   with the meeting (copying it elsewhere, for example) is up to you.
 - Logs (`%LOCALAPPDATA%\Earshot\logs`) contain operational metadata only, never what was said.

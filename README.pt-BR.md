@@ -66,7 +66,8 @@ Primeira vez com o Earshot? O [manual de uso](docs/manual.pt-BR.md) explica tudo
    com atalhos no menu Iniciar e na área de trabalho para o **aplicativo do Earshot**, entrada em *Aplicativos
    instalados* e o `earshot` no PATH, e abre o aplicativo no fim. Prefere sem instalador? Baixe o
    **`earshot-win-x64.exe`** (e, para a janela, o **`earshot-app-win-x64.exe`**), salve como `earshot.exe` e
-   `earshot-app.exe` na mesma pasta e dê dois cliques em qualquer um.
+   `earshot-app.exe` na mesma pasta e dê dois cliques em qualquer um. As releases são geradas a partir deste
+   repositório pelo GitHub Actions: veja a [política de assinatura de código](#política-de-assinatura-de-código).
 2. Uma configuração rápida pergunta o idioma das reuniões, o modelo do Whisper, onde salvar
    as transcrições e se deve iniciar com o Windows (o aplicativo mostra uma janela de boas-vindas; o `earshot`
    pergunta no Terminal, com algumas perguntas a mais). O modelo é baixado uma única vez (cerca de 1 GB no padrão).
@@ -450,14 +451,42 @@ junto com os prints, o áudio e o `.summary.md` delas
 ainda não foram transcritas, inclusive as que falharam: essas esperam um `earshot retry` (ou
 `earshot retry --discard`).
 
+## Política de assinatura de código
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+(Assinatura de código gratuita fornecida pela SignPath.io, certificado da SignPath Foundation.)
+
+*Situação: o pedido à SignPath Foundation está em análise; até ser aprovado, os arquivos das releases não são
+assinados e o SmartScreen do Windows pode avisar sobre eles.*
+
+- **O que é assinado:** os arquivos de cada [release](https://github.com/altair-sossai/earshot/releases):
+  `earshot-win-x64.exe`, `earshot-app-win-x64.exe` e `earshot-setup.exe`. Eles são gerados a partir deste
+  repositório pelo GitHub Actions ([workflow de release](.github/workflows/release.yml)), nunca numa máquina
+  pessoal. Componentes de terceiros mantêm as próprias assinaturas (ou nenhuma); os modelos e o runtime
+  opcional da GPU NVIDIA são baixados depois, a pedido do usuário, e não fazem parte dos arquivos assinados.
+- **Papéis da equipe:**
+  - Commits e revisão: [Altair Sossai](https://github.com/altair-sossai)
+  - Aprovação: [Altair Sossai](https://github.com/altair-sossai)
+
+  Mudanças de outras pessoas (pull requests) são revisadas antes de entrar, e cada release é aprovada para
+  assinatura.
+- **Privacidade:** este programa não transfere nenhuma informação para outros sistemas na rede, a não ser
+  quando pedido pelo usuário ou por quem o instala ou opera. O que ele baixa, e de onde, está em
+  [Privacidade e consentimento](#privacidade-e-consentimento).
+
 ## Privacidade e consentimento
 
 O Earshot grava conversas. **Avise os participantes que a reunião está sendo gravada e transcrita** e siga a
 legislação aplicável (LGPD, GDPR…).
 
 - Áudio e transcrições ficam no seu computador.
-- Os únicos acessos à rede são o download de modelos (Hugging Face, GitHub) e a verificação de atualizações
-  (GitHub), que pode ser desligada com `Updates.AutoCheck = false`.
+- O Earshot não envia nenhuma informação sobre você ou suas reuniões: sem telemetria, sem conta. Ele só
+  acessa a rede para baixar o que precisa:
+  - modelos, quando você escolhe ou baixa um (Hugging Face, GitHub);
+  - atualizações: a verificação das releases no GitHub, que pode ser desligada com `Updates.AutoCheck = false`
+    (ou nas *Preferências* do aplicativo);
+  - o runtime opcional da GPU NVIDIA, só quando você roda `earshot gpu install` (a versão CUDA do whisper.cpp,
+    do NuGet, e o runtime CUDA da NVIDIA, de developer.download.nvidia.com).
 - `Output.OnSessionComplete` roda um comando escolhido por você quando a reunião termina. O que esse comando
   faz com a reunião (copiá-la para outro lugar, por exemplo) é decisão sua.
 - Os logs (`%LOCALAPPDATA%\Earshot\logs`) só têm metadados, nunca o que foi dito.
