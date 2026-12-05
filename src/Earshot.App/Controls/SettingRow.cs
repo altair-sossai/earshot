@@ -1,5 +1,8 @@
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Data;
 
 namespace Earshot.App.Controls;
 
@@ -36,6 +39,39 @@ public sealed class SettingRow : ContentControl
     {
         get => (string?)GetValue(DescriptionProperty);
         set => SetValue(DescriptionProperty, value);
+    }
+
+    /// <summary>
+    /// The control of the row, when it has no text of its own (a list, a switch), is named after the row for screen
+    /// readers; a button that says what it does ("Change…") keeps its words.
+    /// </summary>
+    protected override void OnContentChanged(object oldContent, object newContent)
+    {
+        base.OnContentChanged(oldContent, newContent);
+        if (oldContent is DependencyObject old && BindingOperations.GetBinding(old, AutomationProperties.NameProperty)?.Source == this)
+        {
+            BindingOperations.ClearBinding(old, AutomationProperties.NameProperty);
+        }
+
+        if (newContent is UIElement control && newContent is not ContentControl { Content: string { Length: > 0 } } &&
+            string.IsNullOrEmpty(AutomationProperties.GetName(control)))
+        {
+            BindingOperations.SetBinding(control, AutomationProperties.NameProperty, new Binding(nameof(Label)) { Source = this });
+        }
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new SettingRowAutomationPeer(this);
+
+    /// <summary>The row as screen readers see it: a group named after the setting, with what it does as its help.</summary>
+    private sealed class SettingRowAutomationPeer(SettingRow row) : FrameworkElementAutomationPeer(row)
+    {
+        protected override string GetNameCore() => AutomationProperties.GetName(row) is { Length: > 0 } name ? name : row.Label;
+
+        protected override string GetHelpTextCore() => AutomationProperties.GetHelpText(row) is { Length: > 0 } help ? help : row.Info ?? row.Description ?? "";
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
+
+        protected override string GetClassNameCore() => nameof(SettingRow);
     }
 }
 

@@ -196,6 +196,29 @@ public sealed class ViewsTests(WpfApp app) : IClassFixture<WpfApp>, IDisposable
         Assert.False(label.IsTabStop);
         window.Close();
 
+        // Screen readers hear each setting's name: the row's, and the control's when it has no text of its own.
+        var combo = new ComboBox();
+        var change = new Button { Content = "Change…" };
+        var rows = new StackPanel
+        {
+            Children =
+            {
+                new Earshot.App.Controls.SettingRow { Label = "Meeting language", Info = "The language spoken.", Content = combo },
+                new Earshot.App.Controls.SettingRow { Label = "Transcripts folder", Content = change },
+            },
+        };
+        var rowsWindow = new Window { Content = rows };
+        Layout(rowsWindow);
+        var row = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(rows.Children[0]);
+        Assert.Equal("Meeting language", row.GetName());
+        Assert.Equal("The language spoken.", row.GetHelpText());
+        Assert.Equal("Meeting language", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(combo).GetName());
+        Assert.Equal("Transcripts folder", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(rows.Children[1]).GetName());
+        Assert.Equal("Change…", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(change).GetName());
+        ((Earshot.App.Controls.SettingRow)rows.Children[0]).Label = "Idioma da reunião"; // the app's language changed
+        Assert.Equal("Idioma da reunião", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(combo).GetName());
+        rowsWindow.Close();
+
         // No style draws the system's dotted focus rectangle, so each one shows keyboard focus itself.
         foreach (var key in new[] { "E.Button", "E.AccentButton", "E.Tag", "E.IconButton", "E.LinkButton" })
         {
