@@ -353,7 +353,7 @@ public sealed class WhisperTranscriber : ITranscriber
         device = ResolveGpuDevice(path, device);
 
         var gpu = _model.UseGpu ? GpuDevices.Name(device) : null;
-        Log.Info($"Loaded model '{Path.GetFileName(path)}' on runtime {LoadedRuntime}{(gpu is null ? "" : $" ({gpu})")}.");
+        Log.Info(ModelLoadLog.Message(Path.GetFileName(path), LoadedRuntime, gpu));
         SuggestCudaOnce();
     }
 

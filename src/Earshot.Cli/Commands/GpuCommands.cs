@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Text.RegularExpressions;
 using Earshot.Cli.Infrastructure;
 using Earshot.Core.Configuration;
 using Earshot.Core.Diagnostics;
@@ -10,7 +9,7 @@ using Spectre.Console.Cli;
 namespace Earshot.Cli.Commands;
 
 /// <summary>Shows which GPU and runtime Whisper uses and whether the optional CUDA runtime is installed.</summary>
-public sealed partial class GpuStatusCommand : Command<EmptyCommandSettings>
+public sealed class GpuStatusCommand : Command<EmptyCommandSettings>
 {
     public override int Execute(CommandContext context, EmptyCommandSettings settings, CancellationToken cancellationToken)
     {
@@ -49,11 +48,10 @@ public sealed partial class GpuStatusCommand : Command<EmptyCommandSettings>
         {
             foreach (var file in new DirectoryInfo(Log.Directory).EnumerateFiles("earshot-*.log").OrderByDescending(f => f.Name))
             {
-                var line = File.ReadLines(file.FullName).LastOrDefault(l => l.Contains("Loaded model", StringComparison.Ordinal));
+                var line = File.ReadLines(file.FullName).LastOrDefault(ModelLoadLog.IsLoadLine);
                 if (line is not null)
                 {
-                    var match = LoadedLine().Match(line);
-                    return match.Success ? $"{match.Groups[2].Value} ({match.Groups[1].Value}), {line[..16]}" : line;
+                    return ModelLoadLog.Parse(line) is { } loaded ? $"{loaded.Runtime} ({loaded.Model}), {line[..16]}" : line;
                 }
             }
         }
@@ -63,9 +61,6 @@ public sealed partial class GpuStatusCommand : Command<EmptyCommandSettings>
 
         return null;
     }
-
-    [GeneratedRegex(@"Loaded model '([^']+)' on runtime (.+)\.$")]
-    private static partial Regex LoadedLine();
 }
 
 public sealed class GpuInstallSettings : CommandSettings

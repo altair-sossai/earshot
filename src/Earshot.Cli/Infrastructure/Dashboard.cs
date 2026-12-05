@@ -229,8 +229,8 @@ internal static class Dashboard
     {
         LogLevel.Error => "[red]",
         LogLevel.Warning => "[yellow]",
-        _ when e.Message.Contains("transcript written", StringComparison.OrdinalIgnoreCase) => "[green]",
-        _ when e.Message.Contains("Starting session", StringComparison.Ordinal) => "[red]",
+        _ when EngineEvents.IsTranscriptWritten(e.Message) => "[green]",
+        _ when EngineEvents.IsSessionStarting(e.Message) => "[red]",
         _ => "[white]",
     };
 }

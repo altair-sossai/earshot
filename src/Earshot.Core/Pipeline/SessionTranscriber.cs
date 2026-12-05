@@ -83,7 +83,7 @@ public sealed class SessionTranscriber(
             store.Save(session);
             Log.Info(transcriptPath is null
                 ? $"Session {session.Id}: no speech, nothing written."
-                : $"Session {session.Id}: transcript written ({merged.Count} paragraphs, {images.Count} screenshot(s)).");
+                : EngineEvents.TranscriptWritten(session.Id, merged.Count, images.Count));
 
             if (!options.Audio.KeepAudio)
             {

@@ -279,7 +279,7 @@ public sealed partial class RecordingEngine
             switch (change)
             {
                 case MicActivityEvent.Started:
-                    Log.Info($"Microphone in use by '{tracker.CurrentApp}'. Starting session.");
+                    Log.Info(EngineEvents.SessionStarting(tracker.CurrentApp));
                     StartMeetingSession(tracker);
                     break;
                 case MicActivityEvent.Ended:
