@@ -110,6 +110,12 @@ public sealed partial class Notifier : ObservableObject
     }
 }
 
+/// <summary>A page that brings itself up to date each time it is opened.</summary>
+public interface IPageShown
+{
+    void OnShown();
+}
+
 /// <summary>A page of settings: each change is checked and saved right away, like "earshot config set".</summary>
 public abstract class SettingsPage : ObservableObject
 {

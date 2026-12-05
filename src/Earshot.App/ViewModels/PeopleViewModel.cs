@@ -6,7 +6,7 @@ namespace Earshot.App.ViewModels;
 /// "People": everything about who said what, in one place: telling speakers apart, how people are named in
 /// the text, the voices Earshot knows, and teaching a new one.
 /// </summary>
-public sealed class PeopleViewModel : SettingsPage
+public sealed class PeopleViewModel : SettingsPage, IPageShown
 {
     public PeopleViewModel(SettingsService settings, Notifier notifier, IDialogs dialogs, ModelsViewModel models)
         : base(settings, notifier)
@@ -87,4 +87,6 @@ public sealed class PeopleViewModel : SettingsPage
 
     /// <summary>Reads the voices and recent meetings again (when the page is opened).</summary>
     public void Load(string? meetingPath = null) => Voices.Load(meetingPath);
+
+    void IPageShown.OnShown() => Load();
 }

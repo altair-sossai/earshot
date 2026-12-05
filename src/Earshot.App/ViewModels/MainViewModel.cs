@@ -76,7 +76,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         Meetings.TeachVoiceRequested += meeting =>
         {
-            Selected = Pages.First(p => p.Key == "people");
+            Navigate("people");
             People.Load(meeting.Path);
         };
         settings.Reloaded += () => Models.Refresh();
@@ -122,27 +122,7 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSelectedChanged(NavItem value)
     {
         _settings.ReloadIfChanged();
-        switch (value.Page)
-        {
-            case MeetingsViewModel meetings:
-                _ = meetings.LoadAsync();
-                break;
-            case HomeViewModel home:
-                _ = home.LoadRecentAsync();
-                break;
-            case PeopleViewModel people:
-                people.Load();
-                break;
-            case TranscriptionViewModel transcription:
-                transcription.Refresh();
-                break;
-            case ModelsViewModel models:
-                models.Refresh();
-                break;
-            case AiViewModel ai:
-                ai.Refresh();
-                break;
-        }
+        (value.Page as IPageShown)?.OnShown();
     }
 
     /// <summary>Opens a page by its key ("home", "people"...); an unknown key does nothing.</summary>

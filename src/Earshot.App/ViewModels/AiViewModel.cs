@@ -63,7 +63,7 @@ public enum KeyCheck
 /// The page keeps who writes the details and whether that is ready; each card has a part of its own (<see cref="Key"/>,
 /// <see cref="Model"/>, <see cref="Local"/>, <see cref="All"/> and <see cref="Agents"/>).
 /// </summary>
-public sealed partial class AiViewModel : SettingsPage
+public sealed partial class AiViewModel : SettingsPage, IPageShown
 {
     /// <summary>A request to the provider is under way: a key test or "Load my models".</summary>
     [ObservableProperty]
@@ -197,6 +197,8 @@ public sealed partial class AiViewModel : SettingsPage
 
     /// <summary>Hands a typed key to <see cref="Key"/>, which saves it in the Windows Credential Manager and tests it.</summary>
     public Task SaveKeyAsync(string key) => Key.SaveKeyAsync(key);
+
+    void IPageShown.OnShown() => Refresh();
 
     public void Refresh()
     {

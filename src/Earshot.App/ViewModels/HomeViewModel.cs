@@ -17,7 +17,7 @@ public sealed record QueueItem(string Title, string Detail, double Progress, boo
 /// "Home": what Earshot is doing right now (with the controls that act on it: pause, discard, start), the
 /// meetings being transcribed, and the latest transcripts. No settings: those live on their own pages.
 /// </summary>
-public sealed partial class HomeViewModel : ObservableObject
+public sealed partial class HomeViewModel : ObservableObject, IPageShown
 {
     private const int RecentCount = 5;
 
@@ -129,6 +129,8 @@ public sealed partial class HomeViewModel : ObservableObject
     private void OpenTranscriptsFolder() => Shell.OpenFolder(TranscriptsDir);
 
     /// <summary>The latest transcripts, newest first.</summary>
+    void IPageShown.OnShown() => _ = LoadRecentAsync();
+
     public async Task LoadRecentAsync()
     {
         var dir = TranscriptsDir;

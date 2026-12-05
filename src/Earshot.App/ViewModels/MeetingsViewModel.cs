@@ -81,7 +81,7 @@ public sealed partial class MeetingItem(MeetingEntry meeting, IReadOnlyList<Foun
 }
 
 /// <summary>"Meetings": every transcript, newest first, and a search over what was said.</summary>
-public sealed partial class MeetingsViewModel : ObservableObject
+public sealed partial class MeetingsViewModel : ObservableObject, IPageShown
 {
     private readonly SettingsService _settings;
     private readonly DetailsService _details;
@@ -139,6 +139,8 @@ public sealed partial class MeetingsViewModel : ObservableObject
 
     [RelayCommand]
     public Task Refresh() => LoadAsync();
+
+    void IPageShown.OnShown() => _ = LoadAsync();
 
     [RelayCommand]
     private void OpenFolder() => Shell.OpenFolder(TranscriptsDir);

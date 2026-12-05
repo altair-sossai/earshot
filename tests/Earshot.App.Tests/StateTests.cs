@@ -48,6 +48,16 @@ public sealed class StateTests
     [InlineData(3600, "1:00:00")]
     public void TimesAreShort(int seconds, string expected) => Assert.Equal(expected, Durations.Short(TimeSpan.FromSeconds(seconds)));
 
+    [Fact]
+    public void ThePagesThatShowWhatChangesAreBroughtUpToDateWhenOpened()
+    {
+        Type[] refreshed = [typeof(HomeViewModel), typeof(MeetingsViewModel), typeof(PeopleViewModel), typeof(TranscriptionViewModel), typeof(ModelsViewModel), typeof(AiViewModel)];
+        Type[] still = [typeof(RecordingViewModel), typeof(FilesViewModel), typeof(PreferencesViewModel), typeof(AboutViewModel)];
+
+        Assert.All(refreshed, t => Assert.True(t.IsAssignableTo(typeof(IPageShown)), t.Name));
+        Assert.All(still, t => Assert.False(t.IsAssignableTo(typeof(IPageShown)), t.Name));
+    }
+
     private static StatusSnapshot Status(EngineState state, int queue = 0) => new(
         "1.0.0", 1, DateTimeOffset.Now, state, TriggerMode.MicActivity, null, 0, 0, 0, queue, null, 0, null, null,
         "base", "pt", "C:\\t", []);

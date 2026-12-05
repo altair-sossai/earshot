@@ -26,7 +26,7 @@ public sealed class ModelItem(ModelInfo info, ModelsViewModel owner) : Downloada
 }
 
 /// <summary>"Models": which Whisper model transcribes and the graphics card; also the speaker models' state (shown on "People").</summary>
-public sealed partial class ModelsViewModel : SettingsPage
+public sealed partial class ModelsViewModel : SettingsPage, IPageShown
 {
     [ObservableProperty]
     private bool _isDownloadingSpeakers;
@@ -55,6 +55,8 @@ public sealed partial class ModelsViewModel : SettingsPage
     public string SpeakerModelsText => SpeakerModelsPresent ? Loc.T("people.speakermodels.ready") : Loc.T("people.speakermodels.missing");
 
     public string ModelsFolder => ModelCatalog.Directory(O.Model);
+
+    void IPageShown.OnShown() => Refresh();
 
     public void Refresh()
     {

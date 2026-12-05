@@ -7,7 +7,7 @@ using Earshot.App.Services;
 namespace Earshot.App.ViewModels;
 
 /// <summary>"Transcription": whether and how meetings become text, and everything that makes the text more accurate.</summary>
-public sealed partial class TranscriptionViewModel : SettingsPage
+public sealed partial class TranscriptionViewModel : SettingsPage, IPageShown
 {
     public static IReadOnlyList<Choice<string>> Languages =>
     [
@@ -75,6 +75,8 @@ public sealed partial class TranscriptionViewModel : SettingsPage
 
     /// <summary>The model may have changed on the "Models" page.</summary>
     public void Refresh() => OnPropertyChanged(nameof(ModelName));
+
+    void IPageShown.OnShown() => Refresh();
 
     [RelayCommand]
     private void AddTerm()
