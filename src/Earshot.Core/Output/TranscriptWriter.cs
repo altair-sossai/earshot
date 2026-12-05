@@ -134,25 +134,25 @@ public static class TranscriptWriter
     {
         var builder = new StringBuilder();
         builder.AppendLine("---");
-        builder.AppendLine(CultureInfo.InvariantCulture, $"app: {Yaml(metadata.App)}");
+        builder.AppendLine(CultureInfo.InvariantCulture, $"app: {TranscriptFormat.YamlQuote(metadata.App)}");
         if (metadata.Title is not null)
         {
-            builder.AppendLine(CultureInfo.InvariantCulture, $"title: {Yaml(metadata.Title)}");
+            builder.AppendLine(CultureInfo.InvariantCulture, $"title: {TranscriptFormat.YamlQuote(metadata.Title)}");
         }
 
         builder.AppendLine(CultureInfo.InvariantCulture, $"start: {metadata.Start:yyyy-MM-ddTHH:mm:sszzz}");
         builder.AppendLine(CultureInfo.InvariantCulture, $"end: {metadata.End:yyyy-MM-ddTHH:mm:sszzz}");
         builder.AppendLine(CultureInfo.InvariantCulture, $"duration: {FormatTime(metadata.End - metadata.Start)}");
-        builder.AppendLine(CultureInfo.InvariantCulture, $"language: {Yaml(metadata.Language)}");
-        builder.AppendLine(CultureInfo.InvariantCulture, $"model: {Yaml(metadata.Model)}");
+        builder.AppendLine(CultureInfo.InvariantCulture, $"language: {TranscriptFormat.YamlQuote(metadata.Language)}");
+        builder.AppendLine(CultureInfo.InvariantCulture, $"model: {TranscriptFormat.YamlQuote(metadata.Model)}");
         if (metadata.Runtime is not null)
         {
-            builder.AppendLine(CultureInfo.InvariantCulture, $"runtime: {Yaml(metadata.Runtime)}");
+            builder.AppendLine(CultureInfo.InvariantCulture, $"runtime: {TranscriptFormat.YamlQuote(metadata.Runtime)}");
         }
 
         if (metadata.Audio is not null)
         {
-            builder.AppendLine(CultureInfo.InvariantCulture, $"audio: {Yaml(metadata.Audio)}");
+            builder.AppendLine(CultureInfo.InvariantCulture, $"audio: {TranscriptFormat.YamlQuote(metadata.Audio)}");
         }
 
         if (metadata.AudioFiles is { Count: > 0 })
@@ -255,7 +255,7 @@ public static class TranscriptWriter
 
         var content = File.ReadAllText(transcriptPath);
         var updated = content
-            .Replace($"audio: {Yaml(oldAudio)}", $"audio: {Yaml(newAudio)}", StringComparison.Ordinal)
+            .Replace($"audio: {TranscriptFormat.YamlQuote(oldAudio)}", $"audio: {TranscriptFormat.YamlQuote(newAudio)}", StringComparison.Ordinal)
             .Replace($"Audio: {oldAudio}", $"Audio: {newAudio}", StringComparison.Ordinal);
         if (updated != content)
         {
@@ -306,7 +306,7 @@ public static class TranscriptWriter
     }
 
     private static string AudioFilesYaml(IReadOnlyList<string> files) =>
-        "audio_files: [" + string.Join(", ", files.Select(Yaml)) + "]";
+        "audio_files: [" + string.Join(", ", files.Select(TranscriptFormat.YamlQuote)) + "]";
 
     private static string AudioFilesMarkdown(IReadOnlyList<string> files) =>
         "Audio: " + string.Join(" · ", files.Select(f => $"[{f}]({MarkdownLink(f)})"));
@@ -361,7 +361,4 @@ public static class TranscriptWriter
             : link;
 
     private static string OneLine(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-
-    private static string Yaml(string value) =>
-        value.Length > 0 && value.All(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.') ? value : "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 }

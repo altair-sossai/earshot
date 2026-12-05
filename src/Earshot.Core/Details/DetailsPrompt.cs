@@ -107,23 +107,18 @@ public static partial class DetailsPrompt
         foreach (var raw in Body(transcript))
         {
             var line = raw.TrimEnd('\r').Trim();
-            string? time = null, who = null, text = null;
-            if (MarkdownLine().Match(line) is { Success: true } md)
+            if (!TranscriptFormat.TryParseLine(line, out var time, out var who, out var text))
             {
-                (time, who, text) = (md.Groups[1].Value, md.Groups[2].Value, md.Groups[3].Value);
-            }
-            else if (TextLine().Match(line) is { Success: true } txt)
-            {
-                (time, who, text) = (txt.Groups[1].Value, txt.Groups[2].Value, txt.Groups[3].Value);
-            }
-            else if (MarkdownScreenshot().Match(line) is { Success: true } shot)
-            {
-                builder.AppendLine(CultureInfo.InvariantCulture, $"[{Short(shot.Groups[1].Value)}] (screenshot: {shot.Groups[2].Value.Trim()})");
-                speaker = null;
+                if (TranscriptFormat.MarkdownScreenshot().Match(line) is { Success: true } shot)
+                {
+                    builder.AppendLine(CultureInfo.InvariantCulture, $"[{Short(shot.Groups[1].Value)}] (screenshot: {shot.Groups[2].Value.Trim()})");
+                    speaker = null;
+                }
+
                 continue;
             }
 
-            if (time is null || who is null || string.IsNullOrWhiteSpace(text))
+            if (string.IsNullOrWhiteSpace(text))
             {
                 continue;
             }
@@ -281,15 +276,6 @@ public static partial class DetailsPrompt
 
     /// <summary>"00:12:34" as "12:34"; "01:02:03" stays.</summary>
     private static string Short(string time) => time.StartsWith("00:", StringComparison.Ordinal) && time.Length == 8 ? time[3..] : time;
-
-    [GeneratedRegex(@"^\*\*\[(\d{2,}:\d{2}:\d{2})\] (.+?):\*\* (.*)$")]
-    private static partial Regex MarkdownLine();
-
-    [GeneratedRegex(@"^\[(\d{2,}:\d{2}:\d{2})\] (?!Screenshot:)(.+?): (.*)$")]
-    private static partial Regex TextLine();
-
-    [GeneratedRegex(@"^!\[Screenshot (\d{2,}:\d{2}:\d{2})(?: - (.*))?\]\(.*\)$")]
-    private static partial Regex MarkdownScreenshot();
 
     [GeneratedRegex(@"\s*\d+$")]
     private static partial Regex SpeakerNumber();
