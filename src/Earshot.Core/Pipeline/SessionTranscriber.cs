@@ -18,6 +18,12 @@ public sealed class SessionTranscriber(
 {
     private static readonly TimeSpan JoinGap = TimeSpan.FromSeconds(2);
 
+    /// <summary>Speech recognition is the first step of a meeting's progress (and the only one without diarization).</summary>
+    private const int TranscribeStep = 1;
+
+    /// <summary>Telling speakers apart, when it is on, is the second and last step.</summary>
+    private const int DiarizeStep = 2;
+
     /// <summary>Name of the audio saved in the session folder when transcription is off ("meeting.me.mp3"...).</summary>
     public const string RecordOnlyBaseName = "meeting";
 
@@ -50,30 +56,9 @@ public sealed class SessionTranscriber(
                 return null;
             }
 
-            var segments = new List<TranscriptSegment>();
-            string? runtime;
-            var steps = DiarizationTargets(tracks).Count > 0 ? 2 : 1;
-            progress?.Report(new TranscriptionProgress(TranscriptionPhase.Transcribing, 0, 1, steps));
-
-            using (var transcriber = transcriberFactory())
-            {
-                for (var i = 0; i < tracks.Count; i++)
-                {
-                    var track = tracks[i];
-                    var path = session.TrackPath(track);
-                    if (WavFile.RepairHeader(path))
-                    {
-                        Log.Info($"Repaired WAV header of {session.Id}/{track.FileName}.");
-                    }
-
-                    var speaker = track.Kind == TrackKind.Me ? options.Output.MeLabel : options.Output.OthersLabel;
-                    var index = i;
-                    var trackProgress = progress is null ? null : new InlineProgress<double>(p => progress.Report(new TranscriptionProgress(TranscriptionPhase.Transcribing, (index + p) / tracks.Count, 1, steps)));
-                    segments.AddRange(await transcriber.TranscribeTrackAsync(path, speaker, trackProgress, useCache: true, cancellationToken));
-                }
-
-                runtime = transcriber.LoadedRuntime;
-            }
+            var steps = DiarizationTargets(tracks).Count > 0 ? DiarizeStep : TranscribeStep;
+            progress?.Report(new TranscriptionProgress(TranscriptionPhase.Transcribing, 0, TranscribeStep, steps));
+            var (segments, runtime) = await TranscribeTracksAsync(session, tracks, steps, progress, cancellationToken);
 
             IReadOnlyList<TranscriptSegment> cleaned = options.Transcription.RemoveEcho
                 ? EchoFilter.Remove(segments, options.Output.MeLabel, options.Output.OthersLabel)
@@ -85,26 +70,9 @@ public sealed class SessionTranscriber(
                 .Select(s => new TranscriptImage(s.Offset, s.FullPath(session), s.Window))
                 .Where(i => File.Exists(i.Source))
                 .ToList();
-            string? transcriptPath = null;
-            if (merged.Count > 0 || images.Count > 0 || writeWhenEmpty)
-            {
-                var metadata = new TranscriptMetadata(
-                    session.App,
-                    session.StartedAt,
-                    session.EndedAt ?? session.StartedAt,
-                    TranscriptLanguage.Resolve(options.Transcription.Language, merged),
-                    string.IsNullOrWhiteSpace(options.Model.Path) ? options.Model.Name : Path.GetFileName(options.Model.Path),
-                    runtime,
-                    options.Audio.KeepAudio ? session.Directory : null,
-                    Title: session.Title);
-                transcriptPath = TranscriptWriter.Write(
-                    options.Output,
-                    metadata,
-                    merged,
-                    images,
-                    session.OutputBase,
-                    basePath => MeetingAudioExporter.Export(session, basePath, options.Output.TranscriptAudio, options.Output.TranscriptAudioFormat));
-            }
+            var transcriptPath = merged.Count > 0 || images.Count > 0 || writeWhenEmpty
+                ? WriteTranscript(session, merged, images, runtime)
+                : null;
 
             session.Status = SessionStatus.Done;
             session.TranscriptPath = transcriptPath;
@@ -137,6 +105,61 @@ public sealed class SessionTranscriber(
             throw;
         }
     }
+
+    /// <summary>
+    /// Transcribes each track (repairing its WAV header first) under its generic label ("Me", "Others"), reporting
+    /// the tracks' share of the first step. Returns every segment and the runtime Whisper ran on.
+    /// </summary>
+    private async Task<(List<TranscriptSegment> Segments, string? Runtime)> TranscribeTracksAsync(
+        SessionInfo session,
+        IReadOnlyList<SessionTrack> tracks,
+        int steps,
+        IProgress<TranscriptionProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var segments = new List<TranscriptSegment>();
+        using var transcriber = transcriberFactory();
+        for (var i = 0; i < tracks.Count; i++)
+        {
+            var track = tracks[i];
+            var path = session.TrackPath(track);
+            if (WavFile.RepairHeader(path))
+            {
+                Log.Info($"Repaired WAV header of {session.Id}/{track.FileName}.");
+            }
+
+            var index = i;
+            var trackProgress = progress is null ? null : new InlineProgress<double>(p =>
+                progress.Report(new TranscriptionProgress(TranscriptionPhase.Transcribing, (index + p) / tracks.Count, TranscribeStep, steps)));
+            segments.AddRange(await transcriber.TranscribeTrackAsync(path, LabelOf(track.Kind), trackProgress, useCache: true, cancellationToken));
+        }
+
+        return (segments, transcriber.LoadedRuntime);
+    }
+
+    /// <summary>Writes the transcript (and the meeting's audio beside it, as configured); returns its path.</summary>
+    private string WriteTranscript(SessionInfo session, IReadOnlyList<TranscriptSegment> merged, IReadOnlyList<TranscriptImage> images, string? runtime)
+    {
+        var metadata = new TranscriptMetadata(
+            session.App,
+            session.StartedAt,
+            session.EndedAt ?? session.StartedAt,
+            TranscriptLanguage.Resolve(options.Transcription.Language, merged),
+            string.IsNullOrWhiteSpace(options.Model.Path) ? options.Model.Name : Path.GetFileName(options.Model.Path),
+            runtime,
+            options.Audio.KeepAudio ? session.Directory : null,
+            Title: session.Title);
+        return TranscriptWriter.Write(
+            options.Output,
+            metadata,
+            merged,
+            images,
+            session.OutputBase,
+            basePath => MeetingAudioExporter.Export(session, basePath, options.Output.TranscriptAudio, options.Output.TranscriptAudioFormat));
+    }
+
+    /// <summary>The generic label of a track's speech before diarization: "Me" for the microphone, "Others" for the meeting.</summary>
+    private string LabelOf(TrackKind kind) => kind == TrackKind.Me ? options.Output.MeLabel : options.Output.OthersLabel;
 
     /// <summary>
     /// Transcription is off: saves <see cref="OutputOptions.TranscriptAudio"/> in the session folder and, when
@@ -194,39 +217,14 @@ public sealed class SessionTranscriber(
         var result = segments.ToList();
         try
         {
-            progress?.Report(new TranscriptionProgress(TranscriptionPhase.Diarizing, 0, 2, 2));
+            progress?.Report(new TranscriptionProgress(TranscriptionPhase.Diarizing, 0, DiarizeStep, DiarizeStep));
             using var diarizer = _diarizerFactory();
             for (var t = 0; t < targets.Count; t++)
             {
-                var track = targets[t];
-                var label = track.Kind == TrackKind.Me ? options.Output.MeLabel : options.Output.OthersLabel;
-                var indexes = Enumerable.Range(0, result.Count).Where(i => result[i].Speaker == label).ToList();
-                if (indexes.Count == 0)
-                {
-                    continue;
-                }
-
                 var index = t;
                 var trackProgress = progress is null ? null : new InlineProgress<double>(p =>
-                    progress.Report(new TranscriptionProgress(TranscriptionPhase.Diarizing, (index + p) / targets.Count, 2, 2)));
-                var trackPath = session.TrackPath(track);
-                var turns = diarizer.Diarize(trackPath, trackProgress, cancellationToken);
-                var template = track.Kind == TrackKind.Me && tracks.Count > 1
-                    ? options.Output.MeLabel + " / " + options.Output.SpeakerLabelTemplate
-                    : options.Output.SpeakerLabelTemplate;
-                var prints = VoicePrints(session, trackPath, turns);
-                var names = RecognizeVoices(session, prints);
-                var trackSegments = indexes.Select(i => result[i]).ToList();
-                var labelled = SpeakerAssigner.Assign(trackSegments, turns, template, names);
-                if (prints.Count > 0)
-                {
-                    var labels = SpeakerAssigner.Labels(trackSegments, turns, template, names);
-                    MeetingVoices.Save(trackPath, prints.Where(p => labels.ContainsKey(p.Key)).ToDictionary(p => labels[p.Key], p => p.Value));
-                }
-                for (var k = 0; k < indexes.Count; k++)
-                {
-                    result[indexes[k]] = labelled[k];
-                }
+                    progress.Report(new TranscriptionProgress(TranscriptionPhase.Diarizing, (index + p) / targets.Count, DiarizeStep, DiarizeStep)));
+                DiarizeTrack(session, targets[t], severalTracks: tracks.Count > 1, diarizer, result, trackProgress, cancellationToken);
             }
         }
         catch (OperationCanceledException)
@@ -240,6 +238,48 @@ public sealed class SessionTranscriber(
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Relabels, in <paramref name="result"/>, the segments of one <paramref name="track"/> with its speakers ("Speaker 1",
+    /// or a known voice's name; "Me / Speaker 1" on the microphone of a meeting with other tracks) and keeps their voice
+    /// prints beside the audio. A track with no speech is not diarized.
+    /// </summary>
+    private void DiarizeTrack(
+        SessionInfo session,
+        SessionTrack track,
+        bool severalTracks,
+        ISpeakerDiarizer diarizer,
+        List<TranscriptSegment> result,
+        IProgress<double>? progress,
+        CancellationToken cancellationToken)
+    {
+        var label = LabelOf(track.Kind);
+        var indexes = Enumerable.Range(0, result.Count).Where(i => result[i].Speaker == label).ToList();
+        if (indexes.Count == 0)
+        {
+            return;
+        }
+
+        var trackPath = session.TrackPath(track);
+        var turns = diarizer.Diarize(trackPath, progress, cancellationToken);
+        var template = track.Kind == TrackKind.Me && severalTracks
+            ? options.Output.MeLabel + " / " + options.Output.SpeakerLabelTemplate
+            : options.Output.SpeakerLabelTemplate;
+        var prints = VoicePrints(session, trackPath, turns);
+        var names = RecognizeVoices(session, prints);
+        var trackSegments = indexes.Select(i => result[i]).ToList();
+        var labelled = SpeakerAssigner.Assign(trackSegments, turns, template, names);
+        if (prints.Count > 0)
+        {
+            var labels = SpeakerAssigner.Labels(trackSegments, turns, template, names);
+            MeetingVoices.Save(trackPath, prints.Where(p => labels.ContainsKey(p.Key)).ToDictionary(p => labels[p.Key], p => p.Value));
+        }
+
+        for (var k = 0; k < indexes.Count; k++)
+        {
+            result[indexes[k]] = labelled[k];
+        }
     }
 
     /// <summary>

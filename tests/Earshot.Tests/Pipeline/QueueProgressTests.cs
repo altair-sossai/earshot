@@ -60,6 +60,41 @@ public class QueueProgressTests
         Assert.Equal(overall.Order().ToList(), overall); // never goes backwards
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Each_track_reports_its_share_of_the_step_it_is_in(bool diarization)
+    {
+        using var temp = new TempDirectory();
+        var options = TestOptions.In(temp);
+        options.Transcription.Diarization = diarization;
+        var store = new SessionStore(options.Output.AudioDir);
+        var session = TestSessions.Create(store, "teams", DateTimeOffset.Now, TimeSpan.FromMinutes(1), TrackKind.Me, TrackKind.Others);
+
+        var reports = new List<TranscriptionProgress>();
+        await new SessionTranscriber(options, store, () => new ScriptedTranscriber(Hello), () => new StubDiarizer([new(TimeSpan.Zero, TimeSpan.FromSeconds(3), 0)]))
+            .TranscribeAsync(session, writeWhenEmpty: true, new InlineProgress<TranscriptionProgress>(reports.Add), CancellationToken.None);
+
+        // Two tracks, each reporting half then all of its own transcription; then the others' track is diarized.
+        var steps = diarization ? 2 : 1;
+        List<TranscriptionProgress> expected =
+        [
+            new(TranscriptionPhase.Transcribing, 0, 1, steps),
+            new(TranscriptionPhase.Transcribing, 0.25, 1, steps),
+            new(TranscriptionPhase.Transcribing, 0.5, 1, steps),
+            new(TranscriptionPhase.Transcribing, 0.75, 1, steps),
+            new(TranscriptionPhase.Transcribing, 1, 1, steps),
+        ];
+        if (diarization)
+        {
+            expected.Add(new(TranscriptionPhase.Diarizing, 0, 2, 2));
+            expected.Add(new(TranscriptionPhase.Diarizing, 0.5, 2, 2));
+        }
+
+        expected.Add(new(TranscriptionPhase.Saving, 0, steps, steps));
+        Assert.Equal(expected, reports);
+    }
+
     [Fact]
     public async Task The_engine_lists_the_meeting_being_transcribed_then_the_ones_waiting()
     {
