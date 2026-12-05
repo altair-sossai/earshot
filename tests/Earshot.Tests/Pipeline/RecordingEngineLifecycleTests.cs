@@ -178,7 +178,7 @@ public class RecordingEngineLifecycleTests
         await using var harness = Start(engine, mic);
 
         await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
-        await Task.Delay(1500, harness.Token);
+        await harness.WaitForPolls(1); // the meeting window is read while recording
         harness.EndMeeting();
         var path = await harness.NextTranscriptAsync();
 

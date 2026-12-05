@@ -19,7 +19,7 @@ public class RecordingEnginePauseTests
         await using var harness = Start(engine, mic);
 
         await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
-        await Task.Delay(1500, harness.Token);
+        await harness.WaitForPolls(1);
         var beforeSleep = time.GetLocalNow();
 
         time.Offset = TimeSpan.FromMinutes(45); // the laptop lid was closed for 45 minutes
@@ -48,13 +48,13 @@ public class RecordingEnginePauseTests
 
         Assert.True(engine.DiscardCurrent());
         Assert.Equal(EngineState.Listening, engine.Status.State);
-        await Task.Delay(2500, harness.Token); // the app still holds the microphone: no new session
+        await harness.WaitForPolls(2); // the app still holds the microphone: no new session
         Assert.Equal(1, Volatile.Read(ref starts));
         Assert.Empty(new SessionStore(options.Output.AudioDir).All());
         Assert.False(engine.DiscardCurrent());
 
         harness.EndMeeting();
-        await Task.Delay(2500, harness.Token);
+        await harness.WaitForPolls(2);
         await harness.StartMeeting(TestApps.Zoom); // the next meeting is recorded again
         Assert.Equal(2, Volatile.Read(ref starts));
         Assert.Equal(0, transcriber.Calls);
@@ -75,7 +75,7 @@ public class RecordingEnginePauseTests
 
             engine.Pause(TimeSpan.FromHours(1));
             await harness.NextTranscriptAsync(); // the part before the pause is transcribed
-            await Task.Delay(2500, harness.Token);
+            await harness.WaitForPolls(2);
             Assert.Equal(EngineState.Paused, engine.Status.State);
             Assert.NotNull(engine.Status.PausedUntil);
             Assert.True(File.Exists(Path.Combine(temp.Path, "pause.json")));
@@ -86,7 +86,7 @@ public class RecordingEnginePauseTests
         // A restart (e.g. an update) stays paused.
         var restarted = new RecordingEngine(options, mic, () => new FakeRecorder(), () => ScriptedTranscriber.Meeting(), stateDirectory: temp.Path);
         await using var again = Start(restarted, mic);
-        await Task.Delay(2500, again.Token);
+        await again.WaitForPolls(2);
         Assert.Equal(EngineState.Paused, restarted.Status.State);
 
         restarted.Resume();
@@ -108,7 +108,7 @@ public class RecordingEnginePauseTests
 
         await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
         engine.Pause(TimeSpan.FromMinutes(30));
-        await Task.Delay(1500, harness.Token);
+        await harness.WaitForPolls(2);
         Assert.Equal(EngineState.Paused, engine.Status.State);
 
         time.Offset = TimeSpan.FromMinutes(31);

@@ -204,4 +204,35 @@ public class TranscriptAudioTests
     }
 
     private static float Peak(float[] samples, int from, int to) => samples[from..to].Max(Math.Abs);
+
+    [Theory]
+    [InlineData("754", 754)]
+    [InlineData("12:34", 754)]
+    [InlineData("1:02:34", 3754)]
+    [InlineData("00:00:05.5", 5.5)]
+    [InlineData(" 0 ", 0)]
+    public void Parses_positions_in_a_recording(string text, double seconds)
+    {
+        Assert.True(TranscriptWriter.TryParseTime(text, out var time));
+        Assert.Equal(TimeSpan.FromSeconds(seconds), time);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData("1:60")]
+    [InlineData("-5")]
+    [InlineData("1:2:3:4")]
+    [InlineData("1.5:00")]
+    [InlineData("12:")]
+    public void Rejects_invalid_positions(string text) => Assert.False(TranscriptWriter.TryParseTime(text, out _));
+
+    [Fact]
+    public void Text_transcripts_link_the_audio_too()
+    {
+        var start = new DateTimeOffset(2026, 12, 2, 14, 0, 0, TimeSpan.Zero);
+        var text = TranscriptWriter.RenderText(new TranscriptMetadata("zoom", start, start.AddMinutes(5), "en", "m", null, @"E:\rec\1"), []);
+        Assert.Contains(@"Audio: E:\rec\1", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Audio:", TranscriptWriter.RenderText(new TranscriptMetadata("zoom", start, start, "en", "m", null), []), StringComparison.Ordinal);
+    }
 }

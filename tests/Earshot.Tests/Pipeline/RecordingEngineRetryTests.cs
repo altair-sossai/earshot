@@ -38,7 +38,7 @@ public class RecordingEngineRetryTests
         await using var harness = Start(engine, mic);
 
         await harness.WaitUntil(() => engine.Status.State == EngineState.Listening);
-        await Task.Delay(300, harness.Token);
+        await harness.WaitForPolls(1);
 
         Assert.Equal(0, transcriber.Calls);
         Assert.Equal(SessionStatus.Failed, store.Load(session.Directory)!.Status);

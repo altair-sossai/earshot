@@ -30,7 +30,7 @@ public class RecordingEngineLiveTranscriptionTests
 
         await using var harness = Start(engine, mic);
         await harness.WaitUntil(() => Live() == 2); // both tracks, right away
-        await Task.Delay(2500, harness.Token);
+        await harness.WaitForPolls(2);
         Assert.Equal(2, Live()); // the next pass waits for the interval
 
         recorded += RecordingEngine.LivePassInterval;
@@ -50,33 +50,29 @@ public class RecordingEngineLiveTranscriptionTests
         Assert.Equal(["final#2 me.wav", "final#2 others.wav", "dispose#2"], order.Skip(5));
     }
 
-    [Fact]
-    public async Task Does_not_transcribe_while_recording_when_turned_off_or_for_short_meetings()
+    [Theory]
+    [InlineData(false, true, 180)]
+    [InlineData(true, true, 90)] // too short so far
+    [InlineData(true, false, 180)] // record only: no Whisper at all
+    public async Task Does_not_transcribe_while_recording_when_turned_off_or_for_short_meetings(bool whileRecording, bool transcribe, int recordedSeconds)
     {
-        foreach (var (whileRecording, transcribe, elapsed) in new[]
-                 {
-                     (false, true, TimeSpan.FromMinutes(3)),
-                     (true, true, TimeSpan.FromSeconds(90)),
-                     (true, false, TimeSpan.FromMinutes(3)), // record only: no Whisper at all
-                 })
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        options.Transcription.WhileRecording = whileRecording;
+        options.Transcription.Enabled = transcribe;
+        var mic = new FakeMicSource { Active = [TestApps.Zoom] };
+        var events = new List<string>();
+        var elapsed = TimeSpan.FromSeconds(recordedSeconds);
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(elapsed: () => elapsed), () => new LiveFakeTranscriber(events, 1));
+
+        await using var harness = Start(engine, mic);
+        await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
+        await harness.WaitForPolls(2);
+        await harness.StopAsync();
+
+        lock (events)
         {
-            using var temp = new TempDirectory();
-            var options = Options(temp);
-            options.Transcription.WhileRecording = whileRecording;
-            options.Transcription.Enabled = transcribe;
-            var mic = new FakeMicSource { Active = [TestApps.Zoom] };
-            var events = new List<string>();
-            var engine = new RecordingEngine(options, mic, () => new FakeRecorder(elapsed: () => elapsed), () => new LiveFakeTranscriber(events, 1));
-
-            await using var harness = Start(engine, mic);
-            await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
-            await Task.Delay(2500, harness.Token);
-            await harness.StopAsync();
-
-            lock (events)
-            {
-                Assert.DoesNotContain(events, e => e.StartsWith("live", StringComparison.Ordinal));
-            }
+            Assert.DoesNotContain(events, e => e.StartsWith("live", StringComparison.Ordinal));
         }
     }
 }

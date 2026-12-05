@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Earshot.Core.Configuration;
 using Earshot.Core.Detection;
@@ -65,16 +66,36 @@ internal sealed class EngineHarness : IAsyncDisposable
 
     public static EngineHarness Start(RecordingEngine engine, FakeMicSource mic) => new(engine, mic);
 
-    /// <summary>Polls every 50 ms until <paramref name="condition"/> holds.</summary>
-    public static async Task WaitUntil(Func<bool> condition, CancellationToken cancellationToken)
+    /// <summary>Polls every 50 ms until <paramref name="condition"/> holds; when time runs out, says which condition never did.</summary>
+    public static async Task WaitUntil(
+        Func<bool> condition, CancellationToken cancellationToken, [CallerArgumentExpression(nameof(condition))] string? expression = null)
     {
-        while (!condition())
+        try
         {
-            await Task.Delay(50, cancellationToken);
+            while (!condition())
+            {
+                await Task.Delay(50, cancellationToken);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException($"Gave up waiting for: {expression}");
         }
     }
 
-    public Task WaitUntil(Func<bool> condition) => WaitUntil(condition, Token);
+    public Task WaitUntil(Func<bool> condition, [CallerArgumentExpression(nameof(condition))] string? expression = null) =>
+        WaitUntil(condition, Token, expression);
+
+    /// <summary>
+    /// Waits until the engine has run <paramref name="count"/> whole polls from now: what it would do by itself in that
+    /// time (start a meeting, end a pause...) is done. A poll reads the microphone first, so the read after the last
+    /// of them means that one has finished.
+    /// </summary>
+    public Task WaitForPolls(int count)
+    {
+        var target = Mic.Polls + count + 1;
+        return WaitUntil(() => Mic.Polls >= target, $"{count} poll(s) of the engine");
+    }
 
     /// <summary>The next transcript the engine writes (the first one, the first time).</summary>
     public async Task<string> NextTranscriptAsync() => await _transcripts.Reader.ReadAsync(Token);

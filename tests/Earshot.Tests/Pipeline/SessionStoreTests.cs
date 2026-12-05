@@ -1,4 +1,5 @@
 using Earshot.Core.Configuration;
+using Earshot.Core.Output;
 using Earshot.Core.Pipeline;
 using Earshot.Tests.Support;
 
@@ -111,5 +112,41 @@ public class SessionStoreTests
         Directory.CreateDirectory(temp.Combine("broken"));
         File.WriteAllText(temp.Combine("broken", SessionStore.FileName), "{");
         Assert.Empty(new SessionStore(temp.Path).All());
+    }
+
+    [Fact]
+    public void Moving_recordings_keeps_unfinished_sessions_and_relinks_transcripts()
+    {
+        using var temp = new TempDirectory();
+        var oldDir = temp.Combine("C", "recordings");
+        var newDir = temp.Combine("E", "Earshot", "recordings");
+        var store = new SessionStore(oldDir);
+        var start = new DateTimeOffset(2026, 12, 2, 14, 0, 0, TimeSpan.FromHours(-3));
+
+        var done = store.Create("ms-teams", start);
+        AudioFactory.WriteSilentWav(Path.Combine(done.Directory, "others.wav"), TimeSpan.FromSeconds(1));
+        var output = new OutputOptions { TranscriptsDir = temp.Combine("E", "Earshot") };
+        var metadata = new TranscriptMetadata("ms-teams", start, start.AddMinutes(30), "pt", "m", null, done.Directory);
+        done.TranscriptPath = TranscriptWriter.Write(output, metadata, []);
+        done.Status = SessionStatus.Done;
+        store.Save(done);
+
+        var pending = store.Create("chrome", start.AddHours(1));
+        pending.Status = SessionStatus.Pending;
+        store.Save(pending);
+
+        var moved = store.MoveAll(newDir);
+
+        Assert.Equal(2, moved.Count);
+        Assert.Empty(Directory.GetDirectories(oldDir));
+        var after = new SessionStore(newDir);
+        Assert.Single(after.FindUnfinished());
+        var newDone = Path.Combine(newDir, Path.GetFileName(done.Directory));
+        Assert.True(File.Exists(Path.Combine(newDone, "others.wav")));
+        var text = File.ReadAllText(done.TranscriptPath);
+        Assert.Contains(newDone.Replace(@"\", @"\\"), text, StringComparison.Ordinal);
+        Assert.DoesNotContain(done.Directory.Replace(@"\", @"\\"), text, StringComparison.Ordinal);
+
+        Assert.Empty(after.MoveAll(newDir)); // already there
     }
 }

@@ -115,19 +115,12 @@ public class TrayIconTests
         var red = recordingBitmap.GetPixel(23, 23);
         Assert.True(red.R > 200 && red.G < 60, $"recording dot should be red, was {red}");
 
-        var preview = Path.Combine(Path.GetTempPath(), "earshot-tests", "tray-badges.png");
-        Directory.CreateDirectory(Path.GetDirectoryName(preview)!);
-        using var sheet = new System.Drawing.Bitmap(96, 32);
-        using (var g = System.Drawing.Graphics.FromImage(sheet))
-        {
-            g.DrawImage(recordingBitmap, 0, 0);
-            g.DrawImage(pausedBitmap, 32, 0);
-            using var transcribing = TrayIcon.WithTranscribingBadge(plain, 4);
-            using var transcribingBitmap = transcribing.ToBitmap();
-            g.DrawImage(transcribingBitmap, 64, 0);
-        }
-
-        sheet.Save(preview);
+        // Half way: the left half of the badge is still orange, the right half white.
+        using var transcribing = TrayIcon.WithTranscribingBadge(plain, TrayIcon.ProgressSteps / 2);
+        using var transcribingBitmap = transcribing.ToBitmap();
+        var orange = transcribingBitmap.GetPixel(21, 23);
+        Assert.True(orange.R > 200 && orange.G is > 90 and < 150 && orange.B < 60, $"transcribing badge should be orange, was {orange}");
+        Assert.True(transcribingBitmap.GetPixel(26, 23).B > 240, "the done half should be white");
     }
 
     [Fact]

@@ -9,9 +9,18 @@ namespace Earshot.Tests.Support;
 /// <summary>The apps using the microphone: whatever the test sets.</summary>
 internal sealed class FakeMicSource : IMicUsageSource
 {
+    private int _polls;
+
     public volatile IReadOnlyList<MicUsage> Active = [];
 
-    public IReadOnlyList<MicUsage> GetActive() => Active;
+    /// <summary>How many times the engine has looked at the microphone: once at the start of each of its polls.</summary>
+    public int Polls => Volatile.Read(ref _polls);
+
+    public IReadOnlyList<MicUsage> GetActive()
+    {
+        Interlocked.Increment(ref _polls);
+        return Active;
+    }
 }
 
 /// <summary>A recorder that writes one second of silence per track when it stops (or fails to start).</summary>

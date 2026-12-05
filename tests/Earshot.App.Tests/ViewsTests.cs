@@ -1,6 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Markup;
+using System.Windows.Threading;
 using Earshot.App.Services;
 using Earshot.App.Tests.Support;
 using Earshot.App.ViewModels;
@@ -14,28 +14,127 @@ namespace Earshot.App.Tests;
 /// Every page and window is built and laid out with the app's real styles, in both themes and with other accents: a broken style or
 /// binding target in the XAML only shows up at run time, so it fails here instead of in front of a user.
 /// </summary>
-public sealed class ViewsTests : IDisposable
+public sealed class ViewsTests(WpfApp app) : IClassFixture<WpfApp>, IDisposable
 {
     private readonly TempDirectory _temp = new();
 
+    /// <summary>Both palettes, each with an accent of its own.</summary>
+    public static TheoryData<ThemeChoice, AccentChoice> Looks => new()
+    {
+        { ThemeChoice.Dark, AccentChoice.Purple },
+        { ThemeChoice.Light, AccentChoice.Orange },
+    };
+
     public void Dispose() => _temp.Dispose();
 
-    [Fact]
-    public void EveryPageAndWindowLoads() => OnUiThread(() =>
+    [Theory]
+    [MemberData(nameof(Looks))]
+    public void The_palette_follows_the_theme(ThemeChoice theme, AccentChoice accent) => InLook(theme, accent, application =>
     {
-        var application = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        foreach (var dictionary in new[]
+        var window = (System.Windows.Media.SolidColorBrush)application.Resources["E.Window"];
+        Assert.Equal(theme == ThemeChoice.Dark ? "#FF232325" : "#FFF4F5F7", window.Color.ToString());
+        Assert.Single(application.Resources.MergedDictionaries, d => ThemeService.IsPalette(d.Source));
+    });
+
+    [Theory]
+    [MemberData(nameof(Looks))]
+    public void Every_page_loads(ThemeChoice theme, AccentChoice accent) => InLook(theme, accent, _ =>
+    {
+        var settings = Settings();
+        var notifier = new Notifier();
+        var monitor = new StatusMonitor(new StoppedEngine(), poll: false);
+        var dialogs = new NoDialogs();
+
+        Show(new HomeView { DataContext = new HomeViewModel(settings, notifier, monitor, dialogs) });
+        Show(new MeetingsView { DataContext = LoadedMeetings(settings) });
+        Show(new RecordingView { DataContext = new RecordingViewModel(settings, notifier, monitor.Engine) }, AssertEveryRowHasHelp);
+        Show(new TranscriptionView { DataContext = new TranscriptionViewModel(settings, notifier) }, AssertEveryRowHasHelp);
+        var people = new PeopleViewModel(settings, notifier, dialogs, new ModelsViewModel(settings, notifier));
+        people.Load();
+        Show(new PeopleView { DataContext = people }, AssertEveryRowHasHelp);
+        Show(new ModelsView { DataContext = new ModelsViewModel(settings, notifier) }, AssertEveryRowHasHelp);
+        Show(new AiView { DataContext = new AiViewModel(settings, notifier, new DetailsService()) }, AssertEveryRowHasHelp);
+        // With an AI provider: its key and its models (a vault of the test's own, which stays empty).
+        var vault = new Earshot.Core.Platform.ApiKeyVault("EarshotTests." + Guid.NewGuid().ToString("N")[..12]);
+        var withProvider = new AiViewModel(settings, notifier, new DetailsService(), vault) { Provider = "anthropic" };
+        Show(new AiView { DataContext = withProvider }, AssertEveryRowHasHelp);
+        withProvider.Provider = "local";
+        Show(new FilesView { DataContext = new FilesViewModel(settings, notifier, dialogs) }, AssertEveryRowHasHelp);
+        Show(new PreferencesView { DataContext = new PreferencesViewModel(settings, notifier, new AppPreferences()) }, AssertEveryRowHasHelp);
+        Show(new AboutView { DataContext = new AboutViewModel() });
+    });
+
+    [Fact]
+    public void A_meeting_shows_what_the_agent_summary_says() => InLook(ThemeChoice.Dark, AccentChoice.Purple, _ =>
+    {
+        var meeting = Assert.Single(LoadedMeetings(Settings()).Items);
+
+        Assert.Equal("Sprint planning", meeting.Title); // the subject from the agent's summary
+        Assert.Equal(["Braskem", "Progress Tracker"], meeting.Tags);
+        Assert.Equal("Ana, Bob", meeting.PeopleText);
+        Assert.Contains("teams: Planning", meeting.Detail, StringComparison.Ordinal);
+    });
+
+    [Theory]
+    [MemberData(nameof(Looks))]
+    public void The_shared_styles_work(ThemeChoice theme, AccentChoice accent) => InLook(theme, accent, _ => AssertSharedStyles());
+
+    [Theory]
+    [MemberData(nameof(Looks))]
+    public void The_main_window_shows_every_page_and_says_its_title(ThemeChoice theme, AccentChoice accent) => InLook(theme, accent, _ =>
+    {
+        var monitor = new StatusMonitor(new StoppedEngine(), poll: false);
+        var main = new MainWindow { DataContext = new MainViewModel(Settings(), monitor, new Notifier(), new NoDialogs(), new AppPreferences()) };
+        Layout(main);
+        // Screen readers say each page by its title.
+        var pages = Descendants<ListBox>(main).First(l => l.ItemsSource is IEnumerable<NavItem>);
+        var spoken = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(pages).GetChildren().Select(c => c.GetName());
+        Assert.Equal(((MainViewModel)main.DataContext).Pages.Select(p => p.Title), spoken);
+
+        foreach (var page in ((MainViewModel)main.DataContext).Pages)
         {
-            "pack://application:,,,/earshot-app;component/Themes/Dark.xaml",
-            "pack://application:,,,/MahApps.Metro;component/Styles/Controls.xaml",
-            "pack://application:,,,/MahApps.Metro;component/Styles/Fonts.xaml",
-            "pack://application:,,,/MahApps.Metro;component/Styles/Themes/Dark.Blue.xaml",
-            "pack://application:,,,/earshot-app;component/Themes/Styles.xaml",
-        })
-        {
-            application.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri(dictionary) });
+            ((MainViewModel)main.DataContext).Selected = page;
+            Layout(main);
         }
 
+        main.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Looks))]
+    public void The_first_run_window_loads(ThemeChoice theme, AccentChoice accent) => InLook(theme, accent, _ =>
+    {
+        var setup = new SetupWindow { DataContext = new SetupViewModel(Settings(), new StoppedEngine(), new NoDialogs()) };
+        Layout(setup);
+        setup.Close();
+    });
+
+    /// <summary>
+    /// Runs <paramref name="test"/> on the app's UI thread with <paramref name="theme"/> and <paramref name="accent"/> applied.
+    /// A binding to a property that does not exist only writes to the trace: here it fails the test.
+    /// </summary>
+    private void InLook(ThemeChoice theme, AccentChoice accent, Action<Application> test) => app.Run(application =>
+    {
+        var bindingErrors = new BindingErrors();
+        System.Diagnostics.PresentationTraceSources.Refresh();
+        System.Diagnostics.PresentationTraceSources.DataBindingSource.Listeners.Add(bindingErrors);
+        System.Diagnostics.PresentationTraceSources.DataBindingSource.Switch.Level = System.Diagnostics.SourceLevels.Error;
+        try
+        {
+            ThemeService.Apply(application, new AppPreferences { Theme = theme, Accent = accent });
+            test(application);
+        }
+        finally
+        {
+            System.Diagnostics.PresentationTraceSources.DataBindingSource.Listeners.Remove(bindingErrors);
+        }
+
+        Assert.Empty(bindingErrors.Lines);
+    });
+
+    /// <summary>Settings of the test's own, with one meeting (and the summary an agent wrote of it) in its transcripts folder.</summary>
+    private SettingsService Settings()
+    {
         var settings = new SettingsService(new ConfigStore(Path.Combine(_temp.Path, "config.json")));
         settings.Load();
         settings.Edit(o => o.Output.TranscriptsDir = Path.Combine(_temp.Path, "transcripts"));
@@ -56,84 +155,22 @@ public sealed class ViewsTests : IDisposable
 
             """);
         File.WriteAllText(Path.Combine(day, "0900-teams-planning.summary.md"), "---\nsubject: Sprint planning\ntags: [Braskem, \"Progress Tracker\"]\npeople: [Ana, Bob]\nsummary: \"Planned the sprint.\"\n---\n# Planning\n");
-        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+        return settings;
+    }
 
-        // A binding to a property that does not exist only writes to the trace: here it fails the test.
-        var bindingErrors = new BindingErrors();
-        System.Diagnostics.PresentationTraceSources.Refresh();
-        System.Diagnostics.PresentationTraceSources.DataBindingSource.Listeners.Add(bindingErrors);
-        System.Diagnostics.PresentationTraceSources.DataBindingSource.Switch.Level = System.Diagnostics.SourceLevels.Error;
-        var notifier = new Notifier();
-        var monitor = new StatusMonitor(new StoppedEngine(), poll: false);
-        var dialogs = new NoDialogs();
-        var preferences = new AppPreferences();
-
-        // Both palettes, each with an accent of its own: every page, the window and the first-run window.
-        foreach (var look in new[]
+    /// <summary>The Meetings page with its list loaded (the UI thread keeps running while it loads).</summary>
+    private static MeetingsViewModel LoadedMeetings(SettingsService settings)
+    {
+        var meetings = new MeetingsViewModel(settings);
+        var loading = meetings.LoadAsync();
+        while (!loading.IsCompleted)
         {
-            new AppPreferences { Theme = ThemeChoice.Dark, Accent = AccentChoice.Purple },
-            new AppPreferences { Theme = ThemeChoice.Light, Accent = AccentChoice.Orange },
-        })
-        {
-            ThemeService.Apply(application, look);
-            var window = (System.Windows.Media.SolidColorBrush)application.Resources["E.Window"];
-            Assert.Equal(look.Theme == ThemeChoice.Dark ? "#FF232325" : "#FFF4F5F7", window.Color.ToString());
-            Assert.Single(application.Resources.MergedDictionaries, d => ThemeService.IsPalette(d.Source));
-
-            var home = new HomeViewModel(settings, notifier, monitor, dialogs);
-            Show(new HomeView { DataContext = home });
-            var meetings = new MeetingsViewModel(settings);
-            var loading = meetings.LoadAsync();
-            while (!loading.IsCompleted)
-            {
-                System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => Thread.Sleep(5), System.Windows.Threading.DispatcherPriority.Background);
-            }
-
-            var meeting = Assert.Single(meetings.Items);
-            Assert.Equal("Sprint planning", meeting.Title); // the subject from the agent's summary
-            Assert.Equal(["Braskem", "Progress Tracker"], meeting.Tags);
-            Assert.Equal("Ana, Bob", meeting.PeopleText);
-            Assert.Contains("teams: Planning", meeting.Detail, StringComparison.Ordinal);
-            Show(new MeetingsView { DataContext = meetings });
-            Show(new RecordingView { DataContext = new RecordingViewModel(settings, notifier, monitor.Engine) }, AssertEveryRowHasHelp);
-            Show(new TranscriptionView { DataContext = new TranscriptionViewModel(settings, notifier) }, AssertEveryRowHasHelp);
-            var people = new PeopleViewModel(settings, notifier, dialogs, new ModelsViewModel(settings, notifier));
-            people.Load();
-            Show(new PeopleView { DataContext = people }, AssertEveryRowHasHelp);
-            Show(new ModelsView { DataContext = new ModelsViewModel(settings, notifier) }, AssertEveryRowHasHelp);
-            Show(new AiView { DataContext = new AiViewModel(settings, notifier, new DetailsService()) }, AssertEveryRowHasHelp);
-            // With an AI provider: its key and its models (a vault of the test's own, which stays empty).
-            var vault = new Earshot.Core.Platform.ApiKeyVault("EarshotTests." + Guid.NewGuid().ToString("N")[..12]);
-            var withProvider = new AiViewModel(settings, notifier, new DetailsService(), vault) { Provider = "anthropic" };
-            Show(new AiView { DataContext = withProvider }, AssertEveryRowHasHelp);
-            withProvider.Provider = "local";
-            Show(new FilesView { DataContext = new FilesViewModel(settings, notifier, dialogs) }, AssertEveryRowHasHelp);
-            Show(new PreferencesView { DataContext = new PreferencesViewModel(settings, notifier, preferences) }, AssertEveryRowHasHelp);
-            Show(new AboutView { DataContext = new AboutViewModel() });
-            AssertSharedStyles();
-
-            var main = new MainWindow { DataContext = new MainViewModel(settings, monitor, notifier, dialogs, preferences) };
-            Layout(main);
-            // Screen readers say each page by its title.
-            var pages = Descendants<ListBox>(main).First(l => l.ItemsSource is IEnumerable<NavItem>);
-            var spoken = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(pages).GetChildren().Select(c => c.GetName());
-            Assert.Equal(((MainViewModel)main.DataContext).Pages.Select(p => p.Title), spoken);
-
-            foreach (var page in ((MainViewModel)main.DataContext).Pages)
-            {
-                ((MainViewModel)main.DataContext).Selected = page;
-                Layout(main);
-            }
-
-            main.Close();
-            var setup = new SetupWindow { DataContext = new SetupViewModel(settings, new StoppedEngine(), dialogs) };
-            Layout(setup);
-            setup.Close();
+            Dispatcher.CurrentDispatcher.Invoke(() => Thread.Sleep(5), DispatcherPriority.Background);
         }
 
-        System.Diagnostics.PresentationTraceSources.DataBindingSource.Listeners.Remove(bindingErrors);
-        Assert.Empty(bindingErrors.Lines);
-    });
+        loading.GetAwaiter().GetResult();
+        return meetings;
+    }
 
     /// <summary>A busy ring shows only while something runs; an icon label shows its icon, then its text, and is not a Tab stop.</summary>
     private static void AssertSharedStyles()
@@ -275,39 +312,5 @@ public sealed class ViewsTests : IDisposable
         window.Show();
         window.UpdateLayout();
         System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-    }
-
-    private static void OnUiThread(Action action)
-    {
-        Exception? error = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                action();
-            }
-            catch (Exception ex)
-            {
-                error = ex;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (error is not null)
-        {
-            throw new Xunit.Sdk.XunitException(Describe(error));
-        }
-    }
-
-    private static string Describe(Exception error)
-    {
-        var text = "";
-        for (var e = error; e is not null; e = e.InnerException)
-        {
-            text += $"{e.GetType().Name}: {e.Message}" + (e is XamlParseException x ? $" (line {x.LineNumber}, {x.BaseUri})" : "") + "\n";
-        }
-
-        return text + error.StackTrace;
     }
 }

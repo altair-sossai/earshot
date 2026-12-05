@@ -352,4 +352,24 @@ public class WavFileTests
         using var reader = new PcmTrackReader(output);
         Assert.InRange(reader.Duration.TotalSeconds, 1.98, 2.02);
     }
+
+    [Fact]
+    public void Writes_a_clip_of_a_recording()
+    {
+        using var temp = new TempDirectory();
+        var source = temp.Combine("others.wav");
+        AudioFactory.WriteSilentWav(source, TimeSpan.FromSeconds(3));
+
+        var start = WavFile.WriteClip(source, temp.Combine("clip.wav"), TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(2));
+        Assert.Equal(TimeSpan.FromSeconds(0.5), start);
+        using (var clip = new PcmTrackReader(temp.Combine("clip.wav")))
+        {
+            Assert.Equal(TimeSpan.FromSeconds(1.5), clip.Duration);
+        }
+
+        // Past the end and open-ended ranges are clamped.
+        WavFile.WriteClip(source, temp.Combine("tail.wav"), TimeSpan.FromSeconds(2.5), null);
+        using var tail = new PcmTrackReader(temp.Combine("tail.wav"));
+        Assert.Equal(TimeSpan.FromSeconds(0.5), tail.Duration);
+    }
 }

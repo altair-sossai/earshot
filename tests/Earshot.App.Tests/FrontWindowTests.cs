@@ -48,7 +48,7 @@ public sealed class FrontWindowTests : IDisposable
             FrontWindow.Release();
         });
         dashboard.Start();
-        SpinWait.SpinUntil(() => FrontWindow.AskToShow(), TimeSpan.FromSeconds(5));
+        Assert.True(SpinWait.SpinUntil(() => FrontWindow.AskToShow(), TimeSpan.FromSeconds(5)), "the dashboard never claimed the window");
 
         // The app: asks it to close and waits for the role.
         Assert.True(FrontWindow.RequestClose());

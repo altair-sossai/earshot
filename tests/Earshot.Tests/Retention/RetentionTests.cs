@@ -192,5 +192,12 @@ public class RetentionTests
     }
 
     [Fact]
-    public void Default_retention_is_thirty_days() => Assert.Equal(30, new EarshotOptions().Retention.Days);
+    public void Audio_and_transcripts_are_kept_for_30_days_by_default()
+    {
+        var options = new EarshotOptions();
+        Assert.Equal(30, options.Retention.Days);
+        Assert.True(options.Audio.KeepAudio);
+        Assert.True(options.Retention.DeleteAudio);
+        Assert.True(options.Retention.DeleteTranscripts);
+    }
 }

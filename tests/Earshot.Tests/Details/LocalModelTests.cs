@@ -8,19 +8,15 @@ namespace Earshot.Tests.Details;
 
 /// <summary>
 /// Runs the real language model. Needs a models folder with llama.cpp and the default model, given in
-/// EARSHOT_TEST_LLM_DIR (e.g. after "earshot details download"); without it these tests only check that it is unset.
+/// EARSHOT_TEST_LLM_DIR (e.g. after "earshot details download"); without it these tests are skipped.
 /// </summary>
 public class LocalModelTests
 {
-    private static string? ModelsDir => Environment.GetEnvironmentVariable("EARSHOT_TEST_LLM_DIR") is { Length: > 0 } dir ? dir : null;
+    internal static string? ModelsDir => Environment.GetEnvironmentVariable("EARSHOT_TEST_LLM_DIR") is { Length: > 0 } dir ? dir : null;
 
-    private static (EarshotOptions Options, string Transcript, TempDirectory Temp)? Setup(int repeat)
+    private static (EarshotOptions Options, string Transcript, TempDirectory Temp) Setup(int repeat)
     {
-        if (ModelsDir is not { } dir)
-        {
-            return null;
-        }
-
+        var dir = ModelsDir!;
         var temp = new TempDirectory();
         var options = new EarshotOptions();
         options.Model.Directory = dir;
@@ -54,14 +50,10 @@ public class LocalModelTests
         ("Speaker 1", "Perfeito. Na sexta a gente revisa o que ficou pronto."),
     ];
 
-    [Fact]
+    [LocalModelFact]
     public async Task Describes_a_meeting_with_the_real_model()
     {
-        if (Setup(1) is not var (options, transcript, temp))
-        {
-            Assert.Null(ModelsDir);
-            return;
-        }
+        var (options, transcript, temp) = Setup(1);
 
         using (temp)
         {
@@ -78,14 +70,10 @@ public class LocalModelTests
         }
     }
 
-    [Fact]
+    [LocalModelFact]
     public async Task Reads_a_meeting_too_long_for_the_context_in_parts()
     {
-        if (Setup(60) is not var (options, transcript, temp))
-        {
-            Assert.Null(ModelsDir);
-            return;
-        }
+        var (options, transcript, temp) = Setup(60);
 
         using (temp)
         {
@@ -94,6 +82,18 @@ public class LocalModelTests
 
             Assert.NotNull(details.Subject);
             Assert.NotNull(details.Summary);
+        }
+    }
+}
+
+/// <summary>A test of the real language model: skipped, and shown as skipped, when EARSHOT_TEST_LLM_DIR is not set.</summary>
+internal sealed class LocalModelFactAttribute : FactAttribute
+{
+    public LocalModelFactAttribute()
+    {
+        if (LocalModelTests.ModelsDir is null)
+        {
+            Skip = "Set EARSHOT_TEST_LLM_DIR to a models folder with llama.cpp and the default language model.";
         }
     }
 }
