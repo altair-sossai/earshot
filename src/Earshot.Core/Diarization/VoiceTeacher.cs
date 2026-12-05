@@ -236,7 +236,7 @@ public static partial class VoiceTeacher
     private static List<SpeakerTurn> Speech(string wav, TimeSpan start, TimeSpan end)
     {
         using var reader = new PcmTrackReader(wav);
-        var samples = reader.Read((long)(start.TotalSeconds * reader.SampleRate), (int)((end - start).TotalSeconds * reader.SampleRate));
+        var samples = reader.Read(start, end - start);
         return Bridge(EnergySpeechDetector.Detect(samples, reader.SampleRate, start), WordGap)
             .Where(r => r.Duration >= TimeSpan.FromSeconds(0.5))
             .Select(r => new SpeakerTurn(r.Start, r.End, 0))

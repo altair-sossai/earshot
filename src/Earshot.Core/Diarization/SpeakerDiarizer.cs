@@ -80,7 +80,7 @@ public sealed class SherpaSpeakerDiarizer : ISpeakerDiarizer
         try
         {
             TimeSpan duration;
-            using (var reader = Open(wavPath))
+            using (var reader = PcmTrackReader.OpenWhisperTrack(wavPath))
             {
                 duration = reader.Duration;
             }
@@ -137,7 +137,7 @@ public sealed class SherpaSpeakerDiarizer : ISpeakerDiarizer
         }
 
         TimeSpan stable;
-        using (var reader = Open(wavPath))
+        using (var reader = PcmTrackReader.OpenWhisperTrack(wavPath))
         {
             stable = reader.Duration - LiveMargin;
         }
@@ -204,11 +204,9 @@ public sealed class SherpaSpeakerDiarizer : ISpeakerDiarizer
     private DiarizedWindow DiarizeWindow(string wavPath, TimeSpan start, TimeSpan end, bool withPrints, IProgress<double>? progress)
     {
         float[] samples;
-        using (var reader = Open(wavPath))
+        using (var reader = PcmTrackReader.OpenWhisperTrack(wavPath))
         {
-            var first = (long)(start.TotalSeconds * reader.SampleRate);
-            var count = (long)((end - start).TotalSeconds * reader.SampleRate);
-            samples = reader.Read(first, (int)Math.Min(count, int.MaxValue));
+            samples = reader.Read(start, end - start);
         }
 
         var turns = new List<SpeakerTurn>();
@@ -250,18 +248,6 @@ public sealed class SherpaSpeakerDiarizer : ISpeakerDiarizer
         }
 
         return prints;
-    }
-
-    private static PcmTrackReader Open(string wavPath)
-    {
-        var reader = new PcmTrackReader(wavPath);
-        if (reader.SampleRate != TrackWriter.SampleRate)
-        {
-            reader.Dispose();
-            throw new InvalidDataException($"Expected {TrackWriter.SampleRate} Hz audio.");
-        }
-
-        return reader;
     }
 
     /// <summary>Settings that change a window's result: windows diarized with others are not reused.</summary>

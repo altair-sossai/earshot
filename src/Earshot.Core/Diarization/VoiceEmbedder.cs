@@ -30,19 +30,13 @@ public sealed class SherpaVoiceEmbedder(ModelOptions model, int? threads = null)
             return null;
         }
 
-        using var reader = new PcmTrackReader(wavPath);
-        if (reader.SampleRate != TrackWriter.SampleRate)
-        {
-            throw new InvalidDataException($"Expected {TrackWriter.SampleRate} Hz audio.");
-        }
+        using var reader = PcmTrackReader.OpenWhisperTrack(wavPath);
 
         var extractor = _extractor ??= Create();
         using var stream = extractor.CreateStream();
         foreach (var turn in turns)
         {
-            var start = (long)(turn.Start.TotalSeconds * reader.SampleRate);
-            var count = (int)((turn.End - turn.Start).TotalSeconds * reader.SampleRate);
-            var samples = reader.Read(start, count);
+            var samples = reader.Read(turn.Start, turn.End - turn.Start);
             if (samples.Length > 0)
             {
                 stream.AcceptWaveform(reader.SampleRate, samples);

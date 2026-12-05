@@ -65,7 +65,7 @@ public sealed class WhisperTranscriber : ITranscriber
     public async Task<IReadOnlyList<TranscriptSegment>> TranscribeTrackAsync(string wavPath, string speaker, IProgress<double>? progress, bool useCache, CancellationToken cancellationToken)
     {
         EnsureLoaded();
-        using var reader = OpenTrack(wavPath);
+        using var reader = PcmTrackReader.OpenWhisperTrack(wavPath);
         var cache = useCache ? ChunkCache.Load(wavPath, CacheKey()) : null;
         try
         {
@@ -84,7 +84,7 @@ public sealed class WhisperTranscriber : ITranscriber
     public async Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken cancellationToken)
     {
         EnsureLoaded();
-        using var reader = OpenTrack(wavPath);
+        using var reader = PcmTrackReader.OpenWhisperTrack(wavPath);
         var cache = ChunkCache.Load(wavPath, CacheKey());
         try
         {
@@ -102,18 +102,6 @@ public sealed class WhisperTranscriber : ITranscriber
         {
             cache.Save();
         }
-    }
-
-    private static PcmTrackReader OpenTrack(string wavPath)
-    {
-        var reader = new PcmTrackReader(wavPath);
-        if (reader.SampleRate != TrackWriter.SampleRate)
-        {
-            reader.Dispose();
-            throw new InvalidDataException($"Expected {TrackWriter.SampleRate} Hz audio.");
-        }
-
-        return reader;
     }
 
     /// <summary>Everything that changes what a chunk becomes; the cache of other settings is not reused.</summary>
@@ -152,9 +140,7 @@ public sealed class WhisperTranscriber : ITranscriber
                 }
 
                 processor ??= BuildProcessor();
-                var start = (long)(region.Start.TotalSeconds * reader.SampleRate);
-                var count = (int)(region.Duration.TotalSeconds * reader.SampleRate);
-                var samples = reader.Read(start, count);
+                var samples = reader.Read(region.Start, region.Duration);
 
                 var minSamples = (int)(MinChunk.TotalSeconds * reader.SampleRate);
                 if (samples.Length < minSamples)

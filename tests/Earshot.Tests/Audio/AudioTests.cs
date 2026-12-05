@@ -273,6 +273,51 @@ public class WavFileTests
         Assert.Equal(1000, reader.Read(47000, 5000).Length);
     }
 
+    [Theory]
+    [InlineData(0.0, 0.5)]
+    [InlineData(1.23456789, 0.98765432)]
+    [InlineData(0.00003, 0.00006)] // under a sample: rounds down to none
+    [InlineData(2.9, 5)] // past the end: what the track holds
+    public void Reading_by_time_rounds_down_to_whole_samples_as_before(double from, double seconds)
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Combine("ramp.wav");
+        using (var writer = new WaveFileWriter(path, new WaveFormat(16000, 16, 1)))
+        {
+            var ramp = new byte[48000 * 2];
+            for (var i = 0; i < 48000; i++)
+            {
+                BinaryPrimitives.WriteInt16LittleEndian(ramp.AsSpan(i * 2), (short)(i % 30000));
+            }
+
+            writer.Write(ramp, 0, ramp.Length);
+        }
+
+        using var reader = PcmTrackReader.OpenWhisperTrack(path);
+        var start = TimeSpan.FromSeconds(from);
+        var length = TimeSpan.FromSeconds(seconds);
+
+        // The sums each caller wrote before (the whisper chunks, the diarized windows, the voice prints).
+        var before = reader.Read((long)(start.TotalSeconds * reader.SampleRate), (int)(length.TotalSeconds * reader.SampleRate));
+        Assert.Equal(before, reader.Read(start, length));
+        Assert.Equal(before, reader.Read(start, start + length - start));
+    }
+
+    [Fact]
+    public void A_track_for_whisper_must_be_16_khz()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Combine("8k.wav");
+        using (var writer = new WaveFileWriter(path, new WaveFormat(8000, 16, 1)))
+        {
+            writer.Write(new byte[8000], 0, 8000);
+        }
+
+        var error = Assert.Throws<InvalidDataException>(() => PcmTrackReader.OpenWhisperTrack(path));
+        Assert.Equal("Expected 16000 Hz audio.", error.Message);
+        File.Delete(path); // the reader let go of it
+    }
+
     [Fact]
     public void Detects_whisper_format()
     {

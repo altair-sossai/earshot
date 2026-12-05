@@ -277,6 +277,29 @@ public sealed class PcmTrackReader : IDisposable
 
     public TimeSpan Duration => TimeSpan.FromSeconds((double)SampleCount / SampleRate);
 
+    /// <summary>Opens a track Earshot recorded or converted for Whisper: 16 kHz (<see cref="TrackWriter.SampleRate"/>), or it throws.</summary>
+    public static PcmTrackReader OpenWhisperTrack(string path)
+    {
+        var reader = new PcmTrackReader(path);
+        if (reader.SampleRate != TrackWriter.SampleRate)
+        {
+            reader.Dispose();
+            throw new InvalidDataException($"Expected {TrackWriter.SampleRate} Hz audio.");
+        }
+
+        return reader;
+    }
+
+    /// <summary>
+    /// The samples from <paramref name="start"/>, <paramref name="length"/> long (both rounded down to a sample), as
+    /// many as the track holds.
+    /// </summary>
+    public float[] Read(TimeSpan start, TimeSpan length)
+    {
+        var count = (long)(length.TotalSeconds * SampleRate);
+        return Read((long)(start.TotalSeconds * SampleRate), (int)Math.Min(count, int.MaxValue));
+    }
+
     public float[] Read(long startSample, int count)
     {
         startSample = Math.Clamp(startSample, 0, SampleCount);
