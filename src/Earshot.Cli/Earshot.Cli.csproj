@@ -50,6 +50,21 @@
     <TrimmerRootAssembly Include="Microsoft.Extensions.AI.OpenAI" />
   </ItemGroup>
 
+  <!-- ReadyToRun (-p:EarshotReadyToRun=false turns it off): code compiled ahead of time, so a command starts in
+       ~110 ms instead of ~400 ms (measured: "earshot status" 465 -> 114 ms). Trimming rewrites .NET's own
+       assemblies and drops the code they ship precompiled; this puts it back, and adds Earshot's, Spectre's...
+       The AI providers' SDKs are left out: they are large (+46 MB) and only run when a meeting's details are
+       written through an API. The file grows from ~61 MB to ~79 MB. Native AOT is not possible: the tray icon is
+       Windows Forms, and the app is WPF, neither of which supports it. -->
+  <PropertyGroup Condition="'$(EarshotReadyToRun)' != 'false'">
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(EarshotReadyToRun)' != 'false'">
+    <PublishReadyToRunExclude Include="Anthropic.dll;OpenAI.dll;Google.GenAI.dll;System.ClientModel.dll" />
+    <PublishReadyToRunExclude Include="Microsoft.Extensions.AI.Abstractions.dll;Microsoft.Extensions.AI.OpenAI.dll" />
+  </ItemGroup>
+
   <!-- The Whisper.net runtime packages ship native libraries for every platform as content files
        (Vulkan for Linux alone is ~59 MB). Only win-x64 runs here: keep the others out of the release. -->
   <Target Name="EarshotDropForeignNatives" AfterTargets="ComputeResolvedFilesToPublishList">
