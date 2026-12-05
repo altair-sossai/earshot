@@ -102,6 +102,46 @@ public class ConfigWizardTests
         Assert.Contains("[downloaded]", output, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Models_move_to_the_new_folder_only_once_the_answers_are_valid()
+    {
+        using var temp = new TempDirectory();
+        var home = Environment.GetEnvironmentVariable(EarshotPaths.HomeVariable);
+        Environment.SetEnvironmentVariable(EarshotPaths.HomeVariable, temp.Combine("home")); // not the Earshot running here
+        try
+        {
+            var store = new ConfigStore(temp.Combine("config.json"));
+            var start = new EarshotOptions();
+            start.Model.Directory = temp.Combine("models");
+            start.Transcription.Diarization = false;
+            start.Updates.Repository = "not a repository"; // not asked: the answers cannot be saved
+            store.Save(start);
+            Directory.CreateDirectory(start.Model.Directory);
+            File.WriteAllText(Path.Combine(start.Model.Directory, "ggml-base.bin"), "model");
+            var newFolder = temp.Combine("new-models");
+
+            var (refused, output) = Run(store, newFolder);
+
+            Assert.Null(refused);
+            Assert.Contains("Updates.Repository", output, StringComparison.Ordinal);
+            Assert.True(File.Exists(Path.Combine(start.Model.Directory, "ggml-base.bin")), "the saved settings still point here");
+            Assert.False(Directory.Exists(newFolder) && Directory.EnumerateFiles(newFolder).Any());
+
+            start.Updates.Repository = new EarshotOptions().Updates.Repository;
+            store.Save(start);
+
+            var (saved, _) = Run(store, newFolder);
+
+            Assert.NotNull(saved);
+            Assert.Equal(newFolder, store.Load().Model.Directory);
+            Assert.True(File.Exists(Path.Combine(newFolder, "ggml-base.bin")));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(EarshotPaths.HomeVariable, home);
+        }
+    }
+
     /// <summary>The wizard with the current answers kept, but the models folder and the folders it requires.</summary>
     private static (EarshotOptions? Saved, string Output) Run(ConfigStore store, string modelsFolder)
     {

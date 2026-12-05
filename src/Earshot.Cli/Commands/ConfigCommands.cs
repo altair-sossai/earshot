@@ -44,7 +44,7 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
 
         AskLanguage(options);
         AskModel(options);
-        AskModelsFolder(options);
+        var moveModelsFrom = AskModelsFolder(options);
         AskTrigger(options);
         AskMicrophone(options);
         AskSystemAudio(options);
@@ -65,6 +65,14 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
             }
 
             return null;
+        }
+
+        // Only now that the answers can be saved: moved earlier, the models would sit where no settings point.
+        if (moveModelsFrom is not null)
+        {
+            var moved = AnsiConsole.Status().Start("Moving existing models...", _ =>
+                ModelMover.Move(moveModelsFrom, Environment.ExpandEnvironmentVariables(options.Model.Directory!)));
+            Ui.Success($"Moved {moved.Count} model file(s).");
         }
 
         store.Save(options);
@@ -110,31 +118,34 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
         options.Model.Path = null;
     }
 
-    /// <summary>The models folder; the models already downloaded move there at once (unless Earshot is running).</summary>
-    private static void AskModelsFolder(EarshotOptions options)
+    /// <summary>
+    /// The models folder. Returns the folder whose models are to move there once the answers are valid, or null (no
+    /// change, nothing downloaded yet, or Earshot running).
+    /// </summary>
+    private static string? AskModelsFolder(EarshotOptions options)
     {
         var currentModels = ModelCatalog.Directory(options.Model);
         var modelsFolder = AnsiConsole.Prompt(new TextPrompt<string>("Folder for [green]models[/] (~1 GB; pick a drive with free space):")
             .DefaultValue(currentModels)
             .Validate(path => string.IsNullOrWhiteSpace(path) ? ValidationResult.Error("Required") : ValidationResult.Success()));
-        if (!string.Equals(Path.GetFullPath(Environment.ExpandEnvironmentVariables(modelsFolder)), currentModels, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(Path.GetFullPath(Environment.ExpandEnvironmentVariables(modelsFolder)), currentModels, StringComparison.OrdinalIgnoreCase))
         {
-            if (Directory.Exists(currentModels) && Directory.EnumerateFiles(currentModels).Any(f => ModelCatalog.IsModelFile(Path.GetFileName(f))))
-            {
-                if (EngineControl.IsRunningElsewhere())
-                {
-                    Ui.Warning("Earshot is running; move the existing models later with 'earshot models move'.");
-                }
-                else
-                {
-                    var moved = AnsiConsole.Status().Start("Moving existing models...", _ =>
-                        ModelMover.Move(currentModels, Environment.ExpandEnvironmentVariables(modelsFolder)));
-                    Ui.Success($"Moved {moved.Count} model file(s).");
-                }
-            }
-
-            options.Model.Directory = modelsFolder;
+            return null;
         }
+
+        options.Model.Directory = modelsFolder;
+        if (!Directory.Exists(currentModels) || !Directory.EnumerateFiles(currentModels).Any(f => ModelCatalog.IsModelFile(Path.GetFileName(f))))
+        {
+            return null;
+        }
+
+        if (EngineControl.IsRunningElsewhere())
+        {
+            Ui.Warning("Earshot is running; move the existing models later with 'earshot models move'.");
+            return null;
+        }
+
+        return currentModels;
     }
 
     /// <summary>When to record: while an app uses the microphone, or all the time.</summary>
