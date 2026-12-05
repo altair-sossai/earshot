@@ -117,7 +117,7 @@ public sealed class WhisperTranscriber : ITranscriber
     }
 
     /// <summary>Everything that changes what a chunk becomes; the cache of other settings is not reused.</summary>
-    private string CacheKey() => ChunkCache.KeyFor(
+    private string CacheKey() => Earshot.Core.CacheKey.For(
         Path.GetFileName(ModelPath),
         new FileInfo(ModelPath).Length.ToString(System.Globalization.CultureInfo.InvariantCulture),
         _transcription.Language.ToLowerInvariant(),

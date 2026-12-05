@@ -1,3 +1,4 @@
+using Earshot.Core;
 using Earshot.Core.Audio;
 using Earshot.Core.Transcription;
 using Earshot.Tests.Support;
@@ -14,7 +15,7 @@ public class ChunkCacheTests
     {
         using var temp = new TempDirectory();
         var wav = temp.Combine("me.wav");
-        var key = ChunkCache.KeyFor("model", "pt", null);
+        var key = CacheKey.For("model", "pt", null);
         var cache = ChunkCache.Load(wav, key);
         cache.SetWindow(0, [Range(1, 4), Range(10, 12.5)]);
         cache.SetChunk(Range(0.75, 4.25), [new TranscriptSegment(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(4), "", "Bom dia.", "pt")]);
@@ -36,16 +37,46 @@ public class ChunkCacheTests
     {
         using var temp = new TempDirectory();
         var wav = temp.Combine("me.wav");
-        var cache = ChunkCache.Load(wav, ChunkCache.KeyFor("model", "pt"));
+        var cache = ChunkCache.Load(wav, CacheKey.For("model", "pt"));
         cache.SetWindow(0, [Range(1, 4)]);
         cache.SetChunk(Range(1, 4), []);
         cache.Save();
 
-        Assert.Equal(0, ChunkCache.Load(wav, ChunkCache.KeyFor("model", "en")).ChunkCount);
-        Assert.Null(ChunkCache.Load(wav, ChunkCache.KeyFor("model", "en")).Window(0));
+        Assert.Equal(0, ChunkCache.Load(wav, CacheKey.For("model", "en")).ChunkCount);
+        Assert.Null(ChunkCache.Load(wav, CacheKey.For("model", "en")).Window(0));
 
         File.WriteAllText(ChunkCache.PathFor(wav), "{ broken");
-        Assert.Equal(0, ChunkCache.Load(wav, ChunkCache.KeyFor("model", "pt")).ChunkCount);
+        Assert.Equal(0, ChunkCache.Load(wav, CacheKey.For("model", "pt")).ChunkCount);
+    }
+
+    [Fact]
+    public void The_key_depends_on_every_setting_and_stays_the_same_across_versions()
+    {
+        Assert.Equal("A58671AD14EE9862", CacheKey.For("model", "pt", null)); // caches written by earlier versions stay valid
+        Assert.Equal(CacheKey.For("model", "pt", null), CacheKey.For("model", "pt", ""));
+        Assert.NotEqual(CacheKey.For("model", "pt"), CacheKey.For("model", "en"));
+        Assert.NotEqual(CacheKey.For("ab", "c"), CacheKey.For("a", "bc"));
+    }
+
+    [Fact]
+    public void The_file_keeps_its_format_and_is_written_only_when_something_changed()
+    {
+        using var temp = new TempDirectory();
+        var wav = temp.Combine("me.wav");
+        var cache = ChunkCache.Load(wav, "k");
+        cache.Save();
+        Assert.False(File.Exists(ChunkCache.PathFor(wav))); // nothing to save yet
+
+        cache.SetWindow(0, [Range(1, 4)]);
+        cache.SetChunk(Range(1, 4), [new TranscriptSegment(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), "", "Oi.", "pt")]);
+        cache.Save();
+        Assert.Equal(
+            "{\"Key\":\"k\",\"Windows\":[{\"Index\":0,\"Ranges\":[[10000000,40000000]]}],\"Chunks\":[{\"Start\":10000000,\"End\":40000000,\"Segments\":[{\"Start\":10000000,\"End\":20000000,\"Text\":\"Oi.\",\"Language\":\"pt\"}]}]}",
+            File.ReadAllText(ChunkCache.PathFor(wav)));
+
+        File.Delete(ChunkCache.PathFor(wav));
+        cache.Save();
+        Assert.False(File.Exists(ChunkCache.PathFor(wav))); // saved already: not written again
     }
 
     [Fact]

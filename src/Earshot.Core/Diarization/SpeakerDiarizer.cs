@@ -265,7 +265,7 @@ public sealed class SherpaSpeakerDiarizer : ISpeakerDiarizer
     }
 
     /// <summary>Settings that change a window's result: windows diarized with others are not reused.</summary>
-    private string CacheKey() => ChunkCache.KeyFor(
+    private string CacheKey() => Earshot.Core.CacheKey.For(
         "diarization-1",
         _window.Ticks.ToString(CultureInfo.InvariantCulture),
         FileSize(ModelCatalog.SegmentationPath(_model)),

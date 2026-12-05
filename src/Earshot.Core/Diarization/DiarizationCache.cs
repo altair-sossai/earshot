@@ -1,6 +1,3 @@
-using System.Text.Json;
-using Earshot.Core.Diagnostics;
-
 namespace Earshot.Core.Diarization;
 
 /// <summary>
@@ -16,50 +13,27 @@ public sealed record DiarizedWindow(TimeSpan Start, TimeSpan End, IReadOnlyList<
 /// </summary>
 public sealed class DiarizationCache
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
+    private const string Name = "diarization";
 
-    private readonly string? _path;
-    private readonly CacheData _data;
-    private bool _dirty;
+    private readonly JsonCacheFile<CacheData> _file;
 
-    private DiarizationCache(string? path, CacheData data)
-    {
-        _path = path;
-        _data = data;
-    }
+    private DiarizationCache(JsonCacheFile<CacheData> file) => _file = file;
+
+    private CacheData Data => _file.Data;
 
     public static string PathFor(string wavPath) => wavPath + ".diarization.json";
 
     /// <summary>A cache kept in memory only (for files that are not Earshot's own recordings).</summary>
-    public static DiarizationCache InMemory(string key) => new(null, new CacheData { Key = key });
+    public static DiarizationCache InMemory(string key) => new(JsonCacheFile<CacheData>.InMemory(key, Name));
 
-    /// <summary>Loads the cache of <paramref name="wavPath"/>; empty when there is none or it was made with other settings.</summary>
-    public static DiarizationCache Load(string wavPath, string key)
-    {
-        var path = PathFor(wavPath);
-        CacheData? data = null;
-        try
-        {
-            if (File.Exists(path))
-            {
-                data = JsonSerializer.Deserialize<CacheData>(File.ReadAllText(path), Json);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            Log.Warning($"Ignoring the diarization cache '{Path.GetFileName(path)}': {ex.Message}");
-        }
+    /// <summary>Loads the cache of <paramref name="wavPath"/> (<paramref name="key"/>: see <see cref="CacheKey"/>); empty when there is none or it was made with other settings.</summary>
+    public static DiarizationCache Load(string wavPath, string key) => new(JsonCacheFile<CacheData>.Load(PathFor(wavPath), key, Name));
 
-        return data is not null && data.Key == key
-            ? new DiarizationCache(path, data)
-            : new DiarizationCache(path, new CacheData { Key = key });
-    }
-
-    public int Count => _data.Windows.Count;
+    public int Count => Data.Windows.Count;
 
     /// <summary>The window from <paramref name="start"/> to <paramref name="end"/>, when it was diarized already.</summary>
     public DiarizedWindow? Window(TimeSpan start, TimeSpan end) =>
-        _data.Windows.FirstOrDefault(w => w.Start == start.Ticks && w.End == end.Ticks) is { } window
+        Data.Windows.FirstOrDefault(w => w.Start == start.Ticks && w.End == end.Ticks) is { } window
             ? new DiarizedWindow(
                 start,
                 end,
@@ -69,35 +43,19 @@ public sealed class DiarizationCache
 
     public void SetWindow(DiarizedWindow window)
     {
-        _data.Windows.RemoveAll(w => w.Start == window.Start.Ticks && w.End == window.End.Ticks);
-        _data.Windows.Add(new CachedWindow(
+        Data.Windows.RemoveAll(w => w.Start == window.Start.Ticks && w.End == window.End.Ticks);
+        Data.Windows.Add(new CachedWindow(
             window.Start.Ticks,
             window.End.Ticks,
             window.Turns.Select(t => new[] { t.Start.Ticks, t.End.Ticks, t.Speaker }).ToList(),
             window.Prints?.Select(p => new CachedPrint(p.Key, p.Value)).ToList()));
-        _dirty = true;
+        _file.Changed();
     }
 
     /// <summary>Writes the cache when it changed. A failure only costs time later, so it is logged, not thrown.</summary>
-    public void Save()
-    {
-        if (!_dirty || _path is null)
-        {
-            return;
-        }
+    public void Save() => _file.Save();
 
-        try
-        {
-            SafeFile.WriteAllTextAtomic(_path, JsonSerializer.Serialize(_data, Json));
-            _dirty = false;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Log.Warning($"Could not save the diarization cache '{Path.GetFileName(_path)}': {ex.Message}");
-        }
-    }
-
-    private sealed class CacheData
+    private sealed class CacheData : ICacheData
     {
         public string Key { get; set; } = "";
 
