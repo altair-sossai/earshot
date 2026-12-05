@@ -12,8 +12,7 @@ public static class RecentTranscripts
 
         try
         {
-            return new DirectoryInfo(transcriptsDir).EnumerateFiles("*.*", SearchOption.AllDirectories)
-                .Where(f => f.Extension is ".md" or ".txt" && !MeetingSummary.IsSummary(f.Name))
+            return TranscriptFiles.Meetings(transcriptsDir)
                 .OrderByDescending(f => f.LastWriteTimeUtc)
                 .Take(count)
                 .ToList();

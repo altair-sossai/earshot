@@ -148,9 +148,8 @@ public static partial class RetentionService
             return [];
         }
 
-        return new DirectoryInfo(root)
-            .EnumerateFiles("*.*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
-            .Where(f => f.Extension is ".md" or ".txt" && f.LastWriteTimeUtc < cutoff.UtcDateTime && IsEarshotTranscript(f.FullName))
+        return TranscriptFiles.Enumerate(root, skipInaccessible: true)
+            .Where(f => f.LastWriteTimeUtc < cutoff.UtcDateTime && IsEarshotTranscript(f.FullName))
             .ToList();
     }
 

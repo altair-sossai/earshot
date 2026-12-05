@@ -214,9 +214,7 @@ public static partial class TranscriptLibrary
         IEnumerable<FileInfo> files;
         try
         {
-            files = new DirectoryInfo(transcriptsDir).EnumerateFiles("*.*", SearchOption.AllDirectories)
-                .Where(f => f.Extension is ".md" or ".txt" && !MeetingSummary.IsSummary(f.Name))
-                .ToList();
+            files = TranscriptFiles.Meetings(transcriptsDir).ToList();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
