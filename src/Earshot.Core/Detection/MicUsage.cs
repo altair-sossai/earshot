@@ -9,6 +9,9 @@ public sealed record MicUsage(string Key, string AppName, bool IsPackaged)
     /// <summary>Id of the microphone the app captures from, when known (WASAPI detection).</summary>
     public string? DeviceId { get; init; }
 
+    /// <summary>A desktop app by the path of its executable (the key the privacy registry would give it).</summary>
+    public static MicUsage FromExecutablePath(string path) => FromRegistryKey(path.Replace('\\', '#'), isPackaged: false);
+
     public static MicUsage FromRegistryKey(string key, bool isPackaged)
     {
         string name;

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using Earshot.Core.Diagnostics;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
@@ -89,7 +90,7 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
                 path = owner;
             }
 
-            return MicUsage.FromRegistryKey(path.Replace('\\', '#'), isPackaged: false);
+            return MicUsage.FromExecutablePath(path);
         }
         catch (ArgumentException)
         {
@@ -103,6 +104,15 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
 
     private static readonly string[] GenericHosts = ["msedgewebview2.exe"];
 
+    /// <summary>How far up the parents of a generic host its app is looked for.</summary>
+    private const int MaxParentDepth = 8;
+
+    /// <summary>The longest path Windows gives (in characters, long paths included).</summary>
+    private const int MaxPathLength = 32768;
+
+    /// <summary>The access that reads a process's path and parent, even of a protected or elevated one.</summary>
+    private const uint ProcessQueryLimitedInformation = 0x1000;
+
     internal static bool IsGenericHost(string path) =>
         GenericHosts.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase);
 
@@ -110,7 +120,7 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
     internal static string? FindOwnerApp(int processId)
     {
         var current = processId;
-        for (var depth = 0; depth < 8; depth++)
+        for (var depth = 0; depth < MaxParentDepth; depth++)
         {
             var parent = GetParentProcessId(current);
             if (parent is not { } parentId || parentId == 0 || parentId == current)
@@ -137,23 +147,15 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
 
     internal static int? GetParentProcessId(int processId)
     {
-        const uint ProcessQueryLimitedInformation = 0x1000;
-        var handle = OpenProcess(ProcessQueryLimitedInformation, false, processId);
-        if (handle == IntPtr.Zero)
+        using var handle = OpenProcess(ProcessQueryLimitedInformation, false, processId);
+        if (handle.IsInvalid)
         {
             return null;
         }
 
-        try
-        {
-            var info = new ProcessBasicInformation();
-            var status = NtQueryInformationProcess(handle, 0, ref info, Marshal.SizeOf<ProcessBasicInformation>(), out _);
-            return status == 0 ? (int)info.InheritedFromUniqueProcessId : null;
-        }
-        finally
-        {
-            CloseHandle(handle);
-        }
+        var info = new ProcessBasicInformation();
+        var status = NtQueryInformationProcess(handle, 0, ref info, Marshal.SizeOf<ProcessBasicInformation>(), out _);
+        return status == 0 ? (int)info.InheritedFromUniqueProcessId : null;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -168,39 +170,27 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
     }
 
     [DllImport("ntdll.dll")]
-    private static extern int NtQueryInformationProcess(IntPtr process, int informationClass, ref ProcessBasicInformation information, int length, out int returnLength);
+    private static extern int NtQueryInformationProcess(SafeProcessHandle process, int informationClass, ref ProcessBasicInformation information, int length, out int returnLength);
 
     internal static string? GetExecutablePath(int processId)
     {
-        const uint ProcessQueryLimitedInformation = 0x1000;
-        var handle = OpenProcess(ProcessQueryLimitedInformation, false, processId);
-        if (handle == IntPtr.Zero)
+        using var handle = OpenProcess(ProcessQueryLimitedInformation, false, processId);
+        if (handle.IsInvalid)
         {
             return null;
         }
 
-        try
-        {
-            var buffer = new char[32768];
-            var size = (uint)buffer.Length;
-            return QueryFullProcessImageName(handle, 0, buffer, ref size) ? new string(buffer, 0, (int)size) : null;
-        }
-        finally
-        {
-            CloseHandle(handle);
-        }
+        var buffer = new char[MaxPathLength];
+        var size = (uint)buffer.Length;
+        return QueryFullProcessImageName(handle, 0, buffer, ref size) ? new string(buffer, 0, (int)size) : null;
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inheritHandle, int processId);
+    private static extern SafeProcessHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inheritHandle, int processId);
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "QueryFullProcessImageNameW")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool QueryFullProcessImageName(IntPtr process, uint flags, [Out] char[] name, ref uint size);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CloseHandle(IntPtr handle);
+    private static extern bool QueryFullProcessImageName(SafeProcessHandle process, uint flags, [Out] char[] name, ref uint size);
 
     private void LogThrottled(string message)
     {

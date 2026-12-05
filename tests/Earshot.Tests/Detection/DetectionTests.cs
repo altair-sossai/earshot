@@ -74,6 +74,32 @@ public class MicUsageSourceTests
         Assert.Equal(expected, AudioSessionMicUsageSource.IsGenericHost(path));
 
     [Fact]
+    public void A_child_process_leads_back_to_its_parent()
+    {
+        Assert.Null(AudioSessionMicUsageSource.GetParentProcessId(int.MaxValue));
+        using var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c ping -n 30 127.0.0.1 >nul") { CreateNoWindow = true, UseShellExecute = false })!;
+        try
+        {
+            Assert.Equal(Environment.ProcessId, AudioSessionMicUsageSource.GetParentProcessId(child.Id));
+            Assert.Equal(Environment.ProcessPath, AudioSessionMicUsageSource.FindOwnerApp(child.Id), ignoreCase: true); // the first parent that is not a generic host
+        }
+        finally
+        {
+            child.Kill(entireProcessTree: true);
+        }
+    }
+
+    [Fact]
+    public void A_desktop_app_is_known_by_its_executable_path()
+    {
+        var usage = MicUsage.FromExecutablePath(@"C:\Program Files\Google\Chrome\Application\chrome.exe");
+
+        Assert.Equal(MicUsage.FromRegistryKey("C:#Program Files#Google#Chrome#Application#chrome.exe", isPackaged: false), usage);
+        Assert.Equal("chrome", usage.AppName);
+        Assert.Equal(@"C:\Program Files\Google\Chrome\Application\chrome.exe", usage.ExecutablePath);
+    }
+
+    [Fact]
     public void Resolves_executable_path_with_limited_access()
     {
         Assert.Equal(Environment.ProcessPath, AudioSessionMicUsageSource.GetExecutablePath(Environment.ProcessId), ignoreCase: true);
