@@ -120,6 +120,10 @@ public class CommandTests
         Assert.Equal(1, removeAll.ExitCode);
         Assert.Contains("Say which provider's key to remove", Flat(removeAll), StringComparison.Ordinal);
 
+        var both = cli.Run("details", "key", "openai", "--test", "--remove"); // never one of them silently
+        Assert.NotEqual(0, both.ExitCode);
+        Assert.Contains("--test or --remove, not both", Flat(both), StringComparison.Ordinal);
+
         var unknown = cli.Run("details", "key", "nobody");
         Assert.Equal(1, unknown.ExitCode);
         Assert.Contains("Unknown provider 'nobody'. Valid: anthropic, openai, google.", Flat(unknown), StringComparison.Ordinal);

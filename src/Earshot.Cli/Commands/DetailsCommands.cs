@@ -359,6 +359,9 @@ public sealed class DetailsKeySettings : CommandSettings
     [CommandOption("--test")]
     [Description("Check each saved key with its configured model (a one-word request; no meeting is sent).")]
     public bool Test { get; init; }
+
+    public override ValidationResult Validate() =>
+        Test && Remove ? ValidationResult.Error("Use --test or --remove, not both.") : ValidationResult.Success();
 }
 
 /// <summary>
