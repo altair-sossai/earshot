@@ -91,6 +91,7 @@ public sealed class ThemeTests : IDisposable
     public void ThePaletteIsFoundHoweverItIsNamed()
     {
         // The app starts with the palette App.xaml names; switching theme must replace that very dictionary.
+        _ = System.IO.Packaging.PackUriHelper.UriSchemePack; // "pack://" is known once WPF registers it, whatever ran first
         var appXaml = File.ReadAllText(Path.Combine(LocalizationTests.RepositoryRoot(), "src", "Earshot.App", "App.xaml"));
         var first = System.Text.RegularExpressions.Regex.Match(appXaml, @"Source=""([^""]*Themes/(Dark|Light)\.xaml)""").Groups[1].Value;
         Assert.True(ThemeService.IsPalette(new Uri(first, UriKind.RelativeOrAbsolute)), first);
