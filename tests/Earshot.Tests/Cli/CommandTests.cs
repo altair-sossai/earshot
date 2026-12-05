@@ -125,6 +125,24 @@ public class CommandTests
     }
 
     [Fact]
+    public void A_mistyped_option_stops_the_command_instead_of_being_ignored()
+    {
+        using var cli = new CliRunner();
+        cli.Configure(o => o.Retention.Days = 7);
+        var old = cli.Combine("transcripts", "2026-01-05", "0900-teams.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(old)!);
+        File.WriteAllText(old, "---\napp: teams\nstart: 2026-01-05T09:00:00-03:00\ngenerator: Earshot 0.1.0\n---\n");
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-60));
+
+        var result = cli.Run("cleanup", "--dryrun"); // meant --dry-run
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("✗ Unknown option 'dryrun'", result.Output, StringComparison.Ordinal);
+        Assert.True(File.Exists(old), "nothing is deleted");
+        Assert.Contains("No meeting mentions deploy budget.", Flat(cli.Run("search", "deploy", "budget")), StringComparison.Ordinal); // several words are still one query
+    }
+
+    [Fact]
     public void Control_commands_without_earshot_running_say_so_and_succeed()
     {
         using var cli = new CliRunner();

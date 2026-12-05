@@ -32,6 +32,7 @@ app.Configure(config =>
 {
     config.SetApplicationName("earshot");
     config.SetApplicationVersion(AppInfo.Version);
+    config.UseStrictParsing(); // a mistyped option (cleanup --dryrun) stops the command instead of being ignored
     config.SetExceptionHandler((ex, _) =>
     {
         // Wrong input (an unknown option, a value a command refuses) is the user's to fix, not an error of Earshot's.
