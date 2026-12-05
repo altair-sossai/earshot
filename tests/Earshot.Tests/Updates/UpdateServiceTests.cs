@@ -102,6 +102,42 @@ public class UpdateServiceTests
         Assert.Equal("old version", File.ReadAllText(exe));
     }
 
+    [Theory]
+    [InlineData("not a hash")]
+    [InlineData("")]
+    [InlineData("<html>Rate limit exceeded</html>")]
+    public async Task Rejects_a_download_whose_published_checksum_cannot_be_read(string checksum)
+    {
+        using var temp = new TempDirectory();
+        var exe = temp.Combine("earshot.exe");
+        File.WriteAllText(exe, "old version");
+        using var http = new HttpClient(new StubHandler("new version"u8.ToArray(), checksum));
+        var service = new UpdateService(http, exe);
+        var update = UpdateService.SelectUpdate([Release("v2.0.0")], new Version(1, 0), false)!;
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => service.DownloadAsync(update, null, CancellationToken.None));
+        Assert.False(File.Exists(exe + ".new"));
+        Assert.Equal("old version", File.ReadAllText(exe));
+    }
+
+    [Fact]
+    public async Task Rejects_a_checksum_that_is_not_fetched_over_https()
+    {
+        using var temp = new TempDirectory();
+        var exe = temp.Combine("earshot.exe");
+        File.WriteAllText(exe, "old version");
+        var payload = "new version"u8.ToArray();
+        using var http = new HttpClient(new StubHandler(payload, Convert.ToHexStringLower(SHA256.HashData(payload))));
+        var service = new UpdateService(http, exe);
+        var update = UpdateService.SelectUpdate([Release("v2.0.0")], new Version(1, 0), false)! with
+        {
+            ChecksumUrl = new Uri("http://example.test/v2.0.0/" + UpdateService.ChecksumAssetName),
+        };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.DownloadAsync(update, null, CancellationToken.None));
+        Assert.False(File.Exists(exe + ".new"));
+    }
+
     [Fact]
     public void Startup_cleanup_removes_only_the_previous_version()
     {

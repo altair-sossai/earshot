@@ -157,8 +157,15 @@ public sealed class UpdateService
         string? expectedHash = null;
         if (checksum is not null)
         {
+            if (checksum.Scheme != Uri.UriSchemeHttps)
+            {
+                throw new InvalidOperationException("Update checksums must be downloaded over HTTPS.");
+            }
+
+            // A published checksum that cannot be read is a failed check, never a skipped one.
             var checksumText = await _http.GetStringAsync(checksum, cancellationToken);
-            expectedHash = ParseChecksum(checksumText);
+            expectedHash = ParseChecksum(checksumText)
+                ?? throw new InvalidDataException("The update's published SHA-256 checksum could not be read.");
         }
 
         using var response = await _http.GetAsync(asset, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
