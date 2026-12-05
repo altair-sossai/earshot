@@ -158,7 +158,7 @@ public static class ConfigValidator
             errors.Add($"Details.Provider: unknown provider '{details.Provider}'. Valid: {Details.ApiCatalog.Local}, {string.Join(", ", Details.ApiCatalog.Providers.Select(p => p.Id))}.");
         }
 
-        foreach (var (key, model) in new[] { ("AnthropicModel", details.AnthropicModel), ("OpenAIModel", details.OpenAIModel), ("GoogleModel", details.GoogleModel) })
+        foreach (var (key, model) in new[] { (nameof(details.AnthropicModel), details.AnthropicModel), (nameof(details.OpenAIModel), details.OpenAIModel), (nameof(details.GoogleModel), details.GoogleModel) })
         {
             if (!Details.ApiCatalog.IsModelId(model))
             {

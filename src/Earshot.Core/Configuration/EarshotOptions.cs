@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Earshot.Core.Details;
 
 namespace Earshot.Core.Configuration;
 
@@ -46,23 +47,23 @@ public sealed class DetailsOptions
     /// ("anthropic", "openai", "google"), which receives each meeting's transcript. A provider needs its API key, kept in
     /// the Windows Credential Manager (set on the app's Models page), never in this file.
     /// </summary>
-    public string Provider { get; set; } = "local";
+    public string Provider { get; set; } = ApiCatalog.Local;
 
     /// <summary>Anthropic model (e.g. "claude-opus-5-5"); any model ID the provider offers.</summary>
-    public string AnthropicModel { get; set; } = "claude-opus-5-5";
+    public string AnthropicModel { get; set; } = ApiCatalog.Anthropic.DefaultModel;
 
     /// <summary>OpenAI model (e.g. "gpt-6.2-astra").</summary>
-    public string OpenAIModel { get; set; } = "gpt-6.2-astra";
+    public string OpenAIModel { get; set; } = ApiCatalog.OpenAI.DefaultModel;
 
     /// <summary>Google model (e.g. "gemini-3.8-flash").</summary>
-    public string GoogleModel { get; set; } = "gemini-3.8-flash";
+    public string GoogleModel { get; set; } = ApiCatalog.Google.DefaultModel;
 
     /// <summary>The model chosen for <paramref name="provider"/>.</summary>
     public string ApiModel(string provider) => provider switch
     {
-        "anthropic" => AnthropicModel,
-        "openai" => OpenAIModel,
-        "google" => GoogleModel,
+        ApiCatalog.AnthropicId => AnthropicModel,
+        ApiCatalog.OpenAIId => OpenAIModel,
+        ApiCatalog.GoogleId => GoogleModel,
         _ => Model,
     };
 
@@ -70,16 +71,16 @@ public sealed class DetailsOptions
     {
         switch (provider)
         {
-            case "anthropic": AnthropicModel = model; break;
-            case "openai": OpenAIModel = model; break;
-            case "google": GoogleModel = model; break;
+            case ApiCatalog.AnthropicId: AnthropicModel = model; break;
+            case ApiCatalog.OpenAIId: OpenAIModel = model; break;
+            case ApiCatalog.GoogleId: GoogleModel = model; break;
             default: Model = model; break;
         }
     }
 
     /// <summary>Whether an AI provider's API writes the details (rather than the model on this computer).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool UsesApi => !string.Equals(Provider, "local", StringComparison.OrdinalIgnoreCase);
+    public bool UsesApi => !string.Equals(Provider, ApiCatalog.Local, StringComparison.OrdinalIgnoreCase);
 }
 
 public sealed class ScreenshotOptions

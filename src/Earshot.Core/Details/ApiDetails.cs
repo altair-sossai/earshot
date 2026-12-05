@@ -172,6 +172,7 @@ public sealed partial class ApiDetails : IDisposable
                     break;
                 }
 
+                case ApiCatalog.GoogleId:
                 default:
                 {
                     var client = CreateGoogle(key, http);
@@ -206,7 +207,7 @@ public sealed partial class ApiDetails : IDisposable
     {
         ApiCatalog.AnthropicId => id.StartsWith("claude-", StringComparison.OrdinalIgnoreCase),
         ApiCatalog.OpenAIId => id.StartsWith("gpt-", StringComparison.OrdinalIgnoreCase) && !NotText().IsMatch(id),
-        _ => id.StartsWith("gemini-", StringComparison.OrdinalIgnoreCase) && !NotText().IsMatch(id),
+        _ => id.StartsWith("gemini-", StringComparison.OrdinalIgnoreCase) && !NotText().IsMatch(id), // ApiCatalog.GoogleId
     };
 
     [GeneratedRegex("audio|realtime|image|tts|transcribe|search|embed|omni|live|video|robotics|computer", RegexOptions.IgnoreCase)]
@@ -286,7 +287,7 @@ public sealed partial class ApiDetails : IDisposable
     {
         ApiCatalog.AnthropicId => new AnthropicClient { ApiKey = key, BaseUrl = AnthropicUrl, HttpClient = http }.Beta.AsIChatClient(model),
         ApiCatalog.OpenAIId => new OpenAIChatClient(model, new ApiKeyCredential(key), OpenAIOptions(http)).AsIChatClient(),
-        _ => CreateGoogle(key, http).AsIChatClient(model),
+        _ => CreateGoogle(key, http).AsIChatClient(model), // ApiCatalog.GoogleId
     };
 
     private static OpenAIClientOptions OpenAIOptions(HttpClient http) => new()

@@ -62,6 +62,20 @@ public class ConfigValidatorTests
     [Fact]
     public void Defaults_are_valid() => Assert.Empty(ConfigValidator.Validate(new EarshotOptions()));
 
+    [Fact]
+    public void The_details_are_written_on_this_computer_and_each_provider_starts_with_its_best_model()
+    {
+        var details = new DetailsOptions();
+
+        Assert.Equal(
+            ("local", "claude-opus-5-5", "gpt-6.2-astra", "gemini-3.8-flash"),
+            (details.Provider, details.AnthropicModel, details.OpenAIModel, details.GoogleModel));
+        Assert.False(details.UsesApi);
+        Assert.Equal(
+            ["claude-opus-5-5", "gpt-6.2-astra", "gemini-3.8-flash", "qwen3.5-4b", "qwen3.5-4b"],
+            new[] { "anthropic", "openai", "google", "local", "nobody" }.Select(details.ApiModel));
+    }
+
     [Theory]
     [InlineData("portuguese")]
     [InlineData("")]
