@@ -217,6 +217,31 @@ public class DetailsPromptTests
         Assert.Contains("10 min", user, StringComparison.Ordinal);
         Assert.Contains("part 2 of 3", user, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task A_transcript_is_prepared_once_for_the_local_model_and_the_providers()
+    {
+        using var temp = new TempDirectory();
+        var options = new EarshotOptions();
+        options.Transcription.Language = "en";
+        var path = temp.Combine("0902-ms-teams.md");
+        File.WriteAllText(path, TranscriptWriter.RenderMarkdown(
+            new TranscriptMetadata("ms-teams", new DateTimeOffset(2026, 12, 3, 9, 2, 0, TimeSpan.FromHours(-3)), new DateTimeOffset(2026, 12, 3, 9, 30, 0, TimeSpan.FromHours(-3)), "pt", "m", null),
+            [new TranscriptSegment(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4), "Eu", "Bom dia.")]));
+
+        var (meeting, compact, system) = await DetailsPrompt.PrepareAsync(path, options, CancellationToken.None);
+
+        Assert.Equal(("ms-teams", "pt"), (meeting.App, meeting.Language));
+        Assert.Equal(DetailsPrompt.Compact(File.ReadAllText(path)), compact);
+        Assert.Equal(DetailsPrompt.System("pt"), system); // the meeting's language wins over the configured one
+
+        File.WriteAllText(path, TranscriptWriter.RenderMarkdown(new TranscriptMetadata("zoom", meeting.Start, meeting.Start.AddMinutes(1), "auto", "m", null), []));
+        Assert.Equal("(no speech was detected)", (await DetailsPrompt.PrepareAsync(path, options, CancellationToken.None)).Compact);
+
+        File.WriteAllText(path, "# My notes");
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => DetailsPrompt.PrepareAsync(path, options, CancellationToken.None));
+        Assert.Equal("0902-ms-teams.md is not an Earshot transcript.", error.Message);
+    }
 }
 
 public class DetailsSettingsTests

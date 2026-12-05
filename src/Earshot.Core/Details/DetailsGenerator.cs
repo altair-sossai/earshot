@@ -20,7 +20,14 @@ public sealed class DetailsGenerator : IAsyncDisposable
     /// <summary>Tokens the model reads at once. A one-hour meeting is about 12,000; longer ones are read in parts.</summary>
     public const int ContextSize = 24_576;
 
-    private const int AnswerTokens = 700;
+    /// <summary>Room for the local model's answer (the details are about 300 tokens; it does not reason first).</summary>
+    private const int LocalAnswerTokens = 700;
+
+    /// <summary>Tokens kept free besides the prompt and the answer, as counting them is not exact.</summary>
+    private const int PromptSafetyTokens = 256;
+
+    /// <summary>Past this many parts, a long meeting is read in them even if the largest still does not fit.</summary>
+    private const int MaxParts = 40;
 
     private readonly EarshotOptions _options;
     private readonly LanguageModel _model;
@@ -141,17 +148,9 @@ public sealed class DetailsGenerator : IAsyncDisposable
     /// <summary>The details of one meeting (not saved).</summary>
     public async Task<MeetingDetails> DescribeAsync(string transcriptPath, CancellationToken cancellationToken)
     {
-        var meeting = TranscriptLibrary.Describe(transcriptPath)
-            ?? throw new InvalidDataException($"{Path.GetFileName(transcriptPath)} is not an Earshot transcript.");
-        var compact = DetailsPrompt.Compact(await File.ReadAllTextAsync(transcriptPath, cancellationToken));
-        var system = DetailsPrompt.System(meeting.Language ?? _options.Transcription.Language);
-        if (compact.Trim().Length == 0)
-        {
-            compact = "(no speech was detected)";
-        }
-
+        var (meeting, compact, system) = await DetailsPrompt.PrepareAsync(transcriptPath, _options, cancellationToken);
         var overhead = await _server.CountTokensAsync(system + DetailsPrompt.User(meeting, _options, ""), cancellationToken);
-        var budget = _server.ContextSize - AnswerTokens - overhead - 256;
+        var budget = _server.ContextSize - LocalAnswerTokens - overhead - PromptSafetyTokens;
         var tokens = await _server.CountTokensAsync(compact, cancellationToken);
         if (tokens <= budget)
         {
@@ -159,25 +158,7 @@ public sealed class DetailsGenerator : IAsyncDisposable
         }
 
         // Too long for one read: describe each part, then join the parts' details.
-        var count = (int)Math.Ceiling(tokens / (double)budget);
-        IReadOnlyList<string> parts;
-        while (true)
-        {
-            parts = DetailsPrompt.Split(compact, count);
-            var largest = 0;
-            foreach (var part in parts)
-            {
-                largest = Math.Max(largest, await _server.CountTokensAsync(part, cancellationToken));
-            }
-
-            if (largest <= budget || count > 40)
-            {
-                break;
-            }
-
-            count++;
-        }
-
+        var parts = await SplitToFitAsync(compact, tokens, budget, cancellationToken);
         Log.Info($"{Path.GetFileName(transcriptPath)} has {tokens} tokens: reading it in {parts.Count} parts.");
         var described = new List<MeetingDetails>();
         for (var i = 0; i < parts.Count; i++)
@@ -186,6 +167,31 @@ public sealed class DetailsGenerator : IAsyncDisposable
         }
 
         return await AskAsync(system, DetailsPrompt.Combine(meeting, _options, described), compact, cancellationToken);
+    }
+
+    /// <summary>
+    /// Splits a transcript of <paramref name="tokens"/> tokens into as few parts as fit <paramref name="budget"/> each,
+    /// counting each part's tokens (lines are not split, so parts are uneven); at most about <see cref="MaxParts"/>.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> SplitToFitAsync(string compact, int tokens, int budget, CancellationToken cancellationToken)
+    {
+        var count = (int)Math.Ceiling(tokens / (double)budget);
+        while (true)
+        {
+            var parts = DetailsPrompt.Split(compact, count);
+            var largest = 0;
+            foreach (var part in parts)
+            {
+                largest = Math.Max(largest, await _server.CountTokensAsync(part, cancellationToken));
+            }
+
+            if (largest <= budget || count > MaxParts)
+            {
+                return parts;
+            }
+
+            count++;
+        }
     }
 
     public ValueTask DisposeAsync() => _server.DisposeAsync();
@@ -213,7 +219,7 @@ public sealed class DetailsGenerator : IAsyncDisposable
 
     private async Task<MeetingDetails> AskAsync(string system, string user, string transcript, CancellationToken cancellationToken)
     {
-        var answer = await _server.CompleteJsonAsync(system, user, DetailsPrompt.Schema(), AnswerTokens, cancellationToken);
+        var answer = await _server.CompleteJsonAsync(system, user, DetailsPrompt.Schema(), LocalAnswerTokens, cancellationToken);
         return DetailsPrompt.Parse(answer, _options, _model.Name, transcript);
     }
 }

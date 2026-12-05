@@ -8,6 +8,9 @@ using Earshot.Core.Output;
 
 namespace Earshot.Core.Details;
 
+/// <summary>A transcript ready to be described: its meeting, its text in few tokens and the instructions in its language.</summary>
+public sealed record PreparedTranscript(MeetingEntry Meeting, string Compact, string System);
+
 /// <summary>What the language model is told and how its answer is read.</summary>
 public static partial class DetailsPrompt
 {
@@ -53,6 +56,23 @@ public static partial class DetailsPrompt
         Speaker labels are anonymous and sometimes mix two people: in the summary, only say who did or said something when the transcript makes it clear; otherwise describe what the group discussed and decided.
         When the transcript has almost no content (silence, a test, a call that did not happen), say so in the summary and leave "tags" and "people" empty.
         """;
+
+    /// <summary>
+    /// Reads a transcript to be described: Earshot's (or an <see cref="InvalidDataException"/>), compacted, with
+    /// "(no speech was detected)" when nothing was said, and the instructions in the meeting's language.
+    /// </summary>
+    public static async Task<PreparedTranscript> PrepareAsync(string transcriptPath, EarshotOptions options, CancellationToken cancellationToken)
+    {
+        var meeting = TranscriptLibrary.Describe(transcriptPath)
+            ?? throw new InvalidDataException($"{Path.GetFileName(transcriptPath)} is not an Earshot transcript.");
+        var compact = Compact(await File.ReadAllTextAsync(transcriptPath, cancellationToken));
+        if (compact.Trim().Length == 0)
+        {
+            compact = "(no speech was detected)";
+        }
+
+        return new PreparedTranscript(meeting, compact, System(meeting.Language ?? options.Transcription.Language));
+    }
 
     /// <summary>The meeting's context and its transcript (or a part of it).</summary>
     public static string User(MeetingEntry meeting, EarshotOptions options, string transcript, int part = 0, int parts = 1)

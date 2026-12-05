@@ -86,19 +86,10 @@ public sealed partial class ApiDetails : IDisposable
     /// <summary>The details of one meeting (not saved).</summary>
     public async Task<MeetingDetails> DescribeAsync(string transcriptPath, CancellationToken cancellationToken)
     {
-        var meeting = TranscriptLibrary.Describe(transcriptPath)
-            ?? throw new InvalidDataException($"{Path.GetFileName(transcriptPath)} is not an Earshot transcript.");
-        var compact = DetailsPrompt.Compact(await File.ReadAllTextAsync(transcriptPath, cancellationToken));
-        if (compact.Trim().Length == 0)
-        {
-            compact = "(no speech was detected)";
-        }
+        var (meeting, compact, system) = await DetailsPrompt.PrepareAsync(transcriptPath, _options, cancellationToken);
 
         // The whole meeting at once: every provider's models read far more than the longest meeting.
-        var answer = await AskAsync(
-            DetailsPrompt.System(meeting.Language ?? _options.Transcription.Language),
-            DetailsPrompt.User(meeting, _options, compact),
-            cancellationToken);
+        var answer = await AskAsync(system, DetailsPrompt.User(meeting, _options, compact), cancellationToken);
         return DetailsPrompt.Parse(answer, _options, _model, compact, _provider.Id);
     }
 
