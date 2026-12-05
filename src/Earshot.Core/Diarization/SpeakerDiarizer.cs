@@ -40,6 +40,9 @@ public sealed class SherpaSpeakerDiarizer : ISpeakerDiarizer
     /// <summary>A print for joining windows may come from this little speech (a print for recognizing a voice needs more).</summary>
     private static readonly TimeSpan MinLinkSpeech = TimeSpan.FromSeconds(0.5);
 
+    /// <summary>The shortest turn a print for joining windows is taken from, when longer ones are too few.</summary>
+    private static readonly TimeSpan MinLinkTurn = TimeSpan.FromSeconds(0.2);
+
     /// <summary>One diarization of a track at a time (the one while recording and the final one share its cache).</summary>
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> Gates = new(StringComparer.OrdinalIgnoreCase);
 
@@ -60,9 +63,7 @@ public sealed class SherpaSpeakerDiarizer : ISpeakerDiarizer
         _options = options;
         _useCache = useCache;
         _window = WindowOf(options);
-        _threads = background
-            ? Math.Clamp(Environment.ProcessorCount / 4, 1, 4)
-            : Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
+        _threads = SherpaThreads.For(background);
     }
 
     /// <summary>How much of a track is diarized at a time; <see cref="TimeSpan.MaxValue"/> = all of it at once.</summary>
@@ -236,18 +237,9 @@ public sealed class SherpaSpeakerDiarizer : ISpeakerDiarizer
     private Dictionary<int, float[]> Prints(string wavPath, IReadOnlyList<SpeakerTurn> turns)
     {
         var embedder = _embedder ??= new SherpaVoiceEmbedder(_model, _threads);
-        var prints = new Dictionary<int, float[]>();
-        foreach (var speaker in turns.GroupBy(t => t.Speaker))
-        {
-            var print = embedder.Embed(wavPath, SpeakerRecognizer.Sample(speaker, SpeakerRecognizer.SampleLength, TimeSpan.FromSeconds(1)))
-                        ?? embedder.Embed(wavPath, SpeakerRecognizer.Sample(speaker, SpeakerRecognizer.SampleLength, TimeSpan.FromSeconds(0.2)), MinLinkSpeech);
-            if (print is not null)
-            {
-                prints[speaker.Key] = print;
-            }
-        }
-
-        return prints;
+        return SpeakerRecognizer.Prints(turns, speaker =>
+            embedder.Embed(wavPath, SpeakerRecognizer.Sample(speaker, SpeakerRecognizer.SampleLength, SpeakerRecognizer.MinTurn))
+            ?? embedder.Embed(wavPath, SpeakerRecognizer.Sample(speaker, SpeakerRecognizer.SampleLength, MinLinkTurn), MinLinkSpeech));
     }
 
     /// <summary>Settings that change a window's result: windows diarized with others are not reused.</summary>

@@ -138,7 +138,7 @@ public static partial class VoiceTeacher
             return VoiceLesson.Failed(VoiceProblem.NoName, "Give the person's name.");
         }
 
-        var sample = SpeakerRecognizer.Sample(turns, SpeakerRecognizer.SampleLength, TimeSpan.FromSeconds(1));
+        var sample = SpeakerRecognizer.Sample(turns, SpeakerRecognizer.SampleLength, SpeakerRecognizer.MinTurn);
         var seconds = sample.Sum(t => (t.End - t.Start).TotalSeconds);
         var print = saved;
         if (print is null)

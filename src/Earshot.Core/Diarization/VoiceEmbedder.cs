@@ -58,7 +58,7 @@ public sealed class SherpaVoiceEmbedder(ModelOptions model, int? threads = null)
         var config = new SpeakerEmbeddingExtractorConfig
         {
             Model = path,
-            NumThreads = threads ?? Math.Clamp(Environment.ProcessorCount / 2, 1, 8),
+            NumThreads = threads ?? SherpaThreads.For(background: false),
             Provider = "cpu",
         };
         return new SpeakerEmbeddingExtractor(config);

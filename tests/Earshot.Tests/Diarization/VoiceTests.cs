@@ -75,6 +75,53 @@ public class VoiceTests
     }
 
     [Fact]
+    public void Each_speaker_gets_a_print_from_their_turns_of_a_second_or_more()
+    {
+        var turns = new[] { Turn(0, 5, 2), Turn(5, 5.5, 1), Turn(6, 6.9, 1), Turn(7, 12, 2), Turn(13, 15, 3) };
+        var embedder = new RecordingEmbedder();
+
+        var prints = SpeakerRecognizer.Prints("track.wav", turns, embedder);
+
+        Assert.Equal([2, 3], prints.Keys); // speaker 1 only said a word or two
+        Assert.Equal([[Turn(0, 5, 2), Turn(7, 12, 2)], [], [Turn(13, 15, 3)]], embedder.Asked);
+        Assert.Equal(TimeSpan.FromSeconds(1), SpeakerRecognizer.MinTurn);
+    }
+
+    [Fact]
+    public void Prints_follow_the_order_speakers_first_talk_and_leave_out_those_without_one()
+    {
+        var turns = new[] { Turn(0, 1, 5), Turn(1, 2, 1), Turn(2, 3, 5), Turn(3, 4, 9) };
+
+        var prints = SpeakerRecognizer.Prints(turns, speaker => speaker.First().Speaker == 1 ? null : [speaker.Count()]);
+
+        Assert.Equal([5, 9], prints.Keys);
+        Assert.Equal([2f], prints[5]);
+    }
+
+    [Fact]
+    public void The_speaker_models_use_fewer_threads_beside_a_meeting()
+    {
+        var cores = Environment.ProcessorCount;
+        Assert.Equal(Math.Clamp(cores / 2, 1, 8), SherpaThreads.For(background: false));
+        Assert.Equal(Math.Clamp(cores / 4, 1, 4), SherpaThreads.For(background: true));
+    }
+
+    private sealed class RecordingEmbedder : IVoiceEmbedder
+    {
+        public List<IReadOnlyList<SpeakerTurn>> Asked { get; } = [];
+
+        public float[]? Embed(string wavPath, IReadOnlyList<SpeakerTurn> turns)
+        {
+            Asked.Add(turns);
+            return turns.Count == 0 ? null : [turns.Count];
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
+    [Fact]
     public void Named_speakers_leave_the_numbers_to_the_others()
     {
         TranscriptSegment Line(double start, string text) => new(TimeSpan.FromSeconds(start), TimeSpan.FromSeconds(start + 1), "Others", text);
