@@ -8,7 +8,10 @@ using Earshot.Core.Platform;
 namespace Earshot.App.ViewModels;
 
 /// <summary>An accent color in the list, with a swatch.</summary>
-public sealed record AccentOption(AccentChoice Value, string Label, Brush Swatch);
+public sealed record AccentOption(AccentChoice Value, string Label, Brush Swatch)
+{
+    public override string ToString() => Label; // what a screen reader says for the item
+}
 
 /// <summary>"Preferences": how the window looks and speaks, notifications, updates and integrations.</summary>
 public sealed partial class PreferencesViewModel : SettingsPage

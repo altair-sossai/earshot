@@ -32,6 +32,9 @@ public sealed partial class MeetingItem(MeetingEntry meeting, IReadOnlyList<Foun
 
     public bool HasSummary => Meeting.SummaryPath is not null;
 
+    /// <summary>What a screen reader says for the meeting in the list.</summary>
+    public override string ToString() => $"{Title}, {Detail}";
+
     [RelayCommand]
     private void Open() => Shell.Open(Meeting.Path);
 

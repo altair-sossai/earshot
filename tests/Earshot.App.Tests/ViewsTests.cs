@@ -48,6 +48,23 @@ public sealed class ViewsTests : IDisposable
         var settings = new SettingsService(new ConfigStore(Path.Combine(_directory, "config.json")));
         settings.Load();
         settings.Edit(o => o.Output.TranscriptsDir = Path.Combine(_directory, "transcripts"));
+        var day = Directory.CreateDirectory(Path.Combine(_directory, "transcripts", "2026-12-04")).FullName;
+        File.WriteAllText(Path.Combine(day, "0900-teams-planning.md"), """
+            ---
+            app: teams
+            title: "Planning"
+            start: 2026-12-04T09:00:00-03:00
+            end: 2026-12-04T09:30:00-03:00
+            duration: 00:30:00
+            generator: Earshot 0.1.27
+            ---
+
+            # Transcript
+
+            **[00:00:01] Me:** Hello.
+
+            """);
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
         var notifier = new Notifier();
         var monitor = new StatusMonitor(new StoppedEngine(), poll: false);
         var dialogs = new NoDialogs();
@@ -67,7 +84,15 @@ public sealed class ViewsTests : IDisposable
 
             var home = new HomeViewModel(settings, notifier, monitor, dialogs);
             Show(new HomeView { DataContext = home });
-            Show(new MeetingsView { DataContext = new MeetingsViewModel(settings) });
+            var meetings = new MeetingsViewModel(settings);
+            var loading = meetings.LoadAsync();
+            while (!loading.IsCompleted)
+            {
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => Thread.Sleep(5), System.Windows.Threading.DispatcherPriority.Background);
+            }
+
+            Assert.Single(meetings.Items);
+            Show(new MeetingsView { DataContext = meetings });
             Show(new RecordingView { DataContext = new RecordingViewModel(settings, notifier, monitor.Engine) }, AssertEveryRowHasHelp);
             Show(new TranscriptionView { DataContext = new TranscriptionViewModel(settings, notifier) }, AssertEveryRowHasHelp);
             var people = new PeopleViewModel(settings, notifier, dialogs, new ModelsViewModel(settings, notifier));
@@ -138,6 +163,19 @@ public sealed class ViewsTests : IDisposable
         }
     }
 
+    /// <summary>Items of lists and drop-downs are said by what they show, not by their type ("AccentOption { Value = ... }").</summary>
+    private static void AssertEveryItemHasAName(Control view)
+    {
+        foreach (var list in Descendants<System.Windows.Controls.Primitives.Selector>(view))
+        {
+            foreach (var item in list.Items.Cast<object>().Where(i => i is not string))
+            {
+                var name = item.ToString() ?? "";
+                Assert.False(name.Length == 0 || name == item.GetType().FullName || name.StartsWith(item.GetType().Name + " {", StringComparison.Ordinal), $"{view.GetType().Name}: an item read as \"{name}\"");
+            }
+        }
+    }
+
     private static IEnumerable<DependencyObject> Ancestors(DependencyObject child)
     {
         for (var parent = System.Windows.Media.VisualTreeHelper.GetParent(child); parent is not null; parent = System.Windows.Media.VisualTreeHelper.GetParent(parent))
@@ -169,6 +207,7 @@ public sealed class ViewsTests : IDisposable
         var window = new Window { Content = view, Width = 900, Height = 700, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Left = -10000 };
         Layout(window);
         AssertEveryButtonHasAName(view);
+        AssertEveryItemHasAName(view);
         check?.Invoke(view);
         window.Close();
     }
