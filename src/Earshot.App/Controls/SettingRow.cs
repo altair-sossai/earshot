@@ -3,7 +3,7 @@ using System.Windows.Controls;
 
 namespace Earshot.App.Controls;
 
-/// <summary>One line of a settings card: the setting's name, an (i) with its explanation, and its control on the right.</summary>
+/// <summary>One line of a settings card: the setting's name, a "?" with what it does, and its control on the right.</summary>
 public sealed class SettingRow : ContentControl
 {
     public static readonly DependencyProperty LabelProperty =
@@ -24,7 +24,7 @@ public sealed class SettingRow : ContentControl
         set => SetValue(LabelProperty, value);
     }
 
-    /// <summary>Shown when the mouse rests on the (i) next to the label.</summary>
+    /// <summary>What the setting does: shown by the "?" next to the label (mouse, click or keyboard).</summary>
     public string? Info
     {
         get => (string?)GetValue(InfoProperty);

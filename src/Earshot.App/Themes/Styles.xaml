@@ -2,7 +2,8 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
                     xmlns:icons="http://metro.mahapps.com/winfx/xaml/iconpacks"
-                    xmlns:c="clr-namespace:Earshot.App.Controls">
+                    xmlns:c="clr-namespace:Earshot.App.Controls"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     <c:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
@@ -85,10 +86,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{TemplateBinding Label}" FontSize="13.5" FontWeight="SemiBold"
                                                Foreground="{DynamicResource E.Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                    <icons:PackIconMaterial x:Name="InfoIcon" Kind="InformationOutline" Width="13" Height="13"
-                                                            Margin="7,1,0,0" VerticalAlignment="Center" Background="Transparent"
-                                                            Foreground="{DynamicResource E.SubText}" ToolTip="{TemplateBinding Info}"
-                                                            ToolTipService.InitialShowDelay="150" ToolTipService.ShowDuration="30000" />
+                                    <c:HelpButton x:Name="InfoIcon" Margin="5,0,0,0" Title="{TemplateBinding Label}" Text="{TemplateBinding Info}" />
                                 </StackPanel>
                                 <TextBlock x:Name="DescriptionText" Text="{TemplateBinding Description}" Style="{StaticResource E.SubTextStyle}"
                                            Margin="0,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="Wrap"
@@ -203,6 +201,53 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- Tooltips: wrapped at a readable width, a little more padding. -->
+    <Style TargetType="ToolTip" BasedOn="{StaticResource MahApps.Styles.ToolTip}">
+        <Setter Property="MaxWidth" Value="380" />
+        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Style.Resources>
+            <DataTemplate DataType="{x:Type sys:String}">
+                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+            </DataTemplate>
+        </Style.Resources>
+    </Style>
+
+    <!-- The round "?" next to a setting (see HelpButton). -->
+    <Style TargetType="c:HelpButton">
+        <Setter Property="Foreground" Value="{DynamicResource E.SubText}" />
+        <Setter Property="Width" Value="22" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:HelpButton">
+                    <Border x:Name="Back" Background="Transparent" CornerRadius="11" BorderThickness="1" BorderBrush="Transparent">
+                        <icons:PackIconMaterial Kind="HelpCircleOutline" Width="15" Height="15" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                Foreground="{TemplateBinding Foreground}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource E.Hover}" />
+                            <Setter Property="Foreground" Value="{DynamicResource E.Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource E.Accent}" />
+                            <Setter Property="Foreground" Value="{DynamicResource E.Accent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="Text" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- Small round icon button (reset, remove, open). -->
