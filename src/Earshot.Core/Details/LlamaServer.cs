@@ -96,13 +96,12 @@ public sealed class LlamaServer : IAsyncDisposable
         process.OutputDataReceived += (_, e) => server.Remember(e.Data);
         process.ErrorDataReceived += (_, e) => server.Remember(e.Data);
         Log.Info($"Starting llama.cpp with {Path.GetFileName(modelPath)} ({(useGpu ? "graphics card" : "processor")}, context {contextSize}).");
-        process.Start();
-        ChildProcessJob.Add(process);
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-
         try
         {
+            process.Start();
+            ChildProcessJob.Add(process);
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
             await server.WaitReadyAsync(cancellationToken);
             return server;
         }
@@ -152,11 +151,13 @@ public sealed class LlamaServer : IAsyncDisposable
             if (!_process.HasExited)
             {
                 _process.Kill(entireProcessTree: true);
-                await _process.WaitForExitAsync(new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token);
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                await _process.WaitForExitAsync(timeout.Token);
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or OperationCanceledException)
         {
+            // Never started, already gone, or still stopping after 10 s.
         }
 
         _process.Dispose();
