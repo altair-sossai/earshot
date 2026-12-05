@@ -1,4 +1,5 @@
 using System.Globalization;
+using Earshot.Core;
 using Earshot.Core.Configuration;
 using Earshot.Core.Diagnostics;
 using Earshot.Core.Pipeline;
@@ -44,7 +45,7 @@ internal static class Dashboard
         var grid = new Grid().AddColumn(new GridColumn().NoWrap().PadRight(2)).AddColumn();
         var state = status.State switch
         {
-            EngineState.Recording => $"[red bold]● Recording[/] {Markup.Escape(status.CurrentApp ?? "")} [bold]{Ui.FormatDuration(status.RecordingElapsed)}[/]",
+            EngineState.Recording => $"[red bold]● Recording[/] {Markup.Escape(status.CurrentApp ?? "")} [bold]{Durations.Short(status.RecordingElapsed)}[/]",
             EngineState.Listening => status.Mode == TriggerMode.MicActivity
                 ? "[green]● Listening[/] [grey](waiting for an app to use the microphone)[/]"
                 : "[green]● Listening[/]",
@@ -109,7 +110,7 @@ internal static class Dashboard
         foreach (var entry in queue)
         {
             var meeting = Markup.Escape($"{When(entry.StartedAt, now)}  {entry.App}");
-            var audio = entry.AudioSeconds > 0 ? Ui.FormatDuration(entry.Audio) : "";
+            var audio = entry.AudioSeconds > 0 ? Durations.Short(entry.Audio) : "";
             if (entry.Phase == TranscriptionPhase.Waiting)
             {
                 table.AddRow("[grey]·[/]", $"[grey]{meeting}[/]", $"[grey]{audio}[/]", "[grey]Waiting[/]", Bar(0, "grey"), "", "");
@@ -135,7 +136,7 @@ internal static class Dashboard
             table.AddRow(
                 "[red]●[/]",
                 Markup.Escape($"{When(started, now)}  {status.CurrentApp}"),
-                Ui.FormatDuration(status.RecordingElapsed),
+                Durations.Short(status.RecordingElapsed),
                 "[red]Recording[/]",
                 "[grey]queued when the call ends[/]",
                 "",

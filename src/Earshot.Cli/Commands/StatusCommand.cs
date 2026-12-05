@@ -54,7 +54,7 @@ public sealed class StatusCommand : Command<EmptyCommandSettings>
         var table = new Table().Border(TableBorder.Rounded).Title("Sessions not transcribed yet").AddColumn("Session").AddColumn("Status").AddColumn("Duration").AddColumn("Error");
         foreach (var session in sessions)
         {
-            table.AddRow(Markup.Escape(session.Id), session.Status.ToString(), Ui.FormatDuration(session.Duration), Markup.Escape(session.Error ?? ""));
+            table.AddRow(Markup.Escape(session.Id), session.Status.ToString(), Durations.Short(session.Duration), Markup.Escape(session.Error ?? ""));
         }
 
         AnsiConsole.Write(table);

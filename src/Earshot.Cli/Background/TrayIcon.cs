@@ -239,7 +239,7 @@ internal sealed class TrayIcon : IDisposable
         }
 
         var answer = MessageBox.Show(
-            $"Stop recording this meeting ({status.CurrentApp}, {Ui.FormatDuration(status.RecordingElapsed)}) and delete what was recorded?\n\n" +
+            $"Stop recording this meeting ({status.CurrentApp}, {Durations.Short(status.RecordingElapsed)}) and delete what was recorded?\n\n" +
             "It will not be transcribed. Earshot records again when the next meeting starts.",
             "Earshot",
             MessageBoxButtons.YesNo,
@@ -322,7 +322,7 @@ internal sealed class TrayIcon : IDisposable
 
         if (status.State == EngineState.Recording)
         {
-            var text = $"Earshot - recording {status.CurrentApp} ({Ui.FormatDuration(status.RecordingElapsed)})";
+            var text = $"Earshot - recording {status.CurrentApp} ({Durations.Short(status.RecordingElapsed)})";
             return (TrayBadge.Recording, 0, transcribingText is null ? text : $"{text}; {transcribingText}");
         }
 

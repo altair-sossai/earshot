@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Earshot.Cli.Infrastructure;
 using Earshot.Cli.Screenshots;
+using Earshot.Core;
 using Earshot.Core.Audio;
 using Earshot.Core.Configuration;
 using Earshot.Core.Pipeline;
@@ -90,7 +91,7 @@ public sealed class RecordCommand : AsyncCommand<RecordSettings>
                     while (KeepRecording())
                     {
                         live.UpdateTarget(new Markup(
-                            $"[red bold]● REC[/] [bold]{Ui.FormatDuration(recorder.Elapsed)}[/]  Me {Ui.Meter(recorder.MicLevel)}  Others {Ui.Meter(recorder.SystemLevel)}\n" +
+                            $"[red bold]● REC[/] [bold]{Durations.Short(recorder.Elapsed)}[/]  Me {Ui.Meter(recorder.MicLevel)}  Others {Ui.Meter(recorder.SystemLevel)}\n" +
                             (limit is null ? "[grey]Press Enter to stop.[/]" : $"[grey]Stopping after {limit.Value.TotalSeconds:0}s (Enter to stop now).[/]")));
                         await Task.Delay(200, CancellationToken.None);
                     }
@@ -116,7 +117,7 @@ public sealed class RecordCommand : AsyncCommand<RecordSettings>
         session.EndedAt = DateTimeOffset.Now;
         session.Status = SessionStatus.Pending;
         store.Save(session);
-        Ui.Success($"Recorded {Ui.FormatDuration(session.Duration)}.");
+        Ui.Success($"Recorded {Durations.Short(session.Duration)}.");
 
         if (settings.NoTranscribe)
         {

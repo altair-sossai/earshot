@@ -325,7 +325,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
 
     private static void UpdateTitle(StatusSnapshot? status) =>
         Console.Title = status is { State: EngineState.Recording }
-            ? $"● REC {Ui.FormatDuration(status.RecordingElapsed)} - Earshot"
+            ? $"● REC {Durations.Short(status.RecordingElapsed)} - Earshot"
             : $"Earshot {AppInfo.Version}";
 
     internal static IRenderable RenderSnapshot(StatusSnapshot? status, string footer) => Dashboard.Render(status, footer, DateTimeOffset.Now);

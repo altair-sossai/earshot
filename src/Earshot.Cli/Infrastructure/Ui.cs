@@ -123,9 +123,6 @@ internal static class Ui
         return $"[green]{new string('█', filled)}[/][grey]{new string('░', width - filled)}[/]";
     }
 
-    public static string FormatDuration(TimeSpan time) =>
-        time.TotalHours >= 1 ? time.ToString(@"h\:mm\:ss", System.Globalization.CultureInfo.InvariantCulture) : time.ToString(@"mm\:ss", System.Globalization.CultureInfo.InvariantCulture);
-
     /// <summary>Creates a token cancelled by Ctrl+C (first press) in addition to <paramref name="token"/>.</summary>
     public static CancellationTokenSource CancelOnCtrlC(CancellationToken token)
     {

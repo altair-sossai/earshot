@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Earshot.App.Localization;
 using Earshot.App.Services;
+using Earshot.Core;
 using Earshot.Core.Output;
 
 namespace Earshot.App.ViewModels;
@@ -27,7 +28,7 @@ public sealed partial class MeetingItem(MeetingEntry meeting, IReadOnlyList<Foun
             (not null, _) or (null, { Length: > 0 }) => meeting.App,
             _ => null, // the app is the title
         },
-        meeting.Duration is { } d ? HomeViewModel.Format(d) : null,
+        meeting.Duration is { } d ? Durations.Short(d) : null,
     }.Where(s => s is not null));
 
     public IReadOnlyList<FoundLine> Lines { get; } = lines;

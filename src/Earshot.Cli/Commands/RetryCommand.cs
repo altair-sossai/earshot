@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Earshot.Cli.Background;
 using Earshot.Cli.Infrastructure;
+using Earshot.Core;
 using Earshot.Core.Configuration;
 using Earshot.Core.Pipeline;
 using Earshot.Core.Transcription;
@@ -41,7 +42,7 @@ public sealed class RetryCommand : AsyncCommand<RetrySettings>
         foreach (var session in failed)
         {
             AnsiConsole.MarkupLine($"  [grey]{session.StartedAt:yyyy-MM-dd HH:mm}[/] {Markup.Escape(session.App)} " +
-                                   $"[grey]({Ui.FormatDuration(session.Duration)})[/] [red]{Markup.Escape(session.Error ?? "")}[/]");
+                                   $"[grey]({Durations.Short(session.Duration)})[/] [red]{Markup.Escape(session.Error ?? "")}[/]");
         }
 
         if (settings.Discard)

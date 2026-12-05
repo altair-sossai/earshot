@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Earshot.App.Localization;
 using Earshot.App.Services;
+using Earshot.Core;
 using Earshot.Core.Configuration;
 using Earshot.Core.Output;
 using Earshot.Core.Pipeline;
@@ -177,7 +178,7 @@ public sealed partial class HomeViewModel : ObservableObject
     {
         var items = (status?.Queue ?? []).Select((q, i) => new QueueItem(
             $"{q.StartedAt.ToString("g", Loc.Culture)} · {q.App}",
-            Phase(q.Phase) + (q.Remaining(DateTimeOffset.Now) is { } left ? " · " + Loc.F("home.left", Format(left)) : ""),
+            Phase(q.Phase) + (q.Remaining(DateTimeOffset.Now) is { } left ? " · " + Loc.F("home.left", Durations.Short(left)) : ""),
             q.Phase == TranscriptionPhase.Waiting ? 0 : new TranscriptionProgress(q.Phase, q.Progress, q.Step, q.Steps).Overall,
             i == 0 && q.Phase != TranscriptionPhase.Waiting)).ToList();
         if (items.SequenceEqual(Queue))
@@ -198,14 +199,11 @@ public sealed partial class HomeViewModel : ObservableObject
     {
         EngineKind.Stopped => (Loc.T("state.stopped"), Loc.T("state.stopped.detail")),
         EngineKind.Starting => (Loc.T("state.starting"), ""),
-        EngineKind.Recording => (Loc.F("state.recording", status!.CurrentApp ?? "?"), Format(status.RecordingElapsed)),
+        EngineKind.Recording => (Loc.F("state.recording", status!.CurrentApp ?? "?"), Durations.Short(status.RecordingElapsed)),
         EngineKind.Paused => (Loc.T("state.paused"), status?.PausedUntil is { } until ? Loc.F("state.paused.until", until.ToString("t", Loc.Culture)) : ""),
         EngineKind.Working => (Loc.T("state.working"), Loc.F("state.working.detail", status!.QueueLength)),
         _ => (Loc.T("state.listening"), status?.Mode == TriggerMode.Continuous ? Loc.T("state.listening.continuous") : Loc.T("state.listening.detail")),
     };
-
-    internal static string Format(TimeSpan time) =>
-        time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}" : $"{time.Minutes:00}:{time.Seconds:00}";
 
     private static string Phase(TranscriptionPhase phase) => phase switch
     {

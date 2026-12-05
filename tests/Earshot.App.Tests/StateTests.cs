@@ -1,5 +1,6 @@
 using Earshot.App.Localization;
 using Earshot.App.ViewModels;
+using Earshot.Core;
 using Earshot.Core.Configuration;
 using Earshot.Core.Pipeline;
 
@@ -45,7 +46,7 @@ public sealed class StateTests
     [InlineData(59, "00:59")]
     [InlineData(61, "01:01")]
     [InlineData(3600, "1:00:00")]
-    public void TimesAreShort(int seconds, string expected) => Assert.Equal(expected, HomeViewModel.Format(TimeSpan.FromSeconds(seconds)));
+    public void TimesAreShort(int seconds, string expected) => Assert.Equal(expected, Durations.Short(TimeSpan.FromSeconds(seconds)));
 
     private static StatusSnapshot Status(EngineState state, int queue = 0) => new(
         "1.0.0", 1, DateTimeOffset.Now, state, TriggerMode.MicActivity, null, 0, 0, 0, queue, null, 0, null, null,

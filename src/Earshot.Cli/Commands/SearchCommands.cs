@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text;
 using Earshot.Cli.Infrastructure;
+using Earshot.Core;
 using Earshot.Core.Configuration;
 using Earshot.Core.Output;
 using Earshot.Core.Pipeline;
@@ -85,7 +86,7 @@ public sealed class SearchCommand : Command<SearchSettings>
         {
             var m = hit.Meeting;
             var title = m.Title is null ? "" : $" [bold]{Markup.Escape(m.Title)}[/]";
-            var duration = m.Duration is { } d ? $" [grey]{Ui.FormatDuration(d)}[/]" : "";
+            var duration = m.Duration is { } d ? $" [grey]{Durations.Short(d)}[/]" : "";
             AnsiConsole.MarkupLine($"[cyan]{m.Start:yyyy-MM-dd HH:mm}[/] {Markup.Escape(m.App)}{title}{duration} [grey]({hit.TotalMatches} line(s))[/]");
             AnsiConsole.MarkupLine($"  [grey]{Markup.Escape(m.Path)}[/]");
             if (m.Details is { } details)
