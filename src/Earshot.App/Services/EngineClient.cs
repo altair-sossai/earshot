@@ -66,6 +66,33 @@ public class EngineClient
         }
     }
 
+    /// <summary>
+    /// Runs the command line with <paramref name="arguments"/>, without a window, and waits for it (10 minutes at most):
+    /// true when it ended well.
+    /// </summary>
+    public virtual bool RunCli(params string[] arguments)
+    {
+        if (CliPath is not { } cli)
+        {
+            return false;
+        }
+
+        var info = new ProcessStartInfo(cli) { UseShellExecute = false, CreateNoWindow = true };
+        foreach (var argument in arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+
+        using var process = Process.Start(info);
+        if (process is null)
+        {
+            return false;
+        }
+
+        process.WaitForExit(TimeSpan.FromMinutes(10));
+        return process.HasExited && process.ExitCode == 0;
+    }
+
     /// <summary>Stops the recorder (a meeting being recorded is kept and transcribed at the next start).</summary>
     public virtual bool Stop() => !EngineControl.RequestStop() || EngineControl.WaitUntilStopped(TimeSpan.FromSeconds(30));
 

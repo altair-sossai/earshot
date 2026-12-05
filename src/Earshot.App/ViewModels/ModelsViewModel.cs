@@ -4,7 +4,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Earshot.App.Localization;
 using Earshot.App.Services;
-using Earshot.Core.Platform;
 using Earshot.Core.Transcription;
 
 namespace Earshot.App.ViewModels;
@@ -31,9 +30,12 @@ public sealed partial class ModelsViewModel : SettingsPage, IPageShown
     [ObservableProperty]
     private bool _isDownloadingSpeakers;
 
-    public ModelsViewModel(SettingsService settings, Notifier notifier)
+    private readonly EngineClient _engine;
+
+    public ModelsViewModel(SettingsService settings, Notifier notifier, EngineClient? engine = null)
         : base(settings, notifier)
     {
+        _engine = engine ?? new EngineClient();
         Models = new ObservableCollection<ModelItem>(ModelCatalog.Models.Select(m => new ModelItem(m, this)));
         Refresh();
     }
@@ -152,7 +154,7 @@ public sealed partial class ModelsViewModel : SettingsPage, IPageShown
     [RelayCommand]
     private void InstallCuda()
     {
-        if (Executables.FindCli() is not { } cli)
+        if (_engine.CliPath is not { } cli)
         {
             return;
         }

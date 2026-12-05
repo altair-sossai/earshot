@@ -1,12 +1,9 @@
-using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Earshot.App.Localization;
 using Earshot.App.Services;
 using Earshot.Core;
 using Earshot.Core.Diagnostics;
-using Earshot.Core.Platform;
-using Earshot.Core.Updates;
 using MahApps.Metro.IconPacks;
 
 namespace Earshot.App.ViewModels;
@@ -54,7 +51,7 @@ public sealed partial class MainViewModel : ObservableObject
         Meetings = new MeetingsViewModel(settings, details);
         Recording = new RecordingViewModel(settings, notifier, monitor.Engine);
         Transcription = new TranscriptionViewModel(settings, notifier);
-        Models = new ModelsViewModel(settings, notifier);
+        Models = new ModelsViewModel(settings, notifier, monitor.Engine);
         Ai = new AiViewModel(settings, notifier, details, dialogs: dialogs);
         People = new PeopleViewModel(settings, notifier, dialogs, Models);
         Files = new FilesViewModel(settings, notifier, dialogs);
@@ -80,7 +77,7 @@ public sealed partial class MainViewModel : ObservableObject
             People.Load(meeting.Path);
         };
         settings.Reloaded += () => Models.Refresh();
-        _ = StartedFrom; // read the app file's stamp now, before any update can replace it
+        _ = AppUpdater.StartedFrom; // read the app file's stamp now, before any update can replace it
         monitor.Updated += Refresh;
         Refresh();
     }
@@ -170,9 +167,7 @@ public sealed partial class MainViewModel : ObservableObject
         UpdateText = Loc.T("footer.update.checking");
         try
         {
-            var options = _settings.Options;
-            var update = await new UpdateService(executablePath: cli).CheckAsync(
-                options.Updates.Repository, options.Updates.IncludePrereleases, AppInfo.ParsedVersion ?? new Version(0, 0), CancellationToken.None);
+            var update = await AppUpdater.CheckAsync(cli, _settings.Options.Updates);
             if (update is null)
             {
                 Notifier.Info(Loc.T("footer.update.latest"));
@@ -185,7 +180,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
 
             UpdateText = Loc.F("footer.update.installing", update.Version);
-            if (!await Task.Run(() => RunCli(cli, "update")))
+            if (!await AppUpdater.InstallAsync(Monitor.Engine))
             {
                 Notifier.Error(Loc.T("update.failed"));
                 return;
@@ -232,62 +227,12 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        var reopen = AppOnDiskIsNewer(status.Version);
+        var reopen = AppUpdater.AppOnDiskIsNewer(status.Version);
         Log.Info($"The recorder runs Earshot {status.Version}, this window {AppInfo.Version}" +
                  (reopen ? ": the app was updated too, reopening it." : "."));
         if (reopen)
         {
             RestartAppRequested?.Invoke();
         }
-    }
-
-    /// <summary>
-    /// True when the recorder runs a newer version than this window and the app on disk is that version
-    /// (both were updated together): the window should reopen as the new version.
-    /// </summary>
-    internal static bool AppOnDiskIsNewer(string recorderVersion) =>
-        AppInfo.TryParseVersion(recorderVersion, out var recorder) &&
-        AppInfo.ParsedVersion is { } mine &&
-        recorder > mine &&
-        StartedFrom is { } started &&
-        Stamp() is { } now &&
-        now != started;
-
-    /// <summary>The app file as it was when this window opened (its time and size).</summary>
-    private static readonly (DateTime Written, long Length)? StartedFrom = Stamp();
-
-    /// <summary>
-    /// The installed app file's time and size. Its version cannot be read from here: Windows answers with the
-    /// version of the image this window runs, even once an update replaced the file; a different file is enough.
-    /// </summary>
-    private static (DateTime Written, long Length)? Stamp()
-    {
-        try
-        {
-            var file = Environment.ProcessPath is { } running ? new FileInfo(Executables.InstalledPath(running)) : null;
-            return file is { Exists: true } ? (file.LastWriteTimeUtc, file.Length) : null;
-        }
-        catch (IOException)
-        {
-            return null;
-        }
-    }
-
-    private static bool RunCli(string cli, params string[] arguments)
-    {
-        var info = new ProcessStartInfo(cli) { UseShellExecute = false, CreateNoWindow = true };
-        foreach (var argument in arguments)
-        {
-            info.ArgumentList.Add(argument);
-        }
-
-        using var process = Process.Start(info);
-        if (process is null)
-        {
-            return false;
-        }
-
-        process.WaitForExit(TimeSpan.FromMinutes(10));
-        return process.HasExited && process.ExitCode == 0;
     }
 }
