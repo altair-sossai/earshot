@@ -1,3 +1,4 @@
+using Earshot.Core.Configuration;
 using Microsoft.Win32;
 
 namespace Earshot.Core.Platform;
@@ -6,9 +7,15 @@ namespace Earshot.Core.Platform;
 public static class StartupRegistration
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    /// <summary>EARSHOT_STARTUP_NAME renames the registry value, so tests never touch the real one.</summary>
     private static string ValueName =>
-        Environment.GetEnvironmentVariable("EARSHOT_STARTUP_NAME") is { Length: > 0 } name ? name : "Earshot";
+        NameFor(Environment.GetEnvironmentVariable(EarshotPaths.HomeVariable), Environment.GetEnvironmentVariable("EARSHOT_STARTUP_NAME"));
+
+    /// <summary>
+    /// The registry value: "Earshot", or for a copy with a home of its own (<c>EARSHOT_HOME</c>) a name of its own, like its
+    /// locks, so it never replaces nor removes the installed Earshot's. EARSHOT_STARTUP_NAME renames it (tests).
+    /// </summary>
+    internal static string NameFor(string? home, string? overrideName) =>
+        overrideName is { Length: > 0 } ? overrideName : EarshotPaths.InstanceName("Earshot", home is { Length: > 0 } ? home : null);
 
     public static string? GetCommand()
     {
