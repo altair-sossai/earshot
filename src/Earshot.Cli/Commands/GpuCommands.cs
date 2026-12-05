@@ -146,9 +146,8 @@ public sealed class GpuRemoveCommand : Command<EmptyCommandSettings>
             return 1;
         }
 
-        if (SingleInstance.IsRunningElsewhere())
+        if (!Ui.RequireEarshotClosed("it may have the CUDA runtime loaded"))
         {
-            Ui.Error("Close Earshot first (it may have the CUDA runtime loaded), then run this command again.");
             return 1;
         }
 

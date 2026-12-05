@@ -20,42 +20,15 @@ public sealed class RecordingsMoveSettings : CommandSettings
 /// <summary>Moves the recordings (including ones still to be transcribed) and sets Output.AudioDir.</summary>
 public sealed class RecordingsMoveCommand : Command<RecordingsMoveSettings>
 {
-    public override int Execute(CommandContext context, RecordingsMoveSettings settings, CancellationToken cancellationToken)
-    {
-        if (SingleInstance.IsRunningElsewhere())
-        {
-            Ui.Error("Close Earshot first (it may be recording), then run this command again.");
-            return 1;
-        }
-
-        var store = new ConfigStore();
-        var options = Ui.LoadValidConfig(store);
-        if (options is null)
-        {
-            return 1;
-        }
-
-        var sessions = new SessionStore(options.Output.ExpandedAudioDir);
-        var to = Path.GetFullPath(Environment.ExpandEnvironmentVariables(settings.Folder));
-        IReadOnlyList<SessionInfo> moved = [];
-        try
-        {
-            AnsiConsole.Status().Start("Moving recordings...", status =>
-            {
-                moved = sessions.MoveAll(to, id => status.Status($"Moving {Markup.Escape(id)}..."));
-            });
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Ui.Error($"Could not move the recordings: {ex.Message}. Those already moved are in {to}; run the command again to move the rest.");
-            return 1;
-        }
-
-        options.Output.AudioDir = settings.Folder;
-        store.Save(options);
-        Ui.Success($"Recordings folder is now {to} ({moved.Count} recording(s) moved).");
-        return 0;
-    }
+    public override int Execute(CommandContext context, RecordingsMoveSettings settings, CancellationToken cancellationToken) =>
+        FolderMove.Run(
+            settings.Folder,
+            "recordings",
+            "it may be recording",
+            (options, to, moving) => new SessionStore(options.Output.ExpandedAudioDir).MoveAll(to, moving),
+            (ex, to) => $"Could not move the recordings: {ex.Message}. Those already moved are in {to}; run the command again to move the rest.",
+            (options, folder) => options.Output.AudioDir = folder,
+            (moved, to) => Ui.Success($"Recordings folder is now {to} ({moved.Count} recording(s) moved)."));
 }
 
 public sealed class RecordingsExportSettings : CommandSettings

@@ -104,45 +104,21 @@ public sealed class ModelsMoveSettings : CommandSettings
 
 public sealed class ModelsMoveCommand : Command<ModelsMoveSettings>
 {
-    public override int Execute(CommandContext context, ModelsMoveSettings settings, CancellationToken cancellationToken)
-    {
-        if (SingleInstance.IsRunningElsewhere())
-        {
-            Ui.Error("Close Earshot first (the models may be in use), then run this command again.");
-            return 1;
-        }
-
-        var store = new ConfigStore();
-        var options = Ui.LoadValidConfig(store);
-        if (options is null)
-        {
-            return 1;
-        }
-
-        var from = ModelCatalog.Directory(options.Model);
-        var to = Path.GetFullPath(Environment.ExpandEnvironmentVariables(settings.Folder));
-        IReadOnlyList<MovedModel> moved = [];
-        try
-        {
-            AnsiConsole.Status().Start("Moving models...", status =>
+    public override int Execute(CommandContext context, ModelsMoveSettings settings, CancellationToken cancellationToken) =>
+        FolderMove.Run(
+            settings.Folder,
+            "models",
+            "the models may be in use",
+            (options, to, moving) => ModelMover.Move(ModelCatalog.Directory(options.Model), to, moving),
+            (ex, _) => $"Could not move the models: {ex.Message}",
+            (options, folder) => options.Model.Directory = folder,
+            (moved, to) =>
             {
-                moved = ModelMover.Move(from, to, file => status.Status($"Moving {Markup.Escape(file)}..."));
+                foreach (var model in moved)
+                {
+                    AnsiConsole.MarkupLine($"  [grey]moved[/] {Markup.Escape(model.FileName)} [grey]({model.Bytes / (1024d * 1024):0} MB)[/]");
+                }
+
+                Ui.Success($"Models folder is now {to} ({moved.Count} file(s) moved, {moved.Sum(m => m.Bytes) / (1024d * 1024 * 1024):0.00} GB).");
             });
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Ui.Error($"Could not move the models: {ex.Message}");
-            return 1;
-        }
-
-        options.Model.Directory = settings.Folder;
-        store.Save(options);
-        foreach (var model in moved)
-        {
-            AnsiConsole.MarkupLine($"  [grey]moved[/] {Markup.Escape(model.FileName)} [grey]({model.Bytes / (1024d * 1024):0} MB)[/]");
-        }
-
-        Ui.Success($"Models folder is now {to} ({moved.Count} file(s) moved, {moved.Sum(m => m.Bytes) / (1024d * 1024 * 1024):0.00} GB).");
-        return 0;
-    }
 }

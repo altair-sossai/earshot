@@ -16,6 +16,21 @@ internal static class Ui
 
     public static void Warning(string message) => AnsiConsole.MarkupLine($"[yellow]![/] {Markup.Escape(message)}");
 
+    /// <summary>
+    /// True when no other Earshot is running; otherwise says "Close Earshot first (<paramref name="reason"/>), then run
+    /// this command again." and returns false.
+    /// </summary>
+    public static bool RequireEarshotClosed(string reason)
+    {
+        if (!SingleInstance.IsRunningElsewhere())
+        {
+            return true;
+        }
+
+        Error($"Close Earshot first ({reason}), then run this command again.");
+        return false;
+    }
+
     /// <summary>Loads the configuration and prints validation errors. Returns null when invalid.</summary>
     public static EarshotOptions? LoadValidConfig(ConfigStore store)
     {

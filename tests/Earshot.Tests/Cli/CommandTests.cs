@@ -160,6 +160,25 @@ public class CommandTests
     }
 
     [Fact]
+    public void Moving_folders_waits_for_earshot_to_be_closed()
+    {
+        using var cli = new CliRunner();
+        var options = cli.Configure(_ => { });
+        using var running = new Mutex(initiallyOwned: true, EarshotPaths.KernelObjectName("Run", cli.Home)); // another Earshot of this folder
+
+        var models = cli.Run("models", "move", cli.Combine("elsewhere", "models"));
+        var recordings = cli.Run("recordings", "move", cli.Combine("elsewhere", "recordings"));
+        var cuda = cli.Run("gpu", "remove");
+
+        Assert.Equal((1, 1, 1), (models.ExitCode, recordings.ExitCode, cuda.ExitCode));
+        Assert.Contains("Close Earshot first (the models may be in use), then run this command again.", Flat(models), StringComparison.Ordinal);
+        Assert.Contains("Close Earshot first (it may be recording), then run this command again.", Flat(recordings), StringComparison.Ordinal);
+        Assert.Contains("Close Earshot first (it may have the CUDA runtime loaded), then run this command again.", Flat(cuda), StringComparison.Ordinal);
+        Assert.Equal(options.Model.Directory, cli.Options.Model.Directory);
+        Assert.Equal(options.Output.AudioDir, cli.Options.Output.AudioDir);
+    }
+
+    [Fact]
     public void Recordings_move_moves_the_meetings_and_saves_the_new_folder()
     {
         using var cli = new CliRunner();
