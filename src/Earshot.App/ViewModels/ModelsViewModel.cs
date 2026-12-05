@@ -94,6 +94,10 @@ public sealed partial class ModelsViewModel : SettingsPage, IPageShown
         Notifier.Info(Loc.F("models.using", model.Name));
     }
 
+    /// <summary>A failed download of <paramref name="what"/> (null: of whatever was missing), in the app's language.</summary>
+    internal static string DownloadFailed(string? what, string error) =>
+        what is null ? Loc.F("models.download.failed.any", error) : Loc.F("models.download.failed", what, error);
+
     /// <summary>Downloads the speaker models (diarization and voices), about 32 MB.</summary>
     [RelayCommand]
     public async Task DownloadSpeakerModels()
@@ -111,7 +115,7 @@ public sealed partial class ModelsViewModel : SettingsPage, IPageShown
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException)
         {
-            Notifier.Error(Loc.F("models.download.failed", "speakers", ex.Message));
+            Notifier.Error(DownloadFailed(Loc.T("models.speakers.name"), ex.Message));
         }
         finally
         {
@@ -146,7 +150,7 @@ public sealed partial class ModelsViewModel : SettingsPage, IPageShown
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            Notifier.Error(Loc.F("models.download.failed", "", ex.Message));
+            Notifier.Error(DownloadFailed(null, ex.Message));
         }
         finally
         {

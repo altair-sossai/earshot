@@ -84,6 +84,28 @@ public sealed partial class LocalizationTests
     }
 
     [Fact]
+    public void AFailedDownloadIsSaidInTheAppLanguageWithoutGaps()
+    {
+        var before = Loc.Language;
+        try
+        {
+            Loc.Language = AppLanguage.Portuguese;
+            Assert.Equal("Falha ao baixar os modelos de pessoas: offline", Earshot.App.ViewModels.ModelsViewModel.DownloadFailed(Loc.T("models.speakers.name"), "offline"));
+            Assert.Equal("Falha ao baixar: offline", Earshot.App.ViewModels.ModelsViewModel.DownloadFailed(null, "offline"));
+            foreach (var language in new[] { AppLanguage.English, AppLanguage.Portuguese, AppLanguage.Spanish })
+            {
+                Loc.Language = language;
+                Assert.DoesNotContain("  ", Earshot.App.ViewModels.ModelsViewModel.DownloadFailed(null, "offline"), StringComparison.Ordinal);
+                Assert.DoesNotContain("  ", Earshot.App.ViewModels.ModelsViewModel.DownloadFailed(Loc.T("models.speakers.name"), "offline"), StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            Loc.Language = before;
+        }
+    }
+
+    [Fact]
     public void WhyAVoiceWasNotLearnedIsSaidInTheWindowsLanguage()
     {
         var before = Loc.Language;
