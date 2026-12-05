@@ -4,6 +4,8 @@ using CommunityToolkit.Mvvm.Input;
 using Earshot.App.Localization;
 using Earshot.App.Services;
 using Earshot.Core;
+using Earshot.Core.Configuration;
+using Earshot.Core.Details;
 using Earshot.Core.Output;
 using Earshot.Core.Platform;
 
@@ -59,7 +61,7 @@ public sealed partial class MeetingItem(MeetingEntry meeting, IReadOnlyList<Foun
         null => null,
         { Source: Earshot.Core.Output.DetailsSource.Agent } => Loc.T("meetings.details.agent"),
         { Source: Earshot.Core.Output.DetailsSource.Local } d => Loc.F("meetings.details.local", d.Model ?? ""),
-        var d => Loc.F("meetings.details.api", Earshot.Core.Details.ApiCatalog.Find(d.Source)?.Name ?? d.Source, d.Model ?? ""),
+        var d => Loc.F("meetings.details.api", ApiCatalog.Find(d.Source)?.Name ?? d.Source, d.Model ?? ""),
     };
 
     /// <summary>What a screen reader says for the meeting in the list.</summary>
@@ -243,7 +245,7 @@ public sealed partial class MeetingsViewModel : ObservableObject, IPageShown
     }
 
     /// <summary>Reads the meetings' details as the settings say (none when the list does not show them).</summary>
-    internal static MeetingFilter WithDetails(MeetingFilter filter, Earshot.Core.Configuration.EarshotOptions options) =>
+    internal static MeetingFilter WithDetails(MeetingFilter filter, EarshotOptions options) =>
         filter with { AgentDetails = options.Details.ShowInList && options.Details.FromSummary, LocalDetails = options.Details.ShowInList };
 
     private static DateTimeOffset? Since(string period) => period switch

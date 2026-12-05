@@ -321,10 +321,10 @@ public sealed partial class ApiModelPicker(AiViewModel page) : AiSection(page)
 
         foreach (var model in provider.Models)
         {
-            ApiModels.Add(new ApiModelChoice(model.Id, model.Name, Loc.T("details.tier." + model.Tier.ToString().ToLowerInvariant()), Loc.F("details.api.model", model.HourCostText(Loc.Culture))));
+            ApiModels.Add(ApiModelChoice.From(model));
         }
 
-        ApiModels.Add(new ApiModelChoice(null, Loc.T("ai.model.other"), Loc.T("ai.model.other.note")));
+        ApiModels.Add(ApiModelChoice.Other());
     }
 
     /// <summary>The model changed: the last key test was for another one, and the cost and the page's state follow.</summary>

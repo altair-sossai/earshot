@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Earshot.App.Localization;
 using Earshot.Core.Configuration;
+using Earshot.Core.Diagnostics;
 
 namespace Earshot.App.Services;
 
@@ -65,7 +66,7 @@ public sealed class AppPreferences
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Earshot.Core.Diagnostics.Log.Warning($"Could not save the app preferences: {ex.Message}");
+            Log.Warning($"Could not save the app preferences: {ex.Message}");
         }
     }
 }

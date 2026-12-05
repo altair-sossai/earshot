@@ -1,4 +1,5 @@
 using Earshot.Core.Configuration;
+using Earshot.Core.Details;
 using Earshot.Core.Diagnostics;
 using Earshot.Core.Transcription;
 
@@ -51,7 +52,8 @@ public static class ModelSetup
                     await ModelDownloader.DownloadDiarizationModelsAsync(options.Model, cancellationToken);
                     break;
                 case RequiredModel.Details:
-                    await Earshot.Core.Details.DetailsSetup.DownloadMissingAsync(options, new Progress<(Earshot.Core.Details.LanguageModel File, double Value)>(p => progress?.Report((item, p.Value))), cancellationToken);
+                    var details = new Progress<(LanguageModel File, double Value)>(p => progress?.Report((item, p.Value)));
+                    await DetailsSetup.DownloadMissingAsync(options, details, cancellationToken);
                     break;
                 default:
                     if (ModelCatalog.Find(options.Model.Name) is { } model)

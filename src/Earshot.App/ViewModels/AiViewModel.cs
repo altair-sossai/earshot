@@ -35,6 +35,13 @@ public sealed record ProviderChoice(string Value, string Label, string Note, Pac
 /// </summary>
 public sealed record ApiModelChoice(string? Id, string Name, string Note, string? Cost = null)
 {
+    /// <summary>One of the provider's best-known models: its tier, and what an hour of meeting costs with it.</summary>
+    public static ApiModelChoice From(ApiModel model) =>
+        new(model.Id, model.Name, Loc.T("details.tier." + model.Tier.ToString().ToLowerInvariant()), Loc.F("details.api.model", model.HourCostText(Loc.Culture)));
+
+    /// <summary>The last line, where any other model ID can be typed.</summary>
+    public static ApiModelChoice Other() => new(null, Loc.T("ai.model.other"), Loc.T("ai.model.other.note"));
+
     public bool IsCustom => Id is null;
 
     public override string ToString() => Name;

@@ -1,3 +1,4 @@
+using Earshot.App.Localization;
 using Earshot.App.Services;
 using Earshot.App.ViewModels;
 using Earshot.Core.Configuration;
@@ -118,6 +119,10 @@ public sealed class DetailsTests : IDisposable
             Assert.Contains("Anthropic (Claude)", page.ConnectTitle, StringComparison.Ordinal);
             // The best-known models, then "Another model".
             Assert.Equal(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", null], page.Model.ApiModels.Select(m => m.Id));
+            Assert.Equal([Loc.T("details.tier.best"), Loc.T("details.tier.balanced"), Loc.T("details.tier.cheapest"), Loc.T("ai.model.other.note")], page.Model.ApiModels.Select(m => m.Note));
+            Assert.All(page.Model.ApiModels.SkipLast(1), m => Assert.Contains("US$ ", m.Cost, StringComparison.Ordinal));
+            Assert.Null(page.Model.ApiModels[^1].Cost);
+            Assert.Equal(Loc.T("ai.model.other"), page.Model.ApiModels[^1].Name);
             Assert.Equal("claude-opus-5-5", page.Model.ApiModel);
             Assert.Equal("claude-opus-5-5", page.Model.SelectedApiModel?.Id);
             Assert.Contains("0.10", page.Model.CostText, StringComparison.Ordinal);

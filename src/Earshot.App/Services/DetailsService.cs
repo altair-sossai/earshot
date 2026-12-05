@@ -3,6 +3,7 @@ using Earshot.App.Localization;
 using Earshot.Core.Configuration;
 using Earshot.Core.Details;
 using Earshot.Core.Diagnostics;
+using Earshot.Core.Platform;
 
 namespace Earshot.App.Services;
 
@@ -24,7 +25,7 @@ public sealed partial class DetailsService : ObservableObject
     public event Action<string>? Described;
 
     /// <summary>Whether the details can be written now: the local model is downloaded, or the provider has a key.</summary>
-    public static bool Ready(EarshotOptions options, Earshot.Core.Platform.ApiKeyVault? vault = null) => DetailsGenerator.Problem(options, vault) is null;
+    public static bool Ready(EarshotOptions options, ApiKeyVault? vault = null) => DetailsGenerator.Problem(options, vault) is null;
 
     /// <summary>Writes the details of <paramref name="transcripts"/>. Returns how many failed; null when it could not start.</summary>
     public async Task<(int Written, int Failed, string? Error)> RunAsync(EarshotOptions options, IReadOnlyList<string> transcripts)
