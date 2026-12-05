@@ -37,7 +37,8 @@ public static class AudioDevices
     /// </summary>
     public static MMDevice? Find(string? selector, bool input)
     {
-        var enumerator = new MMDeviceEnumerator();
+        // Disposed here: a device it returns holds a COM reference of its own.
+        using var enumerator = new MMDeviceEnumerator();
         var flow = input ? DataFlow.Capture : DataFlow.Render;
 
         if (string.IsNullOrWhiteSpace(selector))
