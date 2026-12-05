@@ -101,7 +101,8 @@ public sealed partial class VoicesViewModel : ObservableObject
         Speakers.Clear();
         if (value is not null)
         {
-            foreach (var label in VoiceTeacher.Speakers(value.Value).Where(s => !s.Equals(_settings.Options.Output.MeLabel, StringComparison.OrdinalIgnoreCase)))
+            // Not the user: "Eu" now, or "Me" in a meeting recorded before the label changed.
+            foreach (var label in VoiceTeacher.Speakers(value.Value).Where(s => !VoiceTeacher.IsMe(_settings.Options, s)))
             {
                 Speakers.Add(label);
             }

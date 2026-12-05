@@ -72,6 +72,43 @@ public sealed class VoiceTeacherTests : IDisposable
     }
 
     [Fact]
+    public void The_user_is_known_by_the_label_of_older_transcripts_too()
+    {
+        _options.Output.MeLabel = "Eu";
+
+        Assert.True(VoiceTeacher.IsMe(_options, "Eu"));
+        Assert.True(VoiceTeacher.IsMe(_options, "Me")); // written before the label changed
+        Assert.False(VoiceTeacher.IsMe(_options, "Pessoa 1"));
+        Assert.False(VoiceTeacher.IsMe(_options, "Me / Pessoa 1")); // someone else on the microphone
+        Assert.False(VoiceTeacher.IsMe(_options, "Meire"));
+    }
+
+    [Fact]
+    public void A_person_split_from_an_older_microphone_track_is_learned_from_it()
+    {
+        // Recorded as "Me / Speaker 1" when the label was still "Me"; only the microphone track has their speech.
+        _options.Output.MeLabel = "Eu";
+        var audio = Directory.CreateDirectory(_temp.Combine("recordings", "20261203-0900-meeting")).FullName;
+        AudioFactory.WriteWordsWav(Path.Combine(audio, "me.wav"), TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(14));
+        var transcript = _temp.Combine("older.md");
+        File.WriteAllText(transcript, $"""
+            ---
+            app: ms-teams
+            audio: "{audio.Replace(@"\", @"\\", StringComparison.Ordinal)}"
+            ---
+
+            **[00:00:05] Me / Speaker 1:** I booked the room.
+
+            **[00:00:15] Speaker 2:** Thanks.
+            """);
+
+        var lesson = VoiceTeacher.FromTranscript(_options, VoiceLibrary.Load(_temp.Combine("voices.json")), "Ana", transcript, "Me / Speaker 1");
+
+        // The microphone track was found and has speech; the print needs the speaker models (none here).
+        Assert.Equal(VoiceProblem.NoSpeakerModels, lesson.Problem);
+    }
+
+    [Fact]
     public void Pauses_between_words_keep_a_stretch_whole()
     {
         TimeRange R(double start, double end) => new(TimeSpan.FromSeconds(start), TimeSpan.FromSeconds(end));

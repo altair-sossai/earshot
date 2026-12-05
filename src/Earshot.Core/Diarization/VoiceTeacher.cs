@@ -57,6 +57,25 @@ public static partial class VoiceTeacher
                 .ToList()
             : [];
 
+    /// <summary>
+    /// "Me" labels of earlier configurations: transcripts written before Output.MeLabel changed keep them
+    /// (the default and the first-run setup's per language).
+    /// </summary>
+    private static readonly string[] EarlierMeLabels = ["Me", "Eu", "Yo"];
+
+    /// <summary>
+    /// Whether a transcript's speaker is the user (the microphone, not someone to teach): the configured
+    /// Output.MeLabel, or the label an older transcript used before it changed.
+    /// </summary>
+    public static bool IsMe(EarshotOptions options, string label) =>
+        MeLabels(options).Any(me => label.Trim().Equals(me, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether the speaker talks on the microphone track: the user, or a person split from it ("Eu / Pessoa 1").</summary>
+    internal static bool OnMicrophone(EarshotOptions options, string label) =>
+        IsMe(options, label) || MeLabels(options).Any(me => label.Trim().StartsWith(me + " / ", StringComparison.OrdinalIgnoreCase));
+
+    private static IEnumerable<string> MeLabels(EarshotOptions options) => EarlierMeLabels.Prepend(options.Output.MeLabel);
+
     /// <summary>The folder with the meeting's audio, when the transcript links it (Audio.KeepAudio was on).</summary>
     public static string? AudioDirectory(string transcriptPath)
     {
@@ -170,8 +189,7 @@ public static partial class VoiceTeacher
         }
 
         var label = speaker.Trim();
-        var meTrack = label.StartsWith(options.Output.MeLabel + " / ", StringComparison.OrdinalIgnoreCase);
-        wav = Path.Combine(audioDir, meTrack ? "me.wav" : "others.wav");
+        wav = Path.Combine(audioDir, OnMicrophone(options, label) ? "me.wav" : "others.wav");
         if (!File.Exists(wav))
         {
             return VoiceLesson.Failed(VoiceProblem.AudioGone, $"The meeting's audio is no longer there ({wav}): retention may have deleted it.");

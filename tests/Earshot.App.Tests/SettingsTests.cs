@@ -133,6 +133,26 @@ public sealed class SettingsTests : IDisposable
         Assert.Contains(page.Microphones, m => m.Value == "Earshot test mic 0d1e" && m.Label.Contains("Earshot test mic 0d1e", StringComparison.Ordinal) && m.Label != m.Value);
     }
 
+    [Fact]
+    public void AnOlderMeetingDoesNotOfferTheUserAsSomeoneToTeach()
+    {
+        var settings = Load();
+        settings.Edit(o => o.Output.MeLabel = "Eu");
+        var transcript = Path.Combine(_directory, "older.md");
+        File.WriteAllText(transcript, """
+            **[00:00:01] Me:** Good morning.
+
+            **[00:00:05] Speaker 2:** Hi.
+
+            **[00:00:09] Me / Speaker 1:** I booked the room.
+            """);
+        var page = new VoicesViewModel(settings, new Notifier(), new NoDialogs());
+
+        page.Meeting = new Choice<string>(transcript, "older");
+
+        Assert.Equal(["Speaker 2", "Me / Speaker 1"], page.Speakers);
+    }
+
     private SettingsService Load()
     {
         var settings = new SettingsService(new ConfigStore(ConfigPath));
