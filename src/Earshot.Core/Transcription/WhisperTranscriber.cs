@@ -341,7 +341,13 @@ public sealed class WhisperTranscriber : ITranscriber
         }
 
         ConfigureRuntime(_model);
-        var device = _model.GpuDevice >= 0 ? _model.GpuDevice : _autoGpuDevice ?? 0;
+        int? chosen;
+        lock (RuntimeGate)
+        {
+            chosen = _autoGpuDevice;
+        }
+
+        var device = _model.GpuDevice >= 0 ? _model.GpuDevice : chosen ?? 0;
         _factory = WhisperFactory.FromPath(path, FactoryOptions(device));
         LoadedRuntime = RuntimeOptions.LoadedLibrary?.ToString() ?? "unknown";
         device = ResolveGpuDevice(path, device);
@@ -353,20 +359,28 @@ public sealed class WhisperTranscriber : ITranscriber
 
     /// <summary>
     /// Laptops often list the integrated GPU first; whisper.cpp would then run on it, several times slower. The first
-    /// model loaded on the GPU without a device chosen picks the preferred one for the process, and the model is loaded
-    /// again there when it is another. Returns the device the model runs on.
+    /// model loaded on the GPU without a device chosen picks the preferred one for the process, and a model loaded
+    /// elsewhere (that one, or one loaded at the same time) is loaded again there. Returns the device the model runs on.
     /// </summary>
     private int ResolveGpuDevice(string path, int device)
     {
-        if (_model.UseGpu && _model.GpuDevice < 0 && _autoGpuDevice is null)
+        if (!_model.UseGpu || _model.GpuDevice >= 0)
         {
-            _autoGpuDevice = GpuDevices.PreferredIndex(GpuDevices.Snapshot()) ?? 0;
-            if (_autoGpuDevice != device)
-            {
-                _factory!.Dispose();
-                device = _autoGpuDevice.Value;
-                _factory = WhisperFactory.FromPath(path, FactoryOptions(device));
-            }
+            return device;
+        }
+
+        int preferred;
+        lock (RuntimeGate)
+        {
+            _autoGpuDevice ??= GpuDevices.PreferredIndex(GpuDevices.Snapshot()) ?? 0;
+            preferred = _autoGpuDevice.Value;
+        }
+
+        if (preferred != device)
+        {
+            _factory!.Dispose();
+            device = preferred;
+            _factory = WhisperFactory.FromPath(path, FactoryOptions(device));
         }
 
         return device;
@@ -375,12 +389,22 @@ public sealed class WhisperTranscriber : ITranscriber
     /// <summary>Once per process: an NVIDIA GPU running on Vulkan is told about the CUDA runtime, about twice as fast.</summary>
     private void SuggestCudaOnce()
     {
-        if (_model.UseGpu && LoadedRuntime != "Cuda" && !_cudaHintShown &&
-            _model.Runtimes.Contains("Cuda", StringComparer.OrdinalIgnoreCase) && !CudaRuntime.IsInstalled(_model) && CudaRuntime.HasNvidiaDriver())
+        if (!_model.UseGpu || LoadedRuntime == "Cuda" || !_model.Runtimes.Contains("Cuda", StringComparer.OrdinalIgnoreCase))
         {
-            _cudaHintShown = true;
-            Log.Info("NVIDIA GPU found: 'earshot gpu install' adds the CUDA runtime, about twice as fast as Vulkan.");
+            return;
         }
+
+        lock (RuntimeGate)
+        {
+            if (_cudaHintShown || CudaRuntime.IsInstalled(_model) || !CudaRuntime.HasNvidiaDriver())
+            {
+                return;
+            }
+
+            _cudaHintShown = true;
+        }
+
+        Log.Info("NVIDIA GPU found: 'earshot gpu install' adds the CUDA runtime, about twice as fast as Vulkan.");
     }
 
     private WhisperFactoryOptions FactoryOptions(int device) => new()
