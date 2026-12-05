@@ -147,18 +147,9 @@ internal static class Ui
         return $"[green]{new string('█', filled)}[/][grey]{new string('░', width - filled)}[/]";
     }
 
-    /// <summary>Creates a token cancelled by Ctrl+C (first press) in addition to <paramref name="token"/>.</summary>
-    public static CancellationTokenSource CancelOnCtrlC(CancellationToken token)
-    {
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
-        Console.CancelKeyPress += (_, e) =>
-        {
-            if (!cts.IsCancellationRequested)
-            {
-                e.Cancel = true;
-                cts.Cancel();
-            }
-        };
-        return cts;
-    }
+    /// <summary>
+    /// Creates a token cancelled by Ctrl+C (first press while it is open) in addition to <paramref name="token"/>.
+    /// Disposing it gives the key back (see <see cref="CtrlCCancellation"/>).
+    /// </summary>
+    public static CancellationTokenSource CancelOnCtrlC(CancellationToken token) => new CtrlCCancellation(token);
 }

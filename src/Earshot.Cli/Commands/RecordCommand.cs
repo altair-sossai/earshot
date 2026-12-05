@@ -115,6 +115,9 @@ public sealed class RecordCommand : AsyncCommand<RecordSettings>
             recorder.Stop();
         }
 
+        // The recording's Ctrl+C is spent (or was never pressed): the next press stops the transcription below.
+        cts.Dispose();
+
         session.EndedAt = DateTimeOffset.Now;
         session.Status = SessionStatus.Pending;
         store.Save(session);
@@ -128,18 +131,27 @@ public sealed class RecordCommand : AsyncCommand<RecordSettings>
 
         var transcriber = SessionTranscriber.For(options, store);
         string? path = null;
-        await Ui.TaskProgress()
-            .StartAsync(async progressContext =>
-            {
-                var task = progressContext.AddTask("Transcribing", maxValue: 1);
-                var report = new InlineProgress<TranscriptionProgress>(p =>
+        using var transcribing = Ui.CancelOnCtrlC(cancellationToken);
+        try
+        {
+            await Ui.TaskProgress()
+                .StartAsync(async progressContext =>
                 {
-                    task.Description = TranscriptionProgress.Describe(p.Phase);
-                    task.Value = p.Overall;
+                    var task = progressContext.AddTask("Transcribing", maxValue: 1);
+                    var report = new InlineProgress<TranscriptionProgress>(p =>
+                    {
+                        task.Description = TranscriptionProgress.Describe(p.Phase);
+                        task.Value = p.Overall;
+                    });
+                    path = await transcriber.TranscribeAsync(session, writeWhenEmpty: true, report, transcribing.Token);
+                    task.Value = 1;
                 });
-                path = await transcriber.TranscribeAsync(session, writeWhenEmpty: true, report, cancellationToken);
-                task.Value = 1;
-            });
+        }
+        catch (OperationCanceledException) when (transcribing.IsCancellationRequested)
+        {
+            Ui.Warning($"Transcription stopped. Audio kept in {session.Directory}; 'earshot run' will transcribe it.");
+            return 1;
+        }
 
         Ui.Success(path is null && !options.Transcription.Enabled
             ? $"Transcription is off. Audio saved in {session.Directory}."
