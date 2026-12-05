@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 using Earshot.Core.Audio;
 using Earshot.Tests.Support;
 using NAudio.Wave;
@@ -158,6 +159,104 @@ public class WavFileTests
         Assert.False(WavFile.RepairHeader(path));
         using var reader = new PcmTrackReader(path);
         Assert.Equal(32000, reader.SampleCount);
+    }
+
+    [Fact]
+    public void Repair_and_truncate_skip_other_chunks_with_their_padding()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Combine("list.wav");
+        File.WriteAllBytes(path, Riff(("LIST", "abcde"u8.ToArray(), null), ("fmt ", Format(), null), ("data", new byte[96000], 0u)));
+        var dataSizeAt = 12 + 14 + 24 + 4;
+
+        Assert.True(WavFile.RepairHeader(path));
+        var bytes = File.ReadAllBytes(path);
+        Assert.Equal(96000u, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(dataSizeAt)));
+        Assert.Equal((uint)bytes.Length - 8, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(4)));
+
+        Assert.True(WavFile.Truncate(path, TimeSpan.FromSeconds(1.00004))); // 32001 bytes, down to a whole sample
+        bytes = File.ReadAllBytes(path);
+        Assert.Equal(dataSizeAt + 4 + 32000, bytes.Length);
+        Assert.Equal(32000u, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(dataSizeAt)));
+        Assert.Equal((uint)bytes.Length - 8, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(4)));
+    }
+
+    [Fact]
+    public void Repair_counts_whole_samples_only()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Combine("odd.wav");
+        File.WriteAllBytes(path, Riff(("fmt ", Format(), null), ("data", new byte[32001], 0u)));
+
+        Assert.True(WavFile.RepairHeader(path));
+        var bytes = File.ReadAllBytes(path);
+        Assert.Equal(32000u, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(40)));
+        Assert.Equal((uint)bytes.Length - 8, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(4)));
+        Assert.False(WavFile.RepairHeader(path));
+    }
+
+    [Fact]
+    public void Files_they_cannot_read_are_left_as_they_are()
+    {
+        using var temp = new TempDirectory();
+        var dataFirst = temp.Combine("data-first.wav");
+        var noData = temp.Combine("no-data.wav");
+        var tooShort = temp.Combine("short.wav");
+        var notWave = temp.Combine("avi.wav");
+        File.WriteAllBytes(dataFirst, Riff(("data", new byte[32000], null), ("fmt ", Format(), null)));
+        File.WriteAllBytes(noData, Riff(("fmt ", Format(), null), ("LIST", new byte[40], null)));
+        File.WriteAllBytes(tooShort, Riff(("fmt ", Format(), null), ("data", new byte[100], null))[..43]);
+        var avi = Riff(("fmt ", Format(), null), ("data", new byte[100], 0u));
+        "AVI "u8.CopyTo(avi.AsSpan(8));
+        File.WriteAllBytes(notWave, avi);
+
+        foreach (var path in new[] { dataFirst, noData, tooShort, notWave })
+        {
+            var before = File.ReadAllBytes(path);
+            Assert.False(WavFile.Truncate(path, TimeSpan.Zero), path);
+            Assert.Equal(before, File.ReadAllBytes(path));
+            if (path != dataFirst)
+            {
+                Assert.False(WavFile.RepairHeader(path), path);
+                Assert.Equal(before, File.ReadAllBytes(path));
+            }
+        }
+    }
+
+    /// <summary>16 kHz mono 16-bit PCM.</summary>
+    private static byte[] Format()
+    {
+        var format = new byte[16];
+        BinaryPrimitives.WriteUInt16LittleEndian(format, 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(2), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(format.AsSpan(4), 16000);
+        BinaryPrimitives.WriteUInt32LittleEndian(format.AsSpan(8), 32000);
+        BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(12), 2);
+        BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(14), 16);
+        return format;
+    }
+
+    /// <summary>A RIFF/WAVE file of these chunks (an odd body padded, but data); a size given is written instead of the real one.</summary>
+    private static byte[] Riff(params (string Id, byte[] Body, uint? Size)[] chunks)
+    {
+        using var file = new MemoryStream();
+        file.Write("RIFF\0\0\0\0WAVE"u8);
+        foreach (var (id, body, size) in chunks)
+        {
+            file.Write(Encoding.ASCII.GetBytes(id));
+            var length = new byte[4];
+            BinaryPrimitives.WriteUInt32LittleEndian(length, size ?? (uint)body.Length);
+            file.Write(length);
+            file.Write(body);
+            if (body.Length % 2 == 1 && id != "data") // a recording cut short is not padded
+            {
+                file.WriteByte(0);
+            }
+        }
+
+        var bytes = file.ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length - 8);
+        return bytes;
     }
 
     [Fact]

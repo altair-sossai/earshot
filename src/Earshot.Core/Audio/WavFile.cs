@@ -14,37 +14,23 @@ public static class WavFile
     public static bool RepairHeader(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        if (stream.Length < 44)
+        if (!TryReadRiffHeader(stream))
         {
             return false;
         }
 
-        Span<byte> header = stackalloc byte[12];
-        stream.ReadExactly(header);
-        if (!header[..4].SequenceEqual("RIFF"u8) || !header[8..12].SequenceEqual("WAVE"u8))
+        foreach (var chunk in ReadChunks(stream))
         {
-            return false;
-        }
-
-        Span<byte> chunk = stackalloc byte[8];
-        while (stream.Position + 8 <= stream.Length)
-        {
-            var chunkStart = stream.Position;
-            stream.ReadExactly(chunk);
-            var id = Encoding.ASCII.GetString(chunk[..4]);
-            var size = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
-
-            if (id == "data")
+            if (chunk.Id == "data")
             {
-                var dataStart = chunkStart + 8;
-                var actualData = stream.Length - dataStart;
+                var actualData = stream.Length - chunk.Body;
                 actualData -= actualData % 2; // whole 16-bit samples
                 var actualRiff = stream.Length - 8;
-                var changed = size != actualData;
+                var changed = chunk.Size != actualData;
 
                 Span<byte> value = stackalloc byte[4];
                 BinaryPrimitives.WriteUInt32LittleEndian(value, (uint)Math.Min(actualData, uint.MaxValue));
-                stream.Position = chunkStart + 4;
+                stream.Position = chunk.Start + 4;
                 stream.Write(value);
 
                 stream.Position = 4;
@@ -52,76 +38,22 @@ public static class WavFile
                 stream.Write(value);
                 return changed;
             }
-
-            stream.Position = chunkStart + 8 + size + (size % 2);
         }
 
         return false;
     }
 
-    /// <summary>Converts any audio file Windows can decode (wav, mp3, m4a, ...) into 16 kHz mono 16-bit WAV.</summary>
     /// <summary>
     /// Cuts a PCM WAV file down to its first <paramref name="duration"/> (no-op when it is already shorter).
     /// Returns true when the file was shortened.
     /// </summary>
     public static bool Truncate(string path, TimeSpan duration)
     {
-        long newLength;
         using (var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            if (stream.Length < 44)
+            if (!TryReadRiffHeader(stream) || NewLength(stream, duration) is not { } newLength)
             {
                 return false;
-            }
-
-            Span<byte> header = stackalloc byte[12];
-            stream.ReadExactly(header);
-            if (!header[..4].SequenceEqual("RIFF"u8) || !header[8..12].SequenceEqual("WAVE"u8))
-            {
-                return false;
-            }
-
-            uint byteRate = 0;
-            int blockAlign = 0;
-            Span<byte> chunk = stackalloc byte[8];
-            Span<byte> format = stackalloc byte[16];
-            while (true)
-            {
-                if (stream.Position + 8 > stream.Length)
-                {
-                    return false;
-                }
-
-                var chunkStart = stream.Position;
-                stream.ReadExactly(chunk);
-                var id = Encoding.ASCII.GetString(chunk[..4]);
-                var size = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
-                if (id == "fmt " && size >= 16)
-                {
-                    stream.ReadExactly(format);
-                    byteRate = BinaryPrimitives.ReadUInt32LittleEndian(format[8..12]);
-                    blockAlign = BinaryPrimitives.ReadUInt16LittleEndian(format[12..14]);
-                }
-                else if (id == "data")
-                {
-                    if (byteRate == 0 || blockAlign == 0)
-                    {
-                        return false;
-                    }
-
-                    var dataStart = chunkStart + 8;
-                    var keep = (long)(duration.TotalSeconds * byteRate);
-                    keep -= keep % blockAlign;
-                    if (dataStart + keep >= stream.Length)
-                    {
-                        return false;
-                    }
-
-                    newLength = dataStart + Math.Max(0, keep);
-                    break;
-                }
-
-                stream.Position = chunkStart + 8 + size + (size % 2);
             }
 
             stream.SetLength(newLength);
@@ -131,6 +63,77 @@ public static class WavFile
         return true;
     }
 
+    /// <summary>The length of the file cut to <paramref name="duration"/>, or null when it is shorter or has no format before its data.</summary>
+    private static long? NewLength(FileStream stream, TimeSpan duration)
+    {
+        uint byteRate = 0;
+        int blockAlign = 0;
+        Span<byte> format = stackalloc byte[16];
+        foreach (var chunk in ReadChunks(stream))
+        {
+            if (chunk.Id == "fmt " && chunk.Size >= 16)
+            {
+                stream.ReadExactly(format);
+                byteRate = BinaryPrimitives.ReadUInt32LittleEndian(format[8..12]);
+                blockAlign = BinaryPrimitives.ReadUInt16LittleEndian(format[12..14]);
+            }
+            else if (chunk.Id == "data")
+            {
+                if (byteRate == 0 || blockAlign == 0)
+                {
+                    return null;
+                }
+
+                var keep = (long)(duration.TotalSeconds * byteRate);
+                keep -= keep % blockAlign;
+                return chunk.Body + keep >= stream.Length ? null : chunk.Body + Math.Max(0, keep);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// True when <paramref name="stream"/> holds a RIFF/WAVE file at least as long as a plain header (44 bytes); it is
+    /// then at its first chunk.
+    /// </summary>
+    private static bool TryReadRiffHeader(FileStream stream)
+    {
+        if (stream.Length < 44)
+        {
+            return false;
+        }
+
+        Span<byte> header = stackalloc byte[12];
+        stream.ReadExactly(header);
+        return header[..4].SequenceEqual("RIFF"u8) && header[8..12].SequenceEqual("WAVE"u8);
+    }
+
+    /// <summary>
+    /// The chunks from the stream's position on, each with the stream at its body: the caller may read it, and the
+    /// stream moves to the next chunk (past the pad byte of an odd size) when the next one is asked for.
+    /// </summary>
+    private static IEnumerable<RiffChunk> ReadChunks(FileStream stream)
+    {
+        var header = new byte[8];
+        while (stream.Position + 8 <= stream.Length)
+        {
+            var start = stream.Position;
+            stream.ReadExactly(header);
+            var chunk = new RiffChunk(Encoding.ASCII.GetString(header, 0, 4), start, BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4)));
+            yield return chunk;
+            stream.Position = chunk.Start + 8 + chunk.Size + (chunk.Size % 2);
+        }
+    }
+
+    /// <summary>A chunk of a RIFF file: its id, where its header starts and the size its header gives.</summary>
+    private readonly record struct RiffChunk(string Id, long Start, uint Size)
+    {
+        /// <summary>Where its body starts, after the 8-byte header.</summary>
+        public long Body => Start + 8;
+    }
+
+    /// <summary>Converts any audio file Windows can decode (wav, mp3, m4a, ...) into 16 kHz mono 16-bit WAV.</summary>
     public static void ConvertToWhisperFormat(string input, string output)
     {
         // WAV is decoded directly; other formats (mp3, m4a, ...) need Windows Media Foundation.
