@@ -122,12 +122,19 @@ public abstract class SettingsPage : ObservableObject
 
     protected SettingsService Settings { get; }
 
-    protected Notifier Notifier { get; }
+    protected internal Notifier Notifier { get; }
 
-    protected EarshotOptions O => Settings.Options;
+    protected internal EarshotOptions O => Settings.Options;
 
     /// <summary>Saves a change; an invalid value is undone and explained.</summary>
     protected void Set(Action<EarshotOptions> edit, [CallerMemberName] string? property = null)
+    {
+        Save(edit);
+        OnPropertyChanged(property);
+    }
+
+    /// <summary>Like <see cref="Set"/>, for a part of the page that says itself what changed.</summary>
+    protected internal void Save(Action<EarshotOptions> edit)
     {
         var result = Settings.Edit(edit);
         if (!result.Saved)
@@ -138,7 +145,5 @@ public abstract class SettingsPage : ObservableObject
         {
             Notifier.RestartPending = true;
         }
-
-        OnPropertyChanged(property);
     }
 }

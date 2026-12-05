@@ -33,7 +33,7 @@ public partial class AiView : UserControl
             SaveKey_Click(sender, e);
             e.Handled = true;
         }
-        else if (e.Key == Key.Escape && Page is { IsEditingKey: true })
+        else if (e.Key == Key.Escape && Page is { Key.IsEditingKey: true })
         {
             CancelKey_Click(sender, e);
             e.Handled = true;
@@ -44,7 +44,7 @@ public partial class AiView : UserControl
     private void ReplaceKey_Click(object sender, RoutedEventArgs e)
     {
         KeyBox.Clear();
-        Page?.EditKeyCommand.Execute(null);
+        Page?.Key.EditKeyCommand.Execute(null);
         Dispatcher.BeginInvoke(() => KeyBox.Focus(), DispatcherPriority.Input);
     }
 
@@ -52,7 +52,7 @@ public partial class AiView : UserControl
     private void CancelKey_Click(object sender, RoutedEventArgs e)
     {
         KeyBox.Clear();
-        Page?.CancelEditKeyCommand.Execute(null);
+        Page?.Key.CancelEditKeyCommand.Execute(null);
     }
 
     /// <summary>"Another model": Enter uses the typed ID.</summary>

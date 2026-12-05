@@ -44,14 +44,14 @@
                 <c:SettingRow Label="{l:T details.show}" Info="{l:T details.show.info}">
                     <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding ShowInList}" AutomationProperties.Name="{l:T details.show}" />
                 </c:SettingRow>
-                <c:SettingRow Label="{l:T details.all}" Info="{l:T details.all.help}" Description="{Binding StatusText}">
+                <c:SettingRow Label="{l:T details.all}" Info="{l:T details.all.help}" Description="{Binding All.StatusText}">
                     <StackPanel Orientation="Horizontal">
-                        <mah:ProgressRing Style="{StaticResource E.Busy}" Width="18" Height="18" Margin="0,0,10,0" IsActive="{Binding Service.IsRunning}" />
-                        <Button Style="{StaticResource E.Button}" Content="{l:T details.cancel}" Command="{Binding CancelCommand}"
-                                Visibility="{Binding Service.IsRunning, Converter={StaticResource BoolToVisibility}}" />
-                        <Button Style="{StaticResource E.Button}" Content="{l:T details.all.button}" Command="{Binding DescribeAllCommand}"
-                                IsEnabled="{Binding CanDescribeAll}"
-                                Visibility="{Binding Service.IsRunning, Converter={StaticResource InverseBoolToVisibility}}" />
+                        <mah:ProgressRing Style="{StaticResource E.Busy}" Width="18" Height="18" Margin="0,0,10,0" IsActive="{Binding All.Service.IsRunning}" />
+                        <Button Style="{StaticResource E.Button}" Content="{l:T details.cancel}" Command="{Binding All.CancelCommand}"
+                                Visibility="{Binding All.Service.IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Style="{StaticResource E.Button}" Content="{l:T details.all.button}" Command="{Binding All.DescribeAllCommand}"
+                                IsEnabled="{Binding All.CanDescribeAll}"
+                                Visibility="{Binding All.Service.IsRunning, Converter={StaticResource InverseBoolToVisibility}}" />
                     </StackPanel>
                 </c:SettingRow>
             </c:SettingsCard>
@@ -96,21 +96,21 @@
                 </StackPanel>
 
                 <!-- Step 1: the key. Typed only in this password box, never shown again: only its last characters. -->
-                <c:SettingRow Label="{l:T details.key}" Info="{l:T details.key.info}" Description="{Binding KeyText}">
+                <c:SettingRow Label="{l:T details.key}" Info="{l:T details.key.info}" Description="{Binding Key.KeyText}">
                     <Grid>
-                        <Button Style="{StaticResource E.Button}" Command="{Binding OpenKeysPageCommand}" AutomationProperties.Name="{l:T details.key.get}"
-                                Visibility="{Binding HasKey, Converter={StaticResource InverseBoolToVisibility}}">
+                        <Button Style="{StaticResource E.Button}" Command="{Binding Key.OpenKeysPageCommand}" AutomationProperties.Name="{l:T details.key.get}"
+                                Visibility="{Binding Key.HasKey, Converter={StaticResource InverseBoolToVisibility}}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{l:T details.key.get}" />
                                 <icons:PackIconMaterial Kind="OpenInNew" Width="12" Height="12" Margin="6,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <StackPanel Orientation="Horizontal" Visibility="{Binding ShowSavedKey, Converter={StaticResource BoolToVisibility}}">
-                            <Button Style="{StaticResource E.Button}" Command="{Binding CheckKeyCommand}" AutomationProperties.Name="{l:T details.key.check}">
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding Key.ShowSavedKey, Converter={StaticResource BoolToVisibility}}">
+                            <Button Style="{StaticResource E.Button}" Command="{Binding Key.CheckKeyCommand}" AutomationProperties.Name="{l:T details.key.check}">
                                 <c:IconLabel Kind="LanConnect" Text="{l:T details.key.check}" IconSize="13" />
                             </Button>
                             <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Content="{l:T ai.key.replace}" Click="ReplaceKey_Click" />
-                            <Button Style="{StaticResource E.IconButton}" Margin="4,0,0,0" Command="{Binding RemoveKeyCommand}"
+                            <Button Style="{StaticResource E.IconButton}" Margin="4,0,0,0" Command="{Binding Key.RemoveKeyCommand}"
                                     ToolTip="{l:T ai.key.remove}" AutomationProperties.Name="{l:T ai.key.remove}">
                                 <icons:PackIconMaterial Kind="DeleteOutline" Width="16" Height="16" />
                             </Button>
@@ -119,9 +119,9 @@
                 </c:SettingRow>
 
                 <!-- Where the key is pasted: no key yet, or "Replace". -->
-                <DockPanel Margin="16,0,16,12" Visibility="{Binding ShowKeyBox, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel Margin="16,0,16,12" Visibility="{Binding Key.ShowKeyBox, Converter={StaticResource BoolToVisibility}}">
                     <Button DockPanel.Dock="Right" Style="{StaticResource E.Button}" Margin="6,0,0,0" Content="{l:T common.cancel}" Click="CancelKey_Click"
-                            Visibility="{Binding IsEditingKey, Converter={StaticResource BoolToVisibility}}" />
+                            Visibility="{Binding Key.IsEditingKey, Converter={StaticResource BoolToVisibility}}" />
                     <Button DockPanel.Dock="Right" Style="{StaticResource E.AccentButton}" Margin="8,0,0,0" Content="{l:T details.key.save}" Click="SaveKey_Click" />
                     <PasswordBox x:Name="KeyBox" Height="32" VerticalContentAlignment="Center"
                                  Background="{DynamicResource E.Input}" BorderBrush="{DynamicResource E.CardBorder}"
@@ -134,25 +134,25 @@
                     <Border.Style>
                         <Style TargetType="Border">
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding KeyCheck}" Value="None">
+                                <DataTrigger Binding="{Binding Key.KeyCheck}" Value="None">
                                     <Setter Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
                     <StackPanel Orientation="Horizontal">
-                        <mah:ProgressRing Style="{StaticResource E.Busy}" Width="14" Height="14" Margin="0,0,8,0" IsActive="{Binding IsCheckingKey}" />
+                        <mah:ProgressRing Style="{StaticResource E.Busy}" Width="14" Height="14" Margin="0,0,8,0" IsActive="{Binding IsContactingProvider}" />
                         <icons:PackIconMaterial Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center">
                             <icons:PackIconMaterial.Style>
                                 <Style TargetType="icons:PackIconMaterial">
                                     <Setter Property="Visibility" Value="Collapsed" />
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding KeyCheck}" Value="Works">
+                                        <DataTrigger Binding="{Binding Key.KeyCheck}" Value="Works">
                                             <Setter Property="Visibility" Value="Visible" />
                                             <Setter Property="Kind" Value="CheckCircle" />
                                             <Setter Property="Foreground" Value="{DynamicResource E.Ok}" />
                                         </DataTrigger>
-                                        <DataTrigger Binding="{Binding KeyCheck}" Value="Failed">
+                                        <DataTrigger Binding="{Binding Key.KeyCheck}" Value="Failed">
                                             <Setter Property="Visibility" Value="Visible" />
                                             <Setter Property="Kind" Value="AlertCircleOutline" />
                                             <Setter Property="Foreground" Value="{DynamicResource E.Recording}" />
@@ -161,23 +161,23 @@
                                 </Style>
                             </icons:PackIconMaterial.Style>
                         </icons:PackIconMaterial>
-                        <TextBlock Text="{Binding KeyCheckText}" Style="{StaticResource E.NoteText}" MaxWidth="680" />
+                        <TextBlock Text="{Binding Key.KeyCheckText}" Style="{StaticResource E.NoteText}" MaxWidth="680" />
                     </StackPanel>
                 </Border>
 
                 <!-- Step 2: the model, with what an hour of meeting costs. -->
-                <c:SettingRow Label="{l:T details.api.modelrow}" Info="{l:T details.api.modelrow.info}" Description="{Binding CostText}">
+                <c:SettingRow Label="{l:T details.api.modelrow}" Info="{l:T details.api.modelrow.info}" Description="{Binding Model.CostText}">
                     <StackPanel Orientation="Horizontal">
-                        <mah:ProgressRing Style="{StaticResource E.Busy}" Width="16" Height="16" Margin="0,0,8,0" IsActive="{Binding IsCheckingKey}" />
-                        <Button Style="{StaticResource E.Button}" Command="{Binding RefreshModelsCommand}" AutomationProperties.Name="{l:T details.api.models.refresh}"
-                                Visibility="{Binding HasKey, Converter={StaticResource BoolToVisibility}}">
+                        <mah:ProgressRing Style="{StaticResource E.Busy}" Width="16" Height="16" Margin="0,0,8,0" IsActive="{Binding IsContactingProvider}" />
+                        <Button Style="{StaticResource E.Button}" Command="{Binding Model.RefreshModelsCommand}" AutomationProperties.Name="{l:T details.api.models.refresh}"
+                                Visibility="{Binding Key.HasKey, Converter={StaticResource BoolToVisibility}}">
                             <c:IconLabel Kind="Refresh" Text="{l:T details.api.models.refresh}" IconSize="13" />
                         </Button>
                     </StackPanel>
                 </c:SettingRow>
                 <Border Margin="16,0,16,14" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource E.CardBorder}" Background="{DynamicResource E.Input}">
                     <ListBox Style="{StaticResource E.ChoiceList}" ItemContainerStyle="{StaticResource E.ChoiceRow}" AlternationCount="1000"
-                             ItemsSource="{Binding ApiModels}" SelectedItem="{Binding SelectedApiModel}" AutomationProperties.Name="{l:T details.api.modelrow}">
+                             ItemsSource="{Binding Model.ApiModels}" SelectedItem="{Binding Model.SelectedApiModel}" AutomationProperties.Name="{l:T details.api.modelrow}">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel>
@@ -190,8 +190,8 @@
                                     </DockPanel>
                                     <!-- "Another model": any ID, or one of those the key can use ("Load my models"). -->
                                     <ComboBox Width="320" HorizontalAlignment="Left" Margin="0,8,0,2" IsEditable="True"
-                                              ItemsSource="{Binding DataContext.OtherModels, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                              Text="{Binding DataContext.CustomModel, RelativeSource={RelativeSource AncestorType=UserControl}, UpdateSourceTrigger=LostFocus}"
+                                              ItemsSource="{Binding DataContext.Model.OtherModels, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                              Text="{Binding DataContext.Model.CustomModel, RelativeSource={RelativeSource AncestorType=UserControl}, UpdateSourceTrigger=LostFocus}"
                                               mah:TextBoxHelper.Watermark="{l:T ai.model.other.hint}" AutomationProperties.Name="{l:T ai.model.other}"
                                               KeyDown="CustomModel_KeyDown" SelectionChanged="CustomModel_SelectionChanged">
                                         <ComboBox.Style>
@@ -201,7 +201,7 @@
                                                     <MultiDataTrigger>
                                                         <MultiDataTrigger.Conditions>
                                                             <Condition Binding="{Binding IsCustom}" Value="True" />
-                                                            <Condition Binding="{Binding DataContext.IsCustomModel, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
+                                                            <Condition Binding="{Binding DataContext.Model.IsCustomModel, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
                                                         </MultiDataTrigger.Conditions>
                                                         <Setter Property="Visibility" Value="Visible" />
                                                     </MultiDataTrigger>
@@ -222,10 +222,10 @@
                     <TextBlock Text="{l:T details.models}" Style="{StaticResource E.CardTitle}" />
                     <TextBlock Text="{l:T details.models.intro}" Style="{StaticResource E.SubTextStyle}" Margin="0,4,0,0" />
                 </StackPanel>
-                <ItemsControl ItemsSource="{Binding Models}" AlternationCount="100000" Focusable="False"
+                <ItemsControl ItemsSource="{Binding Local.Models}" AlternationCount="100000" Focusable="False"
                               ItemTemplate="{StaticResource E.ModelRow}" BorderBrush="{DynamicResource E.Divider}" BorderThickness="0,1,0,0" />
                 <c:SettingRow Label="{l:T details.gpu}" Info="{l:T details.gpu.info}">
-                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding UseGpu}" AutomationProperties.Name="{l:T details.gpu}" />
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding Local.UseGpu}" AutomationProperties.Name="{l:T details.gpu}" />
                 </c:SettingRow>
             </c:SettingsCard>
 
@@ -233,10 +233,10 @@
             <TextBlock Text="{l:T ai.section.agents, Upper=True}" Style="{StaticResource E.SectionHeader}" />
             <c:SettingsCard>
                 <c:SettingRow Label="{l:T details.fromsummary}" Info="{l:T details.fromsummary.info}">
-                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding FromSummary}" AutomationProperties.Name="{l:T details.fromsummary}" />
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding Agents.FromSummary}" AutomationProperties.Name="{l:T details.fromsummary}" />
                 </c:SettingRow>
-                <c:SettingRow Label="{l:T ai.mcp}" Info="{l:T ai.mcp.info}" Description="{Binding McpCommand}">
-                    <Button Style="{StaticResource E.Button}" Command="{Binding CopyMcpCommand}" AutomationProperties.Name="{l:T common.copy}">
+                <c:SettingRow Label="{l:T ai.mcp}" Info="{l:T ai.mcp.info}" Description="{Binding Agents.McpCommand}">
+                    <Button Style="{StaticResource E.Button}" Command="{Binding Agents.CopyMcpCommand}" AutomationProperties.Name="{l:T common.copy}">
                         <c:IconLabel Kind="ContentCopy" Text="{l:T common.copy}" IconSize="13" />
                     </Button>
                 </c:SettingRow>

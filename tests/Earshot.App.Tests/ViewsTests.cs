@@ -57,6 +57,12 @@ public sealed class ViewsTests : IDisposable
             """);
         File.WriteAllText(Path.Combine(day, "0900-teams-planning.summary.md"), "---\nsubject: Sprint planning\ntags: [Braskem, \"Progress Tracker\"]\npeople: [Ana, Bob]\nsummary: \"Planned the sprint.\"\n---\n# Planning\n");
         SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+
+        // A binding to a property that does not exist only writes to the trace: here it fails the test.
+        var bindingErrors = new BindingErrors();
+        System.Diagnostics.PresentationTraceSources.Refresh();
+        System.Diagnostics.PresentationTraceSources.DataBindingSource.Listeners.Add(bindingErrors);
+        System.Diagnostics.PresentationTraceSources.DataBindingSource.Switch.Level = System.Diagnostics.SourceLevels.Error;
         var notifier = new Notifier();
         var monitor = new StatusMonitor(new StoppedEngine(), poll: false);
         var dialogs = new NoDialogs();
@@ -96,6 +102,11 @@ public sealed class ViewsTests : IDisposable
             Show(new PeopleView { DataContext = people }, AssertEveryRowHasHelp);
             Show(new ModelsView { DataContext = new ModelsViewModel(settings, notifier) }, AssertEveryRowHasHelp);
             Show(new AiView { DataContext = new AiViewModel(settings, notifier, new DetailsService()) }, AssertEveryRowHasHelp);
+            // With an AI provider: its key and its models (a vault of the test's own, which stays empty).
+            var vault = new Earshot.Core.Platform.ApiKeyVault("EarshotTests." + Guid.NewGuid().ToString("N")[..12]);
+            var withProvider = new AiViewModel(settings, notifier, new DetailsService(), vault) { Provider = "anthropic" };
+            Show(new AiView { DataContext = withProvider }, AssertEveryRowHasHelp);
+            withProvider.Provider = "local";
             Show(new FilesView { DataContext = new FilesViewModel(settings, notifier, dialogs) }, AssertEveryRowHasHelp);
             Show(new PreferencesView { DataContext = new PreferencesViewModel(settings, notifier, preferences) }, AssertEveryRowHasHelp);
             Show(new AboutView { DataContext = new AboutViewModel() });
@@ -119,6 +130,9 @@ public sealed class ViewsTests : IDisposable
             Layout(setup);
             setup.Close();
         }
+
+        System.Diagnostics.PresentationTraceSources.DataBindingSource.Listeners.Remove(bindingErrors);
+        Assert.Empty(bindingErrors.Lines);
     });
 
     /// <summary>A busy ring shows only while something runs; an icon label shows its icon, then its text, and is not a Tab stop.</summary>
@@ -144,6 +158,24 @@ public sealed class ViewsTests : IDisposable
         Assert.False(label.Focusable);
         Assert.False(label.IsTabStop);
         window.Close();
+    }
+
+    /// <summary>The binding errors WPF reports while the pages are shown.</summary>
+    private sealed class BindingErrors : System.Diagnostics.TraceListener
+    {
+        public List<string> Lines { get; } = [];
+
+        public override void Write(string? message)
+        {
+        }
+
+        public override void WriteLine(string? message)
+        {
+            if (message is not null)
+            {
+                Lines.Add(message);
+            }
+        }
     }
 
     /// <summary>Each row of a settings page shows a "?" with what the setting does, read by screen readers too.</summary>
