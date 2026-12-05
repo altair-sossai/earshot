@@ -96,6 +96,8 @@ public sealed partial class VoicesViewModel : ObservableObject
 
     partial void OnMeetingChanged(Choice<string>? value)
     {
+        // The same meeting again (after learning, the list is reloaded): keep the speaker that was chosen.
+        var previous = Speaker;
         Speakers.Clear();
         if (value is not null)
         {
@@ -105,7 +107,7 @@ public sealed partial class VoicesViewModel : ObservableObject
             }
         }
 
-        Speaker = Speakers.FirstOrDefault();
+        Speaker = Speakers.FirstOrDefault(s => s.Equals(previous, StringComparison.OrdinalIgnoreCase)) ?? Speakers.FirstOrDefault();
     }
 
     [RelayCommand]
@@ -192,7 +194,7 @@ public sealed partial class VoicesViewModel : ObservableObject
     {
         if (lesson.Voice is not { } voice)
         {
-            return lesson.Error ?? "";
+            return Problem(lesson) ?? lesson.Error ?? "";
         }
 
         var text = lesson.FromMeetingPrints
@@ -210,4 +212,22 @@ public sealed partial class VoicesViewModel : ObservableObject
 
         return text;
     }
+
+    /// <summary>Why the voice was not learned, in the window's language (the command line's English otherwise).</summary>
+    internal static string? Problem(VoiceLesson lesson) => lesson.Problem switch
+    {
+        VoiceProblem.NoName => Loc.T("people.name.missing"),
+        VoiceProblem.NoSpeakerModels => Loc.T("people.models.missing"),
+        VoiceProblem.TooLittleSpeech => Loc.F("people.problem.toolittle", lesson.Seconds.ToString("0", Loc.Culture), SherpaVoiceEmbedder.MinSpeech.TotalSeconds.ToString("0", Loc.Culture)),
+        VoiceProblem.FileNotFound => Loc.T("people.problem.notfound"),
+        VoiceProblem.AudioNotLinked => Loc.T("people.noaudio"),
+        VoiceProblem.AudioGone => Loc.T("people.problem.audiogone"),
+        VoiceProblem.NoLines => Loc.F("people.problem.nolines", Quoted(lesson.Error)),
+        VoiceProblem.NoSpeech => Loc.F("people.problem.nospeech", Quoted(lesson.Error)),
+        _ => null,
+    };
+
+    /// <summary>The speaker named between quotes in the command line's message.</summary>
+    private static string Quoted(string? error) =>
+        error is not null && error.IndexOf('"') is var a and >= 0 && error.IndexOf('"', a + 1) is var b and > 0 ? error[(a + 1)..b] : "";
 }

@@ -84,6 +84,30 @@ public sealed partial class LocalizationTests
     }
 
     [Fact]
+    public void WhyAVoiceWasNotLearnedIsSaidInTheWindowsLanguage()
+    {
+        var before = Loc.Language;
+        try
+        {
+            var noLines = Earshot.Core.Diarization.VoiceLesson.Failed(Earshot.Core.Diarization.VoiceProblem.NoLines, "No lines of \"Speaker 2\" in this transcript. Speakers: Speaker 1.");
+            var silent = Earshot.Core.Diarization.VoiceLesson.Failed(Earshot.Core.Diarization.VoiceProblem.NoSpeech, "The lines of \"Pessoa 3\" are almost silent.");
+            Loc.Language = AppLanguage.Portuguese;
+            Assert.Equal("\"Speaker 2\" não fala na transcrição dessa reunião.", Earshot.App.ViewModels.VoicesViewModel.Describe(noLines));
+            Assert.StartsWith("As falas de \"Pessoa 3\"", Earshot.App.ViewModels.VoicesViewModel.Describe(silent), StringComparison.Ordinal);
+            Loc.Language = AppLanguage.Spanish;
+            Assert.StartsWith("Las frases de \"Pessoa 3\"", Earshot.App.ViewModels.VoicesViewModel.Describe(silent), StringComparison.Ordinal);
+            foreach (var problem in Enum.GetValues<Earshot.Core.Diarization.VoiceProblem>().Where(p => p != Earshot.Core.Diarization.VoiceProblem.None))
+            {
+                Assert.NotNull(Earshot.App.ViewModels.VoicesViewModel.Problem(Earshot.Core.Diarization.VoiceLesson.Failed(problem, "english")));
+            }
+        }
+        finally
+        {
+            Loc.Language = before;
+        }
+    }
+
+    [Fact]
     public void ModelDescriptionsFallBackToTheCatalogInEnglish()
     {
         var before = Loc.Language;

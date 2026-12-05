@@ -37,6 +37,23 @@ public static class AudioFactory
         WriteSamples(writer, new float[(int)(16000 * trailingSilence.TotalSeconds)]);
     }
 
+    /// <summary>
+    /// Writes a 16 kHz mono 16-bit WAV of <paramref name="duration"/> that is silent except between
+    /// <paramref name="from"/> and <paramref name="to"/>: "words" of 0.35 s with 0.15 s pauses, like speech.
+    /// </summary>
+    public static void WriteWordsWav(string path, TimeSpan duration, TimeSpan from, TimeSpan to, float amplitude = 0.1f)
+    {
+        var samples = new float[(int)(16000 * duration.TotalSeconds)];
+        var word = Sine(16000, TimeSpan.FromSeconds(0.35), amplitude, 220);
+        for (var start = from; start + TimeSpan.FromSeconds(0.35) <= to; start += TimeSpan.FromSeconds(0.5))
+        {
+            word.CopyTo(samples, (int)(16000 * start.TotalSeconds));
+        }
+
+        using var writer = new WaveFileWriter(path, new WaveFormat(16000, 16, 1));
+        WriteSamples(writer, samples);
+    }
+
     public static void WriteSilentWav(string path, TimeSpan duration)
     {
         using var writer = new WaveFileWriter(path, new WaveFormat(16000, 16, 1));

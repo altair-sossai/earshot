@@ -6,14 +6,31 @@ using Earshot.Core.Transcription;
 
 namespace Earshot.Core.Diarization;
 
-/// <summary>What teaching a voice did ("earshot voices add" and the app's Voices page).</summary>
+/// <summary>Why a voice could not be learned, for a message in the reader's language.</summary>
+public enum VoiceProblem
+{
+    None,
+    NoName,
+    NoSpeakerModels,
+    TooLittleSpeech,
+    FileNotFound,
+    AudioNotLinked,
+    AudioGone,
+    NoLines,
+    NoSpeech,
+}
+
+/// <summary>What teaching a voice did ("earshot voices add" and the app's People page).</summary>
 public sealed record VoiceLesson(
     KnownVoice? Voice,
     string? Error,
     bool FromMeetingPrints = false,
     double Seconds = 0,
-    IReadOnlyList<(string Name, float Score)>? SimilarVoices = null)
+    IReadOnlyList<(string Name, float Score)>? SimilarVoices = null,
+    VoiceProblem Problem = VoiceProblem.None)
 {
+    public static VoiceLesson Failed(VoiceProblem problem, string error, double seconds = 0) => new(null, error, Seconds: seconds, Problem: problem);
+
     public bool Succeeded => Voice is not null;
 
     /// <summary>Little speech went into the print: another sample later makes the match more reliable.</summary>
@@ -25,6 +42,9 @@ public static partial class VoiceTeacher
 {
     /// <summary>A line of one speaker is used for at most this long (the next line may be someone else's).</summary>
     private static readonly TimeSpan MaxLine = TimeSpan.FromSeconds(20);
+
+    /// <summary>Pauses between words shorter than this keep a stretch of speech in one piece.</summary>
+    private static readonly TimeSpan WordGap = TimeSpan.FromSeconds(0.3);
 
     /// <summary>The speaker labels of an Earshot transcript, in order of appearance ("Me", "Speaker 1"...).</summary>
     public static IReadOnlyList<string> Speakers(string transcriptPath) =>
@@ -57,13 +77,13 @@ public static partial class VoiceTeacher
     /// <summary>Learns <paramref name="name"/>'s voice from <paramref name="speaker"/>'s lines in an Earshot transcript.</summary>
     public static VoiceLesson FromTranscript(EarshotOptions options, VoiceLibrary library, string name, string transcriptPath, string speaker)
     {
-        if (FindSpeech(options, transcriptPath, speaker, out var wav, out var turns) is { } error)
+        if (FindSpeech(options, transcriptPath, speaker, out var wav, out var turns, out var saved) is { } failure)
         {
-            return new VoiceLesson(null, error);
+            return failure;
         }
 
-        // Saved when the meeting was diarized: exactly the print recognition compares.
-        return Learn(options, library, name, wav, turns, MeetingVoices.Find(wav, speaker));
+        // The print saved when the meeting was diarized is exactly what recognition compares.
+        return Learn(options, library, name, wav, turns, saved);
     }
 
     /// <summary>Learns <paramref name="name"/>'s voice from a recording of only that person (wav, mp3, m4a...).</summary>
@@ -71,7 +91,7 @@ public static partial class VoiceTeacher
     {
         if (!File.Exists(audioPath))
         {
-            return new VoiceLesson(null, $"File not found: {audioPath}");
+            return VoiceLesson.Failed(VoiceProblem.FileNotFound, $"File not found: {audioPath}");
         }
 
         var temp = Path.Combine(Path.GetTempPath(), $"earshot-voice-{Guid.NewGuid():N}.wav");
@@ -96,12 +116,7 @@ public static partial class VoiceTeacher
     {
         if (string.IsNullOrWhiteSpace(name))
         {
-            return new VoiceLesson(null, "Give the person's name.");
-        }
-
-        if (!ModelCatalog.DiarizationModelsPresent(options.Model))
-        {
-            return new VoiceLesson(null, "The speaker models are not downloaded: run 'earshot models download' with Transcription.Diarization on.");
+            return VoiceLesson.Failed(VoiceProblem.NoName, "Give the person's name.");
         }
 
         var sample = SpeakerRecognizer.Sample(turns, SpeakerRecognizer.SampleLength, TimeSpan.FromSeconds(1));
@@ -109,13 +124,19 @@ public static partial class VoiceTeacher
         var print = saved;
         if (print is null)
         {
+            // Only working the print out of the audio needs the speaker models.
+            if (!ModelCatalog.DiarizationModelsPresent(options.Model))
+            {
+                return VoiceLesson.Failed(VoiceProblem.NoSpeakerModels, "The speaker models are not downloaded: run 'earshot models download' with Transcription.Diarization on.");
+            }
+
             using var embedder = new SherpaVoiceEmbedder(options.Model);
             print = embedder.Embed(wav, sample);
         }
 
         if (print is null)
         {
-            return new VoiceLesson(null, $"Too little speech to learn the voice ({seconds:0} s; at least {SherpaVoiceEmbedder.MinSpeech.TotalSeconds:0} s).", Seconds: seconds);
+            return VoiceLesson.Failed(VoiceProblem.TooLittleSpeech, $"Too little speech to learn the voice ({seconds:0} s; at least {SherpaVoiceEmbedder.MinSpeech.TotalSeconds:0} s).", seconds);
         }
 
         var similar = library.Voices
@@ -129,19 +150,23 @@ public static partial class VoiceTeacher
         return new VoiceLesson(voice, null, saved is not null, seconds, similar);
     }
 
-    /// <summary>The track and stretches where <paramref name="speaker"/> talks in an Earshot transcript; an error message otherwise.</summary>
-    private static string? FindSpeech(EarshotOptions options, string transcript, string speaker, out string wav, out IReadOnlyList<SpeakerTurn> turns)
+    /// <summary>
+    /// The track and stretches where <paramref name="speaker"/> talks in an Earshot transcript, and the print the
+    /// meeting saved for them; why it cannot be used otherwise.
+    /// </summary>
+    private static VoiceLesson? FindSpeech(EarshotOptions options, string transcript, string speaker, out string wav, out IReadOnlyList<SpeakerTurn> turns, out float[]? saved)
     {
         wav = "";
         turns = [];
+        saved = null;
         if (!File.Exists(transcript))
         {
-            return $"File not found: {transcript}";
+            return VoiceLesson.Failed(VoiceProblem.FileNotFound, $"File not found: {transcript}");
         }
 
         if (AudioDirectory(transcript) is not { } audioDir)
         {
-            return "This transcript does not link its audio (Audio.KeepAudio was off, or it is not an Earshot transcript).";
+            return VoiceLesson.Failed(VoiceProblem.AudioNotLinked, "This transcript does not link its audio (Audio.KeepAudio was off, or it is not an Earshot transcript).");
         }
 
         var label = speaker.Trim();
@@ -149,7 +174,7 @@ public static partial class VoiceTeacher
         wav = Path.Combine(audioDir, meTrack ? "me.wav" : "others.wav");
         if (!File.Exists(wav))
         {
-            return $"The meeting's audio is no longer there ({wav}): retention may have deleted it.";
+            return VoiceLesson.Failed(VoiceProblem.AudioGone, $"The meeting's audio is no longer there ({wav}): retention may have deleted it.");
         }
 
         var timed = File.ReadLines(transcript)
@@ -157,30 +182,32 @@ public static partial class VoiceTeacher
             .Where(m => m.Success)
             .Select(m => (Start: TimeSpan.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), Speaker: m.Groups[2].Value.Trim()))
             .ToList();
-        var found = new List<SpeakerTurn>();
+        var lines = new List<(TimeSpan Start, TimeSpan End)>();
         for (var i = 0; i < timed.Count; i++)
         {
-            if (!timed[i].Speaker.Equals(label, StringComparison.OrdinalIgnoreCase))
+            if (timed[i].Speaker.Equals(label, StringComparison.OrdinalIgnoreCase))
             {
-                continue;
+                var end = i + 1 < timed.Count ? timed[i + 1].Start : timed[i].Start + MaxLine;
+                lines.Add((timed[i].Start, end - timed[i].Start > MaxLine ? timed[i].Start + MaxLine : end));
             }
-
-            var end = i + 1 < timed.Count ? timed[i + 1].Start : timed[i].Start + MaxLine;
-            if (end - timed[i].Start > MaxLine)
-            {
-                end = timed[i].Start + MaxLine;
-            }
-
-            found.AddRange(Speech(wav, timed[i].Start, end));
         }
 
-        if (found.Count == 0)
+        if (lines.Count == 0)
         {
             var speakers = timed.Select(t => t.Speaker).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            return $"No lines of \"{label}\" in this transcript. Speakers: {string.Join(", ", speakers)}.";
+            return VoiceLesson.Failed(VoiceProblem.NoLines, $"No lines of \"{label}\" in this transcript. Speakers: {string.Join(", ", speakers)}.");
         }
 
-        turns = found;
+        var track = wav;
+        var found = lines.SelectMany(l => Speech(track, l.Start, l.End)).ToList();
+        saved = MeetingVoices.Find(wav, label);
+        if (found.Count == 0 && saved is null)
+        {
+            return VoiceLesson.Failed(VoiceProblem.NoSpeech, $"The lines of \"{label}\" are almost silent in the recording: no speech to learn from.");
+        }
+
+        // With the meeting's print, the lines only tell how much the person spoke.
+        turns = found.Count > 0 ? found : lines.Select(l => new SpeakerTurn(l.Start, l.End, 0)).ToList();
         return null;
     }
 
@@ -192,10 +219,29 @@ public static partial class VoiceTeacher
     {
         using var reader = new PcmTrackReader(wav);
         var samples = reader.Read((long)(start.TotalSeconds * reader.SampleRate), (int)((end - start).TotalSeconds * reader.SampleRate));
-        return EnergySpeechDetector.Detect(samples, reader.SampleRate, start)
+        return Bridge(EnergySpeechDetector.Detect(samples, reader.SampleRate, start), WordGap)
             .Where(r => r.Duration >= TimeSpan.FromSeconds(0.5))
             .Select(r => new SpeakerTurn(r.Start, r.End, 0))
             .ToList();
+    }
+
+    /// <summary>Joins stretches separated by less than <paramref name="gap"/> (the pauses between words of one sentence).</summary>
+    internal static List<TimeRange> Bridge(IReadOnlyList<TimeRange> ranges, TimeSpan gap)
+    {
+        var joined = new List<TimeRange>();
+        foreach (var range in ranges)
+        {
+            if (joined.Count > 0 && range.Start - joined[^1].End < gap)
+            {
+                joined[^1] = new TimeRange(joined[^1].Start, range.End);
+            }
+            else
+            {
+                joined.Add(range);
+            }
+        }
+
+        return joined;
     }
 
     [GeneratedRegex(@"^(?:\*\*)?\[(\d{2,}:\d{2}:\d{2})\] (.+?):(?:\*\*)? ")]
