@@ -151,6 +151,87 @@ public class UpdateServiceTests
     }
 
     [Fact]
+    public async Task The_app_next_to_the_command_line_is_updated_with_it()
+    {
+        using var temp = new TempDirectory();
+        var exe = temp.Combine("earshot.exe");
+        var app = temp.Combine("earshot-app.exe");
+        File.WriteAllText(exe, "old version");
+        File.WriteAllText(app, "old app");
+        using var http = new HttpClient(new RoutingHandler(new()
+        {
+            [UpdateService.AssetName] = "new version",
+            [UpdateService.AppAssetName] = "new app",
+        }));
+        var service = new UpdateService(http, exe);
+        var update = UpdateService.SelectUpdate([WithApp(Release("v2.0.0"))], new Version(1, 0), false)!;
+        Assert.NotNull(update.AppAssetUrl);
+        Assert.NotNull(update.AppChecksumUrl);
+
+        var downloaded = await service.DownloadAsync(update, null, CancellationToken.None);
+        Assert.Equal("new app", File.ReadAllText(app + ".new"));
+
+        Assert.Equal(InstallResult.Installed, service.Install(downloaded));
+        Assert.Equal("new version", File.ReadAllText(exe));
+        Assert.Equal("new app", File.ReadAllText(app));
+        Assert.Equal("old app", File.ReadAllText(app + ".old"));
+
+        service.CleanUpAfterUpdate(previousProcessId: null);
+        Assert.False(File.Exists(app + ".old"));
+    }
+
+    [Fact]
+    public async Task A_bad_app_download_never_blocks_the_command_line_update()
+    {
+        using var temp = new TempDirectory();
+        var exe = temp.Combine("earshot.exe");
+        var app = temp.Combine("earshot-app.exe");
+        File.WriteAllText(exe, "old version");
+        File.WriteAllText(app, "old app");
+        using var http = new HttpClient(new RoutingHandler(new()
+        {
+            [UpdateService.AssetName] = "new version",
+            [UpdateService.AppAssetName] = "new app",
+        }, tamper: UpdateService.AppAssetName));
+        var service = new UpdateService(http, exe);
+        var update = UpdateService.SelectUpdate([WithApp(Release("v2.0.0"))], new Version(1, 0), false)!;
+
+        var downloaded = await service.DownloadAsync(update, null, CancellationToken.None);
+        Assert.False(File.Exists(app + ".new"));
+        Assert.Equal(InstallResult.Installed, service.Install(downloaded));
+        Assert.Equal("new version", File.ReadAllText(exe));
+        Assert.Equal("old app", File.ReadAllText(app));
+    }
+
+    [Fact]
+    public async Task Without_the_app_installed_only_the_command_line_is_downloaded()
+    {
+        using var temp = new TempDirectory();
+        var exe = temp.Combine("earshot.exe");
+        File.WriteAllText(exe, "old version");
+        var handler = new RoutingHandler(new()
+        {
+            [UpdateService.AssetName] = "new version",
+            [UpdateService.AppAssetName] = "new app",
+        });
+        using var http = new HttpClient(handler);
+        var service = new UpdateService(http, exe);
+        var update = UpdateService.SelectUpdate([WithApp(Release("v2.0.0"))], new Version(1, 0), false)!;
+
+        await service.DownloadAsync(update, null, CancellationToken.None);
+
+        Assert.DoesNotContain(handler.Requested, name => name.StartsWith(UpdateService.AppAssetName, StringComparison.Ordinal));
+        Assert.False(File.Exists(temp.Combine("earshot-app.exe.new")));
+    }
+
+    private static GitHubRelease WithApp(GitHubRelease release)
+    {
+        release.Assets.Add(new GitHubAsset { Name = UpdateService.AppAssetName, DownloadUrl = $"https://example.test/{release.TagName}/{UpdateService.AppAssetName}" });
+        release.Assets.Add(new GitHubAsset { Name = UpdateService.AppChecksumAssetName, DownloadUrl = $"https://example.test/{release.TagName}/{UpdateService.AppChecksumAssetName}" });
+        return release;
+    }
+
+    [Fact]
     public void Running_from_source_cannot_self_update()
     {
         var service = new UpdateService(new HttpClient(), executablePath: null);
@@ -165,6 +246,31 @@ public class UpdateServiceTests
                 ? new ByteArrayContent(Encoding.UTF8.GetBytes(checksum))
                 : new ByteArrayContent(payload);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = body });
+        }
+    }
+
+    /// <summary>Serves each asset and its checksum; <c>tamper</c> names an asset whose checksum is wrong.</summary>
+    private sealed class RoutingHandler(Dictionary<string, string> assets, string? tamper = null) : HttpMessageHandler
+    {
+        public List<string> Requested { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var name = Path.GetFileName(request.RequestUri!.AbsolutePath);
+            Requested.Add(name);
+            byte[] body;
+            if (name.EndsWith(".sha256", StringComparison.Ordinal))
+            {
+                var asset = name[..^".sha256".Length];
+                var hash = asset == tamper ? new string('0', 64) : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(assets[asset])));
+                body = Encoding.UTF8.GetBytes($"{hash}  {asset}");
+            }
+            else
+            {
+                body = Encoding.UTF8.GetBytes(assets[name]);
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) });
         }
     }
 }
