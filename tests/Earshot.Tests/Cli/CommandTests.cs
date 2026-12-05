@@ -90,8 +90,22 @@ public class CommandTests
         var result = cli.Run("models", "list");
 
         Assert.Equal(0, result.ExitCode);
-        Assert.Contains("downloaded (active)", result.Output, StringComparison.Ordinal);
+        Assert.Equal("downloaded (active)", Cell(result, "base", column: 2));
+        Assert.Equal("-", Cell(result, "small", column: 2));
         Assert.Contains("Models folder:", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The text of one cell of a table the command printed, in the row named <paramref name="row"/>, with the lines it
+    /// wraps onto joined: the console width (and so the wrapping) is not the same on every machine.
+    /// </summary>
+    private static string Cell(CliResult result, string row, int column)
+    {
+        var rows = result.Output.Split('\n').Select(l => l.Split('│')).Where(c => c.Length > column + 1).ToList();
+        var start = rows.FindIndex(c => c[1].Trim() == row);
+        Assert.True(start >= 0, $"no row {row}:\n{result.Output}");
+        var parts = rows.Skip(start).TakeWhile((c, i) => i == 0 || c[1].Trim().Length == 0).Select(c => c[column + 1].Trim());
+        return string.Join(' ', parts.Where(p => p.Length > 0));
     }
 
     [Fact]
