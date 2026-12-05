@@ -52,40 +52,15 @@ public partial class App : Application
             return;
         }
 
-        try
+        if (!TryLoadSettings(settings))
         {
-            settings.Load();
-        }
-        catch (InvalidOperationException ex)
-        {
-            if (MessageBox.Show(Loc.F("app.badconfig", ex.Message), "Earshot", MessageBoxButton.YesNo, MessageBoxImage.Error) == MessageBoxResult.Yes)
-            {
-                Shell.Open(settings.Path);
-            }
-
             ExitApp(1);
             return;
         }
 
         if (!settings.Exists)
         {
-            var setup = new SetupViewModel(settings, engine, new Dialogs());
-            var window = new SetupWindow { DataContext = setup };
-            MainWindow = window;
-            setup.Completed += () =>
-            {
-                ShowMain(settings, engine);
-                window.Close();
-            };
-            window.Closed += (_, _) =>
-            {
-                if (_main is null)
-                {
-                    ExitApp(0);
-                }
-            };
-            window.Show();
-            BringToFront();
+            ShowSetup(settings, engine);
             return;
         }
 
@@ -96,6 +71,47 @@ public partial class App : Application
         }
 
         ShowMain(settings, engine);
+    }
+
+    /// <summary>Reads the settings; when they cannot be read, says why and offers to open the file. False then.</summary>
+    private static bool TryLoadSettings(SettingsService settings)
+    {
+        try
+        {
+            settings.Load();
+            return true;
+        }
+        catch (InvalidOperationException ex)
+        {
+            if (MessageBox.Show(Loc.F("app.badconfig", ex.Message), "Earshot", MessageBoxButton.YesNo, MessageBoxImage.Error) == MessageBoxResult.Yes)
+            {
+                Shell.Open(settings.Path);
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>The first run: the setup window, then the main one when it completes (closing it ends the app).</summary>
+    private void ShowSetup(SettingsService settings, EngineClient engine)
+    {
+        var setup = new SetupViewModel(settings, engine, new Dialogs());
+        var window = new SetupWindow { DataContext = setup };
+        MainWindow = window;
+        setup.Completed += () =>
+        {
+            ShowMain(settings, engine);
+            window.Close();
+        };
+        window.Closed += (_, _) =>
+        {
+            if (_main is null)
+            {
+                ExitApp(0);
+            }
+        };
+        window.Show();
+        BringToFront();
     }
 
     private void ShowMain(SettingsService settings, EngineClient engine)
