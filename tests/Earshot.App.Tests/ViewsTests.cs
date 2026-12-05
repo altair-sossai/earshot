@@ -80,6 +80,11 @@ public sealed class ViewsTests : IDisposable
 
             var main = new MainWindow { DataContext = new MainViewModel(settings, monitor, notifier, dialogs, preferences) };
             Layout(main);
+            // Screen readers say each page by its title.
+            var pages = Descendants<ListBox>(main).First(l => l.ItemsSource is IEnumerable<NavItem>);
+            var spoken = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(pages).GetChildren().Select(c => c.GetName());
+            Assert.Equal(((MainViewModel)main.DataContext).Pages.Select(p => p.Title), spoken);
+
             foreach (var page in ((MainViewModel)main.DataContext).Pages)
             {
                 ((MainViewModel)main.DataContext).Selected = page;
@@ -118,6 +123,29 @@ public sealed class ViewsTests : IDisposable
         ((ToolTip)first.ToolTip).IsOpen = false;
     }
 
+    /// <summary>Every button a person can reach has a name a screen reader can say (icon buttons included).</summary>
+    private static void AssertEveryButtonHasAName(Control view)
+    {
+        foreach (var button in Descendants<System.Windows.Controls.Primitives.ButtonBase>(view))
+        {
+            if (button.Name.StartsWith("PART_", StringComparison.Ordinal) || !button.IsVisible || Ancestors(button).Any(a => a is System.Windows.Controls.Primitives.ScrollBar))
+            {
+                continue;
+            }
+
+            var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(button);
+            Assert.False(string.IsNullOrWhiteSpace(peer.GetName()), $"{view.GetType().Name}: a {button.GetType().Name} without a name ({button.Content})");
+        }
+    }
+
+    private static IEnumerable<DependencyObject> Ancestors(DependencyObject child)
+    {
+        for (var parent = System.Windows.Media.VisualTreeHelper.GetParent(child); parent is not null; parent = System.Windows.Media.VisualTreeHelper.GetParent(parent))
+        {
+            yield return parent;
+        }
+    }
+
     private static IEnumerable<T> Descendants<T>(DependencyObject parent)
         where T : DependencyObject
     {
@@ -140,6 +168,7 @@ public sealed class ViewsTests : IDisposable
     {
         var window = new Window { Content = view, Width = 900, Height = 700, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Left = -10000 };
         Layout(window);
+        AssertEveryButtonHasAName(view);
         check?.Invoke(view);
         window.Close();
     }

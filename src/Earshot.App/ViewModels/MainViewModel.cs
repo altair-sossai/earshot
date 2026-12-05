@@ -12,7 +12,11 @@ using MahApps.Metro.IconPacks;
 namespace Earshot.App.ViewModels;
 
 /// <summary>An entry of the sidebar.</summary>
-public sealed record NavItem(string Key, string Title, PackIconMaterialKind Icon, object Page);
+public sealed record NavItem(string Key, string Title, PackIconMaterialKind Icon, object Page)
+{
+    /// <summary>What screen readers say for the page in the list.</summary>
+    public override string ToString() => Title;
+}
 
 /// <summary>The window: sidebar, current page, footer (recorder state, model, version) and banners.</summary>
 public sealed partial class MainViewModel : ObservableObject

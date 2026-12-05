@@ -85,28 +85,28 @@
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Command="{Binding SkipCommand}" ToolTip="{l:T home.skip.info}"
-                                Visibility="{Binding IsRecording, Converter={StaticResource BoolToVisibility}}">
+                                Visibility="{Binding IsRecording, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{l:T home.skip}">
                             <StackPanel Orientation="Horizontal">
                                 <icons:PackIconMaterial Kind="DeleteOutline" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
                                 <TextBlock Text="{l:T home.skip}" />
                             </StackPanel>
                         </Button>
                         <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Command="{Binding PauseCommand}" ToolTip="{l:T home.pause.info}"
-                                Visibility="{Binding CanPause, Converter={StaticResource BoolToVisibility}}">
+                                Visibility="{Binding CanPause, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{l:T home.pause}">
                             <StackPanel Orientation="Horizontal">
                                 <icons:PackIconMaterial Kind="Pause" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
                                 <TextBlock Text="{l:T home.pause}" />
                             </StackPanel>
                         </Button>
                         <Button Style="{StaticResource E.AccentButton}" Margin="6,0,0,0" Command="{Binding ResumeCommand}"
-                                Visibility="{Binding IsPaused, Converter={StaticResource BoolToVisibility}}">
+                                Visibility="{Binding IsPaused, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{l:T home.resume}">
                             <StackPanel Orientation="Horizontal">
                                 <icons:PackIconMaterial Kind="Play" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
                                 <TextBlock Text="{l:T home.resume}" />
                             </StackPanel>
                         </Button>
                         <Button Style="{StaticResource E.AccentButton}" Margin="6,0,0,0" Command="{Binding StartCommand}"
-                                Visibility="{Binding IsStopped, Converter={StaticResource BoolToVisibility}}">
+                                Visibility="{Binding IsStopped, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{l:T home.start}">
                             <StackPanel Orientation="Horizontal">
                                 <icons:PackIconMaterial Kind="Play" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
                                 <TextBlock Text="{l:T home.start}" />
@@ -142,13 +142,13 @@
             </Border>
 
             <StackPanel Orientation="Horizontal" Margin="2,10,0,0">
-                <Button Style="{StaticResource E.Button}" Command="{Binding OpenLastTranscriptCommand}" Margin="0,0,8,0">
+                <Button Style="{StaticResource E.Button}" Command="{Binding OpenLastTranscriptCommand}" Margin="0,0,8,0" AutomationProperties.Name="{l:T home.open.last}">
                     <StackPanel Orientation="Horizontal">
                         <icons:PackIconMaterial Kind="FileDocumentOutline" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
                         <TextBlock Text="{l:T home.open.last}" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource E.Button}" Command="{Binding OpenTranscriptsFolderCommand}">
+                <Button Style="{StaticResource E.Button}" Command="{Binding OpenTranscriptsFolderCommand}" AutomationProperties.Name="{l:T home.open.folder}">
                     <StackPanel Orientation="Horizontal">
                         <icons:PackIconMaterial Kind="FolderOutline" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
                         <TextBlock Text="{l:T home.open.folder}" />

@@ -58,7 +58,7 @@
             <TextBlock Text="{l:T prefs.section.integrations, Upper=True}" Style="{StaticResource E.SectionHeader}" />
             <c:SettingsCard>
                 <c:SettingRow Label="{l:T prefs.mcp}" Info="{l:T prefs.mcp.info}" Description="{Binding McpCommand}">
-                    <Button Style="{StaticResource E.Button}" Command="{Binding CopyMcpCommand}">
+                    <Button Style="{StaticResource E.Button}" Command="{Binding CopyMcpCommand}" AutomationProperties.Name="{l:T common.copy}">
                         <StackPanel Orientation="Horizontal">
                             <icons:PackIconMaterial Kind="ContentCopy" Width="13" Height="13" VerticalAlignment="Center" Margin="0,0,6,0" />
                             <TextBlock Text="{l:T common.copy}" />
