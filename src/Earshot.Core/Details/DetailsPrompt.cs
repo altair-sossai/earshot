@@ -75,7 +75,11 @@ public static partial class DetailsPrompt
     }
 
     /// <summary>The meeting's context and its transcript (or a part of it).</summary>
-    public static string User(MeetingEntry meeting, EarshotOptions options, string transcript, int part = 0, int parts = 1)
+    public static string User(MeetingEntry meeting, EarshotOptions options, string transcript, int part = 0, int parts = 1) =>
+        User(meeting, options, parts > 1 ? $"Transcript, part {part + 1} of {parts} (describe only this part):" : "Transcript:", transcript);
+
+    /// <summary>The meeting's context, then <paramref name="heading"/> and <paramref name="body"/>.</summary>
+    private static string User(MeetingEntry meeting, EarshotOptions options, string heading, string body)
     {
         var builder = new StringBuilder();
         builder.Append(CultureInfo.InvariantCulture, $"Meeting recorded from {meeting.App} on {meeting.Start:yyyy-MM-dd HH:mm}");
@@ -97,8 +101,8 @@ public static partial class DetailsPrompt
         }
 
         builder.AppendLine();
-        builder.AppendLine(parts > 1 ? $"Transcript, part {part + 1} of {parts} (describe only this part):" : "Transcript:");
-        builder.Append(transcript);
+        builder.AppendLine(heading);
+        builder.Append(body);
         return builder.ToString();
     }
 
@@ -112,8 +116,8 @@ public static partial class DetailsPrompt
             notes.AppendLine(CultureInfo.InvariantCulture, $"Part {i + 1}: subject: {p.Subject}; tags: {string.Join(", ", p.Tags)}; people: {string.Join(", ", p.People)}; summary: {p.Summary}");
         }
 
-        return User(meeting, options, notes.ToString(), 0, 1)
-            .Replace("Transcript:", "This meeting was long, so it was read in parts. Details of each part, in order (write the details of the whole meeting from them):", StringComparison.Ordinal);
+        // The heading is chosen here, never replaced afterwards: the title, the vocabulary or a part's summary may say "Transcript:" too.
+        return User(meeting, options, "This meeting was long, so it was read in parts. Details of each part, in order (write the details of the whole meeting from them):", notes.ToString());
     }
 
     /// <summary>

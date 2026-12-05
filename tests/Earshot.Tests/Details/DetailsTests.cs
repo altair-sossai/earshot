@@ -219,6 +219,27 @@ public class DetailsPromptTests
     }
 
     [Fact]
+    public void Combining_the_parts_keeps_a_title_or_summary_that_says_transcript()
+    {
+        var options = new EarshotOptions();
+        options.Transcription.Vocabulary = ["Transcript:"];
+        var meeting = new MeetingEntry("x.md", "ms-teams", "Review Transcript: v2", new DateTimeOffset(2026, 12, 3, 9, 2, 0, TimeSpan.FromHours(-3)), TimeSpan.FromMinutes(90), "en", null);
+        MeetingDetails[] parts =
+        [
+            new("Exports", ["export"], ["Ana"], "Transcript: the export format was agreed.", DetailsSource.Local),
+            new("Billing", ["billing"], ["Bruno"], "Invoices move to monthly.", DetailsSource.Local),
+        ];
+
+        var user = DetailsPrompt.Combine(meeting, options, parts);
+
+        Assert.Contains("\"Review Transcript: v2\"", user, StringComparison.Ordinal);
+        Assert.Contains("(only for spelling; not who took part): Transcript:.", user, StringComparison.Ordinal);
+        Assert.Contains("summary: Transcript: the export format was agreed.", user, StringComparison.Ordinal);
+        Assert.Single(user.Split('\n'), l => l.StartsWith("This meeting was long, so it was read in parts.", StringComparison.Ordinal));
+        Assert.DoesNotContain("\nTranscript:", user, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_transcript_is_prepared_once_for_the_local_model_and_the_providers()
     {
         using var temp = new TempDirectory();
