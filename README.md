@@ -20,6 +20,11 @@ hand its transcripts to your AI coding agent (Claude Code, Codex, GitHub Copilot
 Antigravity) or any chat assistant. You get meeting notes, decisions, the tasks to do mapped to your code,
 and the questions to confirm with the client. See the [daily workflow](#daily-workflow).
 
+Prefer clicks to a terminal? The **Earshot app** does it all in a window: settings, searching past meetings,
+teaching voices, choosing models. The [user guide](docs/manual.md) shows it step by step, with screenshots.
+
+<p align="center"><img src="docs/images/app-search.jpg" alt="The Earshot app: searching what was said in past meetings" width="640"></p>
+
 [Leia em português](README.pt-BR.md)
 
 ```markdown
@@ -58,6 +63,7 @@ audio: "E:\\Earshot\\recordings\\20261202-140000-ms-teams"
 | **Lives in the tray** | Runs as an icon near the clock (red dot while recording, orange badge that fills up while transcribing); a dashboard window opens on demand, with a progress bar for each meeting waiting to be transcribed. |
 | **Screenshots** | Press `Shift+Win+X` during a meeting to capture the window in front; the image lands in the transcript at that moment. |
 | **Ready for your AI agent** | A bundled skill turns transcripts into decisions, requirements, tasks and open questions inside your project, for Claude Code, Codex, Copilot, Gemini CLI, Cursor and Antigravity. |
+| **A window or a terminal** | The Earshot app for everyday use (settings, search, voices, models), and the `earshot` command line for scripts and AI agents. Both drive the same recorder. |
 | **Easy to install** | An installer without admin rights, or a single `earshot.exe` (about 55 MB) with .NET built in: nothing else to install. |
 
 ## Quick start
@@ -65,18 +71,21 @@ audio: "E:\\Earshot\\recordings\\20261202-140000-ms-teams"
 New to Earshot? The [user guide](docs/manual.md) walks through everything in plain language.
 
 1. Download **`earshot-setup.exe`** from the [latest release](https://github.com/altair-sossai/earshot/releases/latest)
-   and run it. It installs Earshot for your user (no admin rights) in `%LOCALAPPDATA%\Programs\Earshot`, with a
-   Start menu shortcut, an entry in *Installed apps* and `earshot` on your PATH, and opens it at the end.
-   Prefer no installer? Download **`earshot-win-x64.exe`** instead, save it as `earshot.exe` in a folder of your
-   choice and double-click it.
+   and run it. It installs Earshot for your user (no admin rights) in `%LOCALAPPDATA%\Programs\Earshot`, with
+   Start menu and desktop shortcuts to the **Earshot app**, an entry in *Installed apps* and `earshot` on your
+   PATH, and opens the app at the end. Prefer no installer? Download **`earshot-win-x64.exe`** (and, for the
+   window, **`earshot-app-win-x64.exe`**), save them as `earshot.exe` and `earshot-app.exe` in the same folder
+   and double-click either one.
 2. A short setup asks for the meeting language, the Whisper model, where to save
-   transcripts and whether to start with Windows. The model is downloaded once (about 1 GB for the default).
-3. Earshot now runs as an **icon near the clock** and the window shows its live dashboard. Close or
-   minimize the window anytime: recording keeps working. Join a meeting: the icon gets a red dot; after the call
+   transcripts and whether to start with Windows (the app shows a welcome window; `earshot` asks in the
+   terminal, with a few more questions). The model is downloaded once (about 1 GB for the default).
+3. Earshot now records in the background as an **icon near the clock**, and the window shows what it is doing.
+   Close it anytime: recording keeps working. Join a meeting: the icon gets a red dot; after the call
    an orange badge fills up while it is transcribed, and then the transcript appears in your folder.
 
 That's it. If you enabled *start with Windows*, Earshot starts in the background (just the icon) every
-time you log on. Right-click the icon for **Show status**, **Open last transcript**, **Open transcripts folder**,
+time you log on. Double-click the icon to open the window, or right-click it for **Open Earshot** (**Show status**
+without the app), **Open last transcript**, **Open transcripts folder**,
 **Don't record this meeting** (stops and deletes the meeting being recorded, after asking), **Pause recording
 for 1 hour** / **Resume recording** (the icon shows a grey pause badge meanwhile, and the pause survives a
 restart) and **Exit Earshot**.
@@ -90,6 +99,33 @@ transcripts are never deleted.
 
 **Requirements:** Windows 10/11 x64; .NET is built into the executable. A GPU is recommended for the
 large models; without one, choose `large-v3-turbo-q5_0`.
+
+## The Earshot app
+
+![The Earshot app while recording a meeting](docs/images/app-recording.jpg)
+
+The app (`earshot-app.exe`) is a window over the recorder, organized in pages: **General** (what is happening
+now, pause or discard a recording, the main settings), **Meetings** (every transcript, with a search over what
+was said), **Voices** (teach Earshot who is who), **Models** (download and switch speech models, GPU support),
+**Advanced** (vocabulary, detection, clean-up, screenshots, updates, integrations) and **About**. Every option
+has an ⓘ with a plain-language explanation, and changes apply right away. The [user guide](docs/manual.md)
+walks through each page.
+
+How it fits with the command line:
+
+- **One recorder.** Recording is always done by `earshot.exe` in the background (`earshot run --background`,
+  the tray icon). The app starts it when it is not running and never records by itself, so a meeting is never
+  recorded twice. Closing the window does not stop recording.
+- **One window at a time.** The app and the terminal dashboard (`earshot run`) share the "Earshot window" role:
+  opening the app closes an open dashboard (the recorder keeps going), and opening either again brings the open
+  window to the front instead of a second one.
+- **Same settings, same startup.** Both edit the same `config.json` (the recorder reloads it live), and *Start
+  with Windows* registers the same command (`earshot run --background`) from either one.
+- **Updated together.** `earshot update` (or the app's *Check for updates*) replaces `earshot.exe` and, when it
+  is installed next to it, `earshot-app.exe`, each SHA-256 verified; an open app window notices the newer recorder
+  and reopens itself as the new version.
+- **Language.** The app follows the Windows display language (Portuguese or English); `EARSHOT_LANG=pt|en`
+  forces one. `EARSHOT_CLI` points a development build of the app at a specific `earshot.exe`.
 
 ## Daily workflow
 
@@ -520,6 +556,7 @@ cd earshot
 dotnet test
 dotnet run --project src/Earshot.Cli -- status
 dotnet publish src/Earshot.Cli -c Release -r win-x64 --self-contained -o publish   # single earshot.exe
+dotnet publish src/Earshot.App -c Release -r win-x64 --self-contained -o publish-app   # earshot-app.exe
 ```
 
 The published `earshot.exe` is self-contained (.NET included, nothing to install), a single compressed
@@ -527,21 +564,26 @@ file, bundles only the win-x64 native libraries and is trimmed: unused parts of 
 (`TrimMode=partial`; Earshot and its libraries are kept whole), about 56 MB instead of 84 MB. Add
 `-p:EarshotTrim=false` for an untrimmed build, and `-p:EarshotCuda=true` to bundle the CUDA runtime (requires the [CUDA Toolkit](https://developer.nvidia.com/cuda-downloads) on the target machine; usually unnecessary, since `earshot gpu install` downloads it).
 
-The installer is built with [NSIS](https://nsis.sourceforge.io) from the published executable:
-`./installer/build.ps1 -Exe publish/earshot.exe -Version 0.1.0 -Out publish/earshot-setup.exe` (add `-Test` to
+The app is a single self-contained `earshot-app.exe` too (not trimmed: WPF does not support it); put it next to
+`earshot.exe`, which it drives.
+
+The installer is built with [NSIS](https://nsis.sourceforge.io) from the published executables:
+`./installer/build.ps1 -Exe publish/earshot.exe -AppExe publish-app/earshot-app.exe -Version 0.1.0 -Out publish/earshot-setup.exe` (add `-Test` to
 also install, check and uninstall it, which touches your user's Start menu and PATH; CI always does).
 
 ```
 src/Earshot.Core     detection, audio, transcription, diarization, pipeline, retention, updates (no UI)
-src/Earshot.Cli      console app (Spectre.Console): commands and live dashboard
+src/Earshot.Cli      console app (Spectre.Console): commands, live dashboard and the background recorder
+src/Earshot.App      Windows app (WPF, MahApps.Metro): a window over the same recorder
 tests/Earshot.Tests  unit and integration tests (synthetic audio only)
+tests/Earshot.App.Tests  app tests (texts in both languages, settings, one window at a time, every page loads)
 installer            NSIS installer (per user) and its build script
 docs                 user guide (English and Portuguese)
 ```
 
 **Releases:** every push to `main` runs CI; when it passes, the next patch version is tagged and
-`earshot-setup.exe` and `earshot-win-x64.exe` (plus their SHA-256) are published automatically.
-`earshot update` uses `earshot-win-x64.exe`. For a minor/major version push a
+`earshot-setup.exe`, `earshot-win-x64.exe` and `earshot-app-win-x64.exe` (plus their SHA-256) are published
+automatically. `earshot update` uses `earshot-win-x64.exe`, and `earshot-app-win-x64.exe` when the app is installed. For a minor/major version push a
 tag (`git tag v0.2.0 && git push origin v0.2.0`) or run the *Release* workflow manually.
 
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). Security issues: [SECURITY.md](SECURITY.md).
@@ -552,6 +594,8 @@ Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [code 
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0); [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0) (MIT);
   [WeSpeaker](https://github.com/wenet-e2e/wespeaker) ResNet34 VoxCeleb speaker model (CC BY 4.0).
 - Silero VAD (MIT), [NAudio](https://github.com/naudio/NAudio) (MIT), [Spectre.Console](https://spectreconsole.net) (MIT).
+- [MahApps.Metro](https://github.com/MahApps/MahApps.Metro) and its IconPacks (MIT), [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) (MIT).
+- The app's layout was inspired by [Handy](https://github.com/cjpais/Handy) (only the arrangement of the window; no code in common).
 - Application icon: [Escrever mensagem](https://www.flaticon.com/br/icone-gratis/escrever-mensagem_5911097) icon created by
   [Secret Studio](https://www.flaticon.com/br/autores/secret-studio) - [Flaticon](https://www.flaticon.com).
 

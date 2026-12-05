@@ -21,6 +21,12 @@ Cursor, Antigravity) ou a qualquer assistente de chat. Você recebe a ata, as de
 relacionadas ao seu código e as dúvidas para confirmar com o cliente. Veja o
 [fluxo de trabalho no dia a dia](#fluxo-de-trabalho-no-dia-a-dia).
 
+Prefere clicar a usar o Terminal? O **aplicativo do Earshot** faz tudo numa janela: configurações, busca nas
+reuniões, ensinar vozes, escolher modelos. O [manual de uso](docs/manual.pt-BR.md) mostra passo a passo, com
+imagens.
+
+<p align="center"><img src="docs/images/app-search.jpg" alt="O aplicativo do Earshot: pesquisando o que foi dito nas reuniões" width="640"></p>
+
 [Read in English](README.md)
 
 ```markdown
@@ -57,18 +63,21 @@ Primeira vez com o Earshot? O [manual de uso](docs/manual.pt-BR.md) explica tudo
 
 1. Baixe o **`earshot-setup.exe`** da [última release](https://github.com/altair-sossai/earshot/releases/latest)
    e abra. Ele instala o Earshot para o seu usuário (sem administrador) em `%LOCALAPPDATA%\Programs\Earshot`,
-   com atalho no menu Iniciar, entrada em *Aplicativos instalados* e o `earshot` no PATH, e o abre no fim.
-   Prefere sem instalador? Baixe o **`earshot-win-x64.exe`**, salve como `earshot.exe` numa pasta e dê dois
-   cliques.
+   com atalhos no menu Iniciar e na área de trabalho para o **aplicativo do Earshot**, entrada em *Aplicativos
+   instalados* e o `earshot` no PATH, e abre o aplicativo no fim. Prefere sem instalador? Baixe o
+   **`earshot-win-x64.exe`** (e, para a janela, o **`earshot-app-win-x64.exe`**), salve como `earshot.exe` e
+   `earshot-app.exe` na mesma pasta e dê dois cliques em qualquer um.
 2. Uma configuração rápida pergunta o idioma das reuniões, o modelo do Whisper, onde salvar
-   as transcrições e se deve iniciar com o Windows. O modelo é baixado uma única vez (cerca de 1 GB no padrão).
-3. O Earshot passa a rodar como **ícone perto do relógio** e a janela mostra o painel ao vivo. Feche ou
-   minimize a janela quando quiser: a gravação continua. Entre em uma reunião: o ícone ganha um ponto
+   as transcrições e se deve iniciar com o Windows (o aplicativo mostra uma janela de boas-vindas; o `earshot`
+   pergunta no Terminal, com algumas perguntas a mais). O modelo é baixado uma única vez (cerca de 1 GB no padrão).
+3. O Earshot passa a gravar em segundo plano, como **ícone perto do relógio**, e a janela mostra o que ele está
+   fazendo. Feche a janela quando quiser: a gravação continua. Entre em uma reunião: o ícone ganha um ponto
    vermelho; depois da chamada, um selo laranja vai enchendo durante a transcrição e então ela aparece na
    sua pasta.
 
 Pronto. Se você ativou *iniciar com o Windows*, o Earshot abre em segundo plano (só o ícone) a cada logon.
-Clique com o botão direito no ícone para **Show status**, **Open last transcript** (última transcrição),
+Dê dois cliques no ícone para abrir a janela, ou clique com o botão direito para **Open Earshot** (**Show status**
+sem o aplicativo), **Open last transcript** (última transcrição),
 **Open transcripts folder**, **Don't record this meeting** (para e apaga a reunião em gravação, depois de
 confirmar), **Pause recording for 1 hour** / **Resume recording** (pausa de 1 hora; o ícone mostra um selo
 cinza de pausa e a pausa continua valendo depois de reiniciar) e **Exit Earshot**.
@@ -83,6 +92,33 @@ configurações, os modelos, as vozes e as gravações ficam, a menos que você 
 
 **Requisitos:** Windows 10/11 x64; o .NET já vem dentro do executável. GPU recomendada para os modelos
 grandes; sem GPU, use `large-v3-turbo-q5_0`.
+
+## O aplicativo do Earshot
+
+![O aplicativo do Earshot gravando uma reunião](docs/images/app-recording.jpg)
+
+O aplicativo (`earshot-app.exe`) é uma janela sobre o gravador, organizada em páginas: **Geral** (o que está
+acontecendo agora, pausar ou descartar uma gravação, as configurações principais), **Reuniões** (todas as
+transcrições, com busca no que foi dito), **Vozes** (ensinar ao Earshot quem é quem), **Modelos** (baixar e
+trocar modelos de voz, suporte à placa de vídeo), **Avançado** (vocabulário, detecção, limpeza, prints,
+atualizações, integrações) e **Sobre**. Cada opção tem um ⓘ com uma explicação simples, e as mudanças valem na
+hora. O [manual de uso](docs/manual.pt-BR.md) explica cada página.
+
+Como ele convive com a linha de comando:
+
+- **Um gravador só.** Quem grava é sempre o `earshot.exe` em segundo plano (`earshot run --background`, o ícone
+  perto do relógio). O aplicativo o inicia quando ele não está rodando e nunca grava sozinho, então uma reunião
+  nunca é gravada duas vezes. Fechar a janela não para a gravação.
+- **Uma janela por vez.** O aplicativo e o painel do Terminal (`earshot run`) dividem o papel de "janela do
+  Earshot": abrir o aplicativo fecha um painel aberto (o gravador continua), e abrir qualquer um de novo traz para
+  a frente a janela que já estava aberta, em vez de abrir outra.
+- **Mesmas configurações, mesma inicialização.** Os dois editam o mesmo `config.json` (o gravador recarrega na
+  hora), e *Iniciar com o Windows* registra o mesmo comando (`earshot run --background`) em qualquer um deles.
+- **Atualizados juntos.** O `earshot update` (ou *Procurar atualizações* no aplicativo) troca o `earshot.exe` e,
+  quando ele está instalado ao lado, o `earshot-app.exe`, cada um conferido por SHA-256; uma janela aberta percebe
+  o gravador mais novo e se reabre na versão nova.
+- **Idioma.** O aplicativo segue o idioma do Windows (português ou inglês); `EARSHOT_LANG=pt|en` força um deles.
+  `EARSHOT_CLI` aponta uma versão de desenvolvimento do aplicativo para um `earshot.exe` específico.
 
 ## Fluxo de trabalho no dia a dia
 
@@ -445,7 +481,8 @@ veja o [CONTRIBUTING.md](CONTRIBUTING.md) e o [código de conduta](CODE_OF_CONDU
 
 ## Créditos
 
-Bibliotecas e modelos: veja [Credits](README.md#credits). Ícone:
+Bibliotecas e modelos: veja [Credits](README.md#credits). A disposição da janela do aplicativo foi inspirada no
+[Handy](https://github.com/cjpais/Handy) (só a organização dos elementos; nenhum código em comum). Ícone:
 [Escrever mensagem](https://www.flaticon.com/br/icone-gratis/escrever-mensagem_5911097), criado por
 [Secret Studio](https://www.flaticon.com/br/autores/secret-studio) - [Flaticon](https://www.flaticon.com).
 
