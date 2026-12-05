@@ -129,9 +129,9 @@ public sealed partial class HomeViewModel : ObservableObject, IPageShown
     [RelayCommand]
     private void OpenTranscriptsFolder() => Shell.OpenFolder(TranscriptsDir);
 
-    /// <summary>The latest transcripts, newest first.</summary>
     void IPageShown.OnShown() => _ = LoadRecentAsync();
 
+    /// <summary>The latest transcripts, newest first.</summary>
     public async Task LoadRecentAsync()
     {
         var dir = TranscriptsDir;

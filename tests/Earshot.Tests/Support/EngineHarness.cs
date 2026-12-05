@@ -88,8 +88,8 @@ internal sealed class EngineHarness : IAsyncDisposable
 
     /// <summary>
     /// Waits until the engine has run <paramref name="count"/> whole polls from now: what it would do by itself in that
-    /// time (start a meeting, end a pause...) is done. A poll reads the microphone first, so the read after the last
-    /// of them means that one has finished.
+    /// time (start a meeting, end a pause...) is done. Each poll reads the microphone once, before it acts on what it
+    /// read, so the read after the last of them means that one has finished. Polls of the microphone trigger only.
     /// </summary>
     public Task WaitForPolls(int count)
     {

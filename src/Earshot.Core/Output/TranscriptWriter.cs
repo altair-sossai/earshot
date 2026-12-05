@@ -330,7 +330,6 @@ public static class TranscriptWriter
         return true;
     }
 
-    /// <summary>Screenshots in time order; each one goes right before the first paragraph that starts after it.</summary>
     /// <summary>
     /// The lines of a transcript in order, each either a segment or a screenshot: a screenshot comes before the first
     /// segment that starts after it was taken, and those taken after the last segment come at the end.

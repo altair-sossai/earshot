@@ -34,14 +34,6 @@ public sealed class RunSettings : CommandSettings
     public bool Foreground { get; init; }
 }
 
-/// <summary>
-/// "earshot run" has three shapes:
-/// - default (interactive): make sure the background recorder runs, then show its live dashboard;
-///   closing or minimizing the window never stops recording;
-/// - --background: the invisible recorder itself (tray icon); when started from a console window
-///   (e.g. at logon) it hands over to an invisible copy of itself and exits;
-/// - --foreground (or non-interactive output): record inside this process, like a classic CLI.
-/// </summary>
 /// <summary>How the recorder runs: invisible with an icon near the clock, or in this console, plain or with the live status.</summary>
 internal enum EngineHostMode
 {
@@ -55,6 +47,14 @@ internal enum EngineHostMode
     LiveConsole,
 }
 
+/// <summary>
+/// "earshot run" has three shapes:
+/// - default (interactive): make sure the background recorder runs, then show its live dashboard;
+///   closing or minimizing the window never stops recording;
+/// - --background: the invisible recorder itself (tray icon); when started from a console window
+///   (e.g. at logon) it hands over to an invisible copy of itself and exits;
+/// - --foreground (or non-interactive output): record inside this process, like a classic CLI.
+/// </summary>
 public sealed class RunCommand : AsyncCommand<RunSettings>
 {
     private const int EventLines = 8;
