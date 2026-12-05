@@ -1,4 +1,6 @@
 using Earshot.Core.Audio;
+using Earshot.Core.Configuration;
+using Earshot.Core.Details;
 using Earshot.Core.Pipeline;
 using Earshot.Core.Transcription;
 using Earshot.Tests.Support;
@@ -79,6 +81,66 @@ public class CommandTests
     }
 
     [Fact]
+    public void Details_key_lists_tests_and_removes_keys_one_mode_at_a_time()
+    {
+        using var cli = new CliRunner();
+        cli.Configure(o => o.Details.Provider = ApiCatalog.AnthropicId);
+
+        var list = cli.Run("details", "key");
+        Assert.True(list.ExitCode == 0, list.ToString());
+        Assert.Contains("Anthropic (Claude): no key", Flat(list), StringComparison.Ordinal);
+        Assert.Contains("Google (Gemini): no key", Flat(list), StringComparison.Ordinal);
+        Assert.Contains("Keys are never typed in the command line.", Flat(list), StringComparison.Ordinal);
+
+        var test = cli.Run("details", "key", "openai", "--test"); // no key: nothing is sent
+        Assert.True(test.ExitCode == 0, test.ToString());
+        Assert.Contains("OpenAI (GPT): no key", Flat(test), StringComparison.Ordinal);
+        Assert.DoesNotContain("Anthropic", Flat(test), StringComparison.Ordinal);
+
+        var remove = cli.Run("details", "key", "openai", "--remove");
+        Assert.True(remove.ExitCode == 0, remove.ToString());
+        Assert.Contains("There was no OpenAI (GPT) key.", Flat(remove), StringComparison.Ordinal);
+        Assert.DoesNotContain("Keys are never typed", Flat(remove), StringComparison.Ordinal);
+
+        var removeAll = cli.Run("details", "key", "--remove");
+        Assert.Equal(1, removeAll.ExitCode);
+        Assert.Contains("Say which provider's key to remove", Flat(removeAll), StringComparison.Ordinal);
+
+        var unknown = cli.Run("details", "key", "nobody");
+        Assert.Equal(1, unknown.ExitCode);
+        Assert.Contains("Unknown provider 'nobody'. Valid: anthropic, openai, google.", Flat(unknown), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Details_models_marks_the_model_in_use_and_the_ones_only_chosen()
+    {
+        using var cli = new CliRunner();
+        var options = cli.Configure(o => o.Details.Provider = ApiCatalog.AnthropicId);
+
+        var result = cli.Run("details", "models");
+
+        Assert.True(result.ExitCode == 0, result.ToString());
+        var rows = result.Output.Split('\n');
+        string Row(string model) => rows.First(l => l.Contains($" {model} ", StringComparison.Ordinal) && !l.Contains("written by", StringComparison.Ordinal));
+        Assert.Contains("in use", Row(options.Details.ApiModel(ApiCatalog.AnthropicId)), StringComparison.Ordinal);
+        Assert.Contains("chosen", Row(options.Details.ApiModel(ApiCatalog.OpenAIId)), StringComparison.Ordinal);
+        Assert.Contains("Details are written by: Anthropic", Flat(result), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Details_run_says_what_is_wrong_before_writing_anything()
+    {
+        using var cli = new CliRunner();
+        cli.Configure(_ => { });
+
+        Assert.Contains("Unknown provider 'nobody'. Valid: local, anthropic, openai, google.", Flat(cli.Run("details", "run", "--provider", "nobody")), StringComparison.Ordinal);
+        Assert.Contains("Unknown language model 'nope'. Valid: ", Flat(cli.Run("details", "run", "--model", "nope")), StringComparison.Ordinal);
+        Assert.Contains("Unknown language model 'nope'. Valid: ", Flat(cli.Run("details", "download", "nope")), StringComparison.Ordinal);
+        Assert.Contains("is not a model ID", Flat(cli.Run("details", "run", "--provider", "anthropic", "--model", "not an id!")), StringComparison.Ordinal);
+        Assert.Contains("is not downloaded: run 'earshot details download'", Flat(cli.Run("details", "run")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Models_move_moves_the_files_and_saves_the_new_folder()
     {
         using var cli = new CliRunner();
@@ -150,4 +212,7 @@ public class CommandTests
         var again = cli.Run("recordings", "export");
         Assert.Contains("Every transcript with a recording already has its audio next to it.", again.Output, StringComparison.Ordinal);
     }
+
+    /// <summary>The output with the console's line wrapping undone.</summary>
+    private static string Flat(CliResult result) => System.Text.RegularExpressions.Regex.Replace(result.Output, @"[ \t]*\r?\n", " ");
 }

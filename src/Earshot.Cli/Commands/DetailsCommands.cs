@@ -33,6 +33,7 @@ public sealed class DetailsModelsCommand : Command<EmptyCommandSettings>
         Ui.Info($"llama.cpp: {(DetailsCatalog.RuntimeInstalled(options.Model) ? "installed" : "not installed")} ({DetailsCatalog.RuntimeFolder}).");
 
         var vault = new ApiKeyVault();
+        var inUse = ApiCatalog.Find(options.Details.Provider)?.Id;
         var providers = new Table().Border(TableBorder.Rounded).AddColumns("AI provider", "Model", "", "About per hour of meeting");
         foreach (var provider in ApiCatalog.Providers)
         {
@@ -41,9 +42,7 @@ public sealed class DetailsModelsCommand : Command<EmptyCommandSettings>
             foreach (var model in provider.Models)
             {
                 var first = model == provider.Models[0];
-                var state = (model.Id.Equals(chosen, StringComparison.OrdinalIgnoreCase) ? (provider.Id == ApiCatalog.Find(options.Details.Provider)?.Id ? "[green]in use[/]" : "chosen") : "") +
-                            (model.Tier == ApiModelTier.Best ? " most capable" : model.Tier == ApiModelTier.Cheapest ? " cheapest" : "");
-                providers.AddRow(first ? $"{Markup.Escape(provider.Name)}\n{key}" : "", Markup.Escape(model.Id), state.Trim(), model.HourCostText(System.Globalization.CultureInfo.InvariantCulture));
+                providers.AddRow(first ? $"{Markup.Escape(provider.Name)}\n{key}" : "", Markup.Escape(model.Id), ModelState(model, chosen, provider.Id == inUse), model.HourCostText(System.Globalization.CultureInfo.InvariantCulture));
             }
 
             if (provider.Find(chosen) is null)
@@ -57,6 +56,14 @@ public sealed class DetailsModelsCommand : Command<EmptyCommandSettings>
         Ui.Info($"Details are written by: {by} (Details.Provider). After each meeting: {(options.Details.Generate ? "on" : "off")} (Details.Generate).");
         Ui.Info("API keys are added in the app (Models page) and kept in the Windows Credential Manager. An AI provider receives each meeting's transcript.");
         return 0;
+    }
+
+    /// <summary>"in use" (the chosen model of the provider that writes the details) or "chosen", and "most capable" or "cheapest".</summary>
+    internal static string ModelState(ApiModel model, string chosen, bool providerInUse)
+    {
+        var state = (model.Id.Equals(chosen, StringComparison.OrdinalIgnoreCase) ? (providerInUse ? "[green]in use[/]" : "chosen") : "") +
+                    (model.Tier == ApiModelTier.Best ? " most capable" : model.Tier == ApiModelTier.Cheapest ? " cheapest" : "");
+        return state.Trim();
     }
 }
 
@@ -379,8 +386,8 @@ public sealed class DetailsKeyCommand : AsyncCommand<DetailsKeySettings>
             return 1;
         }
 
-        var options = settings.Test ? Ui.LoadValidConfig(new ConfigStore()) : null;
-        if (settings.Test && options is null)
+        EarshotOptions? options = null;
+        if (settings.Test && (options = Ui.LoadValidConfig(new ConfigStore())) is null)
         {
             return 1;
         }
@@ -389,30 +396,17 @@ public sealed class DetailsKeyCommand : AsyncCommand<DetailsKeySettings>
         var failed = false;
         try
         {
-            foreach (var provider in providers)
+            if (options is not null)
             {
-                if (settings.Test)
-                {
-                    if (vault.Read(provider.Id) is not { } key)
-                    {
-                        AnsiConsole.MarkupLine($"{Markup.Escape(provider.Name)}: [grey]no key[/]");
-                        continue;
-                    }
-
-                    var model = options!.Details.ApiModel(provider.Id);
-                    var problem = await ApiDetails.TestAsync(provider.Id, model, key, cancellationToken);
-                    failed |= problem is not null;
-                    AnsiConsole.MarkupLine($"{Markup.Escape(provider.Name)}, {Markup.Escape(model)}: {(problem is null ? "[green]works[/]" : $"[red]{Markup.Escape(problem)}[/]")}");
-                }
-                else if (settings.Remove)
-                {
-                    Ui.Info(vault.Remove(provider.Id) ? $"Removed the {provider.Name} key." : $"There was no {provider.Name} key.");
-                }
-                else
-                {
-                    var hint = vault.Hint(provider.Id);
-                    AnsiConsole.MarkupLine($"{Markup.Escape(provider.Name)}: {(hint is null ? "[grey]no key[/]" : $"[green]key {Markup.Escape(hint)}[/]")} [grey]({Markup.Escape(vault.TargetOf(provider.Id))})[/]");
-                }
+                failed = !await TestKeysAsync(vault, providers, options, cancellationToken);
+            }
+            else if (settings.Remove)
+            {
+                RemoveKeys(vault, providers);
+            }
+            else
+            {
+                ListKeys(vault, providers);
             }
         }
         catch (Win32Exception ex)
@@ -427,5 +421,44 @@ public sealed class DetailsKeyCommand : AsyncCommand<DetailsKeySettings>
         }
 
         return failed ? 1 : 0;
+    }
+
+    /// <summary>Tries each saved key with its configured model (a one-word request). False when one does not work.</summary>
+    private static async Task<bool> TestKeysAsync(ApiKeyVault vault, IReadOnlyList<ApiProvider> providers, EarshotOptions options, CancellationToken cancellationToken)
+    {
+        var works = true;
+        foreach (var provider in providers)
+        {
+            if (vault.Read(provider.Id) is not { } key)
+            {
+                AnsiConsole.MarkupLine($"{Markup.Escape(provider.Name)}: [grey]no key[/]");
+                continue;
+            }
+
+            var model = options.Details.ApiModel(provider.Id);
+            var problem = await ApiDetails.TestAsync(provider.Id, model, key, cancellationToken);
+            works &= problem is null;
+            AnsiConsole.MarkupLine($"{Markup.Escape(provider.Name)}, {Markup.Escape(model)}: {(problem is null ? "[green]works[/]" : $"[red]{Markup.Escape(problem)}[/]")}");
+        }
+
+        return works;
+    }
+
+    private static void RemoveKeys(ApiKeyVault vault, IReadOnlyList<ApiProvider> providers)
+    {
+        foreach (var provider in providers)
+        {
+            Ui.Info(vault.Remove(provider.Id) ? $"Removed the {provider.Name} key." : $"There was no {provider.Name} key.");
+        }
+    }
+
+    /// <summary>Each provider's key as its last characters only ("…x9F2"), and where Windows keeps it.</summary>
+    private static void ListKeys(ApiKeyVault vault, IReadOnlyList<ApiProvider> providers)
+    {
+        foreach (var provider in providers)
+        {
+            var hint = vault.Hint(provider.Id);
+            AnsiConsole.MarkupLine($"{Markup.Escape(provider.Name)}: {(hint is null ? "[grey]no key[/]" : $"[green]key {Markup.Escape(hint)}[/]")} [grey]({Markup.Escape(vault.TargetOf(provider.Id))})[/]");
+        }
     }
 }
