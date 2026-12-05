@@ -316,7 +316,7 @@ public class ApiDetailsTests
     /// <summary>An HTTP server on localhost that records each request and answers with <paramref name="answer"/>.</summary>
     internal sealed class FakeApi : IDisposable
     {
-        private readonly HttpListener _listener = new();
+        private readonly HttpListener _listener;
         private readonly Func<Request, (HttpStatusCode Status, string Body)> _answer;
         private readonly CancellationTokenSource _stop = new();
 
@@ -325,17 +325,24 @@ public class ApiDetailsTests
             _answer = answer;
             for (var attempt = 0; ; attempt++)
             {
-                var port = Random.Shared.Next(20_000, 60_000);
+                // A port that is free now (another process may still take it: then try again with a new listener,
+                // since a listener that failed to start is disposed).
+                var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+                probe.Start();
+                var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+                probe.Stop();
                 Url = new Uri($"http://localhost:{port}/");
-                _listener.Prefixes.Clear();
-                _listener.Prefixes.Add(Url.ToString());
+                var listener = new HttpListener();
+                listener.Prefixes.Add(Url.ToString());
                 try
                 {
-                    _listener.Start();
+                    listener.Start();
+                    _listener = listener;
                     break;
                 }
                 catch (HttpListenerException) when (attempt < 10)
                 {
+                    listener.Close();
                 }
             }
 
