@@ -40,8 +40,18 @@ public sealed class WhisperTranscriber : ITranscriber
     /// make the chunk longer. Longer than the gap, padding and chunk length that decide where a chunk ends.
     /// </summary>
     internal static readonly TimeSpan LiveMargin = TimeSpan.FromSeconds(30);
+
+    // How Silero VAD tells speech from silence.
+    private const float VadThreshold = 0.5f;
+    private static readonly TimeSpan VadMinSpeech = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan VadMinSilence = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan VadSpeechPadding = TimeSpan.FromMilliseconds(200);
+
+    // Once per process: the native library loads once, the GPU is picked once, the CUDA hint is given once.
     private static readonly Lock RuntimeGate = new();
     private static bool _runtimeConfigured;
+    private static int? _autoGpuDevice;
+    private static bool _cudaHintShown;
 
     private readonly ModelOptions _model;
     private readonly TranscriptionOptions _transcription;
@@ -288,10 +298,10 @@ public sealed class WhisperTranscriber : ITranscriber
             }
 
             return _vadFactory.CreateBuilder()
-                .WithThreshold(0.5f)
-                .WithMinSpeechDuration(TimeSpan.FromMilliseconds(250))
-                .WithMinSilenceDuration(TimeSpan.FromMilliseconds(500))
-                .WithSpeechPadding(TimeSpan.FromMilliseconds(200))
+                .WithThreshold(VadThreshold)
+                .WithMinSpeechDuration(VadMinSpeech)
+                .WithMinSilenceDuration(VadMinSilence)
+                .WithSpeechPadding(VadSpeechPadding)
                 .Build();
         }
         catch (Exception ex)
@@ -340,21 +350,37 @@ public sealed class WhisperTranscriber : ITranscriber
         var device = _model.GpuDevice >= 0 ? _model.GpuDevice : _autoGpuDevice ?? 0;
         _factory = WhisperFactory.FromPath(path, FactoryOptions(device));
         LoadedRuntime = RuntimeOptions.LoadedLibrary?.ToString() ?? "unknown";
+        device = ResolveGpuDevice(path, device);
 
-        // Laptops often list the integrated GPU first; whisper.cpp would then run on it, several times slower.
+        var gpu = _model.UseGpu ? GpuDevices.Name(device) : null;
+        Log.Info($"Loaded model '{Path.GetFileName(path)}' on runtime {LoadedRuntime}{(gpu is null ? "" : $" ({gpu})")}.");
+        SuggestCudaOnce();
+    }
+
+    /// <summary>
+    /// Laptops often list the integrated GPU first; whisper.cpp would then run on it, several times slower. The first
+    /// model loaded on the GPU without a device chosen picks the preferred one for the process, and the model is loaded
+    /// again there when it is another. Returns the device the model runs on.
+    /// </summary>
+    private int ResolveGpuDevice(string path, int device)
+    {
         if (_model.UseGpu && _model.GpuDevice < 0 && _autoGpuDevice is null)
         {
             _autoGpuDevice = GpuDevices.PreferredIndex(GpuDevices.Snapshot()) ?? 0;
             if (_autoGpuDevice != device)
             {
-                _factory.Dispose();
+                _factory!.Dispose();
                 device = _autoGpuDevice.Value;
                 _factory = WhisperFactory.FromPath(path, FactoryOptions(device));
             }
         }
 
-        var gpu = _model.UseGpu ? GpuDevices.Name(device) : null;
-        Log.Info($"Loaded model '{Path.GetFileName(path)}' on runtime {LoadedRuntime}{(gpu is null ? "" : $" ({gpu})")}.");
+        return device;
+    }
+
+    /// <summary>Once per process: an NVIDIA GPU running on Vulkan is told about the CUDA runtime, about twice as fast.</summary>
+    private void SuggestCudaOnce()
+    {
         if (_model.UseGpu && LoadedRuntime != "Cuda" && !_cudaHintShown &&
             _model.Runtimes.Contains("Cuda", StringComparer.OrdinalIgnoreCase) && !CudaRuntime.IsInstalled(_model) && CudaRuntime.HasNvidiaDriver())
         {
@@ -363,16 +389,12 @@ public sealed class WhisperTranscriber : ITranscriber
         }
     }
 
-    private static bool _cudaHintShown;
-
     private WhisperFactoryOptions FactoryOptions(int device) => new()
     {
         UseGpu = _model.UseGpu,
         GpuDevice = device,
         UseFlashAttention = _model.UseGpu && _model.FlashAttention,
     };
-
-    private static int? _autoGpuDevice;
 
     private static void ConfigureRuntime(ModelOptions model)
     {
