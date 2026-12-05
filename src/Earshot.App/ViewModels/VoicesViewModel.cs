@@ -73,7 +73,7 @@ public sealed partial class VoicesViewModel : ObservableObject
         }
 
         Meetings.Clear();
-        var dir = Environment.ExpandEnvironmentVariables(_settings.Options.Output.TranscriptsDir);
+        var dir = _settings.Options.Output.ExpandedTranscriptsDir;
         foreach (var meeting in TranscriptLibrary.List(dir, new MeetingFilter(Limit: 60)))
         {
             if (VoiceTeacher.AudioDirectory(meeting.Path) is { } audio && Directory.Exists(audio))

@@ -116,7 +116,7 @@ public sealed class RecordingEngine
         _micSource = micSource;
         _recorderFactory = recorderFactory;
         _time = time ?? TimeProvider.System;
-        _store = new SessionStore(Environment.ExpandEnvironmentVariables(options.Output.AudioDir));
+        _store = new SessionStore(options.Output.ExpandedAudioDir);
         _transcriber = new SessionTranscriber(options, _store, transcriberFactory, voices: voices);
         _transcriberFactory = transcriberFactory;
     }

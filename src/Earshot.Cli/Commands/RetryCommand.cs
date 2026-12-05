@@ -30,7 +30,7 @@ public sealed class RetryCommand : AsyncCommand<RetrySettings>
             return 1;
         }
 
-        var store = new SessionStore(Environment.ExpandEnvironmentVariables(options.Output.AudioDir));
+        var store = new SessionStore(options.Output.ExpandedAudioDir);
         var failed = store.All().Where(s => s.Status == SessionStatus.Failed).ToList();
         if (failed.Count == 0)
         {

@@ -78,7 +78,7 @@ public sealed partial class HomeViewModel : ObservableObject
 
     public string FailedText => Loc.F("home.failed", FailedCount);
 
-    private string TranscriptsDir => Environment.ExpandEnvironmentVariables(_settings.Options.Output.TranscriptsDir);
+    private string TranscriptsDir => _settings.Options.Output.ExpandedTranscriptsDir;
 
     [RelayCommand]
     private void Pause() => _monitor.Engine.Pause(TimeSpan.FromHours(1));

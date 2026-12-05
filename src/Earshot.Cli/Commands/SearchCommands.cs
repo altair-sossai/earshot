@@ -73,7 +73,7 @@ public sealed class SearchCommand : Command<SearchSettings>
             settings.App,
             settings.Limit,
             AgentDetails: options.Details.FromSummary);
-        var hits = TranscriptLibrary.Search(Environment.ExpandEnvironmentVariables(options.Output.TranscriptsDir), query, filter, settings.Lines);
+        var hits = TranscriptLibrary.Search(options.Output.ExpandedTranscriptsDir, query, filter, settings.Lines);
         if (hits.Count == 0)
         {
             Ui.Info($"No meeting mentions {query}.");
@@ -183,7 +183,7 @@ public sealed class McpCommand : AsyncCommand<EmptyCommandSettings>
         // stdout carries the protocol only: nothing else may be written to it.
         var store = new ConfigStore();
         var server = new McpServer(
-            () => Environment.ExpandEnvironmentVariables(store.Load().Output.TranscriptsDir),
+            () => store.Load().Output.ExpandedTranscriptsDir,
             () => StatusFile.Read());
         using var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
         await using var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = false, NewLine = "\n" };

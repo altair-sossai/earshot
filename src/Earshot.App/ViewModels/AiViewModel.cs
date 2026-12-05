@@ -597,7 +597,7 @@ public sealed partial class AiViewModel : SettingsPage
             return;
         }
 
-        var dir = Environment.ExpandEnvironmentVariables(O.Output.TranscriptsDir);
+        var dir = O.Output.ExpandedTranscriptsDir;
         var missing = await Task.Run(() => TranscriptLibrary.List(dir, new MeetingFilter(Limit: 100_000, AgentDetails: O.Details.FromSummary))
             .Where(m => m.Details is null)
             .Select(m => m.Path)

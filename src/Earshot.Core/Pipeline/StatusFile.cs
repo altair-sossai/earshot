@@ -57,7 +57,7 @@ public sealed record StatusSnapshot(
         status.LastError,
         options.Model.Name,
         options.Transcription.Language,
-        Environment.ExpandEnvironmentVariables(options.Output.TranscriptsDir),
+        options.Output.ExpandedTranscriptsDir,
         events.Select(e => new StatusEvent(e.Time, e.Level, e.Message)).ToList(),
         status.Queue,
         status.Failed,

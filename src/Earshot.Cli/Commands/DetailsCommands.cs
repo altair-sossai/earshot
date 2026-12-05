@@ -221,7 +221,7 @@ public sealed class DetailsRunCommand : AsyncCommand<DetailsRunSettings>
             return 1;
         }
 
-        var dir = Environment.ExpandEnvironmentVariables(options.Output.TranscriptsDir);
+        var dir = options.Output.ExpandedTranscriptsDir;
         List<string> transcripts;
         if (settings.Transcripts.Length > 0)
         {

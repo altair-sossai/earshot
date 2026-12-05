@@ -93,7 +93,7 @@ public static class TranscriptWriter
 
     private static string BasePath(OutputOptions output, string app, DateTimeOffset start, string? title) =>
         Path.Combine(
-            Environment.ExpandEnvironmentVariables(output.TranscriptsDir),
+            output.ExpandedTranscriptsDir,
             FileNameTemplate.Render(output.FileNameTemplate, start, FileNameTemplate.SanitizeSegment(app), title));
 
     /// <summary>Folder that holds the screenshots of a transcript: its path without the extension.</summary>

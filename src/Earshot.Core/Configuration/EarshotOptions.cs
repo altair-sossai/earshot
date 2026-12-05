@@ -278,6 +278,14 @@ public sealed class OutputOptions
 
     public string AudioDir { get; set; } = EarshotPaths.DefaultAudioDir;
 
+    /// <summary><see cref="TranscriptsDir"/> with its environment variables (%USERPROFILE%...) expanded: the folder itself.</summary>
+    [JsonIgnore]
+    public string ExpandedTranscriptsDir => Environment.ExpandEnvironmentVariables(TranscriptsDir);
+
+    /// <summary><see cref="AudioDir"/> with its environment variables expanded: the folder itself.</summary>
+    [JsonIgnore]
+    public string ExpandedAudioDir => Environment.ExpandEnvironmentVariables(AudioDir);
+
     /// <summary>
     /// Relative file name (without extension). Tokens: {date:format}, {time:format}, {app}, {title} (the meeting's
     /// name when the app shows it, e.g. "sprint-review"; dropped with the separator before it when unknown).

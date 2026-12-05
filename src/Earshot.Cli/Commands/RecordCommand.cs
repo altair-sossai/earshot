@@ -51,7 +51,7 @@ public sealed class RecordCommand : AsyncCommand<RecordSettings>
             return 1;
         }
 
-        var store = new SessionStore(Environment.ExpandEnvironmentVariables(options.Output.AudioDir));
+        var store = new SessionStore(options.Output.ExpandedAudioDir);
         var session = store.Create(settings.Label, DateTimeOffset.Now);
         using (var recorder = new DualTrackRecorder(options.Audio))
         {

@@ -43,7 +43,7 @@ public sealed class StatusCommand : Command<EmptyCommandSettings>
 
     private static void ShowPendingSessions(EarshotOptions options)
     {
-        var sessions = new SessionStore(Environment.ExpandEnvironmentVariables(options.Output.AudioDir)).All()
+        var sessions = new SessionStore(options.Output.ExpandedAudioDir).All()
             .Where(s => s.Status != SessionStatus.Done)
             .ToList();
         if (sessions.Count == 0)
@@ -66,7 +66,7 @@ public sealed class StatusCommand : Command<EmptyCommandSettings>
 
     private static void ShowRecentTranscripts(EarshotOptions options)
     {
-        var transcriptsDir = Environment.ExpandEnvironmentVariables(options.Output.TranscriptsDir);
+        var transcriptsDir = options.Output.ExpandedTranscriptsDir;
         var recent = RecentTranscripts.List(transcriptsDir, 5);
         if (recent.Count == 0)
         {

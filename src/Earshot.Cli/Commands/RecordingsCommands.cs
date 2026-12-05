@@ -35,7 +35,7 @@ public sealed class RecordingsMoveCommand : Command<RecordingsMoveSettings>
             return 1;
         }
 
-        var sessions = new SessionStore(Environment.ExpandEnvironmentVariables(options.Output.AudioDir));
+        var sessions = new SessionStore(options.Output.ExpandedAudioDir);
         var to = Path.GetFullPath(Environment.ExpandEnvironmentVariables(settings.Folder));
         IReadOnlyList<SessionInfo> moved = [];
         try
@@ -91,7 +91,7 @@ public sealed class RecordingsExportCommand : Command<RecordingsExportSettings>
         }
 
         var format = settings.Format ?? options.Output.TranscriptAudioFormat;
-        var sessions = new SessionStore(Environment.ExpandEnvironmentVariables(options.Output.AudioDir)).All()
+        var sessions = new SessionStore(options.Output.ExpandedAudioDir).All()
             .Where(s => s.Status == SessionStatus.Done && s.TranscriptPath is not null && File.Exists(s.TranscriptPath))
             .Where(s => !MeetingAudioExporter.FilesOf(s.TranscriptPath!).Any())
             .ToList();

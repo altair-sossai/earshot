@@ -34,7 +34,7 @@ public static partial class RetentionService
 
         if (retention.DeleteTranscripts)
         {
-            var root = Environment.ExpandEnvironmentVariables(options.Output.TranscriptsDir);
+            var root = options.Output.ExpandedTranscriptsDir;
             foreach (var file in OldTranscripts(root, cutoff))
             {
                 var size = file.Length;
@@ -53,7 +53,7 @@ public static partial class RetentionService
 
         if (retention.DeleteAudio)
         {
-            var store = new SessionStore(Environment.ExpandEnvironmentVariables(options.Output.AudioDir));
+            var store = new SessionStore(options.Output.ExpandedAudioDir);
             foreach (var session in store.All())
             {
                 // Failed meetings have no transcript yet: their audio is all there is, so it waits for a retry

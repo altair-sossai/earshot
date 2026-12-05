@@ -55,7 +55,7 @@ public sealed partial class FilesViewModel : SettingsPage
         set => Set(o => o.Audio.KeepAudio = value);
     }
 
-    public string RecordingsDir => Environment.ExpandEnvironmentVariables(O.Output.AudioDir);
+    public string RecordingsDir => O.Output.ExpandedAudioDir;
 
     public double RetentionDays
     {
@@ -82,14 +82,14 @@ public sealed partial class FilesViewModel : SettingsPage
     [RelayCommand]
     private void ChooseTranscriptsDir()
     {
-        if (_dialogs.PickFolder(Environment.ExpandEnvironmentVariables(O.Output.TranscriptsDir)) is { } folder)
+        if (_dialogs.PickFolder(O.Output.ExpandedTranscriptsDir) is { } folder)
         {
             TranscriptsDir = folder;
         }
     }
 
     [RelayCommand]
-    private void OpenTranscripts() => Shell.OpenFolder(Environment.ExpandEnvironmentVariables(O.Output.TranscriptsDir));
+    private void OpenTranscripts() => Shell.OpenFolder(O.Output.ExpandedTranscriptsDir);
 
     [RelayCommand]
     private void OpenRecordings() => Shell.OpenFolder(RecordingsDir);

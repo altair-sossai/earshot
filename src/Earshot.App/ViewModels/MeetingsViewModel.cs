@@ -178,7 +178,7 @@ public sealed partial class MeetingsViewModel : ObservableObject
         }
     }
 
-    private string TranscriptsDir => Environment.ExpandEnvironmentVariables(_settings.Options.Output.TranscriptsDir);
+    private string TranscriptsDir => _settings.Options.Output.ExpandedTranscriptsDir;
 
     public async Task LoadAsync(bool delay = false)
     {
