@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using Earshot.Cli.Infrastructure;
 using Earshot.Core.Configuration;
 using Earshot.Core.Diagnostics;
 using Earshot.Core.Pipeline;
@@ -25,10 +26,7 @@ internal sealed class ScreenshotHotkey : IDisposable
     private readonly ScreenshotOptions _options;
     private readonly ScreenshotSink _save;
     private readonly Action<string, string>? _notify;
-    private readonly Thread _thread;
-    private readonly ManualResetEventSlim _ready = new();
-    private ApplicationContext? _context;
-    private Control? _invoker;
+    private readonly StaMessageLoop _loop;
     private CaptureFeedback? _feedback;
     private bool _busy;
 
@@ -38,8 +36,7 @@ internal sealed class ScreenshotHotkey : IDisposable
         _options = options;
         _save = save;
         _notify = notify;
-        _thread = new Thread(Run) { IsBackground = true, Name = "Earshot screenshots" };
-        _thread.SetApartmentState(ApartmentState.STA);
+        _loop = new StaMessageLoop("Earshot screenshots", Run);
     }
 
     /// <summary>Registers the shortcut; null when screenshots are disabled or the shortcut is invalid.</summary>
@@ -58,8 +55,7 @@ internal sealed class ScreenshotHotkey : IDisposable
         }
 
         var listener = new ScreenshotHotkey(hotkey, options, save, notify);
-        listener._thread.Start();
-        listener._ready.Wait(TimeSpan.FromSeconds(10));
+        listener._loop.Start();
         return listener;
     }
 
@@ -70,8 +66,7 @@ internal sealed class ScreenshotHotkey : IDisposable
         {
             // Physical pixels for window bounds, screen copy and the outline, on every monitor.
             SetThreadDpiAwarenessContext(PerMonitorAwareV2);
-            _invoker = new Control();
-            _invoker.CreateControl();
+            _loop.CreateInvoker();
             _feedback = new CaptureFeedback(_options.Sound, _options.Flash);
 
             window = new HotkeyWindow(OnHotkey);
@@ -84,9 +79,7 @@ internal sealed class ScreenshotHotkey : IDisposable
             }
 
             Log.Info($"Screenshot shortcut: {_hotkey}.");
-            _context = new ApplicationContext();
-            _ready.Set();
-            Application.Run(_context);
+            _loop.Run();
             UnregisterHotKey(window.Handle, HotkeyId);
         }
         catch (Exception ex)
@@ -98,8 +91,8 @@ internal sealed class ScreenshotHotkey : IDisposable
         {
             window?.DestroyHandle();
             _feedback?.Dispose();
-            _invoker?.Dispose();
-            _ready.Set();
+            _loop.Invoker?.Dispose();
+            _loop.Release();
         }
     }
 
@@ -130,7 +123,7 @@ internal sealed class ScreenshotHotkey : IDisposable
             {
                 return _save(captured.ToPng(), captured.Window);
             }
-        }).ContinueWith(task => _invoker?.BeginInvoke(() =>
+        }).ContinueWith(task => _loop.Invoker?.BeginInvoke(() =>
         {
             _busy = false;
             if (task.IsFaulted)
@@ -157,22 +150,7 @@ internal sealed class ScreenshotHotkey : IDisposable
         _notify?.Invoke("Screenshot not saved", message);
     }
 
-    public void Dispose()
-    {
-        try
-        {
-            if (_invoker is { IsHandleCreated: true } invoker && _context is { } context)
-            {
-                invoker.Invoke(context.ExitThread);
-            }
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
-        {
-        }
-
-        _thread.Join(TimeSpan.FromSeconds(3));
-        _ready.Dispose();
-    }
+    public void Dispose() => _loop.Dispose();
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

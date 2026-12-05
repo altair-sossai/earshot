@@ -20,10 +20,7 @@ internal sealed class TrayIcon : IDisposable
     private readonly Func<StatusSnapshot?> _status;
     private readonly Func<bool> _notifications;
     private readonly TrayActions _actions;
-    private readonly Thread _thread;
-    private readonly ManualResetEventSlim _ready = new();
-    private ApplicationContext? _context;
-    private Control? _invoker;
+    private readonly StaMessageLoop _loop;
     private NotifyIcon? _icon;
     private Icon? _idleIcon;
     private Icon? _recordingIcon;
@@ -37,23 +34,17 @@ internal sealed class TrayIcon : IDisposable
         _status = status;
         _notifications = notifications;
         _actions = actions;
-        _thread = new Thread(Run) { IsBackground = true, Name = "Earshot tray" };
-        _thread.SetApartmentState(ApartmentState.STA);
+        _loop = new StaMessageLoop("Earshot tray", Run);
     }
 
-    public void Start()
-    {
-        _thread.Start();
-        _ready.Wait(TimeSpan.FromSeconds(10));
-    }
+    public void Start() => _loop.Start();
 
     private void Run()
     {
         try
         {
             Application.EnableVisualStyles();
-            _invoker = new Control();
-            _invoker.CreateControl();
+            _loop.CreateInvoker();
 
             _idleIcon = LoadAppIcon();
             _recordingIcon = WithRecordingDot(_idleIcon);
@@ -75,9 +66,7 @@ internal sealed class TrayIcon : IDisposable
             timer.Tick += (_, _) => Refresh();
             timer.Start();
 
-            _context = new ApplicationContext();
-            _ready.Set();
-            Application.Run(_context);
+            _loop.Run();
 
             timer.Dispose();
             _icon.Visible = false;
@@ -87,7 +76,7 @@ internal sealed class TrayIcon : IDisposable
         {
             // The tray is a convenience: recording keeps working without it.
             Log.Error("Tray icon unavailable.", ex);
-            _ready.Set();
+            _loop.Release();
         }
     }
 
@@ -191,7 +180,7 @@ internal sealed class TrayIcon : IDisposable
     /// <summary>Shows a warning balloon from any thread (ignored when notifications are off).</summary>
     public void ShowWarning(string title, string text)
     {
-        if (!_notifications() || _invoker is not { IsHandleCreated: true } invoker)
+        if (!_notifications() || _loop.Invoker is not { IsHandleCreated: true } invoker)
         {
             return;
         }
@@ -414,22 +403,7 @@ internal sealed class TrayIcon : IDisposable
 
     private static string Truncate(string text) => text.Length <= 120 ? text : text[..117] + "...";
 
-    public void Dispose()
-    {
-        try
-        {
-            if (_invoker is { IsHandleCreated: true } invoker && _context is { } context)
-            {
-                invoker.Invoke(context.ExitThread);
-            }
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
-        {
-        }
-
-        _thread.Join(TimeSpan.FromSeconds(3));
-        _ready.Dispose();
-    }
+    public void Dispose() => _loop.Dispose();
 }
 
 /// <summary>What the tray menu can ask the recorder to do.</summary>
