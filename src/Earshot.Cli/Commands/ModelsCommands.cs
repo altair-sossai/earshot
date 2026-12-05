@@ -78,13 +78,14 @@ public sealed class ModelsDownloadCommand : AsyncCommand<ModelsDownloadSettings>
             Ui.Success($"Now using {model.Name}.");
         }
 
-        if (!File.Exists(ModelCatalog.VadPath(options.Model)))
+        // Unlike the other commands, this one fetches silence detection even while Model.UseVad is off.
+        if (ModelRequirements.IsMissing(options, RequiredModel.Vad))
         {
             await AnsiConsole.Status().StartAsync("Downloading voice-activity model...", _ => ModelDownloader.DownloadVadAsync(ModelCatalog.VadPath(options.Model), cts.Token));
             Ui.Success("Voice-activity model downloaded.");
         }
 
-        if ((settings.Diarization || options.Transcription.Diarization || options.Transcription.DiarizeMicrophone) && !ModelCatalog.DiarizationModelsPresent(options.Model))
+        if ((settings.Diarization || ModelRequirements.UsesDiarization(options)) && ModelRequirements.IsMissing(options, RequiredModel.Diarization))
         {
             await AnsiConsole.Status().StartAsync("Downloading speaker-diarization models (~32 MB)...", _ => ModelDownloader.DownloadDiarizationModelsAsync(options.Model, cts.Token));
             Ui.Success("Speaker-diarization models downloaded.");

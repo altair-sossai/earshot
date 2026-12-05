@@ -2,6 +2,7 @@ using Earshot.App.Services;
 using Earshot.App.ViewModels;
 using Earshot.Core.Configuration;
 using Earshot.Core.Output;
+using Earshot.Core.Transcription;
 using Earshot.Tests.Support;
 
 namespace Earshot.App.Tests;
@@ -82,7 +83,7 @@ public sealed class DetailsTests : IDisposable
         Assert.False(page.Ready);
         Assert.False(page.CanDescribeAll);
         Assert.Contains(page.Models, m => m.IsInUse && m.CanDownload);
-        Assert.Contains("details", ModelSetup.Missing(settings.Options)); // the banner offers the download
+        Assert.Contains(RequiredModel.Details, ModelSetup.Missing(settings.Options)); // the banner offers the download
     }
 
     [Fact]

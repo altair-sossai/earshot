@@ -49,7 +49,7 @@ internal static class Ui
     public static async Task<bool> EnsureModelsAsync(EarshotOptions options, bool askFirst, CancellationToken cancellationToken)
     {
         var modelPath = ModelCatalog.ResolvePath(options.Model);
-        if (!File.Exists(modelPath))
+        if (ModelRequirements.IsMissing(options, RequiredModel.Whisper))
         {
             var model = string.IsNullOrWhiteSpace(options.Model.Path) ? ModelCatalog.Find(options.Model.Name) : null;
             if (model is null)
@@ -66,7 +66,7 @@ internal static class Ui
             await DownloadModelAsync(model, modelPath, cancellationToken);
         }
 
-        if (options.Model.UseVad && !File.Exists(ModelCatalog.VadPath(options.Model)))
+        if (options.Model.UseVad && ModelRequirements.IsMissing(options, RequiredModel.Vad))
         {
             try
             {
@@ -79,7 +79,7 @@ internal static class Ui
             }
         }
 
-        if ((options.Transcription.Diarization || options.Transcription.DiarizeMicrophone) && !ModelCatalog.DiarizationModelsPresent(options.Model))
+        if (ModelRequirements.UsesDiarization(options) && ModelRequirements.IsMissing(options, RequiredModel.Diarization))
         {
             try
             {

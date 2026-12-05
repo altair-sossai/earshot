@@ -8,31 +8,16 @@ namespace Earshot.App.Services;
 public static class ModelSetup
 {
     /// <summary>What is still missing for <paramref name="options"/> (empty when everything is there).</summary>
-    public static IReadOnlyList<string> Missing(EarshotOptions options)
+    public static IReadOnlyList<RequiredModel> Missing(EarshotOptions options) => ModelRequirements.Missing(options);
+
+    /// <summary>The step a download reports: the Whisper model's name, or "vad", "diarization" or "details".</summary>
+    public static string Step(EarshotOptions options, RequiredModel model) => model switch
     {
-        var missing = new List<string>();
-        if (options.Transcription.Enabled && !File.Exists(ModelCatalog.ResolvePath(options.Model)))
-        {
-            missing.Add(options.Model.Name);
-        }
-
-        if (options.Transcription.Enabled && options.Model.UseVad && !File.Exists(ModelCatalog.VadPath(options.Model)))
-        {
-            missing.Add("vad");
-        }
-
-        if ((options.Transcription.Diarization || options.Transcription.DiarizeMicrophone) && !ModelCatalog.DiarizationModelsPresent(options.Model))
-        {
-            missing.Add("diarization");
-        }
-
-        if (options.Details.Generate && !options.Details.UsesApi && Earshot.Core.Details.DetailsCatalog.Missing(options).Count > 0)
-        {
-            missing.Add("details");
-        }
-
-        return missing;
-    }
+        RequiredModel.Whisper => options.Model.Name,
+        RequiredModel.Vad => "vad",
+        RequiredModel.Diarization => "diarization",
+        _ => "details",
+    };
 
     /// <summary>Downloads a Whisper model; <paramref name="progress"/> gets 0 to 1.</summary>
     public static async Task DownloadModelAsync(EarshotOptions options, ModelInfo model, IProgress<double>? progress, CancellationToken cancellationToken)
@@ -52,23 +37,24 @@ public static class ModelSetup
     /// <summary>Downloads everything <see cref="Missing"/> lists; <paramref name="progress"/> gets a step name and 0 to 1.</summary>
     public static async Task DownloadMissingAsync(EarshotOptions options, IProgress<(string Step, double Value)>? progress, CancellationToken cancellationToken)
     {
-        foreach (var item in Missing(options))
+        foreach (var required in Missing(options))
         {
-            switch (item)
+            var item = Step(options, required);
+            switch (required)
             {
-                case "vad":
+                case RequiredModel.Vad:
                     progress?.Report((item, 0));
                     await ModelDownloader.DownloadVadAsync(ModelCatalog.VadPath(options.Model), cancellationToken);
                     break;
-                case "diarization":
+                case RequiredModel.Diarization:
                     progress?.Report((item, 0));
                     await ModelDownloader.DownloadDiarizationModelsAsync(options.Model, cancellationToken);
                     break;
-                case "details":
+                case RequiredModel.Details:
                     await Earshot.Core.Details.DetailsSetup.DownloadMissingAsync(options, new Progress<(Earshot.Core.Details.LanguageModel File, double Value)>(p => progress?.Report((item, p.Value))), cancellationToken);
                     break;
                 default:
-                    if (ModelCatalog.Find(item) is { } model)
+                    if (ModelCatalog.Find(options.Model.Name) is { } model)
                     {
                         await DownloadModelAsync(options, model, new Progress<double>(v => progress?.Report((item, v))), cancellationToken);
                     }
