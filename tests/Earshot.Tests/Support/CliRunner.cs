@@ -81,7 +81,8 @@ public sealed class CliRunner : IDisposable
             throw new TimeoutException($"earshot {string.Join(' ', args)} did not finish.");
         }
 
-        return new CliResult(process.ExitCode, output.Result + error.Result);
+        // Spectre writes bold as ANSI codes where it detects a CI (NO_COLOR only turns colors off): the tests read text.
+        return new CliResult(process.ExitCode, System.Text.RegularExpressions.Regex.Replace(output.Result + error.Result, @"\u001b\[[0-9;]*[A-Za-z]", ""));
     }
 
     public void Dispose() => _home.Dispose();
