@@ -728,7 +728,7 @@ public sealed class RecordingEngine
         {
             foreach (var track in session.Tracks)
             {
-                var path = Path.Combine(session.Directory, track.FileName);
+                var path = session.TrackPath(track);
                 try
                 {
                     if (File.Exists(path) && WavFile.Truncate(path, keep))

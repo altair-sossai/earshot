@@ -30,7 +30,7 @@ public sealed class SessionTranscriber(
 
     /// <summary>The tracks of <paramref name="session"/> whose speakers are told apart.</summary>
     internal IReadOnlyList<string> DiarizationPaths(SessionInfo session) =>
-        DiarizationTargets(session.Tracks.ToList()).Select(t => Path.Combine(session.Directory, t.FileName)).ToList();
+        DiarizationTargets(session.Tracks.ToList()).Select(t => session.TrackPath(t)).ToList();
     private readonly Func<IVoiceEmbedder> _embedderFactory = embedderFactory ?? (() => new SherpaVoiceEmbedder(options.Model));
 
     /// <summary>Returns the transcript path, or null when nothing was written (empty continuous chunk).</summary>
@@ -43,7 +43,7 @@ public sealed class SessionTranscriber(
 
         try
         {
-            var tracks = session.Tracks.Where(t => File.Exists(Path.Combine(session.Directory, t.FileName))).ToList();
+            var tracks = session.Tracks.Where(t => File.Exists(session.TrackPath(t))).ToList();
             if (!options.Transcription.Enabled)
             {
                 SaveRecordingOnly(session, tracks, progress);
@@ -60,7 +60,7 @@ public sealed class SessionTranscriber(
                 for (var i = 0; i < tracks.Count; i++)
                 {
                     var track = tracks[i];
-                    var path = Path.Combine(session.Directory, track.FileName);
+                    var path = session.TrackPath(track);
                     if (WavFile.RepairHeader(path))
                     {
                         Log.Info($"Repaired WAV header of {session.Id}/{track.FileName}.");
@@ -147,7 +147,7 @@ public sealed class SessionTranscriber(
         progress?.Report(new TranscriptionProgress(TranscriptionPhase.Saving, 0, 1, 1));
         foreach (var track in tracks)
         {
-            WavFile.RepairHeader(Path.Combine(session.Directory, track.FileName));
+            WavFile.RepairHeader(session.TrackPath(track));
         }
 
         var audio = MeetingAudioExporter.Export(
@@ -159,7 +159,7 @@ public sealed class SessionTranscriber(
         {
             foreach (var track in tracks)
             {
-                File.Delete(Path.Combine(session.Directory, track.FileName));
+                File.Delete(session.TrackPath(track));
             }
         }
 
@@ -209,7 +209,7 @@ public sealed class SessionTranscriber(
                 var index = t;
                 var trackProgress = progress is null ? null : new InlineProgress<double>(p =>
                     progress.Report(new TranscriptionProgress(TranscriptionPhase.Diarizing, (index + p) / targets.Count, 2, 2)));
-                var trackPath = Path.Combine(session.Directory, track.FileName);
+                var trackPath = session.TrackPath(track);
                 var turns = diarizer.Diarize(trackPath, trackProgress, cancellationToken);
                 var template = track.Kind == TrackKind.Me && tracks.Count > 1
                     ? options.Output.MeLabel + " / " + options.Output.SpeakerLabelTemplate

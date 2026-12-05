@@ -57,6 +57,9 @@ public sealed class SessionInfo
 
     [JsonIgnore]
     public TimeSpan Duration => (EndedAt ?? DateTimeOffset.Now) - StartedAt;
+
+    /// <summary>Where <paramref name="track"/>'s audio file is (in the session's folder).</summary>
+    public string TrackPath(SessionTrack track) => Path.Combine(Directory, track.FileName);
 }
 
 public sealed record SessionTrack(

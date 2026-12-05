@@ -58,7 +58,7 @@ internal sealed class LiveTranscription(
             var covered = TimeSpan.MaxValue;
             foreach (var track in session.Tracks)
             {
-                var path = Path.Combine(session.Directory, track.FileName);
+                var path = session.TrackPath(track);
                 if (!File.Exists(path))
                 {
                     continue;

@@ -81,7 +81,7 @@ public static class MeetingAudioExporter
             return [];
         }
 
-        return tracks.Select(t => Path.Combine(session.Directory, t.FileName)).Where(File.Exists).ToList();
+        return tracks.Select(t => session.TrackPath(t)).Where(File.Exists).ToList();
     }
 
     private static string Write(IReadOnlyList<string> tracks, string pathWithoutExtension, AudioFileFormat format)

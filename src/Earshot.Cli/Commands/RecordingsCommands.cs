@@ -111,7 +111,7 @@ public sealed class RecordingsExportCommand : Command<RecordingsExportSettings>
                 status.Status($"Saving the audio of {Markup.Escape(Path.GetFileName(transcript))}...");
                 foreach (var track in session.Tracks)
                 {
-                    WavFile.RepairHeader(Path.Combine(session.Directory, track.FileName));
+                    WavFile.RepairHeader(session.TrackPath(track));
                 }
 
                 var basePath = Path.Combine(Path.GetDirectoryName(transcript)!, Path.GetFileNameWithoutExtension(transcript));
