@@ -24,6 +24,29 @@ public class QueueProgressTests
     }
 
     [Fact]
+    public void A_live_pass_is_as_far_as_its_slowest_track()
+    {
+        Assert.Equal(TimeSpan.Zero, LiveTranscription.MinCovered([]));
+        Assert.Equal(TimeSpan.FromSeconds(40), LiveTranscription.MinCovered([TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(40)]));
+        Assert.Equal(TimeSpan.Zero, LiveTranscription.MinCovered([TimeSpan.Zero, TimeSpan.FromSeconds(40)]));
+        Assert.Equal(TimeSpan.Zero, LiveTranscription.MinCovered([TimeSpan.MaxValue]));
+    }
+
+    [Fact]
+    public void A_meeting_still_being_recorded_has_no_recorded_length_yet()
+    {
+        var started = new DateTimeOffset(2026, 12, 5, 14, 0, 0, TimeSpan.FromHours(-3));
+        var session = new SessionInfo { Id = "20261205-140000-teams", App = "teams", StartedAt = started };
+
+        Assert.Equal(TimeSpan.Zero, session.RecordedLength);
+        Assert.Equal(0, FailedEntry.From(session).AudioSeconds);
+
+        session.EndedAt = started.AddMinutes(42);
+        Assert.Equal(TimeSpan.FromMinutes(42), session.RecordedLength);
+        Assert.Equal(42 * 60, FailedEntry.From(session).AudioSeconds);
+    }
+
+    [Fact]
     public void Time_left_is_estimated_from_the_current_phase_once_it_has_progressed()
     {
         var now = DateTimeOffset.Now;

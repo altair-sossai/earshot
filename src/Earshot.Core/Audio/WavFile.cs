@@ -239,6 +239,13 @@ public static class WavFile
 /// <summary>Random access to a 16 kHz mono 16-bit WAV as float samples.</summary>
 public sealed class PcmTrackReader : IDisposable
 {
+    /// <summary>
+    /// The end of a track still being recorded is left alone for this long, by the transcription and the speaker
+    /// diarization that run while recording: it is still being written, and speech that goes on may lengthen what
+    /// ends there. Longer than the gap, padding and chunk length that decide where a transcription chunk ends.
+    /// </summary>
+    internal static readonly TimeSpan LiveMargin = TimeSpan.FromSeconds(30);
+
     private readonly FileStream _stream;
     private readonly WaveFileReader _reader;
 

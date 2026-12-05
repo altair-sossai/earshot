@@ -27,14 +27,22 @@ public sealed record TranscriptionProgress(TranscriptionPhase Phase, double Valu
             return Phase switch
             {
                 TranscriptionPhase.Waiting => 0,
-                TranscriptionPhase.Transcribing => Steps > 1 ? value * TranscribingShare : value * 0.98,
-                TranscriptionPhase.Diarizing => TranscribingShare + (value * (0.98 - TranscribingShare)),
-                _ => 0.98 + (value * 0.02),
+                TranscriptionPhase.Transcribing => HasDiarization ? value * TranscribingShare : value * SavingStarts,
+                TranscriptionPhase.Diarizing => TranscribingShare + (value * (SavingStarts - TranscribingShare)),
+                _ => SavingStarts + (value * SavingShare),
             };
         }
     }
 
     private const double TranscribingShare = 1d / 3;
+
+    /// <summary>Writing the transcript is the last 2% of the job (<see cref="SavingStarts"/> + <see cref="SavingShare"/> = 1).</summary>
+    private const double SavingStarts = 0.98;
+
+    private const double SavingShare = 0.02;
+
+    /// <summary>Speakers are told apart after the speech is recognized: the job has a second step.</summary>
+    private bool HasDiarization => Steps > 1;
 
     public static string Describe(TranscriptionPhase phase) => phase switch
     {
@@ -85,5 +93,5 @@ public sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
 public sealed record FailedEntry(string Id, string App, DateTimeOffset StartedAt, double AudioSeconds, string? Error)
 {
     public static FailedEntry From(SessionInfo session) =>
-        new(session.Id, session.App, session.StartedAt, ((session.EndedAt ?? session.StartedAt) - session.StartedAt).TotalSeconds, session.Error);
+        new(session.Id, session.App, session.StartedAt, session.RecordedLength.TotalSeconds, session.Error);
 }

@@ -55,7 +55,7 @@ internal sealed class LiveTranscription(
         try
         {
             _transcriber ??= transcriberFactory();
-            var covered = TimeSpan.MaxValue;
+            var covered = new List<TimeSpan>();
             foreach (var track in session.Tracks)
             {
                 var path = session.TrackPath(track);
@@ -64,11 +64,10 @@ internal sealed class LiveTranscription(
                     continue;
                 }
 
-                var upTo = await _transcriber.PretranscribeAsync(path, _stop.Token);
-                covered = upTo < covered ? upTo : covered;
+                covered.Add(await _transcriber.PretranscribeAsync(path, _stop.Token));
             }
 
-            Covered = covered == TimeSpan.MaxValue ? TimeSpan.Zero : covered;
+            Covered = MinCovered(covered);
             Passes++;
             StartDiarizing();
         }
@@ -82,6 +81,16 @@ internal sealed class LiveTranscription(
             Log.Warning($"Could not transcribe {session.Id} while recording ({ex.Message}); " +
                         (_failures >= MaxFailures ? "it is transcribed when the meeting ends." : "trying again in a moment."));
         }
+    }
+
+    /// <summary>
+    /// How far every track is done: the least of how far each one is (the meeting is only done as far as its
+    /// slowest track), or zero when there is no track.
+    /// </summary>
+    internal static TimeSpan MinCovered(IReadOnlyCollection<TimeSpan> tracks)
+    {
+        var least = tracks.Count == 0 ? TimeSpan.MaxValue : tracks.Min();
+        return least == TimeSpan.MaxValue ? TimeSpan.Zero : least;
     }
 
     /// <summary>How far every diarized track is diarized already.</summary>
@@ -114,14 +123,7 @@ internal sealed class LiveTranscription(
         try
         {
             _diarizer ??= diarizerFactory!();
-            var diarized = TimeSpan.MaxValue;
-            foreach (var path in paths)
-            {
-                var upTo = _diarizer.Prediarize(path, cancellationToken);
-                diarized = upTo < diarized ? upTo : diarized;
-            }
-
-            Diarized = diarized == TimeSpan.MaxValue ? TimeSpan.Zero : diarized;
+            Diarized = MinCovered(paths.Select(path => _diarizer.Prediarize(path, cancellationToken)).ToList());
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

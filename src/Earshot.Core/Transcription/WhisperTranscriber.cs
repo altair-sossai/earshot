@@ -35,12 +35,6 @@ public sealed class WhisperTranscriber : ITranscriber
     private static readonly TimeSpan Padding = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan MinChunk = TimeSpan.FromSeconds(1.2);
 
-    /// <summary>
-    /// While recording, chunks ending this close to what is written are left for later: the speech may go on and
-    /// make the chunk longer. Longer than the gap, padding and chunk length that decide where a chunk ends.
-    /// </summary>
-    internal static readonly TimeSpan LiveMargin = TimeSpan.FromSeconds(30);
-
     // How Silero VAD tells speech from silence.
     private const float VadThreshold = 0.5f;
     private static readonly TimeSpan VadMinSpeech = TimeSpan.FromMilliseconds(250);
@@ -98,7 +92,7 @@ public sealed class WhisperTranscriber : ITranscriber
         var cache = ChunkCache.Load(wavPath, CacheKey());
         try
         {
-            var stable = reader.Duration - LiveMargin;
+            var stable = reader.Duration - PcmTrackReader.LiveMargin;
             var regions = DetectSpeech(reader, cache).Where(r => r.End <= stable).ToList();
             var (_, reused) = await TranscribeRegionsAsync(reader, regions, "", cache, progress: null, cancellationToken);
             if (regions.Count > reused)

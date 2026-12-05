@@ -33,10 +33,6 @@ public interface ISpeakerDiarizer : IDisposable
 /// </summary>
 public sealed class SherpaSpeakerDiarizer : ISpeakerDiarizer
 {
-
-    /// <summary>The end of a track being recorded is left alone for this long (it is still being written).</summary>
-    internal static readonly TimeSpan LiveMargin = TimeSpan.FromSeconds(30);
-
     /// <summary>A print for joining windows may come from this little speech (a print for recognizing a voice needs more).</summary>
     private static readonly TimeSpan MinLinkSpeech = TimeSpan.FromSeconds(0.5);
 
@@ -140,7 +136,7 @@ public sealed class SherpaSpeakerDiarizer : ISpeakerDiarizer
         TimeSpan stable;
         using (var reader = PcmTrackReader.OpenWhisperTrack(wavPath))
         {
-            stable = reader.Duration - LiveMargin;
+            stable = reader.Duration - PcmTrackReader.LiveMargin;
         }
 
         var covered = TimeSpan.Zero;

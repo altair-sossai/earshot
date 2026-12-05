@@ -58,6 +58,10 @@ public sealed class SessionInfo
     [JsonIgnore]
     public TimeSpan Duration => (EndedAt ?? DateTimeOffset.Now) - StartedAt;
 
+    /// <summary>How long the meeting was recorded: zero while it is still being recorded (unlike <see cref="Duration"/>).</summary>
+    [JsonIgnore]
+    public TimeSpan RecordedLength => (EndedAt ?? StartedAt) - StartedAt;
+
     /// <summary>Where <paramref name="track"/>'s audio file is (in the session's folder).</summary>
     public string TrackPath(SessionTrack track) => Path.Combine(Directory, track.FileName);
 }

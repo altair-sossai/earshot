@@ -175,7 +175,7 @@ public sealed partial class RecordingEngine
         return entries;
 
         static QueueEntry Entry(SessionInfo s, TranscriptionPhase phase, double value, int step, int steps, DateTimeOffset? since) =>
-            new(s.Id, s.App, s.StartedAt, ((s.EndedAt ?? s.StartedAt) - s.StartedAt).TotalSeconds, phase, value, step, steps, since);
+            new(s.Id, s.App, s.StartedAt, s.RecordedLength.TotalSeconds, phase, value, step, steps, since);
     }
 
     /// <summary>
