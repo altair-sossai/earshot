@@ -6,7 +6,7 @@
              xmlns:c="clr-namespace:Earshot.App.Controls"
              xmlns:l="clr-namespace:Earshot.App.Localization">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel Margin="24,6,24,24" MaxWidth="780">
+        <StackPanel Style="{StaticResource E.PageBody}">
 
             <c:PageHeader Title="{l:T nav.transcription}" Text="{l:T transcription.intro}" />
 

@@ -5,7 +5,7 @@
              xmlns:c="clr-namespace:Earshot.App.Controls"
              xmlns:l="clr-namespace:Earshot.App.Localization">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel Margin="24,6,24,24" MaxWidth="780">
+        <StackPanel Style="{StaticResource E.PageBody}">
             <Border Style="{StaticResource E.CardStyle}" Padding="20,18" Margin="0,8,0,0">
                 <DockPanel>
                     <Image DockPanel.Dock="Left" Source="pack://application:,,,/earshot-app;component/Assets/logo.png" Width="56" Height="56"

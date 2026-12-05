@@ -6,7 +6,7 @@
              xmlns:c="clr-namespace:Earshot.App.Controls"
              xmlns:l="clr-namespace:Earshot.App.Localization">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel Margin="24,6,24,24" MaxWidth="780">
+        <StackPanel Style="{StaticResource E.PageBody}">
 
             <c:PageHeader Title="{l:T nav.models}" Text="{l:T models.intro}" />
 
@@ -30,8 +30,7 @@
                     <Button Style="{StaticResource E.Button}" Content="{l:T common.open}" Command="{Binding OpenFolderCommand}" />
                 </c:SettingRow>
             </c:SettingsCard>
-            <mah:ProgressRing Width="20" Height="20" Margin="0,12,0,0" HorizontalAlignment="Left" IsActive="{Binding IsDownloadingSpeakers}"
-                              Foreground="{DynamicResource E.Accent}" Visibility="{Binding IsDownloadingSpeakers, Converter={StaticResource BoolToVisibility}}" />
+            <mah:ProgressRing Style="{StaticResource E.Busy}" Width="20" Height="20" Margin="0,12,0,0" HorizontalAlignment="Left" IsActive="{Binding IsDownloadingSpeakers}" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

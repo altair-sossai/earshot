@@ -6,12 +6,12 @@
              xmlns:c="clr-namespace:Earshot.App.Controls"
              xmlns:l="clr-namespace:Earshot.App.Localization">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel Margin="24,6,24,24" MaxWidth="780">
+        <StackPanel Style="{StaticResource E.PageBody}">
 
             <c:PageHeader Title="{l:T nav.ai}" Text="{l:T ai.intro}" />
 
             <!-- Where things stand: off, what is missing, or who writes the details. -->
-            <Border Margin="0,16,0,0" CornerRadius="8" BorderThickness="1" Padding="14,10" Background="{DynamicResource E.Card}" BorderBrush="{DynamicResource E.CardBorder}">
+            <Border Style="{StaticResource E.CardStyle}" Margin="0,16,0,0">
                 <DockPanel>
                     <icons:PackIconMaterial Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center">
                         <icons:PackIconMaterial.Style>
@@ -46,8 +46,7 @@
                 </c:SettingRow>
                 <c:SettingRow Label="{l:T details.all}" Info="{l:T details.all.help}" Description="{Binding StatusText}">
                     <StackPanel Orientation="Horizontal">
-                        <mah:ProgressRing Width="18" Height="18" Margin="0,0,10,0" IsActive="{Binding Service.IsRunning}" Foreground="{DynamicResource E.Accent}"
-                                          Visibility="{Binding Service.IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                        <mah:ProgressRing Style="{StaticResource E.Busy}" Width="18" Height="18" Margin="0,0,10,0" IsActive="{Binding Service.IsRunning}" />
                         <Button Style="{StaticResource E.Button}" Content="{l:T details.cancel}" Command="{Binding CancelCommand}"
                                 Visibility="{Binding Service.IsRunning, Converter={StaticResource BoolToVisibility}}" />
                         <Button Style="{StaticResource E.Button}" Content="{l:T details.all.button}" Command="{Binding DescribeAllCommand}"
@@ -87,11 +86,11 @@
             <!-- An AI provider: what is sent, then the key (in the Windows Credential Manager), then the model. -->
             <c:SettingsCard Margin="0,4,0,0" Visibility="{Binding UsesApi, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel Margin="16,14,16,12">
-                    <TextBlock Text="{Binding ConnectTitle}" Style="{StaticResource E.TextStyle}" FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding ConnectTitle}" Style="{StaticResource E.CardTitle}" />
                     <Border Style="{StaticResource E.Notice}" Margin="0,10,0,0">
                         <DockPanel>
                             <icons:PackIconMaterial Kind="ShieldAlertOutline" Width="16" Height="16" Margin="0,1,10,0" VerticalAlignment="Top" />
-                            <TextBlock Text="{Binding PrivacyText}" Style="{StaticResource E.TextStyle}" FontSize="12.5" />
+                            <TextBlock Text="{Binding PrivacyText}" Style="{StaticResource E.NoteText}" />
                         </DockPanel>
                     </Border>
                 </StackPanel>
@@ -108,10 +107,7 @@
                         </Button>
                         <StackPanel Orientation="Horizontal" Visibility="{Binding ShowSavedKey, Converter={StaticResource BoolToVisibility}}">
                             <Button Style="{StaticResource E.Button}" Command="{Binding CheckKeyCommand}" AutomationProperties.Name="{l:T details.key.check}">
-                                <StackPanel Orientation="Horizontal">
-                                    <icons:PackIconMaterial Kind="LanConnect" Width="13" Height="13" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                    <TextBlock Text="{l:T details.key.check}" />
-                                </StackPanel>
+                                <c:IconLabel Kind="LanConnect" Text="{l:T details.key.check}" IconSize="13" />
                             </Button>
                             <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Content="{l:T ai.key.replace}" Click="ReplaceKey_Click" />
                             <Button Style="{StaticResource E.IconButton}" Margin="4,0,0,0" Command="{Binding RemoveKeyCommand}"
@@ -145,8 +141,7 @@
                         </Style>
                     </Border.Style>
                     <StackPanel Orientation="Horizontal">
-                        <mah:ProgressRing Width="14" Height="14" Margin="0,0,8,0" IsActive="{Binding IsCheckingKey}" Foreground="{DynamicResource E.Accent}"
-                                          Visibility="{Binding IsCheckingKey, Converter={StaticResource BoolToVisibility}}" />
+                        <mah:ProgressRing Style="{StaticResource E.Busy}" Width="14" Height="14" Margin="0,0,8,0" IsActive="{Binding IsCheckingKey}" />
                         <icons:PackIconMaterial Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center">
                             <icons:PackIconMaterial.Style>
                                 <Style TargetType="icons:PackIconMaterial">
@@ -166,21 +161,17 @@
                                 </Style>
                             </icons:PackIconMaterial.Style>
                         </icons:PackIconMaterial>
-                        <TextBlock Text="{Binding KeyCheckText}" Style="{StaticResource E.TextStyle}" FontSize="12.5" MaxWidth="680" />
+                        <TextBlock Text="{Binding KeyCheckText}" Style="{StaticResource E.NoteText}" MaxWidth="680" />
                     </StackPanel>
                 </Border>
 
                 <!-- Step 2: the model, with what an hour of meeting costs. -->
                 <c:SettingRow Label="{l:T details.api.modelrow}" Info="{l:T details.api.modelrow.info}" Description="{Binding CostText}">
                     <StackPanel Orientation="Horizontal">
-                        <mah:ProgressRing Width="16" Height="16" Margin="0,0,8,0" IsActive="{Binding IsCheckingKey}" Foreground="{DynamicResource E.Accent}"
-                                          Visibility="{Binding IsCheckingKey, Converter={StaticResource BoolToVisibility}}" />
+                        <mah:ProgressRing Style="{StaticResource E.Busy}" Width="16" Height="16" Margin="0,0,8,0" IsActive="{Binding IsCheckingKey}" />
                         <Button Style="{StaticResource E.Button}" Command="{Binding RefreshModelsCommand}" AutomationProperties.Name="{l:T details.api.models.refresh}"
                                 Visibility="{Binding HasKey, Converter={StaticResource BoolToVisibility}}">
-                            <StackPanel Orientation="Horizontal">
-                                <icons:PackIconMaterial Kind="Refresh" Width="13" Height="13" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                <TextBlock Text="{l:T details.api.models.refresh}" />
-                            </StackPanel>
+                            <c:IconLabel Kind="Refresh" Text="{l:T details.api.models.refresh}" IconSize="13" />
                         </Button>
                     </StackPanel>
                 </c:SettingRow>
@@ -228,7 +219,7 @@
             <!-- This computer: the language models and the graphics card. -->
             <c:SettingsCard Margin="0,4,0,0" Visibility="{Binding UsesLocal, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel Margin="16,14,16,12">
-                    <TextBlock Text="{l:T details.models}" Style="{StaticResource E.TextStyle}" FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock Text="{l:T details.models}" Style="{StaticResource E.CardTitle}" />
                     <TextBlock Text="{l:T details.models.intro}" Style="{StaticResource E.SubTextStyle}" Margin="0,4,0,0" />
                 </StackPanel>
                 <ItemsControl ItemsSource="{Binding Models}" AlternationCount="100000" Focusable="False"
@@ -246,10 +237,7 @@
                 </c:SettingRow>
                 <c:SettingRow Label="{l:T ai.mcp}" Info="{l:T ai.mcp.info}" Description="{Binding McpCommand}">
                     <Button Style="{StaticResource E.Button}" Command="{Binding CopyMcpCommand}" AutomationProperties.Name="{l:T common.copy}">
-                        <StackPanel Orientation="Horizontal">
-                            <icons:PackIconMaterial Kind="ContentCopy" Width="13" Height="13" VerticalAlignment="Center" Margin="0,0,6,0" />
-                            <TextBlock Text="{l:T common.copy}" />
-                        </StackPanel>
+                        <c:IconLabel Kind="ContentCopy" Text="{l:T common.copy}" IconSize="13" />
                     </Button>
                 </c:SettingRow>
             </c:SettingsCard>

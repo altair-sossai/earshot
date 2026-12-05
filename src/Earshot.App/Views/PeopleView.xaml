@@ -6,7 +6,7 @@
              xmlns:c="clr-namespace:Earshot.App.Controls"
              xmlns:l="clr-namespace:Earshot.App.Localization">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel Margin="24,6,24,24" MaxWidth="780">
+        <StackPanel Style="{StaticResource E.PageBody}">
 
             <c:PageHeader Title="{l:T nav.people}" Text="{l:T people.intro}" />
 
@@ -31,13 +31,9 @@
                 <c:SettingRow Label="{l:T people.speakermodels}" Info="{l:T people.speakermodels.info}" Description="{Binding Models.SpeakerModelsText}">
                     <Grid>
                         <StackPanel Orientation="Horizontal" Visibility="{Binding Models.SpeakerModelsPresent, Converter={StaticResource InverseBoolToVisibility}}">
-                            <mah:ProgressRing Width="16" Height="16" Margin="0,0,8,0" IsActive="{Binding Models.IsDownloadingSpeakers}" Foreground="{DynamicResource E.Accent}"
-                                              Visibility="{Binding Models.IsDownloadingSpeakers, Converter={StaticResource BoolToVisibility}}" />
+                            <mah:ProgressRing Style="{StaticResource E.Busy}" Width="16" Height="16" Margin="0,0,8,0" IsActive="{Binding Models.IsDownloadingSpeakers}" />
                             <Button Style="{StaticResource E.Button}" Command="{Binding Models.DownloadSpeakerModelsCommand}" AutomationProperties.Name="{l:T models.download}">
-                                <StackPanel Orientation="Horizontal">
-                                    <icons:PackIconMaterial Kind="Download" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                    <TextBlock Text="{l:T models.download}" />
-                                </StackPanel>
+                                <c:IconLabel Kind="Download" Text="{l:T models.download}" />
                             </Button>
                         </StackPanel>
                         <icons:PackIconMaterial Kind="CheckCircle" Width="18" Height="18" Foreground="{DynamicResource E.Ok}"
@@ -126,8 +122,7 @@
             </c:SettingsCard>
 
             <StackPanel Orientation="Horizontal" Margin="4,10,0,0">
-                <mah:ProgressRing Width="16" Height="16" Margin="0,0,8,0" IsActive="{Binding Voices.IsBusy}" Foreground="{DynamicResource E.Accent}"
-                                  Visibility="{Binding Voices.IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                <mah:ProgressRing Style="{StaticResource E.Busy}" Width="16" Height="16" Margin="0,0,8,0" IsActive="{Binding Voices.IsBusy}" />
                 <TextBlock Text="{Binding Voices.Result}" Style="{StaticResource E.TextStyle}" MaxWidth="740" />
             </StackPanel>
         </StackPanel>

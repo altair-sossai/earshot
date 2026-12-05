@@ -108,6 +108,7 @@ public sealed class ViewsTests : IDisposable
             Show(new FilesView { DataContext = new FilesViewModel(settings, notifier, dialogs) }, AssertEveryRowHasHelp);
             Show(new PreferencesView { DataContext = new PreferencesViewModel(settings, notifier, preferences) }, AssertEveryRowHasHelp);
             Show(new AboutView { DataContext = new AboutViewModel() });
+            AssertSharedStyles();
 
             var main = new MainWindow { DataContext = new MainViewModel(settings, monitor, notifier, dialogs, preferences) };
             Layout(main);
@@ -128,6 +129,31 @@ public sealed class ViewsTests : IDisposable
             setup.Close();
         }
     });
+
+    /// <summary>A busy ring shows only while something runs; an icon label shows its icon, then its text, and is not a Tab stop.</summary>
+    private static void AssertSharedStyles()
+    {
+        var ring = new MahApps.Metro.Controls.ProgressRing { Style = (Style)Application.Current.FindResource("E.Busy"), IsActive = false };
+        var label = new Earshot.App.Controls.IconLabel { Kind = MahApps.Metro.IconPacks.PackIconMaterialKind.Play, Text = "Start", IconSize = 13 };
+        var window = new Window { Content = new StackPanel { Children = { ring, new Button { Content = label } } } };
+        Layout(window);
+
+        Assert.Equal(Visibility.Collapsed, ring.Visibility);
+        ring.IsActive = true;
+        Assert.Equal(Visibility.Visible, ring.Visibility);
+        Assert.Same(Application.Current.FindResource("E.Accent"), ring.Foreground);
+        ring.IsActive = false;
+        Assert.Equal(Visibility.Collapsed, ring.Visibility);
+
+        var icon = Descendants<MahApps.Metro.IconPacks.PackIconMaterial>(label).Single();
+        Assert.Equal(MahApps.Metro.IconPacks.PackIconMaterialKind.Play, icon.Kind);
+        Assert.Equal(13, icon.Width);
+        Assert.Equal(13, icon.Height);
+        Assert.Single(Descendants<TextBlock>(label), t => t.Text == "Start");
+        Assert.False(label.Focusable);
+        Assert.False(label.IsTabStop);
+        window.Close();
+    }
 
     /// <summary>Each row of a settings page shows a "?" with what the setting does, read by screen readers too.</summary>
     private static void AssertEveryRowHasHelp(Control view)

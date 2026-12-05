@@ -6,7 +6,7 @@
              xmlns:c="clr-namespace:Earshot.App.Controls"
              xmlns:l="clr-namespace:Earshot.App.Localization">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel Margin="24,6,24,24" MaxWidth="780">
+        <StackPanel Style="{StaticResource E.PageBody}">
 
             <!-- What Earshot is doing right now. -->
             <TextBlock Text="{l:T home.status, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="4,8,0,8" />
@@ -86,31 +86,19 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Command="{Binding SkipCommand}" ToolTip="{l:T home.skip.info}"
                                 Visibility="{Binding IsRecording, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{l:T home.skip}">
-                            <StackPanel Orientation="Horizontal">
-                                <icons:PackIconMaterial Kind="DeleteOutline" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                <TextBlock Text="{l:T home.skip}" />
-                            </StackPanel>
+                            <c:IconLabel Kind="DeleteOutline" Text="{l:T home.skip}" />
                         </Button>
                         <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Command="{Binding PauseCommand}" ToolTip="{l:T home.pause.info}"
                                 Visibility="{Binding CanPause, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{l:T home.pause}">
-                            <StackPanel Orientation="Horizontal">
-                                <icons:PackIconMaterial Kind="Pause" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                <TextBlock Text="{l:T home.pause}" />
-                            </StackPanel>
+                            <c:IconLabel Kind="Pause" Text="{l:T home.pause}" />
                         </Button>
                         <Button Style="{StaticResource E.AccentButton}" Margin="6,0,0,0" Command="{Binding ResumeCommand}"
                                 Visibility="{Binding IsPaused, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{l:T home.resume}">
-                            <StackPanel Orientation="Horizontal">
-                                <icons:PackIconMaterial Kind="Play" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                <TextBlock Text="{l:T home.resume}" />
-                            </StackPanel>
+                            <c:IconLabel Kind="Play" Text="{l:T home.resume}" />
                         </Button>
                         <Button Style="{StaticResource E.AccentButton}" Margin="6,0,0,0" Command="{Binding StartCommand}"
                                 Visibility="{Binding IsStopped, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{l:T home.start}">
-                            <StackPanel Orientation="Horizontal">
-                                <icons:PackIconMaterial Kind="Play" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                <TextBlock Text="{l:T home.start}" />
-                            </StackPanel>
+                            <c:IconLabel Kind="Play" Text="{l:T home.start}" />
                         </Button>
                     </StackPanel>
                 </Grid>
@@ -133,8 +121,7 @@
                 </ItemsControl>
             </Border>
 
-            <Border Style="{StaticResource E.CardStyle}" Margin="0,10,0,0" Background="{DynamicResource E.Banner}" BorderBrush="{DynamicResource E.BannerBorder}"
-                    Visibility="{Binding HasFailed, Converter={StaticResource BoolToVisibility}}">
+            <Border Style="{StaticResource E.BannerCard}" Margin="0,10,0,0" Visibility="{Binding HasFailed, Converter={StaticResource BoolToVisibility}}">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource E.Button}" Content="{l:T home.retry}" Command="{Binding RetryCommand}" />
                     <TextBlock Text="{Binding FailedText}" Style="{StaticResource E.TextStyle}" VerticalAlignment="Center" />
@@ -143,16 +130,10 @@
 
             <StackPanel Orientation="Horizontal" Margin="2,10,0,0">
                 <Button Style="{StaticResource E.Button}" Command="{Binding OpenLastTranscriptCommand}" Margin="0,0,8,0" AutomationProperties.Name="{l:T home.open.last}">
-                    <StackPanel Orientation="Horizontal">
-                        <icons:PackIconMaterial Kind="FileDocumentOutline" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <TextBlock Text="{l:T home.open.last}" />
-                    </StackPanel>
+                    <c:IconLabel Kind="FileDocumentOutline" Text="{l:T home.open.last}" />
                 </Button>
                 <Button Style="{StaticResource E.Button}" Command="{Binding OpenTranscriptsFolderCommand}" AutomationProperties.Name="{l:T home.open.folder}">
-                    <StackPanel Orientation="Horizontal">
-                        <icons:PackIconMaterial Kind="FolderOutline" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <TextBlock Text="{l:T home.open.folder}" />
-                    </StackPanel>
+                    <c:IconLabel Kind="FolderOutline" Text="{l:T home.open.folder}" />
                 </Button>
             </StackPanel>
 

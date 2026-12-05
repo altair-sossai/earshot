@@ -85,7 +85,7 @@
             </Grid.RowDefinitions>
 
             <StackPanel Grid.Row="0" Margin="24,14,24,0">
-                <Border Style="{StaticResource E.CardStyle}" Background="{DynamicResource E.Banner}" BorderBrush="{DynamicResource E.BannerBorder}"
+                <Border Style="{StaticResource E.BannerCard}"
                         Margin="0,0,0,8" Visibility="{Binding IsStopped, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource E.AccentButton}" Content="{l:T home.start}"
@@ -93,7 +93,7 @@
                         <TextBlock Style="{StaticResource E.TextStyle}" Text="{l:T banner.stopped}" VerticalAlignment="Center" Margin="0,0,12,0" />
                     </DockPanel>
                 </Border>
-                <Border Style="{StaticResource E.CardStyle}" Background="{DynamicResource E.Banner}" BorderBrush="{DynamicResource E.BannerBorder}"
+                <Border Style="{StaticResource E.BannerCard}"
                         Margin="0,0,0,8" Visibility="{Binding ModelsMissing, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource E.AccentButton}" Content="{l:T banner.models.download}"
@@ -101,7 +101,7 @@
                         <TextBlock Style="{StaticResource E.TextStyle}" Text="{l:T banner.models}" VerticalAlignment="Center" Margin="0,0,12,0" />
                     </DockPanel>
                 </Border>
-                <Border Style="{StaticResource E.CardStyle}" Background="{DynamicResource E.Banner}" BorderBrush="{DynamicResource E.BannerBorder}"
+                <Border Style="{StaticResource E.BannerCard}"
                         Margin="0,0,0,8" Visibility="{Binding Notifier.RestartPending, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource E.AccentButton}" Content="{l:T banner.restart.button}"

@@ -33,7 +33,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="c:PageHeader">
                     <StackPanel>
-                        <TextBlock Text="{TemplateBinding Title}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource E.Text}" />
+                        <TextBlock Text="{TemplateBinding Title}" Style="{StaticResource E.PageTitle}" Margin="0" />
                         <TextBlock Text="{TemplateBinding Text}" FontSize="12.5" Foreground="{DynamicResource E.SubText}" TextWrapping="Wrap"
                                    Margin="0,4,0,0" />
                     </StackPanel>
@@ -60,6 +60,56 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="14,10" />
+    </Style>
+
+    <!-- A notice above the page: a card in the banner colors. -->
+    <Style x:Key="E.BannerCard" TargetType="Border" BasedOn="{StaticResource E.CardStyle}">
+        <Setter Property="Background" Value="{DynamicResource E.Banner}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource E.BannerBorder}" />
+    </Style>
+
+    <!-- Everything under a page's header: the same margins and width on every page. -->
+    <Style x:Key="E.PageBody" TargetType="StackPanel">
+        <Setter Property="Margin" Value="24,6,24,24" />
+        <Setter Property="MaxWidth" Value="780" />
+    </Style>
+
+    <!-- The title inside a card ("Connect to Anthropic"). -->
+    <Style x:Key="E.CardTitle" TargetType="TextBlock" BasedOn="{StaticResource E.TextStyle}">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- A short note inside a card, a little smaller than the text. -->
+    <Style x:Key="E.NoteText" TargetType="TextBlock" BasedOn="{StaticResource E.TextStyle}">
+        <Setter Property="FontSize" Value="12.5" />
+    </Style>
+
+    <!-- Something is running: an accent ring, gone while it is not. -->
+    <Style x:Key="E.Busy" TargetType="mah:ProgressRing" BasedOn="{StaticResource {x:Type mah:ProgressRing}}">
+        <Setter Property="Foreground" Value="{DynamicResource E.Accent}" />
+        <Style.Triggers>
+            <Trigger Property="IsActive" Value="False">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- A button's content: an icon, then its text. -->
+    <Style TargetType="c:IconLabel">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:IconLabel">
+                    <StackPanel Orientation="Horizontal">
+                        <icons:PackIconMaterial Kind="{TemplateBinding Kind}" Width="{TemplateBinding IconSize}" Height="{TemplateBinding IconSize}"
+                                                VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="{TemplateBinding Text}" />
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style TargetType="c:SettingsCard">
