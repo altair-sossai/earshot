@@ -30,7 +30,7 @@
                     <Button Style="{StaticResource E.Button}" Content="{l:T common.open}" Command="{Binding OpenFolderCommand}" />
                 </c:SettingRow>
             </c:SettingsCard>
-            <mah:ProgressRing Style="{StaticResource E.Busy}" Width="20" Height="20" Margin="0,12,0,0" HorizontalAlignment="Left" IsActive="{Binding IsDownloadingSpeakers}" />
+            <mah:ProgressRing Style="{StaticResource E.Busy}" Width="20" Height="20" Margin="0,12,0,0" HorizontalAlignment="Left" IsActive="{Binding IsDownloadingExtras}" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

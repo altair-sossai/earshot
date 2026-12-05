@@ -31,7 +31,7 @@
                 <c:SettingRow Label="{l:T people.speakermodels}" Info="{l:T people.speakermodels.info}" Description="{Binding Models.SpeakerModelsText}">
                     <Grid>
                         <StackPanel Orientation="Horizontal" Visibility="{Binding Models.SpeakerModelsPresent, Converter={StaticResource InverseBoolToVisibility}}">
-                            <mah:ProgressRing Style="{StaticResource E.Busy}" Width="16" Height="16" Margin="0,0,8,0" IsActive="{Binding Models.IsDownloadingSpeakers}" />
+                            <mah:ProgressRing Style="{StaticResource E.Busy}" Width="16" Height="16" Margin="0,0,8,0" IsActive="{Binding Models.IsDownloadingExtras}" />
                             <Button Style="{StaticResource E.Button}" Command="{Binding Models.DownloadSpeakerModelsCommand}" AutomationProperties.Name="{l:T models.download}">
                                 <c:IconLabel Kind="Download" Text="{l:T models.download}" />
                             </Button>

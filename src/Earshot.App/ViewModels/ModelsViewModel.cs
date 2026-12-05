@@ -28,8 +28,12 @@ public sealed class ModelItem(ModelInfo info, ModelsViewModel owner) : Downloada
 /// <summary>"Models": which Whisper model transcribes and the graphics card; also the speaker models' state (shown on "People").</summary>
 public sealed partial class ModelsViewModel : SettingsPage, IPageShown
 {
+    /// <summary>
+    /// A download besides the Whisper models is running: the speaker models, or what the settings need and is missing
+    /// (the "models missing" banner). One at a time; the busy rings on Models and People follow it.
+    /// </summary>
     [ObservableProperty]
-    private bool _isDownloadingSpeakers;
+    private bool _isDownloadingExtras;
 
     private readonly EngineClient _engine;
 
@@ -94,12 +98,12 @@ public sealed partial class ModelsViewModel : SettingsPage, IPageShown
     [RelayCommand]
     public async Task DownloadSpeakerModels()
     {
-        if (SpeakerModelsPresent || IsDownloadingSpeakers)
+        if (SpeakerModelsPresent || IsDownloadingExtras)
         {
             return;
         }
 
-        IsDownloadingSpeakers = true;
+        IsDownloadingExtras = true;
         try
         {
             await ModelDownloader.DownloadDiarizationModelsAsync(O.Model, CancellationToken.None);
@@ -111,7 +115,7 @@ public sealed partial class ModelsViewModel : SettingsPage, IPageShown
         }
         finally
         {
-            IsDownloadingSpeakers = false;
+            IsDownloadingExtras = false;
             Refresh();
         }
     }
@@ -119,12 +123,12 @@ public sealed partial class ModelsViewModel : SettingsPage, IPageShown
     /// <summary>Downloads whatever the current settings need and is missing (banner "models missing").</summary>
     public async Task DownloadMissingAsync()
     {
-        if (IsDownloadingSpeakers)
+        if (IsDownloadingExtras)
         {
             return;
         }
 
-        IsDownloadingSpeakers = true;
+        IsDownloadingExtras = true;
         try
         {
             await ModelSetup.DownloadMissingAsync(O, new Progress<(string Step, double Value)>(p =>
@@ -146,7 +150,7 @@ public sealed partial class ModelsViewModel : SettingsPage, IPageShown
         }
         finally
         {
-            IsDownloadingSpeakers = false;
+            IsDownloadingExtras = false;
             Refresh();
         }
     }
