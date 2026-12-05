@@ -80,7 +80,7 @@ public sealed class SkipCommand : Command<SkipSettings>
         if (!EngineControl.IsRunningElsewhere() || status is null || status.IsStale(DateTimeOffset.Now))
         {
             Ui.Info("Earshot is not running.");
-            return 1;
+            return 0; // nothing is being recorded, as with "stop" when nothing runs
         }
 
         if (status.State != EngineState.Recording)

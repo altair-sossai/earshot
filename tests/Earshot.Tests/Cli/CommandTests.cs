@@ -109,6 +109,20 @@ public class CommandTests
     }
 
     [Fact]
+    public void Control_commands_without_earshot_running_say_so_and_succeed()
+    {
+        using var cli = new CliRunner();
+        cli.Configure(_ => { });
+
+        foreach (var command in new[] { new[] { "skip", "--yes" }, ["stop"] })
+        {
+            var result = cli.Run(command);
+            Assert.True(result.ExitCode == 0, result.ToString()); // nothing is recorded: what was asked holds
+            Assert.Contains("Earshot is not running.", result.Output, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void Details_key_lists_tests_and_removes_keys_one_mode_at_a_time()
     {
         using var cli = new CliRunner();
