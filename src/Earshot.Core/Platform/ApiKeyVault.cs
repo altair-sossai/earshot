@@ -113,6 +113,19 @@ public sealed class ApiKeyVault
     /// <summary>The end of the provider's key ("…x9F2"), to recognize it without showing it; null when there is none.</summary>
     public string? Hint(string provider) => Read(provider) is { Length: > 4 } key ? "…" + key[^4..] : null;
 
+    /// <summary>Like <see cref="Hint"/>, but null also when the Credential Manager could not be read (for what only shows the key's state).</summary>
+    public string? TryHint(string provider)
+    {
+        try
+        {
+            return Hint(provider);
+        }
+        catch (Win32Exception)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Deletes the provider's key. False when there was none.</summary>
     public bool Remove(string provider)
     {

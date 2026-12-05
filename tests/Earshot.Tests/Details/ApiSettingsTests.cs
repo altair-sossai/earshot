@@ -19,11 +19,13 @@ public class ApiSettingsTests
         {
             Assert.Null(vault.Read(ApiCatalog.AnthropicId));
             Assert.Null(vault.Hint(ApiCatalog.AnthropicId));
+            Assert.Null(vault.TryHint(ApiCatalog.AnthropicId));
             Assert.False(vault.Remove(ApiCatalog.AnthropicId));
 
             vault.Save(ApiCatalog.AnthropicId, "  " + Key + "\n");
             Assert.Equal(Key, vault.Read(ApiCatalog.AnthropicId));
             Assert.Equal("…WXYZ", vault.Hint(ApiCatalog.AnthropicId));
+            Assert.Equal("…WXYZ", vault.TryHint(ApiCatalog.AnthropicId)); // only the end of the key, never the key
             Assert.False(vault.Has(ApiCatalog.OpenAIId));
 
             vault.Save(ApiCatalog.AnthropicId, Key + "2");

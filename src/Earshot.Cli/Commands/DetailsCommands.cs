@@ -37,7 +37,7 @@ public sealed class DetailsModelsCommand : Command<EmptyCommandSettings>
         foreach (var provider in ApiCatalog.Providers)
         {
             var chosen = options.Details.ApiModel(provider.Id);
-            var key = DetailsKeyCommand.Hint(vault, provider.Id) is { } hint ? $"key {Markup.Escape(hint)}" : "[grey]no key[/]";
+            var key = vault.TryHint(provider.Id) is { } hint ? $"key {Markup.Escape(hint)}" : "[grey]no key[/]";
             foreach (var model in provider.Models)
             {
                 var first = model == provider.Models[0];
@@ -395,18 +395,5 @@ public sealed class DetailsKeyCommand : AsyncCommand<DetailsKeySettings>
         }
 
         return failed ? 1 : 0;
-    }
-
-    /// <summary>The end of the provider's key, or null (none, or the Credential Manager could not be read).</summary>
-    internal static string? Hint(ApiKeyVault vault, string provider)
-    {
-        try
-        {
-            return vault.Hint(provider);
-        }
-        catch (Win32Exception)
-        {
-            return null;
-        }
     }
 }

@@ -316,7 +316,7 @@ public sealed partial class AiViewModel : SettingsPage
             model.IsInUse = model.Name == O.Details.Model;
         }
 
-        KeyHint = ReadHint();
+        KeyHint = ApiProvider is { } current ? Vault.TryHint(current.Id) : null;
         ApiModels.Clear();
         OtherModels.Clear();
         if (ApiProvider is { } provider)
@@ -388,7 +388,7 @@ public sealed partial class AiViewModel : SettingsPage
 
         Earshot.Core.Diagnostics.Log.Info($"Saved the {provider.Name} API key in the Windows Credential Manager.");
         IsEditingKey = false;
-        KeyHint = ReadHint();
+        KeyHint = Vault.TryHint(provider.Id);
         Notifier.Info(Loc.F("ai.key.saved", provider.Name));
         await CheckKey();
     }
@@ -530,18 +530,6 @@ public sealed partial class AiViewModel : SettingsPage
         OnPropertyChanged(nameof(State));
         OnPropertyChanged(nameof(StateText));
         OnPropertyChanged(nameof(StatusText));
-    }
-
-    private string? ReadHint()
-    {
-        try
-        {
-            return ApiProvider is { } provider ? Vault.Hint(provider.Id) : null;
-        }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            return null;
-        }
     }
 
     private string? ReadKey(ApiProvider provider)
