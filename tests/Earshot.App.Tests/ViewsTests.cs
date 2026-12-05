@@ -195,6 +195,13 @@ public sealed class ViewsTests(WpfApp app) : IClassFixture<WpfApp>, IDisposable
         Assert.False(label.Focusable);
         Assert.False(label.IsTabStop);
         window.Close();
+
+        // No style draws the system's dotted focus rectangle, so each one shows keyboard focus itself.
+        foreach (var key in new[] { "E.Button", "E.AccentButton", "E.Tag", "E.IconButton", "E.LinkButton" })
+        {
+            var template = (ControlTemplate)((Style)Application.Current.FindResource(key)).Setters.OfType<Setter>().Single(s => s.Property == Control.TemplateProperty).Value;
+            Assert.True(template.Triggers.OfType<Trigger>().Any(t => t.Property == UIElement.IsKeyboardFocusedProperty && t.Setters.Count > 0), $"{key} shows no keyboard focus");
+        }
     }
 
     /// <summary>The binding errors WPF reports while the pages are shown.</summary>
