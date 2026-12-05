@@ -87,6 +87,17 @@ public class TrayIconTests
     }
 
     [Fact]
+    public void A_long_tooltip_is_cut_to_what_windows_accepts()
+    {
+        var fits = new string('a', 120);
+        var tooLong = new string('b', 130);
+
+        Assert.Same(fits, TrayIcon.Truncate(fits));
+        Assert.Equal(new string('b', 117) + "...", TrayIcon.Truncate(tooLong));
+        Assert.True(TrayIcon.Truncate(tooLong).Length < 128);
+    }
+
+    [Fact]
     public void Badges_are_drawn_in_their_colors()
     {
         using var plain = (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone();

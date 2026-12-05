@@ -29,6 +29,30 @@ internal sealed class TrayIcon : IDisposable
     private TrayMemory _last;
     private string? _balloonFile;
 
+    /// <summary>How long a notification balloon asks to stay (Windows may show it for longer or shorter).</summary>
+    private const int BalloonMs = 5000;
+
+    /// <summary>Longest tooltip kept whole: Windows refuses a notification icon text of 128 characters or more.</summary>
+    internal const int TooltipMax = 120;
+
+    /// <summary>The badges are drawn on the icon at 32x32, in its bottom-right corner.</summary>
+    private const int IconSize = 32;
+
+    /// <summary>The white ring that sets a badge apart from the icon under it.</summary>
+    private static readonly Rectangle BadgeHalo = new(15, 15, 17, 17);
+
+    /// <summary>The colored circle of a badge (red, grey or orange).</summary>
+    private static readonly Rectangle BadgeBounds = new(17, 17, 13, 13);
+
+    /// <summary>The white pie inside the transcribing badge, as full as the progress.</summary>
+    private static readonly Rectangle ProgressBounds = new(19, 19, 9, 9);
+
+    /// <summary>The white dot of a transcription that has just started.</summary>
+    private static readonly Rectangle StartedDot = new(22, 22, 3, 3);
+
+    /// <summary>The two white bars of the paused badge.</summary>
+    private static readonly Rectangle[] PauseBars = [new(20, 20, 3, 7), new(24, 20, 3, 7)];
+
     public TrayIcon(Func<StatusSnapshot?> status, Func<bool> notifications, TrayActions actions)
     {
         _status = status;
@@ -197,7 +221,7 @@ internal sealed class TrayIcon : IDisposable
     private void Notify(string title, string text, string? file, ToolTipIcon kind)
     {
         _balloonFile = file;
-        _icon?.ShowBalloonTip(5000, title, text, kind);
+        _icon?.ShowBalloonTip(BalloonMs, title, text, kind);
     }
 
     private void OpenBalloonTarget()
@@ -340,55 +364,54 @@ internal sealed class TrayIcon : IDisposable
     internal static Icon WithRecordingDot(Icon icon) => WithBadge(icon, g =>
     {
         using var red = new SolidBrush(Color.FromArgb(230, 32, 32));
-        g.FillEllipse(red, 17, 17, 13, 13);
+        g.FillEllipse(red, BadgeBounds);
     });
 
     /// <summary>The app icon with a grey "paused" badge (two bars).</summary>
     internal static Icon WithPausedBadge(Icon icon) => WithBadge(icon, g =>
     {
         using var grey = new SolidBrush(Color.FromArgb(120, 120, 120));
-        g.FillEllipse(grey, 17, 17, 13, 13);
-        g.FillRectangle(Brushes.White, 20, 20, 3, 7);
-        g.FillRectangle(Brushes.White, 24, 20, 3, 7);
+        g.FillEllipse(grey, BadgeBounds);
+        g.FillRectangles(Brushes.White, PauseBars);
     });
 
     /// <summary>The app icon with an orange "transcribing" badge whose white pie grows with the progress.</summary>
     internal static Icon WithTranscribingBadge(Icon icon, int step) => WithBadge(icon, g =>
     {
         using var orange = new SolidBrush(Color.FromArgb(240, 120, 0));
-        g.FillEllipse(orange, 17, 17, 13, 13);
+        g.FillEllipse(orange, BadgeBounds);
         var sweep = 360f * step / ProgressSteps;
         if (sweep >= 360)
         {
-            g.FillEllipse(Brushes.White, 19, 19, 9, 9);
+            g.FillEllipse(Brushes.White, ProgressBounds);
         }
         else if (sweep > 0)
         {
-            g.FillPie(Brushes.White, 19, 19, 9, 9, -90, sweep);
+            g.FillPie(Brushes.White, ProgressBounds, -90, sweep);
         }
         else
         {
-            g.FillEllipse(Brushes.White, 22, 22, 3, 3); // just started: a dot, so the badge never looks empty
+            g.FillEllipse(Brushes.White, StartedDot); // just started: a dot, so the badge never looks empty
         }
     });
 
     private static Icon WithBadge(Icon icon, Action<Graphics> badge)
     {
-        using var bitmap = new Bitmap(32, 32);
+        using var bitmap = new Bitmap(IconSize, IconSize);
         using (var g = Graphics.FromImage(bitmap))
-        using (var sized = new Icon(icon, 32, 32))
+        using (var sized = new Icon(icon, IconSize, IconSize))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.DrawIcon(sized, new Rectangle(0, 0, 32, 32));
-            g.FillEllipse(Brushes.White, 15, 15, 17, 17);
+            g.DrawIcon(sized, new Rectangle(0, 0, IconSize, IconSize));
+            g.FillEllipse(Brushes.White, BadgeHalo);
             badge(g);
         }
 
         return Icon.FromHandle(bitmap.GetHicon());
     }
 
-    private static string Truncate(string text) => text.Length <= 120 ? text : text[..117] + "...";
+    internal static string Truncate(string text) => text.Length <= TooltipMax ? text : text[..(TooltipMax - 3)] + "...";
 
     public void Dispose() => _loop.Dispose();
 }
