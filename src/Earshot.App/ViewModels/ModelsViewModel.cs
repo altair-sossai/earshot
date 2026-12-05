@@ -61,18 +61,14 @@ public sealed partial class ModelsViewModel : SettingsPage
     [ObservableProperty]
     private bool _isDownloadingSpeakers;
 
-    public ModelsViewModel(SettingsService settings, Notifier notifier, DetailsService? details = null, Earshot.Core.Platform.ApiKeyVault? vault = null)
+    public ModelsViewModel(SettingsService settings, Notifier notifier)
         : base(settings, notifier)
     {
-        Details = new DetailsSettingsViewModel(settings, notifier, details ?? new DetailsService(), vault);
         Models = new ObservableCollection<ModelItem>(ModelCatalog.Models.Select(m => new ModelItem(m, this)));
         Refresh();
     }
 
     public ObservableCollection<ModelItem> Models { get; }
-
-    /// <summary>The "Meeting details" section.</summary>
-    public DetailsSettingsViewModel Details { get; }
 
     public bool UseGpu
     {
@@ -103,7 +99,6 @@ public sealed partial class ModelsViewModel : SettingsPage
         OnPropertyChanged(nameof(SpeakerModelsPresent));
         OnPropertyChanged(nameof(SpeakerModelsText));
         OnPropertyChanged(nameof(ModelsFolder));
-        Details.Refresh();
     }
 
     public async Task DownloadAsync(ModelItem model)

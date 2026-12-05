@@ -10,7 +10,7 @@ using Earshot.Core.Platform;
 namespace Earshot.App.ViewModels;
 
 /// <summary>A language model for meeting details: downloaded or not, in use or not.</summary>
-public sealed partial class LanguageModelItem(LanguageModel info, DetailsSettingsViewModel owner) : ObservableObject
+public sealed partial class LanguageModelItem(LanguageModel info, AiViewModel owner) : ObservableObject
 {
     [ObservableProperty]
     private bool _isDownloaded;
@@ -62,10 +62,10 @@ public sealed record ApiModelChoice(string Id, string Label)
 }
 
 /// <summary>
-/// "Meeting details" on the Models page: show them in the list, read the agent's, write them after each meeting with
-/// the local language model or an AI provider's API (its key and model), and writing them for older meetings.
+/// "AI summaries": each meeting's details (subject, tags, people, summary), written after it by the local language model
+/// or an AI provider's API (its key and model), and for older meetings too; and the AI agents (their summaries, Claude Code).
 /// </summary>
-public sealed partial class DetailsSettingsViewModel : SettingsPage
+public sealed partial class AiViewModel : SettingsPage
 {
     [ObservableProperty]
     private string? _keyHint;
@@ -73,7 +73,7 @@ public sealed partial class DetailsSettingsViewModel : SettingsPage
     [ObservableProperty]
     private bool _isCheckingKey;
 
-    public DetailsSettingsViewModel(Services.SettingsService settings, Notifier notifier, DetailsService details, ApiKeyVault? vault = null)
+    public AiViewModel(Services.SettingsService settings, Notifier notifier, DetailsService details, ApiKeyVault? vault = null)
         : base(settings, notifier)
     {
         Vault = vault ?? new ApiKeyVault();
@@ -473,4 +473,14 @@ public sealed partial class DetailsSettingsViewModel : SettingsPage
 
     [RelayCommand]
     private void Cancel() => Service.Cancel();
+
+    /// <summary>The command that lets Claude Code search the meetings (Earshot's MCP server).</summary>
+    public string McpCommand => $"claude mcp add earshot --scope user -- \"{Executables.FindCli() ?? Executables.CliFileName}\" mcp";
+
+    [RelayCommand]
+    private void CopyMcp()
+    {
+        System.Windows.Clipboard.SetText(McpCommand);
+        Notifier.Info(Loc.T("ai.mcp.copied"));
+    }
 }

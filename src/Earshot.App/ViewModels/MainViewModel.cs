@@ -11,8 +11,8 @@ using MahApps.Metro.IconPacks;
 
 namespace Earshot.App.ViewModels;
 
-/// <summary>An entry of the sidebar.</summary>
-public sealed record NavItem(string Key, string Title, PackIconMaterialKind Icon, object Page)
+/// <summary>An entry of the sidebar; <paramref name="Section"/> is a small title shown above it (where the settings start).</summary>
+public sealed record NavItem(string Key, string Title, PackIconMaterialKind Icon, object Page, string? Section = null)
 {
     /// <summary>What screen readers say for the page in the list.</summary>
     public override string ToString() => Title;
@@ -54,7 +54,8 @@ public sealed partial class MainViewModel : ObservableObject
         Meetings = new MeetingsViewModel(settings, details);
         Recording = new RecordingViewModel(settings, notifier, monitor.Engine);
         Transcription = new TranscriptionViewModel(settings, notifier);
-        Models = new ModelsViewModel(settings, notifier, details);
+        Models = new ModelsViewModel(settings, notifier);
+        Ai = new AiViewModel(settings, notifier, details);
         People = new PeopleViewModel(settings, notifier, dialogs, Models);
         Files = new FilesViewModel(settings, notifier, dialogs);
         Preferences = new PreferencesViewModel(settings, notifier, preferences);
@@ -62,10 +63,11 @@ public sealed partial class MainViewModel : ObservableObject
         [
             new("home", Loc.T("nav.home"), PackIconMaterialKind.HomeOutline, Home),
             new("meetings", Loc.T("nav.meetings"), PackIconMaterialKind.History, Meetings),
-            new("recording", Loc.T("nav.recording"), PackIconMaterialKind.MicrophoneOutline, Recording),
+            new("recording", Loc.T("nav.recording"), PackIconMaterialKind.MicrophoneOutline, Recording, Loc.T("nav.section.settings").ToUpper(Loc.Culture)),
             new("transcription", Loc.T("nav.transcription"), PackIconMaterialKind.TextBoxEditOutline, Transcription),
-            new("people", Loc.T("nav.people"), PackIconMaterialKind.AccountVoice, People),
             new("models", Loc.T("nav.models"), PackIconMaterialKind.Chip, Models),
+            new("people", Loc.T("nav.people"), PackIconMaterialKind.AccountVoice, People),
+            new("ai", Loc.T("nav.ai"), PackIconMaterialKind.CreationOutline, Ai),
             new("files", Loc.T("nav.files"), PackIconMaterialKind.FolderOutline, Files),
             new("preferences", Loc.T("nav.preferences"), PackIconMaterialKind.CogOutline, Preferences),
             new("about", Loc.T("nav.about"), PackIconMaterialKind.InformationOutline, new AboutViewModel()),
@@ -98,6 +100,9 @@ public sealed partial class MainViewModel : ObservableObject
     public PeopleViewModel People { get; }
 
     public ModelsViewModel Models { get; }
+
+    /// <summary>"AI summaries": meeting details and AI agents.</summary>
+    public AiViewModel Ai { get; }
 
     public FilesViewModel Files { get; }
 
@@ -133,6 +138,9 @@ public sealed partial class MainViewModel : ObservableObject
                 break;
             case ModelsViewModel models:
                 models.Refresh();
+                break;
+            case AiViewModel ai:
+                ai.Refresh();
                 break;
         }
     }

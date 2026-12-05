@@ -71,7 +71,7 @@ public sealed class DetailsTests : IDisposable
     public void TheDetailsSwitchesAreSavedAndAModelMustBeDownloadedToWriteThem()
     {
         var settings = Settings();
-        var page = new ModelsViewModel(settings, new Notifier()).Details;
+        var page = new AiViewModel(settings, new Notifier(), new DetailsService());
 
         page.Generate = true;
         page.UseGpu = false;
@@ -95,7 +95,7 @@ public sealed class DetailsTests : IDisposable
         const string key = "sk-ant-app-test-0123456789Q7rT";
         try
         {
-            var page = new ModelsViewModel(settings, notifier, null, vault).Details;
+            var page = new AiViewModel(settings, notifier, new DetailsService(), vault);
             var tested = new List<(string Provider, string Model, string Key)>();
             page.TestKey = (provider, model, k, _) =>
             {

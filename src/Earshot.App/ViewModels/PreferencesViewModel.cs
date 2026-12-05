@@ -1,9 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
-using CommunityToolkit.Mvvm.Input;
 using Earshot.App.Localization;
 using Earshot.App.Services;
-using Earshot.Core.Platform;
 
 namespace Earshot.App.ViewModels;
 
@@ -111,15 +109,6 @@ public sealed partial class PreferencesViewModel : SettingsPage
     {
         get => O.Output.OnSessionComplete ?? "";
         set => Set(o => o.Output.OnSessionComplete = string.IsNullOrWhiteSpace(value) ? null : value.Trim());
-    }
-
-    public string McpCommand => $"claude mcp add earshot --scope user -- \"{Executables.FindCli() ?? Executables.CliFileName}\" mcp";
-
-    [RelayCommand]
-    private void CopyMcp()
-    {
-        Clipboard.SetText(McpCommand);
-        Notifier.Info(Loc.T("prefs.mcp.copied"));
     }
 
     private void ApplyLook()

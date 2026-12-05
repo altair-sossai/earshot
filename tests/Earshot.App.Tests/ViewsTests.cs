@@ -104,6 +104,7 @@ public sealed class ViewsTests : IDisposable
             people.Load();
             Show(new PeopleView { DataContext = people }, AssertEveryRowHasHelp);
             Show(new ModelsView { DataContext = new ModelsViewModel(settings, notifier) }, AssertEveryRowHasHelp);
+            Show(new AiView { DataContext = new AiViewModel(settings, notifier, new DetailsService()) }, AssertEveryRowHasHelp);
             Show(new FilesView { DataContext = new FilesViewModel(settings, notifier, dialogs) }, AssertEveryRowHasHelp);
             Show(new PreferencesView { DataContext = new PreferencesViewModel(settings, notifier, preferences) }, AssertEveryRowHasHelp);
             Show(new AboutView { DataContext = new AboutViewModel() });
