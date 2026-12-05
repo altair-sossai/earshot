@@ -17,11 +17,15 @@ on:
 permissions:
   contents: write
 
+# Code signing (SignPath Foundation, see "Code signing policy" in the README) runs only once the repository has
+# the variable SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN; until then releases are unsigned.
+# Each signing request waits for an approver in SignPath (one per release), so the release waits too.
 jobs:
   release:
     runs-on: windows-latest
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
+      SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -63,6 +67,48 @@ jobs:
           dotnet publish src/Earshot.App/Earshot.App.csproj -c Release -r win-x64 --self-contained
           -p:Version=${{ steps.version.outputs.version }} -o publish-app
 
+      # The executables are signed before the installer is built, so the installer holds the signed ones.
+      - name: Collect the executables to sign
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force to-sign | Out-Null
+          Copy-Item publish/earshot.exe, publish-app/earshot-app.exe to-sign/
+
+      - name: Upload the executables to sign
+        id: unsigned-exes
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-executables
+          path: to-sign/
+          if-no-files-found: error
+
+      - name: Sign the executables
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'earshot' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: executables
+          github-artifact-id: ${{ steps.unsigned-exes.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 86400
+          output-artifact-directory: signed
+
+      - name: Use the signed executables
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          foreach ($file in 'signed/earshot.exe', 'signed/earshot-app.exe') {
+            $signature = Get-AuthenticodeSignature $file
+            if ($signature.Status -ne 'Valid') { throw "$file is not signed ($($signature.Status))" }
+          }
+          Copy-Item signed/earshot.exe publish/earshot.exe -Force
+          Copy-Item signed/earshot-app.exe publish-app/earshot-app.exe -Force
+
       - name: Package
         shell: pwsh
         run: |
@@ -84,6 +130,42 @@ jobs:
         shell: pwsh
         run: |
           ./installer/build.ps1 -Exe publish/earshot.exe -AppExe publish-app/earshot-app.exe -Version '${{ steps.version.outputs.version }}' -Out artifacts/earshot-setup.exe
+
+      - name: Upload the installer to sign
+        id: unsigned-setup
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: artifacts/earshot-setup.exe
+          if-no-files-found: error
+
+      - name: Sign the installer
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'earshot' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.unsigned-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 86400
+          output-artifact-directory: signed-setup
+
+      - name: Use the signed installer
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          $signature = Get-AuthenticodeSignature signed-setup/earshot-setup.exe
+          if ($signature.Status -ne 'Valid') { throw "The installer is not signed ($($signature.Status))" }
+          Copy-Item signed-setup/earshot-setup.exe artifacts/earshot-setup.exe -Force
+
+      # Hashes last: "earshot update" checks the file it downloads against them.
+      - name: Hash the installer
+        shell: pwsh
+        run: |
           $hash = (Get-FileHash artifacts/earshot-setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  earshot-setup.exe" | Set-Content -NoNewline -Encoding ascii artifacts/earshot-setup.exe.sha256
 

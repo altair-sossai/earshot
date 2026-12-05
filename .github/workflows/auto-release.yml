@@ -54,5 +54,6 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       tag: ${{ needs.tag.outputs.tag }}
+    secrets: inherit # the code signing token (see release.yml)
     permissions:
       contents: write
