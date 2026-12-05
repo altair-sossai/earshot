@@ -63,6 +63,7 @@ audio: "E:\\Earshot\\recordings\\20261202-140000-ms-teams"
 | **Always up to date** | Updates itself from GitHub Releases (SHA-256 verified), only when no meeting is in progress. |
 | **Lives in the tray** | Runs as an icon near the clock (red dot while recording, orange badge that fills up while transcribing); a dashboard window opens on demand, with a progress bar for each meeting waiting to be transcribed. |
 | **Screenshots** | Press `Shift+Win+X` during a meeting to capture the window in front; the image lands in the transcript at that moment. |
+| **Find any meeting** | Each meeting gets a subject, tags, the people and a short summary in the list and the search: written by your AI agent with its analysis, or by a small language model on your computer (optional). |
 | **Ready for your AI agent** | A bundled skill turns transcripts into decisions, requirements, tasks and open questions inside your project, for Claude Code, Codex, Copilot, Gemini CLI, Cursor and Antigravity. |
 | **A window or a terminal** | The Earshot app for everyday use (settings, search, voices, models), and the `earshot` command line for scripts and AI agents. Both drive the same recorder. |
 | **Easy to install** | An installer without admin rights, or a single `earshot.exe` (about 55 MB) with .NET built in: nothing else to install. |
@@ -107,10 +108,10 @@ large models; without one, choose `large-v3-turbo-q5_0`.
 ![The Earshot app while recording a meeting](docs/images/en/app-home-recording.jpg)
 
 The app (`earshot-app.exe`) is a window over the recorder, organized in pages: **Home** (what is happening
-now, pause or discard a recording, the latest meetings), **Meetings** (every transcript, with a search over what
-was said), **Recording** (when and what to record, screenshots), **Transcription** (language, vocabulary,
-accuracy), **People** (telling speakers apart, names, teaching voices), **Models** (download and switch speech
-models, GPU support), **Files** (folders, audio, clean-up), **Preferences** (language, theme, accent color,
+now, pause or discard a recording, the latest meetings), **Meetings** (every transcript with its subject, tags,
+people and summary, and a search over what was said), **Recording** (when and what to record, screenshots),
+**Transcription** (language, vocabulary, accuracy), **People** (telling speakers apart, names, teaching voices),
+**Models** (download and switch speech models, GPU support, [meeting details](#meeting-details)), **Files** (folders, audio, clean-up), **Preferences** (language, theme, accent color,
 notifications, updates, integrations) and **About**. Every option has a **?** with a plain-language explanation
 (on hover, click or the keyboard, and read by screen readers), and changes apply right away. The [user guide](docs/manual.md)
 walks through each page.
@@ -190,6 +191,8 @@ earshot recordings move E:\Earshot\recordings   # record on another drive (moves
 earshot recordings export     # save the audio of earlier meetings next to their transcripts
 earshot vocabulary add Braskem "Nota do Milhão"   # names Whisper should spell exactly
 earshot gpu                   # GPU and runtime in use; "earshot gpu install" adds CUDA (NVIDIA)
+earshot details download      # local language model for meeting details (subject, tags, people, summary)
+earshot details run --since 7d   # write the details of meetings that have none
 earshot startup enable        # start minimized at logon (also: disable, status)
 earshot cleanup --dry-run     # what the retention policy would delete
 earshot update                # check for and install a new version
@@ -366,6 +369,40 @@ and now and then it dropped a phrase, so the default is `1` (greedy). The unquan
 wrote almost the same text as `large-v3-q5_0`, more slowly. Both remain available for your own tests:
 `earshot transcribe <file> --model large-v3 --from 10:00 --to 12:00 --no-save`.
 
+## Meeting details
+
+To find a meeting weeks later without opening it, each one can have a **subject**, a few **tags** (projects,
+clients, systems), the **people** who took part and a **short summary**. The app's Meetings page shows them on
+every meeting (a click on a tag looks for the others with it), and the search, `earshot search` and the MCP
+server look into them too. They come from two places, both configurable on the **Models** page (or under
+`Details` in the configuration):
+
+- **Your AI agent.** When an agent analyzes a meeting with the [bundled skill](#from-transcript-to-tasks-ai-agents),
+  it writes them at the top of the meeting's summary (`1400-ms-teams.summary.md`) as YAML front matter. These
+  are the best ones and win over the local ones (`Details.FromSummary`).
+- **A language model on your computer** (optional, `Details.Generate`). After each transcript, a small model
+  writes `1400-ms-teams.details.json` next to it: a few seconds with a graphics card (about 5 s per meeting with
+  the default model on an RTX 3070 laptop), a few minutes on the processor only. Nothing leaves the computer. It
+  runs on [llama.cpp](https://github.com/ggml-org/llama.cpp) (about 40 MB), started only for the job, listening
+  only on `127.0.0.1` with a one-time key, offline, and stopped right after. The model and llama.cpp are
+  downloaded once, pinned to a version and checked against their SHA-256:
+
+  | Model | Size | |
+  |---|---|---|
+  | `qwen3.5-4b` (default) | 3.0 GB | [Qwen 3.5 4B](https://huggingface.co/Qwen/Qwen3.5-4B) (Apache 2.0). Good details in seconds; also works without a graphics card. |
+  | `gemma-4-e4b` | 4.6 GB | [Gemma 4 E4B](https://huggingface.co/google/gemma-4-E4B-it) (Apache 2.0). Similar quality, a bit bigger. |
+  | `qwen3.5-9b` | 5.7 GB | [Qwen 3.5 9B](https://huggingface.co/Qwen/Qwen3.5-9B) (Apache 2.0). Finer summaries, about three times slower; needs 8 GB of graphics memory. |
+
+  ```powershell
+  earshot details download                    # llama.cpp and the configured model (or: earshot details download qwen3.5-9b)
+  earshot config set Details.Generate true    # every new meeting from now on
+  earshot details run                         # meetings that have no details yet (--since 7d, --force, --cpu)
+  ```
+
+  A small model is good at subjects and tags, less so at who said what: speaker labels are anonymous, so its
+  summary sometimes credits the wrong person. Names in the vocabulary help it spell, and Earshot keeps only the
+  people whose names are actually said in the meeting.
+
 ## From transcript to tasks (AI agents)
 
 Earshot ships the [`analyze-meeting`](skills/analyze-meeting/SKILL.md) skill in the open
@@ -413,7 +450,7 @@ Claude Desktop, Cursor, VS Code and others take the same in their MCP JSON confi
 | Tool | What it does |
 |---|---|
 | `search_meetings` | Meetings that mention every term of a query (`"quoted phrases"` stay whole), newest first, with the best matching lines and their time. Filters: `since`, `until` (`2026-12-01`, `today`, `7d`, `3m`), `app` (app or meeting title). |
-| `list_meetings` | Meetings in a period: start, app, title, duration, language, transcript and summary paths. |
+| `list_meetings` | Meetings in a period: start, app, title, duration, language, transcript and summary paths, and their [details](#meeting-details) (`subject`, `tags`, `people`, `about`). |
 | `read_meeting` | A whole transcript, plus its summary when there is one. |
 | `recording_status` | Whether Earshot is recording (which app, for how long), paused or transcribing. |
 
@@ -488,9 +525,14 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `Screenshots.Hotkey` | `Shift+Win+X` | Global shortcut, e.g. `Ctrl+Alt+S`. |
 | `Screenshots.Sound` / `Flash` | `true` / `true` | Quiet sound / brief outline confirming each screenshot. |
 | `Updates.AutoCheck` / `AutoInstall` | `true` / `true` | Self-update from GitHub Releases. |
+| `Details.ShowInList` | `true` | Show each meeting's [details](#meeting-details) in the app's list. |
+| `Details.FromSummary` | `true` | Use the details an AI agent writes at the top of a meeting's summary (they win over the local ones). |
+| `Details.Generate` | `false` | Write the details with a local language model after each meeting. |
+| `Details.Model` | `qwen3.5-4b` | Language model (`earshot details models`). |
+| `Details.UseGpu` | `true` | Run the language model on the graphics card. |
 
 Retention only deletes transcript files written by Earshot (it checks a marker inside the file), along with
-their screenshots, audio and `.summary.md`, never
+their screenshots, audio, `.summary.md` and `.details.json`, never
 other files you keep in the same folder, and never recordings that were not transcribed yet, including the
 ones whose transcription failed: those wait for `earshot retry` (or `earshot retry --discard`).
 
@@ -560,7 +602,9 @@ transcribed**, and follow the laws that apply to you (GDPR, LGPD, one/two-party 
   - updates: the check of GitHub Releases, which you can turn off with `Updates.AutoCheck = false` (or in the
     app's *Preferences*);
   - the optional NVIDIA GPU runtime, only when you run `earshot gpu install` (whisper.cpp's CUDA build from
-    NuGet, NVIDIA's CUDA runtime from developer.download.nvidia.com).
+    NuGet, NVIDIA's CUDA runtime from developer.download.nvidia.com);
+  - the optional language model for [meeting details](#meeting-details), only when you download it (the model
+    from Hugging Face, llama.cpp from GitHub). It runs offline and sends nothing.
 - `Output.OnSessionComplete` runs a command you choose when a meeting ends. Whatever that command does
   with the meeting (copying it elsewhere, for example) is up to you.
 - Logs (`%LOCALAPPDATA%\Earshot\logs`) contain operational metadata only, never what was said.
@@ -626,6 +670,7 @@ Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [code 
 - [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [Whisper.net](https://github.com/sandrohanea/whisper.net) (MIT); OpenAI Whisper models (MIT).
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0); [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0) (MIT);
   [WeSpeaker](https://github.com/wenet-e2e/wespeaker) ResNet34 VoxCeleb speaker model (CC BY 4.0).
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT); Qwen 3.5 and Gemma 4 language models (Apache 2.0).
 - Silero VAD (MIT), [NAudio](https://github.com/naudio/NAudio) (MIT), [Spectre.Console](https://spectreconsole.net) (MIT).
 - [MahApps.Metro](https://github.com/MahApps/MahApps.Metro) and its IconPacks (MIT), [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) (MIT).
 - The app's layout was inspired by [Handy](https://github.com/cjpais/Handy) (only the arrangement of the window; no code in common).

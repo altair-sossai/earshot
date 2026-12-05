@@ -137,6 +137,11 @@ public static class ConfigValidator
             errors.Add($"Screenshots.Hotkey is invalid: {hotkeyError}.");
         }
 
+        if (Details.DetailsCatalog.Find(options.Details.Model) is null)
+        {
+            errors.Add($"Details.Model: unknown language model '{options.Details.Model}'. Valid: {string.Join(", ", Details.DetailsCatalog.Models.Select(m => m.Name))}.");
+        }
+
         if (options.Updates.CheckIntervalHours is < 1 or > 24 * 30)
         {
             errors.Add("Updates.CheckIntervalHours must be between 1 and 720.");

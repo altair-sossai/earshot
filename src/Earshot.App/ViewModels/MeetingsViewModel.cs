@@ -82,6 +82,7 @@ public sealed partial class MeetingItem(MeetingEntry meeting, IReadOnlyList<Foun
 public sealed partial class MeetingsViewModel : ObservableObject
 {
     private readonly SettingsService _settings;
+    private readonly DetailsService _details;
     private CancellationTokenSource? _pending;
 
     [ObservableProperty]
@@ -96,10 +97,24 @@ public sealed partial class MeetingsViewModel : ObservableObject
     [ObservableProperty]
     private string _summary = "";
 
-    public MeetingsViewModel(SettingsService settings)
+    public MeetingsViewModel(SettingsService settings, DetailsService? details = null)
     {
         _settings = settings;
+        _details = details ?? new DetailsService();
+        _details.Described += path => _ = LoadAsync();
+        _details.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DetailsService.IsRunning))
+            {
+                OnPropertyChanged(nameof(CanDescribe));
+            }
+        };
     }
+
+    /// <summary>Whether a meeting's details can be written now (the local model is downloaded and not busy).</summary>
+    public bool CanDescribe => !_details.IsRunning && DetailsService.Ready(_settings.Options);
+
+    public DetailsService Details => _details;
 
     public ObservableCollection<MeetingItem> Items { get; } = [];
 
@@ -136,6 +151,23 @@ public sealed partial class MeetingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Writes (again) the details of one meeting with the local language model.</summary>
+    [RelayCommand]
+    private async Task Describe(MeetingItem? item)
+    {
+        if (item is null || !CanDescribe)
+        {
+            return;
+        }
+
+        var (_, failed, error) = await _details.RunAsync(_settings.Options, [item.Meeting.Path]);
+        DescribeError = error ?? (failed > 0 ? Loc.T("details.failed") : null);
+    }
+
+    /// <summary>Why the last "write details" failed, shown above the list.</summary>
+    [ObservableProperty]
+    private string? _describeError;
+
     [RelayCommand]
     private void TeachVoice(MeetingItem? item)
     {
@@ -162,6 +194,7 @@ public sealed partial class MeetingsViewModel : ObservableObject
             OnPropertyChanged(nameof(IsEmpty));
             var query = Query.Trim();
             var filter = WithDetails(new MeetingFilter(Since(Period), Limit: query.Length > 0 ? 50 : 200), _settings.Options);
+            OnPropertyChanged(nameof(CanDescribe));
             var dir = TranscriptsDir;
             var items = await Task.Run(() => query.Length > 0
                 ? TranscriptLibrary.Search(dir, query, filter, linesPerMeeting: 3)

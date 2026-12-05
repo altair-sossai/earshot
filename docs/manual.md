@@ -123,11 +123,17 @@ search only today, the last 7 days or the last 30 days.
 
 ![Searching the meetings](images/en/app-search.jpg)
 
+Each meeting can also show its **details**: a subject (in place of the window title), a short summary, the
+people who took part and a few tags. **Click a tag** to see the other meetings with it. The details come from
+your AI assistant's summary or from a language model on your computer (see [Models](#models)); the search looks
+into them too.
+
 On each meeting:
 
 | Button | What it does |
 |---|---|
 | **Open** | Opens the transcript. |
+| Tag icon | Writes (again) this meeting's details with the language model on your computer (only when it is downloaded). |
 | Document icon | Opens the summary, when there is one (written by an AI assistant, see [With AI](#using-it-with-an-ai-assistant)). |
 | Person icon | Goes to the People page to teach the voice of someone in this meeting. |
 | Folder icon | Shows the file in its folder. |
@@ -202,6 +208,21 @@ The model is what turns speech into text. Bigger models make fewer mistakes but 
 - **Without a graphics card**, **large-v3-turbo-q5_0** is the best choice: almost the same accuracy, much faster.
 - Under **Speed**, *Use the graphics card* installs the support that speeds up transcription on NVIDIA cards
   (other cards are used without installing anything). *Models folder* shows where they are kept.
+
+### Meeting details
+
+Further down, **Meeting details** decides what the Meetings page shows about each meeting:
+
+- *Show in the list of meetings*: the subject, summary, people and tags on each meeting.
+- *Use the details of AI agents' summaries*: when your AI assistant analyzes a meeting, it writes them at the
+  top of its summary. These are the best ones.
+- *Write them on this computer after each meeting*: a small **language model** writes them a few seconds after
+  each transcript, without sending anything to the internet. Download one under **Language model** first
+  (**qwen3.5-4b**, 3 GB, is recommended; it also works without a graphics card, only slower).
+- *Older meetings* → **Write details** does the same for every meeting that has none yet.
+
+A small model is good at subjects and tags, but its summary sometimes credits the wrong person, because it does
+not know who each "Speaker" is.
 
 ## Files
 

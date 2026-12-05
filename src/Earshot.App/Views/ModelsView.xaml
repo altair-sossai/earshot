@@ -74,6 +74,85 @@
                 </c:SettingRow>
             </c:SettingsCard>
 
+
+            <!-- Meeting details: subject, tags, people and a short summary. -->
+            <TextBlock Text="{l:T details.section, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <TextBlock Text="{l:T details.intro}" Style="{StaticResource E.SubTextStyle}" TextWrapping="Wrap" Margin="4,0,0,10" />
+            <c:SettingsCard DataContext="{Binding Details}">
+                <c:SettingRow Label="{l:T details.show}" Info="{l:T details.show.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding ShowInList}" AutomationProperties.Name="{l:T details.show}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T details.fromsummary}" Info="{l:T details.fromsummary.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding FromSummary}" AutomationProperties.Name="{l:T details.fromsummary}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T details.generate}" Info="{l:T details.generate.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding Generate}" AutomationProperties.Name="{l:T details.generate}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T details.gpu}" Info="{l:T details.gpu.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding UseGpu}" AutomationProperties.Name="{l:T details.gpu}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T details.all}" Info="{l:T details.all.info}" Description="{Binding StatusText}">
+                    <StackPanel Orientation="Horizontal">
+                        <mah:ProgressRing Width="18" Height="18" Margin="0,0,10,0" IsActive="{Binding Service.IsRunning}" Foreground="{DynamicResource E.Accent}"
+                                          Visibility="{Binding Service.IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Style="{StaticResource E.Button}" Content="{l:T details.cancel}" Command="{Binding CancelCommand}"
+                                Visibility="{Binding Service.IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Style="{StaticResource E.Button}" Content="{l:T details.all.button}" Command="{Binding DescribeAllCommand}"
+                                IsEnabled="{Binding CanDescribeAll}"
+                                Visibility="{Binding Service.IsRunning, Converter={StaticResource InverseBoolToVisibility}}" />
+                    </StackPanel>
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <TextBlock Text="{l:T details.models, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <TextBlock Text="{l:T details.models.intro}" Style="{StaticResource E.SubTextStyle}" TextWrapping="Wrap" Margin="4,0,0,10" />
+            <Border Style="{StaticResource E.CardStyle}" Padding="0" DataContext="{Binding Details}">
+                <ItemsControl ItemsSource="{Binding Models}" AlternationCount="100000">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="Row" BorderBrush="{DynamicResource E.Divider}" BorderThickness="0,1,0,0" Padding="18,11">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource E.TextStyle}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Size}" Style="{StaticResource E.SubTextStyle}" Margin="8,1,0,0" />
+                                            <Border CornerRadius="4" Padding="6,1" Margin="8,0,0,0" Background="{DynamicResource E.AccentFill}"
+                                                    Visibility="{Binding IsInUse, Converter={StaticResource BoolToVisibility}}">
+                                                <TextBlock Text="{l:T models.inuse}" FontSize="11" Foreground="{DynamicResource E.OnAccent}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Description}" Style="{StaticResource E.SubTextStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        <ProgressBar Value="{Binding Progress, Mode=OneWay}" Style="{StaticResource E.Meter}" Margin="0,6,0,0"
+                                                     Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisibility}}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource E.Button}" Command="{Binding DownloadCommand}"
+                                                Visibility="{Binding CanDownload, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{l:T models.download}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <icons:PackIconMaterial Kind="Download" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                <TextBlock Text="{l:T models.download}" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource E.AccentButton}" Content="{l:T models.use}" Command="{Binding UseCommand}"
+                                                Visibility="{Binding CanUse, Converter={StaticResource BoolToVisibility}}" />
+                                        <icons:PackIconMaterial Kind="CheckCircle" Width="18" Height="18" Foreground="{DynamicResource E.Ok}"
+                                                                Visibility="{Binding IsInUse, Converter={StaticResource BoolToVisibility}}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <Trigger Property="ItemsControl.AlternationIndex" Value="0">
+                                    <Setter TargetName="Row" Property="BorderThickness" Value="0" />
+                                </Trigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
             <mah:ProgressRing Width="20" Height="20" Margin="0,12,0,0" HorizontalAlignment="Left" IsActive="{Binding IsDownloadingSpeakers}"
                               Foreground="{DynamicResource E.Accent}" Visibility="{Binding IsDownloadingSpeakers, Converter={StaticResource BoolToVisibility}}" />
         </StackPanel>

@@ -26,6 +26,11 @@ public static class ModelSetup
             missing.Add("diarization");
         }
 
+        if (options.Details.Generate && Earshot.Core.Details.DetailsCatalog.Missing(options).Count > 0)
+        {
+            missing.Add("details");
+        }
+
         return missing;
     }
 
@@ -58,6 +63,9 @@ public static class ModelSetup
                 case "diarization":
                     progress?.Report((item, 0));
                     await ModelDownloader.DownloadDiarizationModelsAsync(options.Model, cancellationToken);
+                    break;
+                case "details":
+                    await Earshot.Core.Details.DetailsSetup.DownloadMissingAsync(options, new Progress<(Earshot.Core.Details.LanguageModel File, double Value)>(p => progress?.Report((item, p.Value))), cancellationToken);
                     break;
                 default:
                     if (ModelCatalog.Find(item) is { } model)

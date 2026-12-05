@@ -128,11 +128,17 @@ hoje, nos últimos 7 dias ou nos últimos 30 dias.
 
 ![Pesquisando nas reuniões](images/pt-BR/app-search.jpg)
 
+Cada reunião também pode mostrar seus **detalhes**: um assunto (no lugar do título da janela), um resumo curto,
+as pessoas que participaram e algumas tags. **Clique numa tag** para ver as outras reuniões com ela. Os detalhes
+vêm do resumo do seu assistente de IA ou de um modelo de linguagem no seu computador (veja [Modelos](#modelos));
+a pesquisa também procura neles.
+
 Em cada reunião:
 
 | Botão | O que faz |
 |---|---|
 | **Abrir** | Abre a transcrição. |
+| Ícone de etiqueta | Escreve (de novo) os detalhes desta reunião com o modelo de linguagem do seu computador (só quando ele está baixado). |
 | Ícone de documento | Abre o resumo, quando existe (feito por um assistente de IA, veja [Com IA](#usando-com-um-assistente-de-ia)). |
 | Ícone de pessoa | Vai para a página Pessoas para ensinar a voz de alguém desta reunião. |
 | Ícone de pasta | Mostra o arquivo na pasta. |
@@ -210,6 +216,21 @@ O modelo é o que transforma voz em texto. Modelos maiores erram menos, porém s
 - **Sem placa de vídeo**, **large-v3-turbo-q5_0** é a melhor escolha: quase a mesma precisão, bem mais rápido.
 - Em **Velocidade**, *Usar a placa de vídeo* instala o suporte que acelera a transcrição em placas NVIDIA
   (outras placas são usadas sem instalar nada). *Pasta dos modelos* mostra onde eles ficam.
+
+### Detalhes das reuniões
+
+Mais abaixo, **Detalhes das reuniões** decide o que a página Reuniões mostra de cada reunião:
+
+- *Mostrar na lista de reuniões*: o assunto, o resumo, as pessoas e as tags em cada reunião.
+- *Usar os detalhes dos resumos de agentes de IA*: quando o seu assistente de IA analisa uma reunião, ele os
+  escreve no topo do resumo. São os melhores.
+- *Escrever neste computador depois de cada reunião*: um pequeno **modelo de linguagem** os escreve alguns
+  segundos depois de cada transcrição, sem enviar nada para a internet. Baixe um em **Modelo de linguagem**
+  antes (o **qwen3.5-4b**, de 3 GB, é o recomendado; funciona também sem placa de vídeo, só que mais devagar).
+- *Reuniões anteriores* → **Escrever detalhes** faz o mesmo para todas as reuniões que ainda não têm.
+
+Um modelo pequeno vai bem no assunto e nas tags, mas o resumo às vezes atribui uma fala à pessoa errada, porque
+ele não sabe quem é cada "Pessoa".
 
 ## Arquivos
 

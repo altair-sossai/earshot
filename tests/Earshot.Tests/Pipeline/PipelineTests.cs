@@ -772,6 +772,48 @@ public class RecordingEngineTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Writes_the_meetings_details_after_its_transcript_when_asked(bool generate)
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        options.Details.Generate = generate;
+        var mic = new FakeMicSource();
+        var described = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(), () => new FakeTranscriber(), describe: (path, _) =>
+        {
+            Assert.True(File.Exists(path)); // the transcript is written first
+            described.Enqueue(path);
+            if (described.Count > 1)
+            {
+                throw new IOException("a failure never stops the queue");
+            }
+
+            return Task.CompletedTask;
+        });
+        var written = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        engine.TranscriptWritten += written.Enqueue;
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var run = engine.RunAsync(cts.Token);
+        for (var i = 0; i < 2; i++)
+        {
+            mic.Active = [MicUsage.FromRegistryKey("MSTeams_8wekyb3d8bbwe", true)];
+            await WaitUntil(() => engine.Status.State == EngineState.Recording, cts.Token);
+            mic.Active = [];
+            await WaitUntil(() => written.Count == i + 1 && !engine.IsBusy, cts.Token);
+            await Task.Delay(1100, cts.Token); // a new file name (the template has seconds)
+        }
+
+        await WaitUntil(() => !generate || described.Count == 2, cts.Token);
+        await cts.CancelAsync();
+        await run;
+
+        Assert.Equal(generate ? written.ToArray() : [], described.ToArray());
+    }
+
     private static async Task WaitUntil(Func<bool> condition, CancellationToken cancellationToken)
     {
         while (!condition())

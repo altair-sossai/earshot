@@ -68,11 +68,12 @@ public static class ModelCatalog
     public static bool DiarizationModelsPresent(ModelOptions options) =>
         File.Exists(SegmentationPath(options)) && File.Exists(SpeakerEmbeddingPath(options));
 
-    /// <summary>Every file Earshot downloads into the models folder (Whisper models, VAD, diarization).</summary>
+    /// <summary>Every file Earshot downloads into the models folder (Whisper models, VAD, diarization, language models).</summary>
     public static bool IsModelFile(string fileName) =>
         Models.Any(m => m.FileName.Equals(fileName, StringComparison.OrdinalIgnoreCase)) ||
         fileName.Equals(VadFileName, StringComparison.OrdinalIgnoreCase) ||
         fileName.Equals(SegmentationFileName, StringComparison.OrdinalIgnoreCase) ||
         fileName.Equals(SpeakerEmbeddingFileName, StringComparison.OrdinalIgnoreCase) ||
+        Details.DetailsCatalog.IsModelFile(fileName) ||
         (fileName.StartsWith("ggml-", StringComparison.OrdinalIgnoreCase) && fileName.EndsWith(".bin", StringComparison.OrdinalIgnoreCase));
 }

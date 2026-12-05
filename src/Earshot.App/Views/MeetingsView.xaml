@@ -37,6 +37,19 @@
 
         <DockPanel Grid.Row="2">
             <TextBlock DockPanel.Dock="Top" Text="{Binding Summary}" Style="{StaticResource E.SubTextStyle}" Margin="4,0,0,8" />
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Details.ProgressText}" Style="{StaticResource E.SubTextStyle}" Foreground="{DynamicResource E.Accent}" Margin="4,0,0,8"
+                       Visibility="{Binding Details.IsRunning, Converter={StaticResource BoolToVisibility}}" />
+            <TextBlock DockPanel.Dock="Top" Text="{Binding DescribeError}" Foreground="{DynamicResource E.Recording}" TextWrapping="Wrap" Margin="4,0,0,8">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource E.SubTextStyle}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding DescribeError}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
             <mah:ProgressRing DockPanel.Dock="Top" Width="28" Height="28" Margin="0,20" IsActive="{Binding IsLoading}"
                               Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" Foreground="{DynamicResource E.Accent}" />
             <Border DockPanel.Dock="Top" Style="{StaticResource E.CardStyle}" Padding="18,22"
@@ -67,6 +80,12 @@
                             <StackPanel>
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                                        <Button Style="{StaticResource E.IconButton}"
+                                                Command="{Binding DataContext.DescribeCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
+                                                Visibility="{Binding DataContext.CanDescribe, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource BoolToVisibility}}"
+                                                ToolTip="{l:T meetings.describe}" AutomationProperties.Name="{l:T meetings.describe}">
+                                            <icons:PackIconMaterial Kind="TagTextOutline" Width="15" Height="15" />
+                                        </Button>
                                         <Button Style="{StaticResource E.IconButton}" Command="{Binding OpenSummaryCommand}"
                                                 Visibility="{Binding HasSummary, Converter={StaticResource BoolToVisibility}}"
                                                 ToolTip="{l:T meetings.open.summary}" AutomationProperties.Name="{l:T meetings.open.summary}">

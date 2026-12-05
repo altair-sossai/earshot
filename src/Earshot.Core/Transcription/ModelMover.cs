@@ -71,6 +71,26 @@ public static class ModelMover
             moved.Add(new MovedModel(CudaRuntime.FolderName, size));
         }
 
+        // So does llama.cpp, which runs the language model of meeting details.
+        var llamaSource = Path.Combine(source, Details.DetailsCatalog.RuntimeFolder);
+        if (Directory.Exists(llamaSource))
+        {
+            onFile?.Invoke(Details.DetailsCatalog.RuntimeFolder);
+            var llamaTarget = Path.Combine(target, Details.DetailsCatalog.RuntimeFolder);
+            Directory.CreateDirectory(llamaTarget);
+            long size = 0;
+            foreach (var file in new DirectoryInfo(llamaSource).EnumerateFiles())
+            {
+                size += file.Length;
+                var temp = Path.Combine(llamaTarget, file.Name + ".moving");
+                File.Copy(file.FullName, temp, overwrite: true);
+                File.Move(temp, Path.Combine(llamaTarget, file.Name), overwrite: true);
+            }
+
+            Directory.Delete(llamaSource, recursive: true);
+            moved.Add(new MovedModel(Details.DetailsCatalog.RuntimeFolder, size));
+        }
+
         if (!Directory.EnumerateFileSystemEntries(source).Any())
         {
             try

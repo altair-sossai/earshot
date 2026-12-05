@@ -18,7 +18,8 @@ public sealed class EarshotOptions
 
 /// <summary>
 /// Each meeting's subject, tags, people and a short summary, shown in the app's list of meetings and searched with it.
-/// They come from the top of the summary an AI agent writes (the "analyze-meeting" skill).
+/// They come from the top of the summary an AI agent writes (the "analyze-meeting" skill) and, when
+/// <see cref="Generate"/> is on, from a language model that runs on this computer after each meeting.
 /// </summary>
 public sealed class DetailsOptions
 {
@@ -27,6 +28,18 @@ public sealed class DetailsOptions
 
     /// <summary>Use the details an AI agent writes at the top of a meeting's summary (".summary.md"). They win over the local ones.</summary>
     public bool FromSummary { get; set; } = true;
+
+    /// <summary>
+    /// Write the details with a local language model after each meeting is transcribed ("&lt;name&gt;.details.json" next to
+    /// the transcript). Nothing leaves the computer. Needs the model (<see cref="Model"/>) and llama.cpp, downloaded on first use.
+    /// </summary>
+    public bool Generate { get; set; }
+
+    /// <summary>Catalog name of the language model (see "earshot details models").</summary>
+    public string Model { get; set; } = "qwen3.5-4b";
+
+    /// <summary>Run the language model on the graphics card (much faster). Off = processor only.</summary>
+    public bool UseGpu { get; set; } = true;
 }
 
 public sealed class ScreenshotOptions

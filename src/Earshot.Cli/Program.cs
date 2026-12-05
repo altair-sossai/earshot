@@ -137,6 +137,18 @@ app.Configure(config =>
         branch.AddCommand<GpuInstallCommand>("install").WithDescription("Download the CUDA runtime (~600 MB, NVIDIA GPUs): about twice as fast as Vulkan.");
         branch.AddCommand<GpuRemoveCommand>("remove").WithDescription("Delete the CUDA runtime.");
     });
+    config.AddBranch("details", branch =>
+    {
+        branch.SetDescription("Subject, tags, people and a short summary of each meeting, written by a local language model.");
+        branch.SetDefaultCommand<DetailsModelsCommand>();
+        branch.AddCommand<DetailsModelsCommand>("models").WithDescription("List the language models (default).");
+        branch.AddCommand<DetailsDownloadCommand>("download")
+            .WithDescription("Download llama.cpp and a language model (3 to 6 GB).")
+            .WithExample("details", "download", "qwen3.5-9b");
+        branch.AddCommand<DetailsRunCommand>("run")
+            .WithDescription("Write the details of the meetings that have none (or of the given transcripts).")
+            .WithExample("details", "run", "--since", "7d");
+    });
     config.AddCommand<CleanupCommand>("cleanup")
         .WithDescription("Delete transcripts and recordings older than Retention.Days (runs automatically while 'run' is active).")
         .WithExample("cleanup", "--dry-run");

@@ -61,14 +61,18 @@ public sealed partial class ModelsViewModel : SettingsPage
     [ObservableProperty]
     private bool _isDownloadingSpeakers;
 
-    public ModelsViewModel(SettingsService settings, Notifier notifier)
+    public ModelsViewModel(SettingsService settings, Notifier notifier, DetailsService? details = null)
         : base(settings, notifier)
     {
+        Details = new DetailsSettingsViewModel(settings, notifier, details ?? new DetailsService());
         Models = new ObservableCollection<ModelItem>(ModelCatalog.Models.Select(m => new ModelItem(m, this)));
         Refresh();
     }
 
     public ObservableCollection<ModelItem> Models { get; }
+
+    /// <summary>The "Meeting details" section.</summary>
+    public DetailsSettingsViewModel Details { get; }
 
     public bool UseGpu
     {
@@ -99,6 +103,7 @@ public sealed partial class ModelsViewModel : SettingsPage
         OnPropertyChanged(nameof(SpeakerModelsPresent));
         OnPropertyChanged(nameof(SpeakerModelsText));
         OnPropertyChanged(nameof(ModelsFolder));
+        Details.Refresh();
     }
 
     public async Task DownloadAsync(ModelItem model)
@@ -175,6 +180,7 @@ public sealed partial class ModelsViewModel : SettingsPage
                 {
                     "vad" => Loc.T("setup.download.vad"),
                     "diarization" => Loc.T("setup.download.speakers"),
+                    "details" => Loc.T("details.section"),
                     _ => Loc.F("setup.download.model", p.Step),
                 };
                 Notifier.Info($"{name} {p.Value:P0}");

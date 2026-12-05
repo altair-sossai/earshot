@@ -54,6 +54,7 @@ mostra passo a passo, com imagens ([English](docs/manual.md), [español](docs/ma
 | **Sempre atualizado** | Atualiza-se sozinho pelas Releases do GitHub (com SHA-256), só quando não há reunião em andamento. |
 | **Fica na bandeja** | Roda como ícone perto do relógio (ponto vermelho ao gravar, selo laranja que vai enchendo ao transcrever); o painel abre quando você quiser, com uma barra de progresso para cada reunião na fila de transcrição. |
 | **Prints da tela** | Aperte `Shift+Win+X` durante a reunião para capturar a janela em primeiro plano; a imagem entra na transcrição naquele minuto. |
+| **Ache qualquer reunião** | Cada reunião ganha assunto, tags, as pessoas e um resumo curto na lista e na busca: escritos pelo seu agente de IA junto com a análise, ou por um pequeno modelo de linguagem no seu computador (opcional). |
 | **Pronto para o seu agente de IA** | Uma skill incluída transforma transcrições em decisões, requisitos, tarefas e dúvidas dentro do seu projeto, para Claude Code, Codex, Copilot, Gemini CLI, Cursor e Antigravity. |
 | **Fácil de instalar** | Um instalador que não pede administrador, ou um único `earshot.exe` (cerca de 55 MB) com o .NET embutido: sem instalar mais nada. |
 
@@ -100,9 +101,9 @@ grandes; sem GPU, use `large-v3-turbo-q5_0`.
 
 O aplicativo (`earshot-app.exe`) é uma janela sobre o gravador, organizada em páginas: **Início** (o que está
 acontecendo agora, pausar ou descartar uma gravação, as últimas reuniões), **Reuniões** (todas as transcrições,
-com busca no que foi dito), **Gravação** (quando e o que gravar, prints), **Transcrição** (idioma, vocabulário,
-precisão), **Pessoas** (separar quem falou, nomes, ensinar vozes), **Modelos** (baixar e trocar modelos de voz,
-suporte à placa de vídeo), **Arquivos** (pastas, áudio, limpeza), **Preferências** (idioma, tema, cor de
+com assunto, tags, pessoas e resumo, e busca no que foi dito), **Gravação** (quando e o que gravar, prints),
+**Transcrição** (idioma, vocabulário, precisão), **Pessoas** (separar quem falou, nomes, ensinar vozes),
+**Modelos** (baixar e trocar modelos de voz, suporte à placa de vídeo, [detalhes das reuniões](#detalhes-das-reuniões)), **Arquivos** (pastas, áudio, limpeza), **Preferências** (idioma, tema, cor de
 destaque, avisos, atualizações, integrações) e **Sobre**. Cada opção tem um **?** com uma explicação simples (ao
 parar o mouse, clicar ou pelo teclado, e lida por leitores de tela), e as mudanças valem na hora. O [manual de uso](docs/manual.pt-BR.md) explica cada página.
 
@@ -183,6 +184,8 @@ earshot recordings move E:\Earshot\recordings   # grava em outro disco (move tam
 earshot recordings export     # salva o áudio de reuniões anteriores ao lado das transcrições
 earshot vocabulary add Braskem "Nota do Milhão"   # nomes que o Whisper deve escrever exatamente
 earshot gpu                   # GPU e runtime em uso; "earshot gpu install" adiciona CUDA (NVIDIA)
+earshot details download      # modelo de linguagem local para os detalhes das reuniões (assunto, tags, pessoas, resumo)
+earshot details run --since 7d   # escreve os detalhes das reuniões que não têm
 earshot startup enable        # iniciar minimizado no logon (também: disable, status)
 earshot cleanup --dry-run     # o que a retenção apagaria
 earshot update                # verifica e instala nova versão
@@ -354,6 +357,40 @@ melhor e às vezes perdia uma frase, então o padrão é `1` (greedy). O `large-
 escreveu quase o mesmo texto que o `large-v3-q5_0`, mais devagar. Os dois continuam disponíveis para os seus
 testes: `earshot transcribe <arquivo> --model large-v3 --from 10:00 --to 12:00 --no-save`.
 
+## Detalhes das reuniões
+
+Para achar uma reunião semanas depois sem abri-la, cada uma pode ter um **assunto**, algumas **tags** (projetos,
+clientes, sistemas), as **pessoas** que participaram e um **resumo curto**. A página Reuniões do aplicativo
+mostra isso em cada reunião (um clique numa tag procura as outras com ela), e a busca, o `earshot search` e o
+servidor MCP também procuram neles. Eles vêm de dois lugares, ambos configuráveis na página **Modelos** (ou em
+`Details` na configuração):
+
+- **Seu agente de IA.** Quando um agente analisa a reunião com a [skill incluída](#da-transcrição-às-tarefas-agentes-de-ia),
+  ele os escreve no topo do resumo da reunião (`1400-ms-teams.summary.md`) como front matter YAML. São os
+  melhores e prevalecem sobre os locais (`Details.FromSummary`).
+- **Um modelo de linguagem no seu computador** (opcional, `Details.Generate`). Depois de cada transcrição, um
+  modelo pequeno escreve `1400-ms-teams.details.json` ao lado dela: alguns segundos com placa de vídeo (cerca de
+  5 s por reunião com o modelo padrão numa RTX 3070 de notebook), alguns minutos só no processador. Nada sai do
+  computador. Ele roda no [llama.cpp](https://github.com/ggml-org/llama.cpp) (cerca de 40 MB), iniciado só para
+  o trabalho, ouvindo apenas em `127.0.0.1` com uma chave de uso único, offline, e encerrado logo depois. O
+  modelo e o llama.cpp são baixados uma vez, com versão fixa e conferidos pelo SHA-256:
+
+  | Modelo | Tamanho | |
+  |---|---|---|
+  | `qwen3.5-4b` (padrão) | 3,0 GB | [Qwen 3.5 4B](https://huggingface.co/Qwen/Qwen3.5-4B) (Apache 2.0). Bons detalhes em segundos; também funciona sem placa de vídeo. |
+  | `gemma-4-e4b` | 4,6 GB | [Gemma 4 E4B](https://huggingface.co/google/gemma-4-E4B-it) (Apache 2.0). Qualidade parecida, um pouco maior. |
+  | `qwen3.5-9b` | 5,7 GB | [Qwen 3.5 9B](https://huggingface.co/Qwen/Qwen3.5-9B) (Apache 2.0). Resumos mais finos, cerca de três vezes mais lento; precisa de placa de vídeo com 8 GB. |
+
+  ```powershell
+  earshot details download                    # llama.cpp e o modelo configurado (ou: earshot details download qwen3.5-9b)
+  earshot config set Details.Generate true    # toda reunião nova daqui em diante
+  earshot details run                         # reuniões que ainda não têm detalhes (--since 7d, --force, --cpu)
+  ```
+
+  Um modelo pequeno vai bem em assunto e tags, nem tanto em quem disse o quê: os rótulos de quem fala são
+  anônimos, então o resumo às vezes atribui uma fala à pessoa errada. Os nomes do vocabulário ajudam na
+  grafia, e o Earshot só mantém as pessoas cujo nome é de fato dito na reunião.
+
 ## Da transcrição às tarefas (agentes de IA)
 
 O Earshot vem com a skill [`analyze-meeting`](skills/analyze-meeting/SKILL.md), no formato aberto
@@ -398,8 +435,8 @@ claude mcp add earshot --scope user -- "$env:LOCALAPPDATA\Programs\Earshot\earsh
 
 Claude Desktop, Cursor, VS Code e outros aceitam o mesmo na configuração MCP em JSON:
 `"earshot": { "command": "C:\\Users\\voce\\AppData\\Local\\Programs\\Earshot\\earshot.exe", "args": ["mcp"] }`.
-As ferramentas são `search_meetings` (busca com filtros `since`, `until` e `app`), `list_meetings`,
-`read_meeting` (transcrição inteira e resumo) e `recording_status` (se está gravando, pausado ou transcrevendo).
+As ferramentas são `search_meetings` (busca com filtros `since`, `until` e `app`), `list_meetings` (com os
+[detalhes](#detalhes-das-reuniões) de cada reunião), `read_meeting` (transcrição inteira e resumo) e `recording_status` (se está gravando, pausado ou transcrevendo).
 
 A mesma busca funciona no terminal: `earshot search deploy "nota fiscal" --since 7d --app teams`.
 
@@ -446,7 +483,7 @@ ele já está em execução. Uma cópia iniciada com seu próprio `EARSHOT_HOME`
 `earshot stop` e painel próprios), então uma cópia portátil ou de teste pode rodar ao lado da instalada.
 
 A retenção (`Retention.Days`, padrão 30; `0` = nunca apagar) só apaga transcrições escritas pelo Earshot,
-junto com os prints, o áudio e o `.summary.md` delas
+junto com os prints, o áudio, o `.summary.md` e o `.details.json` delas
 (identificadas por uma marca no arquivo), nunca outros arquivos seus na mesma pasta, e nunca gravações que
 ainda não foram transcritas, inclusive as que falharam: essas esperam um `earshot retry` (ou
 `earshot retry --discard`).
@@ -486,7 +523,9 @@ legislação aplicável (LGPD, GDPR…).
   - atualizações: a verificação das releases no GitHub, que pode ser desligada com `Updates.AutoCheck = false`
     (ou nas *Preferências* do aplicativo);
   - o runtime opcional da GPU NVIDIA, só quando você roda `earshot gpu install` (a versão CUDA do whisper.cpp,
-    do NuGet, e o runtime CUDA da NVIDIA, de developer.download.nvidia.com).
+    do NuGet, e o runtime CUDA da NVIDIA, de developer.download.nvidia.com);
+  - o modelo de linguagem opcional dos [detalhes das reuniões](#detalhes-das-reuniões), só quando você o baixa
+    (o modelo, do Hugging Face, e o llama.cpp, do GitHub). Ele roda offline e não envia nada.
 - `Output.OnSessionComplete` roda um comando escolhido por você quando a reunião termina. O que esse comando
   faz com a reunião (copiá-la para outro lugar, por exemplo) é decisão sua.
 - Os logs (`%LOCALAPPDATA%\Earshot\logs`) só têm metadados, nunca o que foi dito.

@@ -125,11 +125,17 @@ buscar solo hoy, en los últimos 7 días o en los últimos 30 días.
 
 ![Buscando en las reuniones](images/es/app-search.jpg)
 
+Cada reunión también puede mostrar sus **detalles**: un asunto (en lugar del título de la ventana), un resumen
+corto, las personas que participaron y algunas etiquetas. **Haz clic en una etiqueta** para ver las demás
+reuniones que la tienen. Los detalles vienen del resumen de tu asistente de IA o de un modelo de lenguaje en tu
+equipo (mira [Modelos](#modelos)); la búsqueda también los revisa.
+
 En cada reunión:
 
 | Botón | Qué hace |
 |---|---|
 | **Abrir** | Abre la transcripción. |
+| Icono de etiqueta | Escribe (de nuevo) los detalles de esta reunión con el modelo de lenguaje de tu equipo (solo cuando está descargado). |
 | Icono de documento | Abre el resumen, cuando lo hay (escrito por un asistente de IA, mira [Con IA](#usarlo-con-un-asistente-de-ia)). |
 | Icono de persona | Va a la página Personas para enseñar la voz de alguien de esta reunión. |
 | Icono de carpeta | Muestra el archivo en su carpeta. |
@@ -207,6 +213,21 @@ El modelo es lo que convierte la voz en texto. Los modelos más grandes cometen 
 - **Sin tarjeta gráfica**, **large-v3-turbo-q5_0** es la mejor opción: casi la misma precisión, mucho más rápido.
 - En **Velocidad**, *Usar la tarjeta gráfica* instala el soporte que acelera la transcripción en tarjetas NVIDIA
   (las demás tarjetas se usan sin instalar nada). *Carpeta de modelos* muestra dónde se guardan.
+
+### Detalles de las reuniones
+
+Más abajo, **Detalles de las reuniones** decide qué muestra la página Reuniones de cada reunión:
+
+- *Mostrar en la lista de reuniones*: el asunto, el resumen, las personas y las etiquetas de cada reunión.
+- *Usar los detalles de los resúmenes de agentes de IA*: cuando tu asistente de IA analiza una reunión, los
+  escribe al principio de su resumen. Son los mejores.
+- *Escribirlos en este equipo después de cada reunión*: un pequeño **modelo de lenguaje** los escribe unos
+  segundos después de cada transcripción, sin enviar nada a internet. Descarga uno en **Modelo de lenguaje**
+  antes (se recomienda **qwen3.5-4b**, de 3 GB; también funciona sin tarjeta gráfica, solo que más lento).
+- *Reuniones anteriores* → **Escribir detalles** hace lo mismo con todas las reuniones que aún no los tienen.
+
+Un modelo pequeño acierta con el asunto y las etiquetas, pero su resumen a veces atribuye una frase a la persona
+equivocada, porque no sabe quién es cada "Persona".
 
 ## Archivos
 

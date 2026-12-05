@@ -64,6 +64,26 @@ public sealed class DetailsTests : IDisposable
         Assert.Equal("\"Progress Tracker\"", meetings.Query);
         meetings.SearchTagCommand.Execute("SEFIN");
         Assert.Equal("SEFIN", meetings.Query);
+        Assert.False(meetings.CanDescribe); // no language model downloaded
+    }
+
+    [Fact]
+    public void TheDetailsSwitchesAreSavedAndAModelMustBeDownloadedToWriteThem()
+    {
+        var settings = Settings();
+        var page = new ModelsViewModel(settings, new Notifier()).Details;
+
+        page.Generate = true;
+        page.UseGpu = false;
+        page.ShowInList = false;
+        page.FromSummary = false;
+
+        var saved = new ConfigStore(Path.Combine(_directory, "config.json")).Load().Details;
+        Assert.Equal((true, false, false, false), (saved.Generate, saved.UseGpu, saved.ShowInList, saved.FromSummary));
+        Assert.False(page.Ready);
+        Assert.False(page.CanDescribeAll);
+        Assert.Contains(page.Models, m => m.IsInUse && m.CanDownload);
+        Assert.Contains("details", ModelSetup.Missing(settings.Options)); // the banner offers the download
     }
 
     private SettingsService Settings()

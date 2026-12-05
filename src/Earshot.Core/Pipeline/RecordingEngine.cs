@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Threading.Channels;
 using Earshot.Core.Audio;
 using Earshot.Core.Configuration;
+using Earshot.Core.Details;
 using Earshot.Core.Detection;
 using Earshot.Core.Diarization;
 using Earshot.Core.Diagnostics;
@@ -61,6 +62,7 @@ public sealed class RecordingEngine
     private readonly SessionStore _store;
     private readonly SessionTranscriber _transcriber;
     private readonly Func<ITranscriber> _transcriberFactory;
+    private readonly Func<string, CancellationToken, Task> _describe;
     private LiveTranscription? _live;
     private Task _liveStopping = Task.CompletedTask;
 
@@ -104,8 +106,10 @@ public sealed class RecordingEngine
         TimeProvider? time = null,
         string? stateDirectory = null,
         IMeetingTitleSource? titleSource = null,
-        Func<VoiceLibrary>? voices = null)
+        Func<VoiceLibrary>? voices = null,
+        Func<string, CancellationToken, Task>? describe = null)
     {
+        _describe = describe ?? DescribeAsync;
         _titleSource = titleSource;
         _stateDirectory = stateDirectory;
         _options = options;
@@ -834,6 +838,7 @@ public sealed class RecordingEngine
     {
         await foreach (var session in _queue.Reader.ReadAllAsync(CancellationToken.None))
         {
+            string? written = null;
             Interlocked.Decrement(ref _queued);
             lock (_gate)
             {
@@ -874,6 +879,7 @@ public sealed class RecordingEngine
                 var path = await _transcriber.TranscribeAsync(session, writeWhenEmpty: !session.Continuous, progress, cancellationToken);
                 if (path is not null)
                 {
+                    written = path;
                     lock (_gate)
                     {
                         _lastTranscript = path;
@@ -923,7 +929,37 @@ public sealed class RecordingEngine
                     _progress = 0;
                 }
             }
+
+            if (written is not null && _options.Details.Generate && !cancellationToken.IsCancellationRequested)
+            {
+                try
+                {
+                    await _describe(written, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning($"Could not write the details of {Path.GetFileName(written)}: {ex.Message}");
+                }
+            }
         }
+    }
+
+    /// <summary>
+    /// Writes the meeting's subject, tags, people and summary with the local language model ("Details.Generate"),
+    /// after its transcript, in the same queue so meetings are handled one at a time.
+    /// </summary>
+    private async Task DescribeAsync(string transcriptPath, CancellationToken cancellationToken)
+    {
+        if (DetailsCatalog.Missing(_options) is { Count: > 0 } missing)
+        {
+            Log.Warning($"Meeting details are on, but {string.Join(" and ", missing.Select(m => m.Name))} is not downloaded: download it on the Models page or with 'earshot details download'.");
+            return;
+        }
+
+        await DetailsGenerator.DescribeAllAsync(_options, [transcriptPath], null, cancellationToken);
     }
 
     /// <summary>

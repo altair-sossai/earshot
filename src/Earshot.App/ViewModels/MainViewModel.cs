@@ -50,10 +50,11 @@ public sealed partial class MainViewModel : ObservableObject
         Monitor = monitor;
         Notifier = notifier;
         Home = new HomeViewModel(settings, notifier, monitor, dialogs);
-        Meetings = new MeetingsViewModel(settings);
+        var details = new DetailsService();
+        Meetings = new MeetingsViewModel(settings, details);
         Recording = new RecordingViewModel(settings, notifier, monitor.Engine);
         Transcription = new TranscriptionViewModel(settings, notifier);
-        Models = new ModelsViewModel(settings, notifier);
+        Models = new ModelsViewModel(settings, notifier, details);
         People = new PeopleViewModel(settings, notifier, dialogs, Models);
         Files = new FilesViewModel(settings, notifier, dialogs);
         Preferences = new PreferencesViewModel(settings, notifier, preferences);

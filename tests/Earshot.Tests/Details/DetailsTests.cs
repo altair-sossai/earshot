@@ -1,6 +1,8 @@
 using Earshot.Core.Configuration;
+using Earshot.Core.Details;
 using Earshot.Core.Output;
 using Earshot.Core.Retention;
+using Earshot.Core.Transcription;
 using Earshot.Tests.Output;
 using Earshot.Tests.Support;
 
@@ -127,5 +129,146 @@ public class MeetingDetailsTests
 
         Assert.False(File.Exists(old));
         Assert.False(File.Exists(details));
+    }
+}
+
+public class DetailsPromptTests
+{
+    private const string Markdown = """
+        ---
+        app: ms-teams
+        start: 2026-12-03T09:02:52-03:00
+        ---
+
+        # Transcript 2026-12-03 09:02 (ms-teams)
+
+        **[00:00:02] Pessoa 1:** Bom dia.
+
+        **[00:00:05] Pessoa 1:** Vamos falar da SEFIN.
+
+        ![Screenshot 00:00:09 - Nota do Milhão - Edge](0902-ms-teams/00-00-09.png)
+
+        **[00:00:11] Eu:** Combinado, Túlio.
+
+        **[01:02:03] Pessoa 2:** Até amanhã.
+        """;
+
+    [Fact]
+    public void Compacts_the_transcript_joining_a_speakers_lines()
+    {
+        var compact = DetailsPrompt.Compact(Markdown).Replace("\r\n", "\n", StringComparison.Ordinal);
+
+        Assert.Equal(
+            "[00:02] Pessoa 1: Bom dia. Vamos falar da SEFIN.\n" +
+            "[00:09] (screenshot: Nota do Milhão - Edge)\n" +
+            "[00:11] Eu: Combinado, Túlio.\n" +
+            "[01:02:03] Pessoa 2: Até amanhã.\n",
+            compact);
+        Assert.Equal("[00:12] Others: Hi.\n", DetailsPrompt.Compact("Transcript 2026-12-03 09:02 - 09:30 (zoom, en, m)\n\n[00:00:12] Others: Hi.\n").Replace("\r\n", "\n", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Splits_long_transcripts_at_line_breaks()
+    {
+        var lines = Enumerable.Range(0, 100).Select(i => $"[00:{i:00}] Eu: frase número {i}.").ToList();
+        var compact = string.Join(Environment.NewLine, lines) + Environment.NewLine;
+
+        var parts = DetailsPrompt.Split(compact, 3);
+
+        Assert.Equal(3, parts.Count);
+        Assert.Equal(compact, string.Concat(parts));
+        Assert.All(parts, p => Assert.InRange(p.Length, compact.Length / 4, compact.Length / 2));
+        Assert.Equal([compact], DetailsPrompt.Split(compact, 1));
+    }
+
+    [Fact]
+    public void Reads_the_answer_without_generic_labels_people_not_said_or_people_as_tags()
+    {
+        var options = new EarshotOptions();
+        options.Output.MeLabel = "Eu";
+        options.Output.OthersLabel = "Outros";
+        options.Output.SpeakerLabelTemplate = "Pessoa {n}";
+        var transcript = DetailsPrompt.Compact(Markdown);
+        const string answer = """
+            Here it is: {"subject": "Status da SEFIN", "tags": ["SEFIN", "reunião", "Túlio", "Nota do Milhão"],
+             "people": ["Tulio", "Eu", "Pessoa 2", "Speaker 3", "Bruna", "Outros"], "summary": "Falaram da SEFIN."}
+            """;
+
+        var details = DetailsPrompt.Parse(answer, options, "qwen3.5-4b", transcript);
+
+        Assert.Equal("Status da SEFIN", details.Subject);
+        Assert.Equal(["Tulio"], details.People); // said ("Túlio"); Bruna never was; labels are not people
+        Assert.Equal(["SEFIN", "Nota do Milhão"], details.Tags);
+        Assert.Equal(("qwen3.5-4b", DetailsSource.Local), (details.Model, details.Source));
+        Assert.Throws<InvalidDataException>(() => DetailsPrompt.Parse("no json here", options, "m"));
+        Assert.Throws<InvalidDataException>(() => DetailsPrompt.Parse("{ \"subject\": ", options, "m"));
+    }
+
+    [Fact]
+    public void Prompts_name_the_language_vocabulary_and_part()
+    {
+        var options = new EarshotOptions();
+        options.Transcription.Vocabulary = ["SEFIN", "Braskem"];
+        var meeting = new MeetingEntry("x.md", "ms-teams", "Daily", new DateTimeOffset(2026, 12, 3, 9, 2, 0, TimeSpan.FromHours(-3)), TimeSpan.FromMinutes(10), "pt", null);
+
+        Assert.Contains("in Portuguese", DetailsPrompt.System("pt"), StringComparison.Ordinal);
+        Assert.Contains("the language of the transcript", DetailsPrompt.System("auto"), StringComparison.Ordinal);
+        var user = DetailsPrompt.User(meeting, options, "[00:01] Eu: oi", 1, 3);
+        Assert.Contains("SEFIN, Braskem", user, StringComparison.Ordinal);
+        Assert.Contains("\"Daily\"", user, StringComparison.Ordinal);
+        Assert.Contains("10 min", user, StringComparison.Ordinal);
+        Assert.Contains("part 2 of 3", user, StringComparison.Ordinal);
+    }
+}
+
+public class DetailsSettingsTests
+{
+    [Fact]
+    public void Defaults_show_details_read_agents_and_do_not_generate()
+    {
+        var details = new EarshotOptions().Details;
+        Assert.True(details.ShowInList);
+        Assert.True(details.FromSummary);
+        Assert.False(details.Generate);
+        Assert.True(details.UseGpu);
+        Assert.NotNull(DetailsCatalog.Find(details.Model));
+    }
+
+    [Fact]
+    public void Rejects_an_unknown_model_and_applies_changes_live()
+    {
+        var options = new EarshotOptions();
+        options.Details.Model = "gpt-9";
+        Assert.Contains(ConfigValidator.Validate(options), e => e.StartsWith("Details.Model", StringComparison.Ordinal));
+
+        var running = new EarshotOptions();
+        var fresh = new EarshotOptions();
+        fresh.Details.Generate = true;
+        var result = LiveConfig.Apply(running, fresh);
+        Assert.Contains("Details.Generate", result.Applied);
+        Assert.True(running.Details.Generate);
+    }
+
+    [Fact]
+    public void Every_download_is_pinned_and_llama_cpp_keeps_only_the_server()
+    {
+        Assert.All(DetailsCatalog.Models.Append(DetailsCatalog.Runtime), m =>
+        {
+            Assert.Equal(64, m.Sha256.Length);
+            Assert.Equal("https", m.Uri.Scheme);
+            Assert.True(m.Size > 0);
+        });
+        Assert.Contains(DetailsCatalog.RuntimeFolder.Replace("llama.cpp-", "", StringComparison.Ordinal), DetailsCatalog.Runtime.Uri.ToString(), StringComparison.Ordinal);
+
+        Assert.True(DetailsSetup.Needed("llama-server.exe"));
+        Assert.True(DetailsSetup.Needed("llama-server-impl.dll"));
+        Assert.True(DetailsSetup.Needed("ggml-vulkan.dll"));
+        Assert.True(DetailsSetup.Needed("LICENSE-LLVM-OpenMP"));
+        Assert.False(DetailsSetup.Needed("llama-cli.exe"));
+        Assert.False(DetailsSetup.Needed("llama-bench-impl.dll"));
+        Assert.False(DetailsSetup.Needed("sub/ggml.dll"));
+
+        Assert.True(ModelCatalog.IsModelFile("Qwen3.5-4B-Q4_K_M.gguf"));
+        Assert.False(ModelCatalog.IsModelFile("something.gguf"));
     }
 }
