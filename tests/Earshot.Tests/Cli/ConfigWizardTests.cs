@@ -1,0 +1,84 @@
+using Earshot.Cli.Commands;
+using Earshot.Core.Configuration;
+using Earshot.Tests.Support;
+using Spectre.Console;
+using Spectre.Console.Testing;
+
+namespace Earshot.Tests.Cli;
+
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class StaticConsoleCollection
+{
+    /// <summary>Tests that swap <see cref="AnsiConsole.Console"/>, which every command writes to: one at a time, alone.</summary>
+    public const string Name = "Static console";
+}
+
+/// <summary>"earshot config wizard": the questions, in order, and what is saved.</summary>
+[Collection(StaticConsoleCollection.Name)]
+public class ConfigWizardTests
+{
+    [Fact]
+    public void Asks_each_question_in_order_and_saves_the_answers()
+    {
+        using var temp = new TempDirectory();
+        var store = new ConfigStore(temp.Combine("config.json"));
+        var start = new EarshotOptions();
+        start.Model.Directory = temp.Combine("models");
+        start.Transcription.Diarization = false;
+        store.Save(start);
+
+        var console = new TestConsole().Interactive();
+        console.Profile.Width = 200;
+        console.Input.PushKey(ConsoleKey.DownArrow); // language: the one after the current ("auto"): Português
+        console.Input.PushKey(ConsoleKey.Enter);
+        console.Input.PushKey(ConsoleKey.Enter); // model: the current one
+        console.Input.PushKey(ConsoleKey.Enter); // models folder: as it is
+        console.Input.PushKey(ConsoleKey.DownArrow); // record: all the time
+        console.Input.PushKey(ConsoleKey.Enter);
+        console.Input.PushKey(ConsoleKey.Enter); // microphone: Windows default
+        console.Input.PushTextWithEnter("n"); // what the computer plays: no
+        console.Input.PushTextWithEnter("y"); // tell the participants apart: yes
+        console.Input.PushTextWithEnter("Pessoa {n}");
+        console.Input.PushTextWithEnter(temp.Combine("transcripts"));
+        console.Input.PushTextWithEnter(temp.Combine("recordings"));
+        console.Input.PushTextWithEnter("Earshot, Whisper");
+        console.Input.PushTextWithEnter("Me, Both"); // refused, asked again
+        console.Input.PushTextWithEnter("me, others");
+        console.Input.PushTextWithEnter("y"); // keep the original recordings
+        console.Input.PushTextWithEnter("7");
+        console.Input.PushTextWithEnter("n"); // install updates: no
+
+        EarshotOptions? saved;
+        var before = AnsiConsole.Console;
+        AnsiConsole.Console = console;
+        try
+        {
+            saved = ConfigWizardCommand.RunWizard(store);
+        }
+        finally
+        {
+            AnsiConsole.Console = before;
+        }
+
+        Assert.NotNull(saved);
+        Assert.Contains("Use Meeting, Me and/or Others", console.Output, StringComparison.Ordinal);
+        Assert.Contains($"Saved {store.Path}", console.Output, StringComparison.Ordinal);
+        var read = store.Load();
+        Assert.Equal("pt", read.Transcription.Language);
+        Assert.Equal(start.Model.Name, read.Model.Name);
+        Assert.Equal(temp.Combine("models"), read.Model.Directory);
+        Assert.Equal(TriggerMode.Continuous, read.Trigger.Mode);
+        Assert.Null(read.Audio.MicDevice);
+        Assert.False(read.Audio.CaptureSystemAudio);
+        Assert.True(read.Transcription.Diarization);
+        Assert.Equal("Pessoa {n}", read.Output.SpeakerLabelTemplate);
+        Assert.Equal(temp.Combine("transcripts"), read.Output.TranscriptsDir);
+        Assert.Equal(temp.Combine("recordings"), read.Output.AudioDir);
+        Assert.Equal("Earshot, Whisper", read.Transcription.InitialPrompt);
+        Assert.Equal(["me", "others"], read.Output.TranscriptAudio);
+        Assert.True(read.Audio.KeepAudio);
+        Assert.Equal(7, read.Retention.Days);
+        Assert.False(read.Updates.AutoInstall);
+        Assert.Equal(start.Updates.AutoCheck, read.Updates.AutoCheck);
+    }
+}

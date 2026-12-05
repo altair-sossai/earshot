@@ -39,25 +39,67 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
     /// <summary>Asks the main questions and saves the result. Returns the saved options.</summary>
     public static EarshotOptions? RunWizard(ConfigStore store)
     {
-        EarshotOptions options;
+        var options = LoadOrDefaults(store);
+        AnsiConsole.Write(new Rule("[bold]Earshot setup[/]").LeftJustified());
+
+        AskLanguage(options);
+        AskModel(options);
+        AskModelsFolder(options);
+        AskTrigger(options);
+        AskMicrophone(options);
+        AskSystemAudio(options);
+        AskDiarization(options);
+        AskFolders(options);
+        AskVocabularyHint(options);
+        AskTranscriptAudio(options);
+        AskKeepAudio(options);
+        AskRetention(options);
+        AskUpdates(options);
+
+        var errors = ConfigValidator.Validate(options);
+        if (errors.Count > 0)
+        {
+            foreach (var error in errors)
+            {
+                Ui.Error(error);
+            }
+
+            return null;
+        }
+
+        store.Save(options);
+        Ui.Success($"Saved {store.Path}");
+        OfferStartup();
+        return options;
+    }
+
+    /// <summary>The saved settings, or the defaults when they cannot be read.</summary>
+    private static EarshotOptions LoadOrDefaults(ConfigStore store)
+    {
         try
         {
-            options = store.Load();
+            return store.Load();
         }
         catch (InvalidOperationException ex)
         {
             Ui.Warning($"{ex.Message} Starting from defaults.");
-            options = new EarshotOptions();
+            return new EarshotOptions();
         }
+    }
 
-        AnsiConsole.Write(new Rule("[bold]Earshot setup[/]").LeftJustified());
-
+    /// <summary>The language of the meetings.</summary>
+    private static void AskLanguage(EarshotOptions options)
+    {
         var language = AnsiConsole.Prompt(new SelectionPrompt<(string Code, string Name)>()
             .Title("Which [green]language[/] are your meetings in?")
             .AddChoices(Languages.OrderByDescending(l => l.Code == options.Transcription.Language))
             .UseConverter(l => $"{l.Name} ({l.Code})"));
         options.Transcription.Language = language.Code;
+    }
 
+    /// <summary>The Whisper model.</summary>
+    private static void AskModel(EarshotOptions options)
+    {
         var model = AnsiConsole.Prompt(new SelectionPrompt<ModelInfo>()
             .Title("Which [green]Whisper model[/]? Bigger = more accurate and slower.")
             .PageSize(12)
@@ -66,7 +108,11 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
                                (File.Exists(ModelCatalog.FilePath(options.Model, m)) ? " [downloaded]" : "")));
         options.Model.Name = model.Name;
         options.Model.Path = null;
+    }
 
+    /// <summary>The models folder; the models already downloaded move there at once (unless Earshot is running).</summary>
+    private static void AskModelsFolder(EarshotOptions options)
+    {
         var currentModels = ModelCatalog.Directory(options.Model);
         var modelsFolder = AnsiConsole.Prompt(new TextPrompt<string>("Folder for [green]models[/] (~1 GB; pick a drive with free space):")
             .DefaultValue(currentModels)
@@ -89,14 +135,22 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
 
             options.Model.Directory = modelsFolder;
         }
+    }
 
+    /// <summary>When to record: while an app uses the microphone, or all the time.</summary>
+    private static void AskTrigger(EarshotOptions options)
+    {
         options.Trigger.Mode = AnsiConsole.Prompt(new SelectionPrompt<TriggerMode>()
             .Title("When should Earshot [green]record[/]?")
             .AddChoices(new[] { TriggerMode.MicActivity, TriggerMode.Continuous }.OrderByDescending(m => m == options.Trigger.Mode))
             .UseConverter(m => m == TriggerMode.MicActivity
                 ? "Automatically, while an app (Teams, Meet, Zoom...) uses the microphone"
                 : "All the time, in chunks (silent chunks are discarded)"));
+    }
 
+    /// <summary>The microphone (or the Windows default).</summary>
+    private static void AskMicrophone(EarshotOptions options)
+    {
         var inputs = AudioDevices.List().Where(d => d.IsInput).ToList();
         var mic = AnsiConsole.Prompt(new SelectionPrompt<MicChoice>()
             .Title("Which [green]microphone[/]?")
@@ -105,9 +159,17 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
                 ? "Windows default (follows your default communications device)"
                 : Markup.Escape(c.Device.Name) + (c.Device.IsDefault ? " (default)" : "")));
         options.Audio.MicDevice = mic.Device?.Name;
+    }
 
+    /// <summary>Whether what the computer plays (the other participants) is recorded too.</summary>
+    private static void AskSystemAudio(EarshotOptions options)
+    {
         options.Audio.CaptureSystemAudio = AnsiConsole.Confirm("Also record what the computer plays (the other participants)?", options.Audio.CaptureSystemAudio);
+    }
 
+    /// <summary>Whether the other participants are told apart, and how they are called.</summary>
+    private static void AskDiarization(EarshotOptions options)
+    {
         options.Transcription.Diarization = AnsiConsole.Confirm(
             "Tell the other participants apart (\"Speaker 1\", \"Speaker 2\"...)? Downloads ~32 MB of models.",
             options.Transcription.Diarization);
@@ -117,7 +179,11 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
                 .DefaultValue(options.Output.SpeakerLabelTemplate)
                 .Validate(t => t.Contains("{n}", StringComparison.OrdinalIgnoreCase) ? ValidationResult.Success() : ValidationResult.Error("Must contain {n}")));
         }
+    }
 
+    /// <summary>The transcripts and recordings folders.</summary>
+    private static void AskFolders(EarshotOptions options)
+    {
         options.Output.TranscriptsDir = AnsiConsole.Prompt(new TextPrompt<string>("Folder for [green]transcripts[/]:")
             .DefaultValue(options.Output.TranscriptsDir)
             .Validate(path => string.IsNullOrWhiteSpace(path) ? ValidationResult.Error("Required") : ValidationResult.Success()));
@@ -125,13 +191,21 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
         options.Output.AudioDir = AnsiConsole.Prompt(new TextPrompt<string>("Folder for [green]recordings[/] (audio is written there during the meeting, e.g. a \"recordings\" folder next to the transcripts):")
             .DefaultValue(options.Output.AudioDir)
             .Validate(path => string.IsNullOrWhiteSpace(path) ? ValidationResult.Error("Required") : ValidationResult.Success()));
+    }
 
+    /// <summary>The hint Whisper is primed with.</summary>
+    private static void AskVocabularyHint(EarshotOptions options)
+    {
         var prompt = AnsiConsole.Prompt(new TextPrompt<string>("Vocabulary hint for Whisper (names, products, jargon; optional):")
             .DefaultValue(options.Transcription.InitialPrompt ?? "")
             .AllowEmpty()
             .HideDefaultValue());
         options.Transcription.InitialPrompt = string.IsNullOrWhiteSpace(prompt) ? null : prompt.Trim();
+    }
 
+    /// <summary>The audio saved next to each transcript.</summary>
+    private static void AskTranscriptAudio(EarshotOptions options)
+    {
         var audio = AnsiConsole.Prompt(new TextPrompt<string>("Audio to save [green]next to each transcript[/], same name (Meeting = both sides mixed, Me, Others; comma-separated, empty = none):")
             .DefaultValue(string.Join(",", options.Output.TranscriptAudio))
             .AllowEmpty()
@@ -139,27 +213,32 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
                 ? ValidationResult.Success()
                 : ValidationResult.Error("Use Meeting, Me and/or Others")));
         options.Output.TranscriptAudio = TranscriptAudioKinds.Split(audio);
+    }
+
+    /// <summary>Whether the original recordings are kept.</summary>
+    private static void AskKeepAudio(EarshotOptions options)
+    {
         options.Audio.KeepAudio = AnsiConsole.Confirm("Also keep the original recordings (me.wav, others.wav) to re-transcribe a passage?", options.Audio.KeepAudio);
+    }
+
+    /// <summary>After how many days transcripts and recordings are deleted.</summary>
+    private static void AskRetention(EarshotOptions options)
+    {
         options.Retention.Days = AnsiConsole.Prompt(new TextPrompt<int>("Delete transcripts and recordings after how many [green]days[/]? (0 = never)")
             .DefaultValue(options.Retention.Days)
             .Validate(days => days >= 0 ? ValidationResult.Success() : ValidationResult.Error("Use 0 or more")));
+    }
+
+    /// <summary>Whether updates are installed by themselves (and so looked for).</summary>
+    private static void AskUpdates(EarshotOptions options)
+    {
         options.Updates.AutoInstall = AnsiConsole.Confirm("Install updates automatically?", options.Updates.AutoInstall);
         options.Updates.AutoCheck = options.Updates.AutoCheck || options.Updates.AutoInstall;
+    }
 
-        var errors = ConfigValidator.Validate(options);
-        if (errors.Count > 0)
-        {
-            foreach (var error in errors)
-            {
-                Ui.Error(error);
-            }
-
-            return null;
-        }
-
-        store.Save(options);
-        Ui.Success($"Saved {store.Path}");
-
+    /// <summary>Once saved: starting Earshot at logon, when it can update itself and does not start yet.</summary>
+    private static void OfferStartup()
+    {
         var updater = new UpdateService();
         if (updater.ExecutablePath is { } exe && !StartupRegistration.IsEnabled &&
             AnsiConsole.Confirm("Start Earshot automatically when you log on to Windows?"))
@@ -167,8 +246,6 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
             StartupRegistration.Enable(exe);
             Ui.Success("Earshot will start in the background (icon near the clock) at logon.");
         }
-
-        return options;
     }
 
     private sealed record MicChoice(AudioDeviceInfo? Device);
