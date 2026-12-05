@@ -126,7 +126,8 @@ public class UpdateServiceTests
         File.WriteAllText(exe, "v2 (installed, not running)");
         File.WriteAllText(exe + ".old", "v1 (still running)");
         File.WriteAllText(exe + ".new", "v3");
-        var service = new UpdateService(new HttpClient(), exe);
+        using var http = new HttpClient();
+        var service = new UpdateService(http, exe);
 
         // Like the image of a running process: it cannot be deleted.
         using (new FileStream(exe + ".old", FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -201,6 +202,30 @@ public class UpdateServiceTests
         Assert.Equal(InstallResult.Installed, service.Install(downloaded));
         Assert.Equal("new version", File.ReadAllText(exe));
         Assert.Equal("old app", File.ReadAllText(app));
+    }
+
+    [Fact]
+    public void An_app_that_cannot_be_put_in_place_comes_back_and_the_command_line_is_still_updated()
+    {
+        using var temp = new TempDirectory();
+        var exe = temp.Combine("earshot.exe");
+        var app = temp.Combine("earshot-app.exe");
+        File.WriteAllText(exe, "old version");
+        File.WriteAllText(exe + ".new", "new version");
+        File.WriteAllText(app, "old app");
+        File.WriteAllText(app + ".new", "new app");
+        using var http = new HttpClient();
+        var service = new UpdateService(http, exe);
+
+        using (new FileStream(app + ".new", FileMode.Open, FileAccess.Read, FileShare.Read)) // e.g. an antivirus scan that never ends
+        {
+            Assert.Equal(InstallResult.Installed, service.Install(exe + ".new"));
+        }
+
+        Assert.Equal("new version", File.ReadAllText(exe));
+        Assert.Equal("old version", File.ReadAllText(exe + ".old"));
+        Assert.Equal("old app", File.ReadAllText(app));
+        Assert.False(File.Exists(app + ".old"), "the app that was moved aside is back in its place");
     }
 
     [Fact]

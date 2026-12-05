@@ -197,22 +197,9 @@ public sealed class UpdateService
         var exe = _executablePath;
         try
         {
-            if (new FileInfo(exe).LinkTarget is not null || new FileInfo(newExecutable).LinkTarget is not null)
+            if (!Swap(exe, newExecutable))
             {
                 return InstallResult.Failed;
-            }
-
-            WaitUntilReadable(newExecutable); // antivirus scanners may hold the fresh file briefly
-            var old = FreeOldPath(exe);
-            File.Move(exe, old);
-            try
-            {
-                File.Move(newExecutable, exe);
-            }
-            catch
-            {
-                File.Move(old, exe);
-                throw;
             }
 
             Log.Info("Update installed; restart required.");
@@ -241,23 +228,10 @@ public sealed class UpdateService
         var fresh = app + ".new";
         try
         {
-            if (new FileInfo(app).LinkTarget is not null || new FileInfo(fresh).LinkTarget is not null)
+            if (!Swap(app, fresh))
             {
                 SafeFile.TryDelete(fresh);
                 return;
-            }
-
-            WaitUntilReadable(fresh);
-            var old = FreeOldPath(app);
-            File.Move(app, old);
-            try
-            {
-                File.Move(fresh, app);
-            }
-            catch
-            {
-                File.Move(old, app);
-                throw;
             }
 
             Log.Info("The Earshot app was updated.");
@@ -267,6 +241,33 @@ public sealed class UpdateService
             Log.Error("Could not update the Earshot app; it keeps its current version.", ex);
             SafeFile.TryDelete(fresh);
         }
+    }
+
+    /// <summary>
+    /// Puts <paramref name="fresh"/> in the place of <paramref name="current"/>, which becomes ".old" (a running process
+    /// keeps its image) and comes back when the move fails. Returns false, touching nothing, when either is a link.
+    /// </summary>
+    private static bool Swap(string current, string fresh)
+    {
+        if (new FileInfo(current).LinkTarget is not null || new FileInfo(fresh).LinkTarget is not null)
+        {
+            return false;
+        }
+
+        WaitUntilReadable(fresh); // antivirus scanners may hold the fresh file briefly
+        var old = FreeOldPath(current);
+        File.Move(current, old);
+        try
+        {
+            File.Move(fresh, current);
+        }
+        catch
+        {
+            File.Move(old, current);
+            throw;
+        }
+
+        return true;
     }
 
     /// <summary>
