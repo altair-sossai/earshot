@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using Earshot.Core.Configuration;
 using Earshot.Core.Diagnostics;
 
@@ -48,7 +47,7 @@ public static class CudaRuntime
     /// <summary>NVIDIA libraries, in dependency order. Loaded by full path first so whisper.cpp finds them by name.</summary>
     private static readonly string[] NvidiaLibraries = ["cudart64_13.dll", "cublasLt64_13.dll", "cublas64_13.dll"];
 
-    private static readonly HttpClient Http = CreateClient();
+    private static readonly HttpClient Http = HashedDownload.CreateClient();
 
     public static IEnumerable<string> Files => Packages.SelectMany(p => p.Entries).Select(e => e[(e.LastIndexOf('/') + 1)..]);
 
@@ -163,33 +162,11 @@ public static class CudaRuntime
         using var response = await Http.GetAsync(package.Uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
 
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken))
-        await using (var target = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20, useAsync: true))
-        {
-            var buffer = new byte[1 << 20];
-            long received = 0;
-            int read;
-            while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
-            {
-                hash.AppendData(buffer, 0, read);
-                await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-                received += read;
-                progress?.Invoke(package, received, package.Size);
-            }
-        }
-
-        var actual = Convert.ToHexStringLower(hash.GetHashAndReset());
+        var (_, actual) = await HashedDownload.ToFileAsync(
+            response, destination, FileMode.Create, progress is null ? null : bytes => progress(package, bytes, package.Size), cancellationToken);
         if (!string.Equals(actual, package.Sha256, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidDataException($"{package.Name}: the download does not match the expected SHA-256 (got {actual}).");
         }
-    }
-
-    private static HttpClient CreateClient()
-    {
-        var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd($"Earshot/{AppInfo.Version}");
-        return client;
     }
 }

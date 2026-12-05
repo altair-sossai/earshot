@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Net.Http.Headers;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Earshot.Core.Diagnostics;
@@ -170,28 +169,14 @@ public sealed class UpdateService
             throw new InvalidOperationException("Update package is unexpectedly large.");
         }
 
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken))
-        await using (var file = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20, useAsync: true))
-        {
-            var buffer = new byte[1 << 20];
-            long received = 0;
-            int read;
-            while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
-            {
-                received += read;
-                if (received > MaxDownloadBytes)
-                {
-                    throw new InvalidOperationException("Update package is unexpectedly large.");
-                }
-
-                hash.AppendData(buffer, 0, read);
-                await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-                progress?.Invoke(received, total);
-            }
-        }
-
-        var actualHash = Convert.ToHexStringLower(hash.GetHashAndReset());
+        var (_, actualHash) = await HashedDownload.ToFileAsync(
+            response,
+            target,
+            FileMode.CreateNew,
+            progress is null ? null : bytes => progress(bytes, total),
+            cancellationToken,
+            MaxDownloadBytes,
+            () => new InvalidOperationException("Update package is unexpectedly large."));
         if (expectedHash is not null && !actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
         {
             SafeFile.TryDelete(target);

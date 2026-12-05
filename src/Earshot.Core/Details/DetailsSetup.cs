@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using System.Security.Cryptography;
 using Earshot.Core.Configuration;
 using Earshot.Core.Diagnostics;
 
@@ -8,7 +7,7 @@ namespace Earshot.Core.Details;
 /// <summary>Downloads llama.cpp and the language model for meeting details, checking each file's SHA-256.</summary>
 public static class DetailsSetup
 {
-    private static readonly HttpClient Http = CreateClient();
+    private static readonly HttpClient Http = HashedDownload.CreateClient();
 
     /// <summary>Downloads whatever <see cref="DetailsCatalog.Missing"/> lists. <paramref name="progress"/> gets the file and 0 to 1.</summary>
     public static async Task DownloadMissingAsync(EarshotOptions options, IProgress<(LanguageModel File, double Value)>? progress, CancellationToken cancellationToken)
@@ -114,46 +113,26 @@ public static class DetailsSetup
         using var response = await Http.GetAsync(file.Uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
 
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        long received = 0;
-        await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken))
-        await using (var target = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20, useAsync: true))
+        var reported = -1.0;
+        var (received, actual) = await HashedDownload.ToFileAsync(response, destination, FileMode.Create, bytes =>
         {
-            var buffer = new byte[1 << 20];
-            int read;
-            var reported = -1.0;
-            while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+            var value = Math.Min(1, (double)bytes / file.Size);
+            if (value - reported >= 0.005)
             {
-                hash.AppendData(buffer, 0, read);
-                await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-                received += read;
-                var value = Math.Min(1, (double)received / file.Size);
-                if (value - reported >= 0.005)
-                {
-                    reported = value;
-                    progress?.Report(value);
-                }
+                reported = value;
+                progress?.Report(value);
             }
-        }
-
+        }, cancellationToken);
         if (received != file.Size)
         {
             throw new IOException($"{file.Name}: download incomplete ({received} of {file.Size} bytes).");
         }
 
-        var actual = Convert.ToHexStringLower(hash.GetHashAndReset());
         if (!string.Equals(actual, file.Sha256, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidDataException($"{file.Name}: the download does not match the expected SHA-256 (got {actual}).");
         }
 
         progress?.Report(1);
-    }
-
-    private static HttpClient CreateClient()
-    {
-        var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd($"Earshot/{AppInfo.Version}");
-        return client;
     }
 }
