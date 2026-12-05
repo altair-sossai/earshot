@@ -132,58 +132,15 @@ public sealed partial class ApiDetails : IDisposable
         var provider = ApiCatalog.Find(providerId) ?? throw new ArgumentException($"Unknown provider '{providerId}'.", nameof(providerId));
         var (http, guard) = CreateHttp(testServer);
         using var _ = http;
-        var ids = new List<string>();
+        List<string> ids;
         try
         {
-            switch (provider.Id)
+            ids = provider.Id switch
             {
-                case ApiCatalog.AnthropicId:
-                {
-                    var client = new AnthropicClient { ApiKey = key, BaseUrl = AnthropicUrl, HttpClient = http };
-                    var page = await client.Models.List(new Anthropic.Models.Models.ModelListParams(), cancellationToken);
-                    while (true)
-                    {
-                        ids.AddRange(page.Items.Select(m => m.ID));
-                        if (!page.HasNext() || ids.Count > 500)
-                        {
-                            break;
-                        }
-
-                        page = await page.Next(cancellationToken);
-                    }
-
-                    break;
-                }
-
-                case ApiCatalog.OpenAIId:
-                {
-                    var client = new OpenAIModelClient(new ApiKeyCredential(key), OpenAIOptions(http));
-                    var models = await client.GetModelsAsync(cancellationToken);
-                    ids.AddRange(models.Value.Select(m => m.Id));
-                    break;
-                }
-
-                case ApiCatalog.GoogleId:
-                default:
-                {
-                    var client = CreateGoogle(key, http);
-                    var pager = await client.Models.ListAsync(new Google.GenAI.Types.ListModelsConfig { PageSize = 100 }, cancellationToken);
-                    await foreach (var model in pager.WithCancellation(cancellationToken))
-                    {
-                        if (model.SupportedActions?.Contains("generateContent") != false && model.Name is { } name)
-                        {
-                            ids.Add(name.StartsWith("models/", StringComparison.Ordinal) ? name["models/".Length..] : name);
-                        }
-
-                        if (ids.Count > 500)
-                        {
-                            break;
-                        }
-                    }
-
-                    break;
-                }
-            }
+                ApiCatalog.AnthropicId => await ListAnthropicAsync(key, http, cancellationToken),
+                ApiCatalog.OpenAIId => await ListOpenAIAsync(key, http, cancellationToken),
+                _ => await ListGoogleAsync(key, http, cancellationToken), // ApiCatalog.GoogleId
+            };
         }
         catch (Exception ex) when (IsRequestFailure(ex, cancellationToken))
         {
@@ -191,6 +148,57 @@ public sealed partial class ApiDetails : IDisposable
         }
 
         return ids.Where(id => IsTextModel(provider.Id, id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>A listing stops once it has more models than this (page by page, so a little more may come).</summary>
+    private const int MaxListedModels = 500;
+
+    /// <summary>Every model Anthropic lists for the key, page by page.</summary>
+    private static async Task<List<string>> ListAnthropicAsync(string key, HttpClient http, CancellationToken cancellationToken)
+    {
+        var ids = new List<string>();
+        var client = new AnthropicClient { ApiKey = key, BaseUrl = AnthropicUrl, HttpClient = http };
+        var page = await client.Models.List(new Anthropic.Models.Models.ModelListParams(), cancellationToken);
+        while (true)
+        {
+            ids.AddRange(page.Items.Select(m => m.ID));
+            if (!page.HasNext() || ids.Count > MaxListedModels)
+            {
+                return ids;
+            }
+
+            page = await page.Next(cancellationToken);
+        }
+    }
+
+    /// <summary>Every model OpenAI lists for the key (one answer).</summary>
+    private static async Task<List<string>> ListOpenAIAsync(string key, HttpClient http, CancellationToken cancellationToken)
+    {
+        var client = new OpenAIModelClient(new ApiKeyCredential(key), OpenAIOptions(http));
+        var models = await client.GetModelsAsync(cancellationToken);
+        return [.. models.Value.Select(m => m.Id)];
+    }
+
+    /// <summary>The models Google lists for the key that write ("generateContent"), without their "models/" prefix.</summary>
+    private static async Task<List<string>> ListGoogleAsync(string key, HttpClient http, CancellationToken cancellationToken)
+    {
+        var ids = new List<string>();
+        var client = CreateGoogle(key, http);
+        var pager = await client.Models.ListAsync(new Google.GenAI.Types.ListModelsConfig { PageSize = 100 }, cancellationToken);
+        await foreach (var model in pager.WithCancellation(cancellationToken))
+        {
+            if (model.SupportedActions?.Contains("generateContent") != false && model.Name is { } name)
+            {
+                ids.Add(name.StartsWith("models/", StringComparison.Ordinal) ? name["models/".Length..] : name);
+            }
+
+            if (ids.Count > MaxListedModels)
+            {
+                break;
+            }
+        }
+
+        return ids;
     }
 
     /// <summary>Models that write text (not images, audio, embeddings...), going by their IDs.</summary>

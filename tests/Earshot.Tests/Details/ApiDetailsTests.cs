@@ -149,6 +149,31 @@ public class ApiDetailsTests
     }
 
     [Fact]
+    public async Task Listings_follow_the_pages_and_stop_past_500_models()
+    {
+        static string Anthropic(IEnumerable<string> ids, bool more) =>
+            $$"""{"data":[{{string.Join(",", ids.Select(id => $$"""{"type":"model","id":"{{id}}","display_name":"{{id}}","created_at":"2026-11-01T00:00:00Z"}"""))}}],"has_more":{{(more ? "true" : "false")}},"first_id":"a","last_id":"z"}""";
+        var many = Enumerable.Range(0, 501).Select(i => $"claude-m{i}").ToList();
+        var paging = true;
+        using var api = new FakeHttpServer(request => request.Path switch
+        {
+            "/v1/models" when paging && request.Headers.ContainsKey("anthropic-version") => (HttpStatusCode.OK, Anthropic(["claude-a", "claude-b"], more: true)),
+            _ when request.Path.StartsWith("/v1/models?", StringComparison.Ordinal) && request.Path.Contains("after_id", StringComparison.Ordinal) => (HttpStatusCode.OK, Anthropic(["claude-c"], more: false)),
+            "/v1/models" when request.Headers.ContainsKey("anthropic-version") => (HttpStatusCode.OK, Anthropic(many, more: true)),
+            _ when request.Headers.ContainsKey("x-goog-api-key") =>
+                (HttpStatusCode.OK, $$"""{"models":[{{string.Join(",", Enumerable.Range(0, 600).Select(i => $$"""{"name":"models/gemini-m{{i}}"}"""))}}],"nextPageToken":"more"}"""),
+            _ => (HttpStatusCode.Unauthorized, """{"error":{"message":"bad key"}}"""),
+        });
+
+        Assert.Equal(["claude-a", "claude-b", "claude-c"], await ApiDetails.ListModelsAsync(ApiCatalog.AnthropicId, Key, api.Url, CancellationToken.None));
+        paging = false;
+        var before = api.Requests.Count;
+        Assert.Equal(many, await ApiDetails.ListModelsAsync(ApiCatalog.AnthropicId, Key, api.Url, CancellationToken.None));
+        Assert.Equal(before + 1, api.Requests.Count); // past 500: the next page is not asked for
+        Assert.Equal(501, (await ApiDetails.ListModelsAsync(ApiCatalog.GoogleId, Key, api.Url, CancellationToken.None)).Count);
+    }
+
+    [Fact]
     public async Task Environment_variables_cannot_send_the_key_elsewhere()
     {
         string[] names = ["ANTHROPIC_BASE_URL", "OPENAI_BASE_URL", "OPENAI_API_BASE", "GOOGLE_GEMINI_BASE_URL", "GOOGLE_API_KEY", "GEMINI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"];
