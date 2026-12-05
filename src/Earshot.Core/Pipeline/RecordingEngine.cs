@@ -1,8 +1,6 @@
-using System.Runtime.InteropServices;
 using System.Threading.Channels;
 using Earshot.Core.Audio;
 using Earshot.Core.Configuration;
-using Earshot.Core.Details;
 using Earshot.Core.Detection;
 using Earshot.Core.Diarization;
 using Earshot.Core.Diagnostics;
@@ -43,7 +41,7 @@ public sealed record EngineStatus(
 /// and transcribes them in the background. Sessions are persisted, so anything interrupted by a
 /// crash, reboot or update is picked up again on the next start.
 /// </summary>
-public sealed class RecordingEngine
+public sealed partial class RecordingEngine
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
 
@@ -75,28 +73,26 @@ public sealed class RecordingEngine
     private IAudioRecorder? _recorder;
     private SessionInfo? _current;
     private string? _micDeviceId;
-    private static readonly TimeSpan TitleSampleInterval = TimeSpan.FromSeconds(10);
 
-    private readonly string? _stateDirectory;
-    private readonly IMeetingTitleSource? _titleSource;
-    private readonly List<string> _titleSamples = [];
-    private DateTimeOffset _lastTitleSample = DateTimeOffset.MinValue;
-    private DateTimeOffset? _pausedUntil;
+    private readonly MeetingTitleSampler _titles;
     private bool _skipCurrentMeeting;
     private DateTimeOffset? _lastTick;
     private TimeSpan _lastTickElapsed;
     private DateTimeOffset _lastStartFailure = DateTimeOffset.MinValue;
-    private int _queued;
     private EngineState _state = EngineState.Starting;
-    private string? _transcribing;
-    private double _progress;
+    private string? _lastError;
+
+    // Pause (RecordingEngine.Pause.cs).
+    private readonly string? _stateDirectory;
+    private DateTimeOffset? _pausedUntil;
+
+    // Transcription queue (RecordingEngine.Queue.cs): the meeting being transcribed, those waiting, those that failed.
     private SessionInfo? _transcribingSession;
     private TranscriptionProgress? _phase;
     private DateTimeOffset? _phaseStartedAt;
     private readonly List<SessionInfo> _waiting = [];
     private readonly List<SessionInfo> _failed = [];
     private string? _lastTranscript;
-    private string? _lastError;
 
     public RecordingEngine(
         EarshotOptions options,
@@ -110,7 +106,7 @@ public sealed class RecordingEngine
         Func<string, CancellationToken, Task>? describe = null)
     {
         _describe = describe ?? DescribeAsync;
-        _titleSource = titleSource;
+        _titles = new MeetingTitleSampler(titleSource);
         _stateDirectory = stateDirectory;
         _options = options;
         _micSource = micSource;
@@ -135,7 +131,7 @@ public sealed class RecordingEngine
         {
             lock (_gate)
             {
-                return _current is { Continuous: false } || _transcribing is not null || Volatile.Read(ref _queued) > 0;
+                return _current is { Continuous: false } || _transcribingSession is not null || _waiting.Count > 0;
             }
         }
     }
@@ -153,9 +149,9 @@ public sealed class RecordingEngine
                     _recorder?.Elapsed ?? TimeSpan.Zero,
                     _recorder?.MicLevel ?? 0,
                     _recorder?.SystemLevel ?? 0,
-                    Volatile.Read(ref _queued),
-                    _transcribing,
-                    _progress,
+                    _waiting.Count,
+                    _transcribingSession?.Id,
+                    _phase?.Overall ?? 0,
                     _lastTranscript,
                     _lastError,
                     QueueEntries(),
@@ -362,8 +358,7 @@ public sealed class RecordingEngine
                 _current = session;
                 _recorder = recorder;
                 _micDeviceId = micDeviceId;
-                _titleSamples.Clear();
-                _lastTitleSample = DateTimeOffset.MinValue;
+                _titles.Reset();
                 _state = EngineState.Recording;
                 _lastError = null;
             }
@@ -407,23 +402,11 @@ public sealed class RecordingEngine
     /// <summary>Every few seconds while recording, reads the meeting app's windows for the meeting's name.</summary>
     private void SampleTitle(DateTimeOffset now, MicUsage? app)
     {
-        if (_titleSource is null || app is null || now - _lastTitleSample < TitleSampleInterval)
+        if (_titles.Read(now, app) is not { } titles)
         {
             return;
         }
 
-        _lastTitleSample = now;
-        IReadOnlyList<string> windows;
-        try
-        {
-            windows = _titleSource.WindowTitles(app);
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or ExternalException)
-        {
-            return;
-        }
-
-        var titles = windows.Select(w => MeetingTitle.FromWindowTitle(app.AppName, w)).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         lock (_gate)
         {
             if (_current is not { } session || titles.Count == 0)
@@ -431,13 +414,12 @@ public sealed class RecordingEngine
                 return;
             }
 
-            _titleSamples.AddRange(titles);
-            var best = MeetingTitle.MostSeen(_titleSamples);
+            var best = _titles.Add(titles);
             if (best != session.Title)
             {
                 session.Title = best;
                 _store.Save(session);
-                Log.Info($"Meeting name from the {app.AppName} window: {best}.");
+                Log.Info($"Meeting name from the {app!.AppName} window: {best}.");
             }
         }
     }
@@ -452,7 +434,7 @@ public sealed class RecordingEngine
         {
             var recorded = _recorder?.Elapsed ?? TimeSpan.Zero;
             if (!_options.Transcription.Enabled || !_options.Transcription.WhileRecording || _current is null ||
-                _transcribing is not null || Volatile.Read(ref _queued) > 0 || recorded < LivePassInterval)
+                _transcribingSession is not null || _waiting.Count > 0 || recorded < LivePassInterval)
             {
                 return;
             }
@@ -556,115 +538,6 @@ public sealed class RecordingEngine
 
         DiscardCurrentSession();
         return true;
-    }
-
-    /// <summary>Stops recording now (what was recorded is transcribed) and records nothing until <paramref name="duration"/> passes or <see cref="Resume"/>.</summary>
-    public void Pause(TimeSpan duration) => PauseUntil(_time.GetLocalNow() + duration, save: true);
-
-    private void PauseUntil(DateTimeOffset until, bool save)
-    {
-        lock (_gate)
-        {
-            _pausedUntil = until;
-        }
-
-        EndSession(discardIfShort: true);
-        SetState(EngineState.Paused);
-        if (save)
-        {
-            SavePause();
-        }
-
-        Log.Info($"Recording paused until {until:HH:mm}.");
-    }
-
-    public void Resume()
-    {
-        lock (_gate)
-        {
-            if (_pausedUntil is null)
-            {
-                return;
-            }
-
-            _pausedUntil = null;
-            if (_state == EngineState.Paused)
-            {
-                _state = EngineState.Listening;
-            }
-        }
-
-        SavePause();
-        Log.Info("Recording resumed.");
-    }
-
-    private void EndPauseWhenDue(DateTimeOffset now)
-    {
-        DateTimeOffset? until;
-        lock (_gate)
-        {
-            until = _pausedUntil;
-        }
-
-        if (until is { } end && now >= end)
-        {
-            Resume();
-        }
-    }
-
-    /// <summary>
-    /// Applies the pause saved in the state folder (by an earlier run, or by "earshot pause" / "earshot resume"):
-    /// a pause survives a restart (e.g. an automatic update), so Earshot does not start recording by surprise.
-    /// </summary>
-    public void ApplySavedPause()
-    {
-        if (_stateDirectory is null)
-        {
-            return;
-        }
-
-        var until = PauseState.Read(_stateDirectory);
-        if (until is { } value && value > _time.GetLocalNow())
-        {
-            DateTimeOffset? current;
-            lock (_gate)
-            {
-                current = _pausedUntil;
-            }
-
-            if (current != value)
-            {
-                PauseUntil(value, save: false);
-            }
-        }
-        else
-        {
-            Resume();
-            PauseState.Clear(_stateDirectory);
-        }
-    }
-
-    private void SavePause()
-    {
-        if (_stateDirectory is null)
-        {
-            return;
-        }
-
-        DateTimeOffset? until;
-        lock (_gate)
-        {
-            until = _pausedUntil;
-        }
-
-        if (until is { } value)
-        {
-            PauseState.Write(_stateDirectory, value);
-        }
-        else
-        {
-            PauseState.Clear(_stateDirectory);
-        }
     }
 
     /// <summary>
@@ -831,231 +704,6 @@ public sealed class RecordingEngine
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
-    }
-
-    private void RecoverUnfinished()
-    {
-        foreach (var session in _store.FindUnfinished())
-        {
-            if (session.Status == SessionStatus.Transcribing && session.Attempts >= SessionStore.MaxAttempts)
-            {
-                // Earshot died while transcribing it, every time: stop retrying at each start (a crash loop),
-                // keep the audio, and let the user retry it.
-                session.Status = SessionStatus.Failed;
-                session.Error ??= "Earshot stopped while transcribing this meeting.";
-                _store.Save(session);
-                Log.Warning($"Session {session.Id} was interrupted during transcription {session.Attempts} times: marked as failed.");
-                continue;
-            }
-
-            if (session.Status == SessionStatus.Recording)
-            {
-                // The process died mid-recording: the audio up to that point is on disk.
-                session.EndedAt ??= LastWrite(session);
-            }
-
-            Log.Info($"Resuming unfinished session {session.Id}.");
-            RequeuePending(session);
-        }
-    }
-
-    private static DateTimeOffset LastWrite(SessionInfo session)
-    {
-        var times = Directory.EnumerateFiles(session.Directory, "*.wav").Select(File.GetLastWriteTime).ToList();
-        return times.Count > 0 ? times.Max() : session.StartedAt;
-    }
-
-    /// <summary>Marks <paramref name="session"/> as waiting to be transcribed, saves it and queues it.</summary>
-    private void RequeuePending(SessionInfo session)
-    {
-        session.Status = SessionStatus.Pending;
-        _store.Save(session);
-        Enqueue(session);
-    }
-
-    private void Enqueue(SessionInfo session)
-    {
-        lock (_gate)
-        {
-            _waiting.Add(session);
-        }
-
-        Interlocked.Increment(ref _queued);
-        if (!_queue.Writer.TryWrite(session))
-        {
-            Interlocked.Decrement(ref _queued);
-            lock (_gate)
-            {
-                _waiting.Remove(session);
-            }
-        }
-    }
-
-    private async Task WorkerLoopAsync(CancellationToken cancellationToken)
-    {
-        await foreach (var session in _queue.Reader.ReadAllAsync(CancellationToken.None))
-        {
-            string? written = null;
-            Interlocked.Decrement(ref _queued);
-            lock (_gate)
-            {
-                _waiting.Remove(session);
-            }
-
-            if (cancellationToken.IsCancellationRequested)
-            {
-                continue; // stays Pending on disk; resumed on next start
-            }
-
-            lock (_gate)
-            {
-                _transcribing = session.Id;
-                _transcribingSession = session;
-                _progress = 0;
-                _phase = null;
-                _phaseStartedAt = _time.GetUtcNow();
-            }
-
-            try
-            {
-                // One model at a time: stop transcribing the meeting being recorded (it resumes afterwards).
-                await StopLive();
-                var progress = new InlineProgress<TranscriptionProgress>(p =>
-                {
-                    lock (_gate)
-                    {
-                        if (p.Phase != _phase?.Phase)
-                        {
-                            _phaseStartedAt = _time.GetUtcNow();
-                        }
-
-                        _phase = p;
-                        _progress = p.Overall;
-                    }
-                });
-                var path = await _transcriber.TranscribeAsync(session, writeWhenEmpty: !session.Continuous, progress, cancellationToken);
-                if (path is not null)
-                {
-                    written = path;
-                    lock (_gate)
-                    {
-                        _lastTranscript = path;
-                    }
-
-                    TranscriptWritten?.Invoke(path);
-                }
-
-                if (path is not null || !_options.Transcription.Enabled)
-                {
-                    _ = SessionHook.RunAsync(_options.Output.OnSessionComplete, session, path, CancellationToken.None);
-                }
-            }
-            catch (OperationCanceledException)
-            {
-            }
-            catch (Exception ex)
-            {
-                lock (_gate)
-                {
-                    if (session.Status == SessionStatus.Failed)
-                    {
-                        _failed.RemoveAll(s => s.Id == session.Id);
-                        _failed.Add(session);
-                        _lastError = $"Could not transcribe the meeting of {session.StartedAt:dd/MM HH:mm} ({session.App}) after {session.Attempts} attempts: {ex.Message.TrimEnd('.')}. " +
-                                     "Its audio is kept: retry from the tray menu or with 'earshot retry'.";
-                    }
-                    else
-                    {
-                        _lastError = $"Transcription failed for {session.Id} (attempt {session.Attempts}, trying again shortly): {ex.Message}";
-                    }
-                }
-
-                if (session.Status == SessionStatus.Pending)
-                {
-                    _ = RetryLaterAsync(session, cancellationToken);
-                }
-            }
-            finally
-            {
-                lock (_gate)
-                {
-                    _transcribing = null;
-                    _transcribingSession = null;
-                    _phase = null;
-                    _phaseStartedAt = null;
-                    _progress = 0;
-                }
-            }
-
-            if (written is not null && _options.Details.Generate && !cancellationToken.IsCancellationRequested)
-            {
-                try
-                {
-                    await _describe(written, cancellationToken);
-                }
-                catch (OperationCanceledException)
-                {
-                }
-                catch (Exception ex)
-                {
-                    Log.Warning($"Could not write the details of {Path.GetFileName(written)}: {ex.Message}");
-                }
-            }
-        }
-    }
-
-    /// <summary>
-    /// Writes the meeting's subject, tags, people and summary ("Details.Generate") with the local language model or
-    /// the chosen AI provider, after its transcript, in the same queue so meetings are handled one at a time.
-    /// </summary>
-    private async Task DescribeAsync(string transcriptPath, CancellationToken cancellationToken)
-    {
-        if (DetailsGenerator.Problem(_options) is { } problem)
-        {
-            Log.Warning($"Meeting details are on, but {problem}.");
-            return;
-        }
-
-        await DetailsGenerator.DescribeAllAsync(_options, [transcriptPath], null, cancellationToken);
-    }
-
-    /// <summary>
-    /// Queues every failed meeting for transcription again (fresh attempts). Returns how many were queued.
-    /// Reads them from disk, so meetings marked as failed by an earlier run are included.
-    /// </summary>
-    public int RetryFailed()
-    {
-        var failed = _store.FindFailed();
-        lock (_gate)
-        {
-            _failed.Clear();
-            if (failed.Count > 0)
-            {
-                _lastError = null;
-            }
-        }
-
-        foreach (var session in failed)
-        {
-            session.Attempts = 0;
-            session.Error = null;
-            Log.Info($"Retrying the transcription of {session.Id}.");
-            RequeuePending(session);
-        }
-
-        return failed.Count;
-    }
-
-    private async Task RetryLaterAsync(SessionInfo session, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await Task.Delay(RetryDelay, _time, cancellationToken);
-            Enqueue(session);
-        }
-        catch (OperationCanceledException)
         {
         }
     }
