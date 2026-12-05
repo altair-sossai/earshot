@@ -38,7 +38,7 @@ public static partial class RetentionService
             foreach (var file in OldTranscripts(root, cutoff))
             {
                 var size = file.Length;
-                if (dryRun || TryDelete(() => file.Delete()))
+                if (dryRun || SafeFile.Try(() => file.Delete()))
                 {
                     transcripts.Add(file.FullName);
                     bytes += size + DeleteScreenshots(file.FullName, dryRun) + DeleteAudioFiles(file.FullName, dryRun) + DeleteSummary(file.FullName, dryRun) + DeleteDetails(file.FullName, dryRun);
@@ -64,7 +64,7 @@ public static partial class RetentionService
                 }
 
                 var size = DirectorySize(session.Directory);
-                if (dryRun || TryDelete(() => Directory.Delete(session.Directory, recursive: true)))
+                if (dryRun || SafeFile.Try(() => Directory.Delete(session.Directory, recursive: true)))
                 {
                     sessions.Add(session.Directory);
                     bytes += size;
@@ -148,7 +148,7 @@ public static partial class RetentionService
         foreach (var image in new DirectoryInfo(directory).EnumerateFiles("*.png").Where(f => ScreenshotName().IsMatch(f.Name)).ToList())
         {
             var size = image.Length;
-            if (dryRun || TryDelete(image.Delete))
+            if (dryRun || SafeFile.Try(image.Delete))
             {
                 bytes += size;
             }
@@ -156,7 +156,7 @@ public static partial class RetentionService
 
         if (!dryRun && !Directory.EnumerateFileSystemEntries(directory).Any())
         {
-            TryDelete(() => Directory.Delete(directory));
+            SafeFile.Try(() => Directory.Delete(directory));
         }
 
         return bytes;
@@ -169,7 +169,7 @@ public static partial class RetentionService
         foreach (var audio in MeetingAudioExporter.FilesOf(transcriptPath).Select(f => new FileInfo(f)).ToList())
         {
             var size = audio.Length;
-            if (dryRun || TryDelete(audio.Delete))
+            if (dryRun || SafeFile.Try(audio.Delete))
             {
                 bytes += size;
             }
@@ -188,7 +188,7 @@ public static partial class RetentionService
         }
 
         var size = summary.Length;
-        return dryRun || TryDelete(summary.Delete) ? size : 0;
+        return dryRun || SafeFile.Try(summary.Delete) ? size : 0;
     }
 
     /// <summary>Deletes the details a local model wrote next to a transcript ("1400-teams.details.json").</summary>
@@ -201,7 +201,7 @@ public static partial class RetentionService
         }
 
         var size = details.Length;
-        return dryRun || TryDelete(details.Delete) ? size : 0;
+        return dryRun || SafeFile.Try(details.Delete) ? size : 0;
     }
 
     [GeneratedRegex(@"^\d{2,}-\d{2}-\d{2}(-\d+)?\.png$", RegexOptions.IgnoreCase)]
@@ -218,7 +218,7 @@ public static partial class RetentionService
         {
             if (!Directory.EnumerateFileSystemEntries(directory).Any())
             {
-                TryDelete(() => Directory.Delete(directory));
+                SafeFile.Try(() => Directory.Delete(directory));
             }
         }
     }
@@ -227,21 +227,4 @@ public static partial class RetentionService
         Directory.Exists(directory)
             ? new DirectoryInfo(directory).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length)
             : 0;
-
-    private static bool TryDelete(Action delete)
-    {
-        try
-        {
-            delete();
-            return true;
-        }
-        catch (IOException)
-        {
-            return false;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
 }

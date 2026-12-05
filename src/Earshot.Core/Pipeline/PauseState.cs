@@ -28,8 +28,7 @@ public static class PauseState
         {
             Directory.CreateDirectory(directory);
             var path = Path.Combine(directory, FileName);
-            File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(until));
-            File.Move(path + ".tmp", path, overwrite: true);
+            SafeFile.WriteAllTextAtomic(path, JsonSerializer.Serialize(until));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

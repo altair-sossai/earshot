@@ -78,9 +78,7 @@ public static class StatusFile
     {
         path ??= DefaultPath;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(snapshot, Json));
-        File.Move(temp, path, overwrite: true);
+        SafeFile.WriteAllTextAtomic(path, JsonSerializer.Serialize(snapshot, Json));
     }
 
     /// <summary>Returns null when there is no (valid) status, e.g. Earshot is not running.</summary>

@@ -141,9 +141,7 @@ public static class MeetingDetailsFile
     {
         var path = PathOf(transcriptPath);
         var stored = new Stored(details.Subject, details.Tags.ToList(), details.People.ToList(), details.Summary, details.Model, details.CreatedAt, details.Source == DetailsSource.Local ? null : details.Source);
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(stored, Json) + "\n", new UTF8Encoding(false));
-        File.Move(temp, path, overwrite: true);
+        SafeFile.WriteAllTextAtomic(path, JsonSerializer.Serialize(stored, Json) + "\n");
         return path;
     }
 

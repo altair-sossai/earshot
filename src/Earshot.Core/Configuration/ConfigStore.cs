@@ -56,9 +56,7 @@ public sealed class ConfigStore(string path)
             Directory.CreateDirectory(directory);
         }
 
-        var temp = Path + ".tmp";
-        File.WriteAllText(temp, Serialize(options));
-        File.Move(temp, Path, overwrite: true);
+        SafeFile.WriteAllTextAtomic(Path, Serialize(options));
     }
 
     public static string Serialize(EarshotOptions options) => JsonSerializer.Serialize(options, JsonOptions);

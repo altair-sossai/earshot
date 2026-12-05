@@ -73,9 +73,7 @@ public sealed class VoiceLibrary
     public void Save()
     {
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
-        var temp = Path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(_voices, Json));
-        File.Move(temp, Path, overwrite: true);
+        SafeFile.WriteAllTextAtomic(Path, JsonSerializer.Serialize(_voices, Json));
     }
 
     /// <summary>How alike <paramref name="embedding"/> is to <paramref name="voice"/>: cosine to the voice's average print.</summary>

@@ -41,7 +41,7 @@ public static class DetailsSetup
         }
         finally
         {
-            TryDelete(partial);
+            SafeFile.TryDelete(partial);
         }
     }
 
@@ -53,7 +53,7 @@ public static class DetailsSetup
     {
         var directory = DetailsCatalog.RuntimeDirectory(model);
         var staging = directory + ".partial";
-        TryDeleteDirectory(staging);
+        SafeFile.TryDeleteDirectory(staging);
         Directory.CreateDirectory(staging);
         try
         {
@@ -73,26 +73,26 @@ public static class DetailsSetup
                 throw new InvalidDataException("llama-server.exe is missing from the llama.cpp download.");
             }
 
-            TryDeleteDirectory(directory);
+            SafeFile.TryDeleteDirectory(directory);
             Directory.Move(staging, directory);
             Log.Info($"llama.cpp installed in {directory}.");
         }
         finally
         {
-            TryDeleteDirectory(staging);
+            SafeFile.TryDeleteDirectory(staging);
         }
 
         foreach (var old in Directory.EnumerateDirectories(Path.GetDirectoryName(directory)!, "llama.cpp-*"))
         {
             if (!Path.GetFileName(old).Equals(DetailsCatalog.RuntimeFolder, StringComparison.OrdinalIgnoreCase) && !old.EndsWith(".partial", StringComparison.OrdinalIgnoreCase))
             {
-                TryDeleteDirectory(old);
+                SafeFile.TryDeleteDirectory(old);
             }
         }
     }
 
     /// <summary>Deletes a language model that is no longer wanted.</summary>
-    public static void RemoveModel(ModelOptions model, LanguageModel language) => TryDelete(DetailsCatalog.ModelPath(model, language));
+    public static void RemoveModel(ModelOptions model, LanguageModel language) => SafeFile.TryDelete(DetailsCatalog.ModelPath(model, language));
 
     /// <summary>Files of the llama.cpp archive the server needs: the server, its libraries (not those of the other tools), the licenses.</summary>
     internal static bool Needed(string entryName)
@@ -148,31 +148,6 @@ public static class DetailsSetup
         }
 
         progress?.Report(1);
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
-    }
-
-    private static void TryDeleteDirectory(string directory)
-    {
-        try
-        {
-            if (Directory.Exists(directory))
-            {
-                Directory.Delete(directory, recursive: true);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
     }
 
     private static HttpClient CreateClient()

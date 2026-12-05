@@ -64,7 +64,7 @@ public static class TranscriptWriter
         }
 
         var content = output.Format == OutputFormat.Markdown ? RenderMarkdown(metadata, segments, links) : RenderText(metadata, segments, links);
-        File.WriteAllText(path, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        File.WriteAllText(path, content, SafeFile.Utf8NoBom);
         return path;
     }
 
@@ -259,7 +259,7 @@ public static class TranscriptWriter
             .Replace($"Audio: {oldAudio}", $"Audio: {newAudio}", StringComparison.Ordinal);
         if (updated != content)
         {
-            File.WriteAllText(transcriptPath, updated, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.WriteAllText(transcriptPath, updated, SafeFile.Utf8NoBom);
         }
     }
 
@@ -301,7 +301,7 @@ public static class TranscriptWriter
             lines.Insert(after, AudioFilesText(names));
         }
 
-        File.WriteAllText(transcriptPath, string.Join(newLine, lines), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        File.WriteAllText(transcriptPath, string.Join(newLine, lines), SafeFile.Utf8NoBom);
         return true;
     }
 

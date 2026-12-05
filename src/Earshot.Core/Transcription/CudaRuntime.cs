@@ -143,7 +143,7 @@ public static class CudaRuntime
         }
         finally
         {
-            TryDeleteDirectory(staging);
+            SafeFile.TryDeleteDirectory(staging);
         }
     }
 
@@ -183,20 +183,6 @@ public static class CudaRuntime
         if (!string.Equals(actual, package.Sha256, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidDataException($"{package.Name}: the download does not match the expected SHA-256 (got {actual}).");
-        }
-    }
-
-    private static void TryDeleteDirectory(string directory)
-    {
-        try
-        {
-            if (System.IO.Directory.Exists(directory))
-            {
-                System.IO.Directory.Delete(directory, recursive: true);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
         }
     }
 

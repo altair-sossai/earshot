@@ -105,9 +105,7 @@ public sealed class SessionStore(string audioDir)
     public void Save(SessionInfo session)
     {
         var path = Path.Combine(session.Directory, FileName);
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(session, ConfigStore.JsonOptions));
-        File.Move(temp, path, overwrite: true);
+        SafeFile.WriteAllTextAtomic(path, JsonSerializer.Serialize(session, ConfigStore.JsonOptions));
     }
 
     /// <summary>

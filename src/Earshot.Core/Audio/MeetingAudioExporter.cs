@@ -97,7 +97,7 @@ public static class MeetingAudioExporter
             catch (Exception ex)
             {
                 // Windows "N" editions ship without Media Foundation: fall back to WAV.
-                TryDelete(mp3);
+                SafeFile.TryDelete(mp3);
                 Log.Error($"MP3 encoding failed; saving {Path.GetFileName(pathWithoutExtension)} as WAV instead.", ex);
                 Log.Exception("MP3 encoding failed.", ex);
             }
@@ -112,7 +112,7 @@ public static class MeetingAudioExporter
         }
         catch
         {
-            TryDelete(wav); // a header-only file would pass for the audio
+            SafeFile.TryDelete(wav); // a header-only file would pass for the audio
             throw;
         }
     }
@@ -123,17 +123,6 @@ public static class MeetingAudioExporter
         using var mix = new Mix(tracks);
         var pcm = new WdlResamplingSampleProvider(mix.Provider, Mp3SampleRate).ToWaveProvider16();
         MediaFoundationEncoder.EncodeToMp3(pcm, path, Mp3BitRate);
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
     }
 
     /// <summary>The tracks played together: they share the session's clock, so mixing them is just adding them.</summary>

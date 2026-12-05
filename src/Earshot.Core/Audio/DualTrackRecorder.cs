@@ -116,7 +116,7 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
                 {
                     // No output device (or it is busy): still record the microphone.
                     system.Dispose();
-                    TryDelete(Path.Combine(directory, SystemFileName));
+                    SafeFile.TryDelete(Path.Combine(directory, SystemFileName));
                     Log.Warning($"System audio capture unavailable, recording the microphone only: {ex.Message}");
                 }
             }
@@ -232,20 +232,6 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
         }
 
         _ = Task.Run(() => track.SwitchTo(null));
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
-        }
     }
 
     private sealed class CaptureTrack(TrackKind kind, string path, string? deviceSelector, bool loopback, Func<TimeSpan> clock) : IDisposable

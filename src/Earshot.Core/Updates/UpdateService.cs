@@ -138,7 +138,7 @@ public sealed class UpdateService
                 catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
                 {
                     Log.Error("Could not download the new version of the Earshot app; it keeps its current version.", ex);
-                    DeleteQuietly(app + ".new");
+                    SafeFile.TryDelete(app + ".new");
                 }
             }
         }
@@ -153,7 +153,7 @@ public sealed class UpdateService
             throw new InvalidOperationException("Updates must be downloaded over HTTPS.");
         }
 
-        DeleteQuietly(target);
+        SafeFile.TryDelete(target);
 
         string? expectedHash = null;
         if (checksum is not null)
@@ -194,7 +194,7 @@ public sealed class UpdateService
         var actualHash = Convert.ToHexStringLower(hash.GetHashAndReset());
         if (expectedHash is not null && !actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
         {
-            DeleteQuietly(target);
+            SafeFile.TryDelete(target);
             throw new InvalidDataException("Downloaded update does not match its published SHA-256 checksum.");
         }
 
@@ -237,7 +237,7 @@ public sealed class UpdateService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Error("Could not install the update.", ex);
-            DeleteQuietly(newExecutable);
+            SafeFile.TryDelete(newExecutable);
             return InstallResult.Failed;
         }
     }
@@ -258,7 +258,7 @@ public sealed class UpdateService
         {
             if (new FileInfo(app).LinkTarget is not null || new FileInfo(fresh).LinkTarget is not null)
             {
-                DeleteQuietly(fresh);
+                SafeFile.TryDelete(fresh);
                 return;
             }
 
@@ -280,7 +280,7 @@ public sealed class UpdateService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Error("Could not update the Earshot app; it keeps its current version.", ex);
-            DeleteQuietly(fresh);
+            SafeFile.TryDelete(fresh);
         }
     }
 
@@ -339,13 +339,13 @@ public sealed class UpdateService
         if (_executablePath is not null)
         {
             DeleteOldVersions(_executablePath);
-            DeleteQuietly(_executablePath + ".new");
+            SafeFile.TryDelete(_executablePath + ".new");
         }
 
         if (AppPath is { } app)
         {
             DeleteOldVersions(app); // the one an open window still runs stays until it reopens
-            DeleteQuietly(app + ".new");
+            SafeFile.TryDelete(app + ".new");
         }
     }
 
@@ -386,7 +386,7 @@ public sealed class UpdateService
         for (var i = 1; ; i++)
         {
             var candidate = exe + ".old" + (i == 1 ? "" : i.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            DeleteQuietly(candidate);
+            SafeFile.TryDelete(candidate);
             if (!File.Exists(candidate) || i >= 50)
             {
                 return candidate;
@@ -404,7 +404,7 @@ public sealed class UpdateService
             var suffix = Path.GetFileName(path)[prefix.Length..];
             if (suffix.Length == 0 || suffix.All(char.IsAsciiDigit))
             {
-                DeleteQuietly(path);
+                SafeFile.TryDelete(path);
             }
         }
     }
@@ -422,23 +422,6 @@ public sealed class UpdateService
             {
                 Thread.Sleep(1000);
             }
-        }
-    }
-
-    private static void DeleteQuietly(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
         }
     }
 

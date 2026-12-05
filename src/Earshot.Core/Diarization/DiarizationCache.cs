@@ -88,9 +88,7 @@ public sealed class DiarizationCache
 
         try
         {
-            var temp = _path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(_data, Json));
-            File.Move(temp, _path, overwrite: true);
+            SafeFile.WriteAllTextAtomic(_path, JsonSerializer.Serialize(_data, Json));
             _dirty = false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
