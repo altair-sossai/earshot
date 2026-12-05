@@ -54,7 +54,7 @@ public sealed class DetailsModelsCommand : Command<EmptyCommandSettings>
         AnsiConsole.Write(providers);
         var by = ApiCatalog.Find(options.Details.Provider) is { } api ? $"{api.Name}, {options.Details.ApiModel(api.Id)}" : $"this computer, {options.Details.Model}";
         Ui.Info($"Details are written by: {by} (Details.Provider). After each meeting: {(options.Details.Generate ? "on" : "off")} (Details.Generate).");
-        Ui.Info("API keys are added in the app (Models page) and kept in the Windows Credential Manager. An AI provider receives each meeting's transcript.");
+        Ui.Info("API keys are added in the app (AI summaries page) and kept in the Windows Credential Manager. An AI provider receives each meeting's transcript.");
         return 0;
     }
 
@@ -417,7 +417,7 @@ public sealed class DetailsKeyCommand : AsyncCommand<DetailsKeySettings>
 
         if (!settings.Remove)
         {
-            Ui.Info("Add or change a key in the app: Models page → Meeting details. Keys are never typed in the command line.");
+            Ui.Info("Add or change a key in the app, on the AI summaries page. Keys are never typed in the command line.");
         }
 
         return failed ? 1 : 0;

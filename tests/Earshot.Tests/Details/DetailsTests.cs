@@ -219,6 +219,17 @@ public class DetailsPromptTests
     }
 
     [Fact]
+    public void A_local_model_not_downloaded_points_to_the_ai_summaries_page()
+    {
+        using var temp = new TempDirectory();
+        var options = TestOptions.In(temp);
+
+        var problem = DetailsGenerator.Problem(options);
+
+        Assert.Contains("is not downloaded (download it on the AI summaries page", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Combining_the_parts_keeps_a_title_or_summary_that_says_transcript()
     {
         var options = new EarshotOptions();

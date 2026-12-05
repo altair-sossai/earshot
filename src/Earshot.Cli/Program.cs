@@ -151,7 +151,7 @@ app.Configure(config =>
             .WithExample("details", "run", "--since", "7d")
             .WithExample("details", "run", "--provider", "anthropic", "--model", "claude-haiku-5-5");
         branch.AddCommand<DetailsKeyCommand>("key")
-            .WithDescription("Show which AI providers have an API key saved, test them, or remove one. Keys are added only in the app (Models page).")
+            .WithDescription("Show which AI providers have an API key saved, test them, or remove one. Keys are added only in the app (AI summaries page).")
             .WithExample("details", "key", "--test")
             .WithExample("details", "key", "openai", "--remove");
     });

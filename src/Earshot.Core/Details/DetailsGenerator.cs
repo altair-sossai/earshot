@@ -69,7 +69,7 @@ public sealed class DetailsGenerator : IAsyncDisposable
         }
 
         return DetailsCatalog.Missing(options) is { Count: > 0 } missing
-            ? $"{string.Join(" and ", missing.Select(m => m.Name))} is not downloaded (download it on the Models page or with 'earshot details download')"
+            ? $"{string.Join(" and ", missing.Select(m => m.Name))} is not downloaded (download it on the AI summaries page or with 'earshot details download')"
             : null;
     }
 

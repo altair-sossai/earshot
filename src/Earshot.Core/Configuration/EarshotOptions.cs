@@ -45,7 +45,7 @@ public sealed class DetailsOptions
     /// <summary>
     /// Who writes the details: "local" (the language model on this computer; nothing leaves it) or an AI provider's API
     /// ("anthropic", "openai", "google"), which receives each meeting's transcript. A provider needs its API key, kept in
-    /// the Windows Credential Manager (set on the app's Models page), never in this file.
+    /// the Windows Credential Manager (set on the app's AI summaries page), never in this file.
     /// </summary>
     public string Provider { get; set; } = ApiCatalog.Local;
 

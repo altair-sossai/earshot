@@ -60,7 +60,7 @@ public sealed partial class ApiDetails : IDisposable
     {
         var provider = ApiCatalog.Find(options.Details.Provider) ?? throw new InvalidOperationException($"Unknown provider '{options.Details.Provider}'.");
         var key = (connection.Vault ?? new ApiKeyVault()).Read(provider.Id)
-            ?? throw new InvalidOperationException($"There is no {provider.Name} API key: add it on the Models page of the Earshot app.");
+            ?? throw new InvalidOperationException($"There is no {provider.Name} API key: add it on the AI summaries page of the Earshot app.");
         return new ApiDetails(options, provider, options.Details.ApiModel(provider.Id), key, connection.TestServer);
     }
 
@@ -74,7 +74,7 @@ public sealed partial class ApiDetails : IDisposable
 
         try
         {
-            return (vault ?? new ApiKeyVault()).Has(provider.Id) ? null : $"there is no {provider.Name} API key (add it on the Models page of the Earshot app)";
+            return (vault ?? new ApiKeyVault()).Has(provider.Id) ? null : $"there is no {provider.Name} API key (add it on the AI summaries page of the Earshot app)";
         }
         catch (System.ComponentModel.Win32Exception ex)
         {

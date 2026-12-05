@@ -121,8 +121,11 @@ public class ApiDetailsTests
         using var vault = new TestVault();
         var (options, _) = Meeting(temp, ApiCatalog.OpenAIId, "gpt-6.2-astra");
 
-        Assert.Contains("no OpenAI (GPT) API key", ApiDetails.Problem(options, vault.Vault), StringComparison.Ordinal);
-        Assert.Throws<InvalidOperationException>(() => ApiDetails.Create(options, new ApiConnection(vault.Vault)));
+        var problem = ApiDetails.Problem(options, vault.Vault);
+        Assert.Contains("no OpenAI (GPT) API key", problem, StringComparison.Ordinal);
+        Assert.Contains("AI summaries page", problem, StringComparison.Ordinal); // where keys are added
+        var error = Assert.Throws<InvalidOperationException>(() => ApiDetails.Create(options, new ApiConnection(vault.Vault)));
+        Assert.Contains("AI summaries page", error.Message, StringComparison.Ordinal);
         vault.Vault.Save(ApiCatalog.OpenAIId, Key);
         Assert.Null(ApiDetails.Problem(options, vault.Vault));
         await Task.CompletedTask;
