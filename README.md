@@ -132,7 +132,7 @@ the [daily workflow with an AI agent](#daily-workflow), every [command](#command
 | **Find any meeting** | Each meeting gets a subject, tags, the people and a short summary in the list and the search: written by your AI agent with its analysis, or by a language model (optional): on your computer, or Claude, GPT or Gemini with your own key. |
 | **Ready for your AI agent** | A bundled skill turns transcripts into decisions, requirements, tasks and open questions inside your project, for Claude Code, Codex, Copilot, Gemini CLI, Cursor and Antigravity. |
 | **A window or a terminal** | The Earshot app for everyday use (settings, search, voices, models), and the `earshot` command line for scripts and AI agents. Both drive the same recorder. |
-| **Easy to install** | An installer without admin rights, or a single `earshot.exe` (about 55 MB) with .NET built in: nothing else to install. |
+| **Easy to install** | An installer without admin rights, or a single `earshot.exe` (about 80 MB) with .NET built in: nothing else to install. |
 
 A transcript looks like this:
 
@@ -762,8 +762,9 @@ dotnet publish src/Earshot.App -c Release -r win-x64 --self-contained -o publish
 
 The published `earshot.exe` is self-contained (.NET included, nothing to install), a single compressed
 file, bundles only the win-x64 native libraries and is trimmed: unused parts of .NET are removed
-(`TrimMode=partial`; Earshot and its libraries are kept whole), about 56 MB instead of 84 MB. Add
-`-p:EarshotTrim=false` for an untrimmed build, and `-p:EarshotCuda=true` to bundle the CUDA runtime (requires the [CUDA Toolkit](https://developer.nvidia.com/cuda-downloads) on the target machine; usually unnecessary, since `earshot gpu install` downloads it).
+(`TrimMode=partial`; Earshot and its libraries are kept whole). It is also compiled ahead of time (ReadyToRun,
+except the AI providers' SDKs), so a command starts in about 0.1 s instead of 0.4 s: about 80 MB in all. Add
+`-p:EarshotTrim=false` for an untrimmed build, `-p:EarshotReadyToRun=false` to leave out the ahead-of-time code, and `-p:EarshotCuda=true` to bundle the CUDA runtime (requires the [CUDA Toolkit](https://developer.nvidia.com/cuda-downloads) on the target machine; usually unnecessary, since `earshot gpu install` downloads it).
 
 The app is a single self-contained `earshot-app.exe` too (not trimmed: WPF does not support it); put it next to
 `earshot.exe`, which it drives.

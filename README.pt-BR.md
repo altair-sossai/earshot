@@ -132,7 +132,7 @@ o [fluxo de trabalho com um agente de IA](#fluxo-de-trabalho-no-dia-a-dia), cada
 | **Prints da tela** | Aperte `Shift+Win+X` durante a reunião para capturar a janela em primeiro plano; a imagem entra na transcrição naquele minuto. |
 | **Ache qualquer reunião** | Cada reunião ganha assunto, tags, as pessoas e um resumo curto na lista e na busca: escritos pelo seu agente de IA junto com a análise, ou por um modelo de linguagem (opcional): no seu computador, ou Claude, GPT ou Gemini com a sua própria chave. |
 | **Pronto para o seu agente de IA** | Uma skill incluída transforma transcrições em decisões, requisitos, tarefas e dúvidas dentro do seu projeto, para Claude Code, Codex, Copilot, Gemini CLI, Cursor e Antigravity. |
-| **Fácil de instalar** | Um instalador que não pede administrador, ou um único `earshot.exe` (cerca de 55 MB) com o .NET embutido: sem instalar mais nada. |
+| **Fácil de instalar** | Um instalador que não pede administrador, ou um único `earshot.exe` (cerca de 80 MB) com o .NET embutido: sem instalar mais nada. |
 
 Uma transcrição fica assim:
 
@@ -675,7 +675,8 @@ legislação aplicável (LGPD, GDPR…).
 
 Veja [Building from source](README.md#building-from-source) no README em inglês. O `earshot.exe` publicado já
 traz o .NET (nada para instalar), é um arquivo único compactado, leva só as bibliotecas nativas do Windows x64 e passa por *trimming*
-(partes não usadas do .NET são removidas), ficando com cerca de 55 MB. Contribuições são bem-vindas:
+(partes não usadas do .NET são removidas). Ele também vem compilado antecipadamente (ReadyToRun), então um comando
+abre em cerca de 0,1 s em vez de 0,4 s; ao todo, cerca de 80 MB. Contribuições são bem-vindas:
 veja o [CONTRIBUTING.md](CONTRIBUTING.md) e o [código de conduta](CODE_OF_CONDUCT.md); problemas de segurança, o [SECURITY.md](SECURITY.md).
 
 ## Créditos
