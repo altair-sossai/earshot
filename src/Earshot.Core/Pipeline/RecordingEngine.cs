@@ -234,7 +234,7 @@ public sealed class RecordingEngine
         }
         finally
         {
-            StopSession(discardIfShort: false);
+            EndSession(discardIfShort: false);
             _queue.Writer.TryComplete();
             SetState(EngineState.Stopped);
         }
@@ -288,11 +288,11 @@ public sealed class RecordingEngine
                     break;
                 case MicActivityEvent.Ended:
                     Log.Info("Microphone released. Ending session.");
-                    StopSession(discardIfShort: true);
+                    EndSession(discardIfShort: true);
                     break;
                 case MicActivityEvent.Switched:
                     Log.Info($"Microphone now in use by '{tracker.CurrentApp}' only. Ending the session and starting a new one.");
-                    StopSession(discardIfShort: true);
+                    EndSession(discardIfShort: true);
                     StartMeetingSession(tracker);
                     break;
                 case MicActivityEvent.None when tracker.IsActive && _current is null && now - _lastStartFailure >= RetryDelay:
@@ -327,7 +327,7 @@ public sealed class RecordingEngine
             }
             else if (_current is not null && _recorder is { } recorder && recorder.Elapsed >= chunk)
             {
-                StopSession(discardIfShort: false);
+                EndSession(discardIfShort: false);
                 StartSession("continuous", continuous: true);
             }
 
@@ -531,7 +531,7 @@ public sealed class RecordingEngine
         }
 
         Log.Info($"No check for {(now - lastTick).TotalMinutes:0.#} min (the computer slept or Earshot was paused): the meeting ends at {lastTick:HH:mm:ss}; if the microphone is still in use, a new one starts now.");
-        StopSession(discardIfShort: true, endedAt: lastTick, trimTo: recorded);
+        EndSessionAt(lastTick, recorded);
     }
 
     /// <summary>
@@ -554,7 +554,7 @@ public sealed class RecordingEngine
             }
         }
 
-        StopSession(discardIfShort: false, delete: true);
+        DiscardCurrentSession();
         return true;
     }
 
@@ -568,7 +568,7 @@ public sealed class RecordingEngine
             _pausedUntil = until;
         }
 
-        StopSession(discardIfShort: true);
+        EndSession(discardIfShort: true);
         SetState(EngineState.Paused);
         if (save)
         {
@@ -667,17 +667,95 @@ public sealed class RecordingEngine
         }
     }
 
-    private void StopSession(bool discardIfShort, DateTimeOffset? endedAt = null, TimeSpan? trimTo = null, bool delete = false)
+    /// <summary>
+    /// Ends the meeting being recorded: it is transcribed, unless <paramref name="discardIfShort"/> and it lasted less
+    /// than <see cref="TriggerOptions.MinSessionSeconds"/> without screenshots.
+    /// </summary>
+    private void EndSession(bool discardIfShort)
     {
-        SessionInfo session;
+        if (DetachCurrent() is not { } session)
+        {
+            return;
+        }
+
+        session.EndedAt = _time.GetLocalNow();
+        var (stopped, _) = ReleaseLive();
+        if (discardIfShort && !stopped.IsCompleted)
+        {
+            // The meeting may be deleted: let the live transcription let go of its files first.
+            WaitForLive(stopped);
+        }
+
+        Finish(session, discardIfShort);
+    }
+
+    /// <summary>
+    /// Ends the meeting being recorded at <paramref name="endedAt"/>, when the computer went to sleep, cutting its tracks
+    /// to the <paramref name="recorded"/> time (the silence the recorder padded them with is dropped).
+    /// </summary>
+    private void EndSessionAt(DateTimeOffset endedAt, TimeSpan recorded)
+    {
+        if (DetachCurrent() is not { } session)
+        {
+            return;
+        }
+
+        session.EndedAt = endedAt;
+        var (_, released) = ReleaseLive();
+
+        // Cutting needs the track to itself, so it also waits for a window being diarized (a minute or so at most).
+        WaitForLive(released, TimeSpan.FromMinutes(3));
+        foreach (var track in session.Tracks)
+        {
+            var path = session.TrackPath(track);
+            try
+            {
+                if (File.Exists(path) && WavFile.Truncate(path, recorded))
+                {
+                    Log.Info($"Cut {session.Id}/{track.FileName} to {recorded:hh\\:mm\\:ss} (silence of the pause removed).");
+                }
+            }
+            catch (IOException ex)
+            {
+                Log.Warning($"Could not cut the pause from {session.Id}/{track.FileName}: {ex.Message}");
+            }
+        }
+
+        Finish(session, discardIfShort: true);
+    }
+
+    /// <summary>Stops recording the meeting and deletes it, audio and screenshots (see <see cref="DiscardCurrent"/>).</summary>
+    private void DiscardCurrentSession()
+    {
+        if (DetachCurrent() is not { } session)
+        {
+            return;
+        }
+
+        session.EndedAt = _time.GetLocalNow();
+        var (stopped, released) = ReleaseLive();
+        WaitForLive(stopped); // the files are about to be deleted: let the live transcription let go of them first
+        Log.Info($"Session {session.Id} discarded by the user ({session.Duration.TotalMinutes:0.#} min, {session.Screenshots.Count} screenshot(s)).");
+        DeleteScreenshots(session);
+        SessionStore.Delete(session);
+        if (!released.IsCompleted)
+        {
+            // A window still being diarized keeps the track open and then saves its result: delete that too.
+            _ = released.ContinueWith(_ => SessionStore.Delete(session), TaskScheduler.Default);
+        }
+    }
+
+    /// <summary>Stops and releases the recorder and takes the meeting it recorded (null when none was being recorded).</summary>
+    private SessionInfo? DetachCurrent()
+    {
         lock (_gate)
         {
             if (_current is null || _recorder is null)
             {
-                return;
+                return null;
             }
 
-            session = _current;
+            var session = _current;
             try
             {
                 _recorder.Stop();
@@ -697,57 +775,30 @@ public sealed class RecordingEngine
                     _state = EngineState.Listening;
                 }
             }
-        }
 
-        session.EndedAt = endedAt ?? _time.GetLocalNow();
-        var liveStopped = StopLive();
-        Task released;
+            return session;
+        }
+    }
+
+    /// <summary>
+    /// Stops the live transcription of the meeting that ended: <c>Stopped</c> when its model is unloaded,
+    /// <c>Released</c> when a window still being diarized lets go of the track too.
+    /// </summary>
+    private (Task Stopped, Task Released) ReleaseLive()
+    {
+        var stopped = StopLive();
         lock (_gate)
         {
-            released = _liveReleased;
+            return (stopped, _liveReleased);
         }
+    }
 
-        if (delete || trimTo is not null || (discardIfShort && !liveStopped.IsCompleted))
-        {
-            // Files are about to be deleted or cut: let the live transcription let go of them first. Cutting
-            // needs the track to itself, so it also waits for a window being diarized (a minute or so at most).
-            WaitForLive(trimTo is null ? liveStopped : released, trimTo is null ? null : TimeSpan.FromMinutes(3));
-        }
-
-        if (delete)
-        {
-            Log.Info($"Session {session.Id} discarded by the user ({session.Duration.TotalMinutes:0.#} min, {session.Screenshots.Count} screenshot(s)).");
-            DeleteScreenshots(session);
-            SessionStore.Delete(session);
-            if (!released.IsCompleted)
-            {
-                // A window still being diarized keeps the track open and then saves its result: delete that too.
-                _ = released.ContinueWith(_ => SessionStore.Delete(session), TaskScheduler.Default);
-            }
-
-            return;
-        }
-
-        if (trimTo is { } keep)
-        {
-            foreach (var track in session.Tracks)
-            {
-                var path = session.TrackPath(track);
-                try
-                {
-                    if (File.Exists(path) && WavFile.Truncate(path, keep))
-                    {
-                        Log.Info($"Cut {session.Id}/{track.FileName} to {keep:hh\\:mm\\:ss} (silence of the pause removed).");
-                    }
-                }
-                catch (IOException ex)
-                {
-                    Log.Warning($"Could not cut the pause from {session.Id}/{track.FileName}: {ex.Message}");
-                }
-            }
-        }
-
-        // A meeting with screenshots is kept however short it was: the user asked for them.
+    /// <summary>
+    /// Queues a meeting that ended for transcription, or, with <paramref name="discardIfShort"/>, deletes it when it
+    /// was too short to be one. A meeting with screenshots is kept however short it was: the user asked for them.
+    /// </summary>
+    private void Finish(SessionInfo session, bool discardIfShort)
+    {
         if (discardIfShort && session.Screenshots.Count == 0 && session.Duration < TimeSpan.FromSeconds(_options.Trigger.MinSessionSeconds))
         {
             Log.Info($"Session {session.Id} lasted {session.Duration.TotalSeconds:0}s (< {_options.Trigger.MinSessionSeconds}s): discarded.");
