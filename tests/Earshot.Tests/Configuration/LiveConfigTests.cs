@@ -56,6 +56,35 @@ public class LiveConfigTests
     }
 
     [Fact]
+    public void Every_setting_that_needs_a_restart_keeps_its_running_value()
+    {
+        var current = new EarshotOptions();
+        var screenshots = current.Screenshots;
+        var updates = current.Updates;
+        var fresh = new EarshotOptions();
+        fresh.Transcription.Language = "pt";
+        fresh.Trigger.Mode = TriggerMode.Continuous;
+        fresh.Trigger.PollSeconds = current.Trigger.PollSeconds + 3;
+        fresh.Trigger.ChunkMinutes = current.Trigger.ChunkMinutes + 5;
+        fresh.Output.AudioDir = @"C:\elsewhere";
+        fresh.Screenshots.Hotkey = "Ctrl+Alt+F9";
+        fresh.Updates.AutoCheck = !current.Updates.AutoCheck;
+        var running = (current.Trigger.Mode, current.Trigger.PollSeconds, current.Trigger.ChunkMinutes, current.Output.AudioDir);
+
+        var result = LiveConfig.Apply(current, fresh);
+
+        Assert.Equal(["Transcription.Language"], result.Applied);
+        Assert.Equal(
+            ["Output.AudioDir", "Screenshots.Hotkey", "Trigger.ChunkMinutes", "Trigger.Mode", "Trigger.PollSeconds", "Updates.AutoCheck"],
+            result.NeedRestart.Order(StringComparer.Ordinal));
+        Assert.Equal(running, (current.Trigger.Mode, current.Trigger.PollSeconds, current.Trigger.ChunkMinutes, current.Output.AudioDir));
+        Assert.Same(fresh.Trigger, current.Trigger); // fresh took back the running values: its sections are the running ones now
+        Assert.Same(screenshots, current.Screenshots);
+        Assert.Same(updates, current.Updates);
+        Assert.Equal(["Trigger.Mode", "Trigger.PollSeconds", "Trigger.ChunkMinutes", "Output.AudioDir", "Screenshots.*", "Updates.*"], LiveConfig.RestartOnly);
+    }
+
+    [Fact]
     public void Apply_with_only_restart_settings_changes_nothing()
     {
         var current = new EarshotOptions();

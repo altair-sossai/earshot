@@ -11,14 +11,30 @@ namespace Earshot.Core.Configuration;
 /// </summary>
 public static class LiveConfig
 {
-    /// <summary>Settings that only take effect after a restart ("Section.Key", or "Section.*").</summary>
-    public static readonly IReadOnlyList<string> RestartOnly =
+    /// <summary>
+    /// Settings that only take effect after a restart ("Section.Key", or "Section.*"), each with how its running value
+    /// is put back into the options read from the file. A whole section ("Section.*") has none: it is never swapped.
+    /// </summary>
+    private static readonly (string Key, Action<EarshotOptions, EarshotOptions>? Keep)[] RestartOnlySettings =
     [
-        "Trigger.Mode", "Trigger.PollSeconds", "Trigger.ChunkMinutes", "Output.AudioDir", "Screenshots.*", "Updates.*",
+        ("Trigger.Mode", (current, fresh) => fresh.Trigger.Mode = current.Trigger.Mode),
+        ("Trigger.PollSeconds", (current, fresh) => fresh.Trigger.PollSeconds = current.Trigger.PollSeconds),
+        ("Trigger.ChunkMinutes", (current, fresh) => fresh.Trigger.ChunkMinutes = current.Trigger.ChunkMinutes),
+        ("Output.AudioDir", (current, fresh) => fresh.Output.AudioDir = current.Output.AudioDir),
+        ("Screenshots.*", null),
+        ("Updates.*", null),
     ];
+
+    /// <summary>Settings that only take effect after a restart ("Section.Key", or "Section.*").</summary>
+    public static readonly IReadOnlyList<string> RestartOnly = [.. RestartOnlySettings.Select(s => s.Key)];
 
     public sealed record Result(IReadOnlyList<string> Applied, IReadOnlyList<string> NeedRestart);
 
+    /// <summary>
+    /// Swaps the sections of <paramref name="current"/> for those of <paramref name="fresh"/> when a live setting changed.
+    /// <paramref name="fresh"/> is changed too: it takes back the running values of what needs a restart, since its
+    /// sections become the running ones.
+    /// </summary>
     public static Result Apply(EarshotOptions current, EarshotOptions fresh)
     {
         var changed = Changed(current, fresh);
@@ -30,10 +46,10 @@ public static class LiveConfig
         }
 
         // Keep the running values of what needs a restart, take everything else.
-        fresh.Trigger.Mode = current.Trigger.Mode;
-        fresh.Trigger.PollSeconds = current.Trigger.PollSeconds;
-        fresh.Trigger.ChunkMinutes = current.Trigger.ChunkMinutes;
-        fresh.Output.AudioDir = current.Output.AudioDir;
+        foreach (var (_, keep) in RestartOnlySettings)
+        {
+            keep?.Invoke(current, fresh);
+        }
 
         current.Model = fresh.Model;
         current.Transcription = fresh.Transcription;
