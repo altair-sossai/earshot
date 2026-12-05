@@ -160,6 +160,9 @@ public sealed class SessionStore(string audioDir)
     public IReadOnlyList<SessionInfo> FindUnfinished() =>
         All().Where(s => s.Status is SessionStatus.Recording or SessionStatus.Pending or SessionStatus.Transcribing).ToList();
 
+    /// <summary>The meetings whose transcription failed every attempt (kept, with their audio, until retried).</summary>
+    public IReadOnlyList<SessionInfo> FindFailed() => All().Where(s => s.Status == SessionStatus.Failed).ToList();
+
     public IReadOnlyList<SessionInfo> All()
     {
         if (!System.IO.Directory.Exists(AudioDir))

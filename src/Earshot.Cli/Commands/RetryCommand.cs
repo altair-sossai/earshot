@@ -32,7 +32,7 @@ public sealed class RetryCommand : AsyncCommand<RetrySettings>
         }
 
         var store = new SessionStore(options.Output.ExpandedAudioDir);
-        var failed = store.All().Where(s => s.Status == SessionStatus.Failed).ToList();
+        var failed = store.FindFailed();
         if (failed.Count == 0)
         {
             Ui.Success("No failed transcriptions.");

@@ -28,6 +28,25 @@ public class SessionStoreTests
     }
 
     [Fact]
+    public void Finds_the_failed_sessions_only()
+    {
+        using var temp = new TempDirectory();
+        var store = new SessionStore(temp.Path);
+        var start = new DateTimeOffset(2026, 12, 2, 9, 30, 0, TimeSpan.Zero);
+        foreach (var status in Enum.GetValues<SessionStatus>())
+        {
+            var session = store.Create(status.ToString(), start);
+            session.Status = status;
+            store.Save(session);
+        }
+
+        var failed = Assert.Single(store.FindFailed());
+
+        Assert.Equal(nameof(SessionStatus.Failed), failed.App);
+        Assert.Equal(SessionStatus.Failed, failed.Status);
+    }
+
+    [Fact]
     public void Screenshots_go_straight_to_the_transcripts_folder_and_are_persisted()
     {
         using var temp = new TempDirectory();

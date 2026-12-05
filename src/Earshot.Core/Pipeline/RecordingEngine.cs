@@ -51,7 +51,7 @@ public sealed class RecordingEngine
     /// A longer gap between two checks means the computer slept or hibernated (or Earshot was frozen):
     /// nothing was recorded meanwhile, so the meeting ends where the gap began.
     /// </summary>
-    internal static readonly TimeSpan PauseThreshold = TimeSpan.FromSeconds(60);
+    internal static readonly TimeSpan SleepGapThreshold = TimeSpan.FromSeconds(60);
 
     /// <summary>How often the meeting being recorded is transcribed further (see <see cref="TranscriptionOptions.WhileRecording"/>).</summary>
     internal static readonly TimeSpan LivePassInterval = TimeSpan.FromMinutes(2);
@@ -207,7 +207,7 @@ public sealed class RecordingEngine
         RecoverUnfinished();
         lock (_gate)
         {
-            _failed.AddRange(_store.All().Where(s => s.Status == SessionStatus.Failed));
+            _failed.AddRange(_store.FindFailed());
         }
 
         // The worker must finish its current step even when stopping, so it gets its own token
@@ -272,7 +272,7 @@ public sealed class RecordingEngine
             }
 
             var now = _time.GetLocalNow();
-            EndSessionAfterPause(now);
+            EndSessionAfterSleep(now);
             EndPauseWhenDue(now);
             var change = tracker.Update(now, _micSource.GetActive());
             if (change is MicActivityEvent.Ended or MicActivityEvent.Switched)
@@ -284,7 +284,7 @@ public sealed class RecordingEngine
             {
                 case MicActivityEvent.Started:
                     Log.Info($"Microphone in use by '{tracker.CurrentApp}'. Starting session.");
-                    StartSession(tracker.CurrentApp ?? "unknown", continuous: false, tracker.CurrentDeviceId);
+                    StartMeetingSession(tracker);
                     break;
                 case MicActivityEvent.Ended:
                     Log.Info("Microphone released. Ending session.");
@@ -293,11 +293,11 @@ public sealed class RecordingEngine
                 case MicActivityEvent.Switched:
                     Log.Info($"Microphone now in use by '{tracker.CurrentApp}' only. Ending the session and starting a new one.");
                     StopSession(discardIfShort: true);
-                    StartSession(tracker.CurrentApp ?? "unknown", continuous: false, tracker.CurrentDeviceId);
+                    StartMeetingSession(tracker);
                     break;
                 case MicActivityEvent.None when tracker.IsActive && _current is null && now - _lastStartFailure >= RetryDelay:
                     // A previous start failed (e.g. device busy): try again.
-                    StartSession(tracker.CurrentApp ?? "unknown", continuous: false, tracker.CurrentDeviceId);
+                    StartMeetingSession(tracker);
                     break;
                 case MicActivityEvent.None when tracker.CurrentDeviceId is { } deviceId:
                     FollowMicrophone(deviceId);
@@ -319,7 +319,7 @@ public sealed class RecordingEngine
         do
         {
             var now = _time.GetLocalNow();
-            EndSessionAfterPause(now);
+            EndSessionAfterSleep(now);
             EndPauseWhenDue(now);
             if (_current is null && now - _lastStartFailure >= RetryDelay)
             {
@@ -336,6 +336,10 @@ public sealed class RecordingEngine
         }
         while (await timer.WaitForNextTickAsync(cancellationToken));
     }
+
+    /// <summary>Starts recording the meeting of the app that holds the microphone, from the microphone it uses.</summary>
+    private void StartMeetingSession(MicActivityTracker tracker) =>
+        StartSession(tracker.CurrentApp ?? "unknown", continuous: false, tracker.CurrentDeviceId);
 
     private void StartSession(string app, bool continuous, string? micDeviceId = null)
     {
@@ -511,13 +515,13 @@ public sealed class RecordingEngine
     /// pause in silence. End the meeting where the pause began and cut that silence off; if the meeting app
     /// still holds the microphone, the next check starts a new session.
     /// </summary>
-    private void EndSessionAfterPause(DateTimeOffset now)
+    private void EndSessionAfterSleep(DateTimeOffset now)
     {
         DateTimeOffset lastTick;
         TimeSpan recorded;
         lock (_gate)
         {
-            if (_lastTick is not { } last || now - last < PauseThreshold || _current is null)
+            if (_lastTick is not { } last || now - last < SleepGapThreshold || _current is null)
             {
                 return;
             }
@@ -751,9 +755,7 @@ public sealed class RecordingEngine
             return;
         }
 
-        session.Status = SessionStatus.Pending;
-        _store.Save(session);
-        Enqueue(session);
+        RequeuePending(session);
     }
 
     private static void DeleteScreenshots(SessionInfo session)
@@ -803,10 +805,8 @@ public sealed class RecordingEngine
                 session.EndedAt ??= LastWrite(session);
             }
 
-            session.Status = SessionStatus.Pending;
-            _store.Save(session);
             Log.Info($"Resuming unfinished session {session.Id}.");
-            Enqueue(session);
+            RequeuePending(session);
         }
     }
 
@@ -814,6 +814,14 @@ public sealed class RecordingEngine
     {
         var times = Directory.EnumerateFiles(session.Directory, "*.wav").Select(File.GetLastWriteTime).ToList();
         return times.Count > 0 ? times.Max() : session.StartedAt;
+    }
+
+    /// <summary>Marks <paramref name="session"/> as waiting to be transcribed, saves it and queues it.</summary>
+    private void RequeuePending(SessionInfo session)
+    {
+        session.Status = SessionStatus.Pending;
+        _store.Save(session);
+        Enqueue(session);
     }
 
     private void Enqueue(SessionInfo session)
@@ -968,7 +976,7 @@ public sealed class RecordingEngine
     /// </summary>
     public int RetryFailed()
     {
-        var failed = _store.All().Where(s => s.Status == SessionStatus.Failed).ToList();
+        var failed = _store.FindFailed();
         lock (_gate)
         {
             _failed.Clear();
@@ -980,12 +988,10 @@ public sealed class RecordingEngine
 
         foreach (var session in failed)
         {
-            session.Status = SessionStatus.Pending;
             session.Attempts = 0;
             session.Error = null;
-            _store.Save(session);
             Log.Info($"Retrying the transcription of {session.Id}.");
-            Enqueue(session);
+            RequeuePending(session);
         }
 
         return failed.Count;
