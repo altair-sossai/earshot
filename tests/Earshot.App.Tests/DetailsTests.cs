@@ -107,15 +107,22 @@ public sealed class DetailsTests : IDisposable
             Assert.True(page.UsesLocal);
             Assert.Null(page.PrivacyText);
             Assert.Equal(4, page.Providers.Count);
+            Assert.Equal(AiState.Off, page.State);
 
             page.Provider = "anthropic";
             Assert.True(page.UsesApi);
             Assert.False(page.Ready);
             Assert.False(page.HasKey);
+            Assert.True(page.ShowKeyBox);
             Assert.Contains("Anthropic (Claude)", page.PrivacyText, StringComparison.Ordinal);
-            Assert.Equal(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"], page.ApiModels.Select(m => m.Id));
+            Assert.Contains("Anthropic (Claude)", page.ConnectTitle, StringComparison.Ordinal);
+            // The best-known models, then "Another model".
+            Assert.Equal(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", null], page.ApiModels.Select(m => m.Id));
             Assert.Equal("claude-opus-5-5", page.ApiModel);
+            Assert.Equal("claude-opus-5-5", page.SelectedApiModel?.Id);
             Assert.Contains("0.10", page.CostText, StringComparison.Ordinal);
+            page.Generate = true;
+            Assert.Equal(AiState.NeedsSetup, page.State);
 
             await page.SaveKeyAsync("not a key");
             Assert.True(notifier.IsError);
@@ -124,24 +131,45 @@ public sealed class DetailsTests : IDisposable
             await page.SaveKeyAsync(key);
             Assert.True(page.HasKey);
             Assert.True(page.Ready);
+            Assert.False(page.ShowKeyBox); // the box closes: only the key's end is shown
             Assert.Contains("…Q7rT", page.KeyText, StringComparison.Ordinal);
             Assert.Equal([("anthropic", "claude-opus-5-5", key)], tested); // checked right away
+            Assert.Equal(KeyCheck.Works, page.KeyCheck);
+            Assert.Contains("Claude Opus 5.5", page.KeyCheckText, StringComparison.Ordinal);
             Assert.False(notifier.IsError);
+            Assert.Equal(AiState.Ready, page.State);
+            Assert.Contains("Claude Opus 5.5", page.StateText, StringComparison.Ordinal);
 
-            page.ApiModel = "claude-haiku-5-5";
+            page.EditKeyCommand.Execute(null);
+            Assert.True(page.ShowKeyBox);
+            page.CancelEditKeyCommand.Execute(null);
+            Assert.False(page.ShowKeyBox);
+            Assert.True(page.HasKey);
+
+            page.SelectedApiModel = page.ApiModels[2];
+            Assert.Equal("claude-haiku-5-5", page.ApiModel);
             Assert.Contains("0.003", page.CostText, StringComparison.Ordinal);
-            page.ApiModel = "claude-new-model";
+            Assert.Equal(KeyCheck.None, page.KeyCheck); // the test was for another model
+
+            // "Another model": picked first, then an ID typed in it.
+            page.SelectedApiModel = page.ApiModels[^1];
+            Assert.True(page.IsCustomModel);
+            Assert.Equal("claude-haiku-5-5", page.ApiModel);
+            page.CustomModel = "claude-new-model";
+            Assert.Equal("claude-new-model", page.ApiModel);
+            Assert.True(page.IsCustomModel);
             Assert.NotNull(page.CostText);
             await page.RefreshModelsCommand.ExecuteAsync(null);
-            Assert.Contains(page.ApiModels, m => m.Id == "claude-opus-5-6-preview");
+            Assert.Equal(["claude-opus-5-6-preview"], page.OtherModels); // the known ones are in the list already
 
             var config = File.ReadAllText(Path.Combine(_directory, "config.json"));
             Assert.Contains("\"Provider\": \"anthropic\"", config, StringComparison.Ordinal);
             Assert.Contains("claude-new-model", config, StringComparison.Ordinal);
             Assert.DoesNotContain("Q7rT", config, StringComparison.Ordinal);
 
-            page.RemoveKeyCommand.Execute(null);
+            await page.RemoveKeyCommand.ExecuteAsync(null);
             Assert.False(page.HasKey);
+            Assert.True(page.ShowKeyBox);
             Assert.Null(vault.Read("anthropic"));
 
             page.Provider = "local";

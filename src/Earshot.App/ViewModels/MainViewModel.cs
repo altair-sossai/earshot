@@ -55,7 +55,7 @@ public sealed partial class MainViewModel : ObservableObject
         Recording = new RecordingViewModel(settings, notifier, monitor.Engine);
         Transcription = new TranscriptionViewModel(settings, notifier);
         Models = new ModelsViewModel(settings, notifier);
-        Ai = new AiViewModel(settings, notifier, details);
+        Ai = new AiViewModel(settings, notifier, details, dialogs: dialogs);
         People = new PeopleViewModel(settings, notifier, dialogs, Models);
         Files = new FilesViewModel(settings, notifier, dialogs);
         Preferences = new PreferencesViewModel(settings, notifier, preferences);

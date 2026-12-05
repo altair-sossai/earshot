@@ -3,6 +3,7 @@
                     xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
                     xmlns:icons="http://metro.mahapps.com/winfx/xaml/iconpacks"
                     xmlns:c="clr-namespace:Earshot.App.Controls"
+                    xmlns:l="clr-namespace:Earshot.App.Localization"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
@@ -377,6 +378,116 @@
         <Setter Property="IsMoveToPointEnabled" Value="True" />
     </Style>
 
+    <!-- A list of choices laid out in the page (no scroll bar of its own: the page scrolls). -->
+    <Style x:Key="E.ChoiceList" TargetType="ListBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="KeyboardNavigation.DirectionalNavigation" Value="Cycle" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBox">
+                    <ItemsPresenter />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A choice shown as a card (who writes the details): accent border and a check when chosen. -->
+    <Style x:Key="E.ChoiceCard" TargetType="ListBoxItem">
+        <Setter Property="Margin" Value="0,0,8,8" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="{DynamicResource E.Text}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Back" CornerRadius="8" BorderThickness="1" Padding="14,12" Background="{DynamicResource E.Card}"
+                            BorderBrush="{DynamicResource E.CardBorder}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ContentPresenter />
+                            <icons:PackIconMaterial x:Name="Check" Grid.Column="1" Kind="CheckCircle" Width="18" Height="18" Margin="8,0,0,0"
+                                                    VerticalAlignment="Top" Foreground="{DynamicResource E.Accent}" Visibility="Hidden" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource E.Hover}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource E.Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource E.Accent}" />
+                            <Setter TargetName="Back" Property="BorderThickness" Value="2" />
+                            <Setter TargetName="Back" Property="Padding" Value="13,11" />
+                            <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A choice shown as a line with a round mark (a model of the AI provider), with a thin line between lines. -->
+    <Style x:Key="E.ChoiceRow" TargetType="ListBoxItem">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="{DynamicResource E.Text}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Line" BorderBrush="{DynamicResource E.Divider}" BorderThickness="0,1,0,0">
+                        <Border x:Name="Back" Background="Transparent" Padding="14,9">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="18" Height="18" Margin="0,1,12,0" VerticalAlignment="Top">
+                                    <Ellipse x:Name="Ring" Stroke="{DynamicResource E.SubText}" StrokeThickness="1.5" />
+                                    <Ellipse x:Name="Dot" Width="9" Height="9" Fill="{DynamicResource E.Accent}" Visibility="Hidden" />
+                                </Grid>
+                                <ContentPresenter Grid.Column="1" />
+                            </Grid>
+                        </Border>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="ItemsControl.AlternationIndex" Value="0">
+                            <Setter TargetName="Line" Property="BorderThickness" Value="0" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource E.Hover}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource E.Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource E.Accent}" />
+                            <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A note inside a page or card (what is sent, what is missing): a soft colored box with an icon. -->
+    <Style x:Key="E.Notice" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource E.Banner}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource E.BannerBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="12,9" />
+    </Style>
+
     <!-- Level meter for the microphone and the computer's audio. -->
     <Style x:Key="E.Meter" TargetType="ProgressBar">
         <Setter Property="Height" Value="6" />
@@ -386,4 +497,48 @@
         <Setter Property="Background" Value="{DynamicResource E.Divider}" />
         <Setter Property="BorderThickness" Value="0" />
     </Style>
+
+    <!-- A downloadable model in a list (transcription, language): name, size, "In use", what it is, then Download, Use or a check. -->
+    <DataTemplate x:Key="E.ModelRow">
+        <Border x:Name="Row" BorderBrush="{DynamicResource E.Divider}" BorderThickness="0,1,0,0" Padding="16,11">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource E.TextStyle}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Size}" Style="{StaticResource E.SubTextStyle}" Margin="8,1,0,0" />
+                        <Border CornerRadius="4" Padding="6,1" Margin="8,0,0,0" Background="{DynamicResource E.AccentFill}"
+                                Visibility="{Binding IsInUse, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="{l:T models.inuse}" FontSize="11" Foreground="{DynamicResource E.OnAccent}" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Description}" Style="{StaticResource E.SubTextStyle}" Margin="0,2,0,0" />
+                    <ProgressBar Value="{Binding Progress, Mode=OneWay}" Style="{StaticResource E.Meter}" Margin="0,6,0,0"
+                                 Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource E.Button}" Command="{Binding DownloadCommand}"
+                            Visibility="{Binding CanDownload, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{l:T models.download}">
+                        <StackPanel Orientation="Horizontal">
+                            <icons:PackIconMaterial Kind="Download" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="{l:T models.download}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource E.AccentButton}" Content="{l:T models.use}" Command="{Binding UseCommand}"
+                            Visibility="{Binding CanUse, Converter={StaticResource BoolToVisibility}}" />
+                    <icons:PackIconMaterial Kind="CheckCircle" Width="18" Height="18" Foreground="{DynamicResource E.Ok}"
+                                            Visibility="{Binding IsInUse, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+        <DataTemplate.Triggers>
+            <Trigger Property="ItemsControl.AlternationIndex" Value="0">
+                <Setter TargetName="Row" Property="BorderThickness" Value="0" />
+            </Trigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
 </ResourceDictionary>

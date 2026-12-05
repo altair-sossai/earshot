@@ -8,73 +8,43 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="24,6,24,24" MaxWidth="780">
 
-            <!-- Meeting details: subject, tags, people and a short summary. -->
+            <TextBlock Text="{l:T ai.intro}" Style="{StaticResource E.SubTextStyle}" Margin="4,10,0,12" />
+
+            <!-- Where things stand: off, what is missing, or who writes the details. -->
+            <Border CornerRadius="8" BorderThickness="1" Padding="14,10" Background="{DynamicResource E.Card}" BorderBrush="{DynamicResource E.CardBorder}">
+                <DockPanel>
+                    <icons:PackIconMaterial Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <icons:PackIconMaterial.Style>
+                            <Style TargetType="icons:PackIconMaterial">
+                                <Setter Property="Kind" Value="MinusCircleOutline" />
+                                <Setter Property="Foreground" Value="{DynamicResource E.Idle}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding State}" Value="Ready">
+                                        <Setter Property="Kind" Value="CheckCircle" />
+                                        <Setter Property="Foreground" Value="{DynamicResource E.Ok}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="NeedsSetup">
+                                        <Setter Property="Kind" Value="AlertCircleOutline" />
+                                        <Setter Property="Foreground" Value="{DynamicResource E.Working}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </icons:PackIconMaterial.Style>
+                    </icons:PackIconMaterial>
+                    <TextBlock Text="{Binding StateText}" Style="{StaticResource E.TextStyle}" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <!-- When the details are written and where they show. -->
             <TextBlock Text="{l:T details.section, Upper=True}" Style="{StaticResource E.SectionHeader}" />
-            <TextBlock Text="{l:T details.intro}" Style="{StaticResource E.SubTextStyle}" TextWrapping="Wrap" Margin="4,0,0,10" />
             <c:SettingsCard>
-                <c:SettingRow Label="{l:T details.show}" Info="{l:T details.show.info}">
-                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding ShowInList}" AutomationProperties.Name="{l:T details.show}" />
-                </c:SettingRow>
                 <c:SettingRow Label="{l:T details.generate}" Info="{l:T details.generate.info}">
                     <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding Generate}" AutomationProperties.Name="{l:T details.generate}" />
                 </c:SettingRow>
-                <c:SettingRow Label="{l:T details.provider}" Info="{l:T details.provider.info}">
-                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="280" ItemsSource="{Binding Providers}" DisplayMemberPath="Label"
-                              SelectedValuePath="Value" SelectedValue="{Binding Provider}" AutomationProperties.Name="{l:T details.provider}" />
+                <c:SettingRow Label="{l:T details.show}" Info="{l:T details.show.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding ShowInList}" AutomationProperties.Name="{l:T details.show}" />
                 </c:SettingRow>
-
-                <!-- An AI provider: what is sent, the key (in the Windows Credential Manager) and the model. -->
-                <Border Margin="18,4,18,8" Padding="12,9" CornerRadius="6" BorderThickness="1"
-                        Background="{DynamicResource E.Banner}" BorderBrush="{DynamicResource E.BannerBorder}"
-                        Visibility="{Binding UsesApi, Converter={StaticResource BoolToVisibility}}">
-                    <DockPanel>
-                        <icons:PackIconMaterial Kind="ShieldAlertOutline" Width="16" Height="16" Margin="0,1,10,0" VerticalAlignment="Top" />
-                        <TextBlock Text="{Binding PrivacyText}" Style="{StaticResource E.TextStyle}" TextWrapping="Wrap" />
-                    </DockPanel>
-                </Border>
-                <c:SettingRow Label="{l:T details.key}" Info="{l:T details.key.info}" Description="{Binding KeyText}"
-                              Visibility="{Binding UsesApi, Converter={StaticResource BoolToVisibility}}">
-                    <StackPanel Orientation="Horizontal">
-                        <PasswordBox x:Name="KeyBox" Width="200" Height="32" VerticalContentAlignment="Center"
-                                     Background="{DynamicResource E.Input}" BorderBrush="{DynamicResource E.CardBorder}"
-                                     mah:TextBoxHelper.Watermark="{l:T details.key.placeholder}" mah:ControlsHelper.CornerRadius="6"
-                                     KeyDown="KeyBox_KeyDown" AutomationProperties.Name="{l:T details.key}" />
-                        <Button Style="{StaticResource E.AccentButton}" Margin="6,0,0,0" Content="{l:T details.key.save}" Click="SaveKey_Click" />
-                        <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Content="{l:T details.key.check}" Command="{Binding CheckKeyCommand}"
-                                Visibility="{Binding HasKey, Converter={StaticResource BoolToVisibility}}" />
-                        <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Content="{l:T details.key.remove}" Command="{Binding RemoveKeyCommand}"
-                                Visibility="{Binding HasKey, Converter={StaticResource BoolToVisibility}}" />
-                        <Button Style="{StaticResource E.LinkButton}" Margin="10,0,0,0" Content="{l:T details.key.get}" Command="{Binding OpenKeysPageCommand}"
-                                VerticalAlignment="Center" Visibility="{Binding HasKey, Converter={StaticResource InverseBoolToVisibility}}" />
-                        <mah:ProgressRing Width="18" Height="18" Margin="10,0,0,0" IsActive="{Binding IsCheckingKey}" Foreground="{DynamicResource E.Accent}"
-                                          Visibility="{Binding IsCheckingKey, Converter={StaticResource BoolToVisibility}}" />
-                    </StackPanel>
-                </c:SettingRow>
-                <c:SettingRow Label="{l:T details.api.modelrow}" Info="{l:T details.api.modelrow.info}" Description="{Binding CostText}"
-                              Visibility="{Binding UsesApi, Converter={StaticResource BoolToVisibility}}">
-                    <StackPanel Orientation="Horizontal">
-                        <ComboBox Style="{StaticResource E.Combo}" Width="300" IsEditable="True" ItemsSource="{Binding ApiModels}"
-                                  TextSearch.TextPath="Id" Text="{Binding ApiModel, UpdateSourceTrigger=LostFocus}"
-                                  AutomationProperties.Name="{l:T details.api.modelrow}">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Id}" />
-                                        <TextBlock Text="{Binding Label}" FontSize="11" Opacity="0.7" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Content="{l:T details.api.models.refresh}" Command="{Binding RefreshModelsCommand}"
-                                Visibility="{Binding HasKey, Converter={StaticResource BoolToVisibility}}" />
-                    </StackPanel>
-                </c:SettingRow>
-
-                <c:SettingRow Label="{l:T details.gpu}" Info="{l:T details.gpu.info}"
-                              Visibility="{Binding UsesLocal, Converter={StaticResource BoolToVisibility}}">
-                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding UseGpu}" AutomationProperties.Name="{l:T details.gpu}" />
-                </c:SettingRow>
-                <c:SettingRow Label="{l:T details.all}" Info="{l:T details.all.info}" Description="{Binding StatusText}">
+                <c:SettingRow Label="{l:T details.all}" Info="{l:T details.all.help}" Description="{Binding StatusText}">
                     <StackPanel Orientation="Horizontal">
                         <mah:ProgressRing Width="18" Height="18" Margin="0,0,10,0" IsActive="{Binding Service.IsRunning}" Foreground="{DynamicResource E.Accent}"
                                           Visibility="{Binding Service.IsRunning, Converter={StaticResource BoolToVisibility}}" />
@@ -87,57 +57,186 @@
                 </c:SettingRow>
             </c:SettingsCard>
 
-            <StackPanel Visibility="{Binding UsesLocal, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock Text="{l:T details.models, Upper=True}" Style="{StaticResource E.SectionHeader}" />
-                <TextBlock Text="{l:T details.models.intro}" Style="{StaticResource E.SubTextStyle}" TextWrapping="Wrap" Margin="4,0,0,10" />
-                <Border Style="{StaticResource E.CardStyle}" Padding="0">
-                    <ItemsControl ItemsSource="{Binding Models}" AlternationCount="100000">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border x:Name="Row" BorderBrush="{DynamicResource E.Divider}" BorderThickness="0,1,0,0" Padding="18,11">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Name}" Style="{StaticResource E.TextStyle}" FontWeight="SemiBold" />
-                                                <TextBlock Text="{Binding Size}" Style="{StaticResource E.SubTextStyle}" Margin="8,1,0,0" />
-                                                <Border CornerRadius="4" Padding="6,1" Margin="8,0,0,0" Background="{DynamicResource E.AccentFill}"
-                                                        Visibility="{Binding IsInUse, Converter={StaticResource BoolToVisibility}}">
-                                                    <TextBlock Text="{l:T models.inuse}" FontSize="11" Foreground="{DynamicResource E.OnAccent}" />
-                                                </Border>
-                                            </StackPanel>
-                                            <TextBlock Text="{Binding Description}" Style="{StaticResource E.SubTextStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                            <ProgressBar Value="{Binding Progress, Mode=OneWay}" Style="{StaticResource E.Meter}" Margin="0,6,0,0"
-                                                         Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisibility}}" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button Style="{StaticResource E.Button}" Command="{Binding DownloadCommand}"
-                                                    Visibility="{Binding CanDownload, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{l:T models.download}">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <icons:PackIconMaterial Kind="Download" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                                    <TextBlock Text="{l:T models.download}" />
-                                                </StackPanel>
-                                            </Button>
-                                            <Button Style="{StaticResource E.AccentButton}" Content="{l:T models.use}" Command="{Binding UseCommand}"
-                                                    Visibility="{Binding CanUse, Converter={StaticResource BoolToVisibility}}" />
-                                            <icons:PackIconMaterial Kind="CheckCircle" Width="18" Height="18" Foreground="{DynamicResource E.Ok}"
-                                                                    Visibility="{Binding IsInUse, Converter={StaticResource BoolToVisibility}}" />
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
-                                <DataTemplate.Triggers>
-                                    <Trigger Property="ItemsControl.AlternationIndex" Value="0">
-                                        <Setter TargetName="Row" Property="BorderThickness" Value="0" />
-                                    </Trigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Border>
+            <!-- Who writes them: this computer or an AI provider, as cards. -->
+            <StackPanel Orientation="Horizontal" Margin="4,22,0,8">
+                <TextBlock Text="{l:T details.provider, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="0" VerticalAlignment="Center" />
+                <c:HelpButton Margin="4,0,0,0" Title="{l:T details.provider}" Text="{l:T details.provider.info}" />
             </StackPanel>
+            <ListBox Style="{StaticResource E.ChoiceList}" ItemContainerStyle="{StaticResource E.ChoiceCard}" Margin="0,0,-8,0"
+                     ItemsSource="{Binding Providers}" SelectedValuePath="Value" SelectedValue="{Binding Provider}"
+                     AutomationProperties.Name="{l:T details.provider}">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel>
+                            <icons:PackIconMaterial Kind="{Binding Icon}" Width="20" Height="20" Margin="0,1,12,0" VerticalAlignment="Top"
+                                                    Foreground="{DynamicResource E.Accent}" />
+                            <StackPanel>
+                                <TextBlock Text="{Binding Label}" Style="{StaticResource E.TextStyle}" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Note}" Style="{StaticResource E.SubTextStyle}" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- An AI provider: what is sent, then the key (in the Windows Credential Manager), then the model. -->
+            <c:SettingsCard Margin="0,4,0,0" Visibility="{Binding UsesApi, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Margin="16,14,16,12">
+                    <TextBlock Text="{Binding ConnectTitle}" Style="{StaticResource E.TextStyle}" FontSize="14" FontWeight="SemiBold" />
+                    <Border Style="{StaticResource E.Notice}" Margin="0,10,0,0">
+                        <DockPanel>
+                            <icons:PackIconMaterial Kind="ShieldAlertOutline" Width="16" Height="16" Margin="0,1,10,0" VerticalAlignment="Top" />
+                            <TextBlock Text="{Binding PrivacyText}" Style="{StaticResource E.TextStyle}" FontSize="12.5" />
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Step 1: the key. Typed only in this password box, never shown again: only its last characters. -->
+                <c:SettingRow Label="{l:T details.key}" Info="{l:T details.key.info}" Description="{Binding KeyText}">
+                    <Grid>
+                        <Button Style="{StaticResource E.Button}" Command="{Binding OpenKeysPageCommand}" AutomationProperties.Name="{l:T details.key.get}"
+                                Visibility="{Binding HasKey, Converter={StaticResource InverseBoolToVisibility}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{l:T details.key.get}" />
+                                <icons:PackIconMaterial Kind="OpenInNew" Width="12" Height="12" Margin="6,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding ShowSavedKey, Converter={StaticResource BoolToVisibility}}">
+                            <Button Style="{StaticResource E.Button}" Command="{Binding CheckKeyCommand}" AutomationProperties.Name="{l:T details.key.check}">
+                                <StackPanel Orientation="Horizontal">
+                                    <icons:PackIconMaterial Kind="LanConnect" Width="13" Height="13" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock Text="{l:T details.key.check}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Content="{l:T ai.key.replace}" Click="ReplaceKey_Click" />
+                            <Button Style="{StaticResource E.IconButton}" Margin="4,0,0,0" Command="{Binding RemoveKeyCommand}"
+                                    ToolTip="{l:T ai.key.remove}" AutomationProperties.Name="{l:T ai.key.remove}">
+                                <icons:PackIconMaterial Kind="DeleteOutline" Width="16" Height="16" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </c:SettingRow>
+
+                <!-- Where the key is pasted: no key yet, or "Replace". -->
+                <DockPanel Margin="16,0,16,12" Visibility="{Binding ShowKeyBox, Converter={StaticResource BoolToVisibility}}">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource E.Button}" Margin="6,0,0,0" Content="{l:T common.cancel}" Click="CancelKey_Click"
+                            Visibility="{Binding IsEditingKey, Converter={StaticResource BoolToVisibility}}" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource E.AccentButton}" Margin="8,0,0,0" Content="{l:T details.key.save}" Click="SaveKey_Click" />
+                    <PasswordBox x:Name="KeyBox" Height="32" VerticalContentAlignment="Center"
+                                 Background="{DynamicResource E.Input}" BorderBrush="{DynamicResource E.CardBorder}"
+                                 mah:TextBoxHelper.Watermark="{l:T details.key.placeholder}" mah:ControlsHelper.CornerRadius="6"
+                                 KeyDown="KeyBox_KeyDown" AutomationProperties.Name="{l:T details.key}" />
+                </DockPanel>
+
+                <!-- What the last test of the key said. -->
+                <Border Padding="16,0,16,10">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding KeyCheck}" Value="None">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel Orientation="Horizontal">
+                        <mah:ProgressRing Width="14" Height="14" Margin="0,0,8,0" IsActive="{Binding IsCheckingKey}" Foreground="{DynamicResource E.Accent}"
+                                          Visibility="{Binding IsCheckingKey, Converter={StaticResource BoolToVisibility}}" />
+                        <icons:PackIconMaterial Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center">
+                            <icons:PackIconMaterial.Style>
+                                <Style TargetType="icons:PackIconMaterial">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding KeyCheck}" Value="Works">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Setter Property="Kind" Value="CheckCircle" />
+                                            <Setter Property="Foreground" Value="{DynamicResource E.Ok}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding KeyCheck}" Value="Failed">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Setter Property="Kind" Value="AlertCircleOutline" />
+                                            <Setter Property="Foreground" Value="{DynamicResource E.Recording}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </icons:PackIconMaterial.Style>
+                        </icons:PackIconMaterial>
+                        <TextBlock Text="{Binding KeyCheckText}" Style="{StaticResource E.TextStyle}" FontSize="12.5" MaxWidth="680" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Step 2: the model, with what an hour of meeting costs. -->
+                <c:SettingRow Label="{l:T details.api.modelrow}" Info="{l:T details.api.modelrow.info}" Description="{Binding CostText}">
+                    <StackPanel Orientation="Horizontal">
+                        <mah:ProgressRing Width="16" Height="16" Margin="0,0,8,0" IsActive="{Binding IsCheckingKey}" Foreground="{DynamicResource E.Accent}"
+                                          Visibility="{Binding IsCheckingKey, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Style="{StaticResource E.Button}" Command="{Binding RefreshModelsCommand}" AutomationProperties.Name="{l:T details.api.models.refresh}"
+                                Visibility="{Binding HasKey, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Orientation="Horizontal">
+                                <icons:PackIconMaterial Kind="Refresh" Width="13" Height="13" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBlock Text="{l:T details.api.models.refresh}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </c:SettingRow>
+                <Border Margin="16,0,16,14" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource E.CardBorder}" Background="{DynamicResource E.Input}">
+                    <ListBox Style="{StaticResource E.ChoiceList}" ItemContainerStyle="{StaticResource E.ChoiceRow}" AlternationCount="1000"
+                             ItemsSource="{Binding ApiModels}" SelectedItem="{Binding SelectedApiModel}" AutomationProperties.Name="{l:T details.api.modelrow}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Cost}" Style="{StaticResource E.SubTextStyle}" Margin="12,1,0,0" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource E.TextStyle}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Note}" Style="{StaticResource E.SubTextStyle}" Margin="0,1,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <!-- "Another model": any ID, or one of those the key can use ("Load my models"). -->
+                                    <ComboBox Width="320" HorizontalAlignment="Left" Margin="0,8,0,2" IsEditable="True"
+                                              ItemsSource="{Binding DataContext.OtherModels, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                              Text="{Binding DataContext.CustomModel, RelativeSource={RelativeSource AncestorType=UserControl}, UpdateSourceTrigger=LostFocus}"
+                                              mah:TextBoxHelper.Watermark="{l:T ai.model.other.hint}" AutomationProperties.Name="{l:T ai.model.other}"
+                                              KeyDown="CustomModel_KeyDown" SelectionChanged="CustomModel_SelectionChanged">
+                                        <ComboBox.Style>
+                                            <Style TargetType="ComboBox" BasedOn="{StaticResource E.Combo}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding IsCustom}" Value="True" />
+                                                            <Condition Binding="{Binding DataContext.IsCustomModel, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ComboBox.Style>
+                                    </ComboBox>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+            </c:SettingsCard>
+
+            <!-- This computer: the language models and the graphics card. -->
+            <c:SettingsCard Margin="0,4,0,0" Visibility="{Binding UsesLocal, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Margin="16,14,16,12">
+                    <TextBlock Text="{l:T details.models}" Style="{StaticResource E.TextStyle}" FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock Text="{l:T details.models.intro}" Style="{StaticResource E.SubTextStyle}" Margin="0,4,0,0" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Models}" AlternationCount="100000" Focusable="False"
+                              ItemTemplate="{StaticResource E.ModelRow}" BorderBrush="{DynamicResource E.Divider}" BorderThickness="0,1,0,0" />
+                <c:SettingRow Label="{l:T details.gpu}" Info="{l:T details.gpu.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding UseGpu}" AutomationProperties.Name="{l:T details.gpu}" />
+                </c:SettingRow>
+            </c:SettingsCard>
 
             <!-- AI agents: their summaries, and Claude Code searching the meetings. -->
             <TextBlock Text="{l:T ai.section.agents, Upper=True}" Style="{StaticResource E.SectionHeader}" />
