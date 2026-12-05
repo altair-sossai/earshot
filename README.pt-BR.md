@@ -7,37 +7,113 @@
 [![Licença: MIT-0](https://img.shields.io/badge/licen%C3%A7a-MIT--0-blue.svg)](LICENSE)
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%2010%2F11%20x64-informational)
 
-**Transcrição automática e privada de reuniões no Windows.**
+**O Earshot anota suas reuniões online para você, com privacidade, no seu próprio computador.**
 
-O Earshot roda em segundo plano. Quando um app como Teams, Google Meet, Zoom, Slack ou Discord começa a
-usar o microfone, ele grava **os dois lados da chamada**, transcreve **no seu próprio computador** com o
-[Whisper](https://github.com/openai/whisper) e salva um arquivo Markdown por reunião, na pasta que você
-escolher. Nenhum bot entra na chamada, nada é enviado para a nuvem, e você não precisa lembrar de apertar
-"gravar".
-
-A rotina pensada é esta: deixe o Earshot rodando o dia todo e, quando uma reunião acabar (ou no fim do dia),
-entregue as transcrições ao seu agente de IA de programação (Claude Code, Codex, GitHub Copilot, Gemini CLI,
-Cursor, Antigravity) ou a qualquer assistente de chat. Você recebe a ata, as decisões, as tarefas
-relacionadas ao seu código e as dúvidas para confirmar com o cliente. Veja o
-[fluxo de trabalho no dia a dia](#fluxo-de-trabalho-no-dia-a-dia).
-
-Prefere clicar a usar o Terminal? O **aplicativo do Earshot** faz tudo numa janela: configurações, busca nas
-reuniões, ensinar vozes, escolher modelos, em português, inglês ou espanhol. O [manual de uso](docs/manual.pt-BR.md)
-mostra passo a passo, com imagens ([English](docs/manual.md), [español](docs/manual.es.md)).
+O Earshot fica quietinho perto do relógio. Quando uma reunião começa no Teams, Google Meet, Zoom, Slack,
+Discord ou qualquer outro app, ele grava sozinho. Alguns segundos depois que a reunião acaba, a transcrição
+está numa pasta que você escolhe: o que foi dito, quando e por quem. Nenhum bot entra na chamada, não há conta
+para criar, e suas reuniões não saem do seu computador.
 
 <p align="center"><img src="docs/images/pt-BR/app-search.jpg" alt="O aplicativo do Earshot: pesquisando o que foi dito nas reuniões" width="640"></p>
 
-[Read in English](README.md)
+[Read in English](README.md) · O [manual de uso](docs/manual.pt-BR.md) mostra cada página, com imagens
+([English](docs/manual.md), [español](docs/manual.es.md)).
 
-```markdown
-# Transcript 2026-12-02 14:00 (ms-teams)
+## O que ele faz por você
 
-**[00:00:05] Pessoa 1:** Bom dia. Podemos começar pela integração de pagamentos?
+- **Você nunca precisa apertar "gravar".** O Earshot percebe quando um app de reunião começa a usar o microfone
+  e para quando a chamada acaba. Reuniões emendadas viram transcrições separadas.
+- **Os dois lados da chamada:** a sua voz (*Eu*) e a dos outros (*Pessoa 1*, *Pessoa 2*..., ou o nome de verdade
+  depois que você ensina a voz de alguém ao Earshot).
+- **Ache qualquer coisa depois.** Pesquise uma palavra em todas as suas reuniões. Cada reunião também pode ganhar
+  um assunto, tags, as pessoas que participaram e um resumo curto.
+- **O áudio fica ao lado do texto**, para você ouvir de novo um trecho que saiu errado.
+- **Prints da tela:** aperte `Shift + Win + X` durante a reunião e o slide na tela entra na transcrição.
+- **Pronto para o seu assistente de IA:** entregue uma transcrição ao ChatGPT, Claude, Gemini ou Copilot e peça a
+  ata, as decisões e a sua lista de tarefas.
+- **Privado:** o reconhecimento de voz roda no seu computador. Nada é enviado, a não ser que você escolha um
+  provedor de IA para escrever os resumos das reuniões.
+- **Em português, inglês e espanhol**, claro ou escuro, e ele se atualiza sozinho.
 
-**[00:00:11] Eu:** Claro. A API precisa estar pronta até o fim de janeiro.
+## Comece em 3 passos
 
-**[00:00:19] Pessoa 2:** Também precisamos de estorno e de um relatório diário de conciliação.
-```
+1. Baixe o **`earshot-setup.exe`** da [última versão](https://github.com/altair-sossai/earshot/releases/latest).
+2. Abra. Se o Windows disser *"O Windows protegeu o computador"*, clique em **Mais informações → Executar assim
+   mesmo** (o instalador ainda não tem uma assinatura digital paga). Não precisa de senha de administrador.
+3. Na janela de boas-vindas, confira o idioma das suas reuniões e clique em **Baixar e começar**. O Earshot baixa
+   o modelo de voz uma única vez (cerca de 1 GB).
+
+Pronto: o Earshot está esperando a próxima reunião. Você precisa do Windows 10 ou 11 (64 bits) e de cerca de
+2 GB livres. Uma placa de vídeo deixa a transcrição mais rápida, mas não é obrigatória.
+
+## No dia a dia
+
+- **Entre nas reuniões como sempre.** O ícone perto do relógio ganha um ponto vermelho enquanto o Earshot grava, e
+  depois um selo laranja enquanto ele escreve a transcrição.
+- **Pode fechar a janela.** A gravação continua em segundo plano. Para abrir a janela de novo, use o atalho
+  **Earshot** no menu Iniciar, ou dê dois cliques no ícone perto do relógio.
+- **Suas transcrições** ficam na pasta que você escolheu, uma pasta por dia, por exemplo
+  `2026-12-04\1400-ms-teams-revisao-do-contrato.md`: texto simples que abre no Bloco de Notas, com o áudio da
+  reunião ao lado.
+- **Clique com o botão direito no ícone** para pausar por uma hora, para parar de gravar uma reunião que você não
+  quer guardar, ou para sair.
+
+![O aplicativo do Earshot gravando uma reunião](docs/images/pt-BR/app-home-recording.jpg)
+
+## O aplicativo, página por página
+
+| Página | Para que serve |
+|---|---|
+| **Início** | O que o Earshot está fazendo agora: dois medidores durante a gravação, pausar ou descartar, suas últimas reuniões. |
+| **Reuniões** | Todas as reuniões, da mais nova para a mais antiga, com pesquisa no que foi dito. |
+| *Configurações:* | |
+| **Gravação** | Quando gravar (sozinho, ou sempre), qual microfone, prints da tela. |
+| **Transcrição** | O idioma das suas reuniões, e o vocabulário: nomes e termos que saem errados. |
+| **Modelos** | O modelo de voz, e o uso da placa de vídeo. |
+| **Pessoas** | Separar quem falou, o seu nome no texto, ensinar ao Earshot a voz de alguém. |
+| **Resumos com IA** | Quem escreve o assunto, as tags e o resumo de cada reunião: este computador, de graça, ou Claude, GPT ou Gemini com a sua própria chave. |
+| **Arquivos** | Onde ficam as transcrições e as gravações, e quando as antigas são apagadas. |
+| **Preferências** | Idioma, claro ou escuro, cor de destaque, avisos, atualizações. |
+| **Sobre** | A versão, ajuda e créditos. |
+
+Cada opção tem um **?** redondo que explica em palavras simples, e toda mudança vale na hora.
+
+### Resumos com IA (opcional)
+
+Na página **Resumos com IA**, escolha quem escreve os resumos:
+
+- **Este computador**: grátis e privado. Baixe o modelo de linguagem sugerido (3 GB) e pronto.
+- **Anthropic (Claude)**, **OpenAI (GPT)** ou **Google (Gemini)**: costumam dar resumos melhores. Clique em
+  **Obter chave**, crie uma chave no site da empresa, cole e clique em **Salvar**, depois escolha um modelo (a
+  página mostra quanto custa, mais ou menos, uma hora de reunião). O texto de cada transcrição é enviado para
+  essa empresa, que cobra na sua conta. A sua chave fica guardada criptografada no Gerenciador de Credenciais do
+  Windows, só neste computador, e o Earshot só mostra os últimos caracteres dela.
+
+## A sua privacidade
+
+- **Avise os outros participantes** de que a reunião está sendo gravada e transcrita, e siga as regras da sua
+  empresa e a lei (LGPD).
+- O áudio e as transcrições ficam no seu computador. O Earshot só acessa a internet para baixar os modelos e
+  procurar atualizações, e para enviar as transcrições a um provedor de IA, se você escolher um.
+- Os registros do Earshot nunca guardam o que foi dito.
+
+Para desinstalar: **Configurações do Windows → Aplicativos → Aplicativos instalados → Earshot → Desinstalar**. As
+suas transcrições nunca são apagadas.
+
+Dúvidas ou problemas? Veja o [manual de uso](docs/manual.pt-BR.md#problemas-comuns) ou abra uma
+[issue](https://github.com/altair-sossai/earshot/issues).
+
+---
+
+# Para usuários técnicos
+
+Tudo acima também pode ser feito no Terminal, com o comando `earshot`, e agentes de IA de programação podem
+trabalhar direto com as suas reuniões. Esta parte cobre os [recursos em detalhes](#recursos),
+[instalar sem o instalador](#instalando-em-detalhes),
+[como o aplicativo e a linha de comando convivem](#o-aplicativo-e-a-linha-de-comando),
+o [fluxo de trabalho com um agente de IA](#fluxo-de-trabalho-no-dia-a-dia), cada [comando](#comandos),
+[como funciona](#como-funciona), os [resumos com IA](#detalhes-das-reuniões), a [configuração](#configuração) e
+[como compilar](#compilando).
 
 ## Recursos
 
@@ -54,13 +130,23 @@ mostra passo a passo, com imagens ([English](docs/manual.md), [español](docs/ma
 | **Sempre atualizado** | Atualiza-se sozinho pelas Releases do GitHub (com SHA-256), só quando não há reunião em andamento. |
 | **Fica na bandeja** | Roda como ícone perto do relógio (ponto vermelho ao gravar, selo laranja que vai enchendo ao transcrever); o painel abre quando você quiser, com uma barra de progresso para cada reunião na fila de transcrição. |
 | **Prints da tela** | Aperte `Shift+Win+X` durante a reunião para capturar a janela em primeiro plano; a imagem entra na transcrição naquele minuto. |
-| **Ache qualquer reunião** | Cada reunião ganha assunto, tags, as pessoas e um resumo curto na lista e na busca: escritos pelo seu agente de IA junto com a análise, ou por um pequeno modelo de linguagem no seu computador (opcional). |
+| **Ache qualquer reunião** | Cada reunião ganha assunto, tags, as pessoas e um resumo curto na lista e na busca: escritos pelo seu agente de IA junto com a análise, ou por um modelo de linguagem (opcional): no seu computador, ou Claude, GPT ou Gemini com a sua própria chave. |
 | **Pronto para o seu agente de IA** | Uma skill incluída transforma transcrições em decisões, requisitos, tarefas e dúvidas dentro do seu projeto, para Claude Code, Codex, Copilot, Gemini CLI, Cursor e Antigravity. |
 | **Fácil de instalar** | Um instalador que não pede administrador, ou um único `earshot.exe` (cerca de 55 MB) com o .NET embutido: sem instalar mais nada. |
 
-## Começando
+Uma transcrição fica assim:
 
-Primeira vez com o Earshot? O [manual de uso](docs/manual.pt-BR.md) explica tudo em linguagem simples.
+```markdown
+# Transcript 2026-12-02 14:00 (ms-teams)
+
+**[00:00:05] Pessoa 1:** Bom dia. Podemos começar pela integração de pagamentos?
+
+**[00:00:11] Eu:** Claro. A API precisa estar pronta até o fim de janeiro.
+
+**[00:00:19] Pessoa 2:** Também precisamos de estorno e de um relatório diário de conciliação.
+```
+
+## Instalando em detalhes
 
 1. Baixe o **`earshot-setup.exe`** da [última release](https://github.com/altair-sossai/earshot/releases/latest)
    e abra. Ele instala o Earshot para o seu usuário (sem administrador) em `%LOCALAPPDATA%\Programs\Earshot`,
@@ -95,19 +181,10 @@ configurações, os modelos, as vozes e as gravações ficam, a menos que você 
 **Requisitos:** Windows 10/11 x64; o .NET já vem dentro do executável. GPU recomendada para os modelos
 grandes; sem GPU, use `large-v3-turbo-q5_0`.
 
-## O aplicativo do Earshot
+## O aplicativo e a linha de comando
 
-![O aplicativo do Earshot gravando uma reunião](docs/images/pt-BR/app-home-recording.jpg)
-
-O aplicativo (`earshot-app.exe`) é uma janela sobre o gravador, organizada em páginas: **Início** (o que está
-acontecendo agora, pausar ou descartar uma gravação, as últimas reuniões), **Reuniões** (todas as transcrições,
-com assunto, tags, pessoas e resumo, e busca no que foi dito), **Gravação** (quando e o que gravar, prints),
-**Transcrição** (idioma, vocabulário, precisão), **Pessoas** (separar quem falou, nomes, ensinar vozes),
-**Modelos** (baixar e trocar modelos de voz, suporte à placa de vídeo, [detalhes das reuniões](#detalhes-das-reuniões)), **Arquivos** (pastas, áudio, limpeza), **Preferências** (idioma, tema, cor de
-destaque, avisos, atualizações, integrações) e **Sobre**. Cada opção tem um **?** com uma explicação simples (ao
-parar o mouse, clicar ou pelo teclado, e lida por leitores de tela), e as mudanças valem na hora. O [manual de uso](docs/manual.pt-BR.md) explica cada página.
-
-Como ele convive com a linha de comando:
+O aplicativo (`earshot-app.exe`) é uma janela sobre o gravador; o [manual de uso](docs/manual.pt-BR.md)
+explica cada página. Como ele convive com a linha de comando:
 
 - **Um gravador só.** Quem grava é sempre o `earshot.exe` em segundo plano (`earshot run --background`, o ícone
   perto do relógio). O aplicativo o inicia quando ele não está rodando e nunca grava sozinho, então uma reunião
@@ -363,8 +440,8 @@ Para achar uma reunião semanas depois sem abri-la, cada uma pode ter um **assun
 clientes, sistemas), as **pessoas** que participaram e um **resumo curto**. A página Reuniões do aplicativo
 mostra isso em cada reunião (um clique numa tag procura as outras com ela), e a busca, o `earshot search` e o
 servidor MCP também procuram neles. Eles vêm do seu agente de IA e, se você quiser, de um modelo de linguagem
-que os escreve depois de cada reunião, tudo configurável na página **Modelos** (ou em `Details` na
-configuração):
+que os escreve depois de cada reunião, tudo configurável na página **Resumos com IA** do aplicativo (ou em
+`Details` na configuração):
 
 - **Seu agente de IA.** Quando um agente analisa a reunião com a [skill incluída](#da-transcrição-às-tarefas-agentes-de-ia),
   ele os escreve no topo do resumo da reunião (`1400-ms-teams.summary.md`) como front matter YAML. São os
@@ -395,8 +472,9 @@ configuração):
   (Gemini), com a sua própria chave de API, no lugar do modelo do seu computador. Os detalhes costumam ser
   melhores, em poucos segundos e sem placa de vídeo, mas **a transcrição de cada reunião é enviada ao
   provedor** (só o texto, com o vocabulário; nenhum áudio, captura de tela ou configuração) e o provedor cobra
-  na sua conta. Escolha na página Modelos, cole a chave ali e escolha um modelo; a página mostra quanto custa
-  uma hora de reunião com cada um (preços de dezembro de 2026):
+  na sua conta. Na página **Resumos com IA**, escolha o provedor, clique em *Obter chave*, cole a chave e
+  *Salvar* (o Earshot a testa na hora), depois escolha um modelo; a página mostra quanto custa uma hora de
+  reunião com cada um (preços de dezembro de 2026):
 
   | Provedor | Modelos da lista (o primeiro é o mais capaz) | Cerca de, por hora de reunião |
   |---|---|---|
@@ -404,14 +482,14 @@ configuração):
   | OpenAI (GPT) | `gpt-6.2-astra` (padrão), `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna` | US$ 0,20 / 0,05 / 0,03 / 0,003 |
   | Google (Gemini) | `gemini-4-carbon`, `gemini-4-hydrogen`, `gemini-3.8-flash` (padrão), `gemini-3.5-flash-lite` | US$ 0,10 / 0,04 / 0,04 / 0,01 |
 
-  *Atualizar lista* acrescenta todos os outros modelos de texto que a sua chave pode usar, e dá para digitar
-  qualquer ID de modelo. Como a chave é guardada:
+  *Outro modelo* aceita qualquer ID de modelo, e *Carregar meus modelos* lista todos os outros modelos de texto
+  que a sua chave pode usar. Como a chave é guardada:
 
   - Fica no **Gerenciador de Credenciais do Windows** (o que o Windows recomenda para aplicativos de desktop):
     criptografada pelo Windows com o seu login, só neste computador, como `Earshot/anthropic` (ou `openai`,
     `google`). Nunca nos arquivos, registros, status ou servidor MCP do Earshot, e nunca é mostrada inteira de
-    novo (só `…x9F2`). Remova na página Modelos, com `earshot details key <provedor> --remove` ou em Painel de
-    Controle → Gerenciador de Credenciais.
+    novo (só `…x9F2`). Troque ou remova na página Resumos com IA, com
+    `earshot details key <provedor> --remove` ou em Painel de Controle → Gerenciador de Credenciais.
   - É digitada só no aplicativo (um campo de senha), nunca na linha de comando, para ficar fora do histórico
     do terminal.
   - Só é enviada ao endereço do próprio provedor (`api.anthropic.com`, `api.openai.com`,
@@ -469,7 +547,8 @@ no Claude Code).
 responde sozinho "o que decidimos sobre a nota fiscal semana passada?" ou "quando o cliente falou do prazo?",
 buscando e lendo as suas reuniões. Ele só lê a pasta de transcrições (e os resumos), roda no seu computador e
 não envia nada para lugar nenhum; o agente vê o que pedir. Rode `earshot mcp` num terminal para ver o comando
-com o seu caminho, por exemplo para o Claude Code:
+com o seu caminho (a página Resumos com IA do aplicativo também o copia, em *Agentes de IA*), por exemplo
+para o Claude Code:
 
 ```powershell
 claude mcp add earshot --scope user -- "$env:LOCALAPPDATA\Programs\Earshot\earshot.exe" mcp

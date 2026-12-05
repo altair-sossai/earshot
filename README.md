@@ -7,26 +7,134 @@
 [![License: MIT-0](https://img.shields.io/badge/license-MIT--0-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-informational)
 
-**Automatic, private meeting transcription for Windows.**
+**Earshot writes down your online meetings for you, privately, on your own computer.**
 
-Earshot runs quietly in the background. When an app such as Teams, Google Meet, Zoom, Slack or Discord
-starts using your microphone, it records **both sides of the call**, transcribes it **on your own
-computer** with [Whisper](https://github.com/openai/whisper), and saves one Markdown file per meeting in
-the folder you choose. No bots join your calls, nothing is uploaded, and you never have to remember to
-press "record".
-
-The intended routine: leave Earshot running all day, and when a meeting ends (or at the end of the day)
-hand its transcripts to your AI coding agent (Claude Code, Codex, GitHub Copilot, Gemini CLI, Cursor,
-Antigravity) or any chat assistant. You get meeting notes, decisions, the tasks to do mapped to your code,
-and the questions to confirm with the client. See the [daily workflow](#daily-workflow).
-
-Prefer clicks to a terminal? The **Earshot app** does it all in a window: settings, searching past meetings,
-teaching voices, choosing models, in English, Portuguese or Spanish. The [user guide](docs/manual.md) shows it step
-by step, with screenshots ([português](docs/manual.pt-BR.md), [español](docs/manual.es.md)).
+Earshot waits quietly next to the clock. When a meeting starts in Teams, Google Meet, Zoom, Slack, Discord or
+any other app, it records it by itself. A few seconds after the meeting ends, the transcript is in a folder you
+choose: what was said, when, and by whom. No bot joins the call, there is no account to create, and your
+meetings never leave your computer.
 
 <p align="center"><img src="docs/images/en/app-search.jpg" alt="The Earshot app: searching what was said in past meetings" width="640"></p>
 
-[Leia em português](README.pt-BR.md)
+[Leia em português](README.pt-BR.md) · The [user guide](docs/manual.md) shows every page with screenshots
+([português](docs/manual.pt-BR.md), [español](docs/manual.es.md)).
+
+## What it does for you
+
+- **You never have to press "record".** Earshot notices when a meeting app starts using the microphone, and
+  stops when the call ends. Back-to-back meetings become separate transcripts.
+- **Both sides of the call:** your voice (*Me*) and everyone else's (*Speaker 1*, *Speaker 2*..., or their real
+  names once you teach Earshot their voices).
+- **Find anything later.** Search for a word across all your meetings. Each meeting can also get a subject,
+  tags, the people who took part and a short summary.
+- **The audio stays next to the text**, so you can listen again to a passage that came out wrong.
+- **Screenshots:** press `Shift + Win + X` during a meeting and the slide on screen goes into the transcript.
+- **Ready for your AI assistant:** hand a transcript to ChatGPT, Claude, Gemini or Copilot and ask for the
+  minutes, the decisions and your to-do list.
+- **Private:** speech recognition runs on your computer. Nothing is uploaded, unless you choose an AI provider
+  to write the meeting summaries.
+- **In English, Portuguese and Spanish**, light or dark, and it updates itself.
+
+## Get started in 3 steps
+
+1. Download **`earshot-setup.exe`** from the [latest release](https://github.com/altair-sossai/earshot/releases/latest).
+2. Open it. If Windows says *"Windows protected your PC"*, click **More info → Run anyway** (the installer has
+   no paid digital signature yet). No administrator password is needed.
+3. In the welcome window, check the language of your meetings and click **Download and start**. Earshot
+   downloads its speech model once (about 1 GB).
+
+That's it: Earshot is waiting for your next meeting. You need Windows 10 or 11 (64-bit) and about 2 GB of free
+space. A graphics card makes transcription faster, but is not required.
+
+## Every day
+
+- **Join your meetings as usual.** The icon near the clock gets a red dot while Earshot records, then an orange
+  badge while it writes the transcript.
+- **You can close the window.** Recording keeps going in the background. To open the window again, use the
+  **Earshot** shortcut in the Start menu, or double-click the icon near the clock.
+- **Your transcripts** are in the folder you chose, one folder per day, for example
+  `2026-12-04\1400-ms-teams-contract-review.md`: plain text that opens in Notepad, with the meeting's audio
+  next to it.
+- **Right-click the icon** to pause for an hour, to stop recording a meeting you don't want to keep, or to exit.
+
+![The Earshot app while recording a meeting](docs/images/en/app-home-recording.jpg)
+
+## The app, page by page
+
+| Page | What it is for |
+|---|---|
+| **Home** | What Earshot is doing now: two meters while it records, pause or discard, your latest meetings. |
+| **Meetings** | Every meeting, newest first, with a search over what was said. |
+| *Settings:* | |
+| **Recording** | When to record (by itself, or always), which microphone, screenshots. |
+| **Transcription** | The language of your meetings, and the vocabulary: names and terms that come out wrong. |
+| **Models** | The speech model, and using the graphics card. |
+| **People** | Telling the speakers apart, your name in the text, teaching Earshot someone's voice. |
+| **AI summaries** | Who writes each meeting's subject, tags and summary: this computer, for free, or Claude, GPT or Gemini with your own key. |
+| **Files** | Where transcripts and recordings are kept, and when old ones are deleted. |
+| **Preferences** | Language, light or dark, accent color, notifications, updates. |
+| **About** | The version, help and credits. |
+
+Every option has a round **?** that explains it in plain words, and every change applies right away.
+
+### AI summaries (optional)
+
+On the **AI summaries** page, pick who writes the summaries:
+
+- **This computer**: free and private. Download the suggested language model (3 GB) and you are done.
+- **Anthropic (Claude)**, **OpenAI (GPT)** or **Google (Gemini)**: usually better summaries. Click **Get a
+  key**, create a key on the company's site, paste it and click **Save**, then pick a model (the page shows
+  about how much an hour of meeting costs). The text of each transcript is sent to that company, which charges
+  your account. Your key is kept encrypted in the Windows Credential Manager, only on this computer, and Earshot
+  only ever shows its last characters.
+
+## Your privacy
+
+- **Tell the other participants** that the meeting is being recorded and transcribed, and follow your company's
+  rules and the law.
+- Audio and transcripts stay on your computer. Earshot only goes online to download its models and check for
+  updates, and to send transcripts to an AI provider if you choose one.
+- Earshot's logs never contain what was said.
+
+To uninstall: **Windows Settings → Apps → Installed apps → Earshot → Uninstall**. Your transcripts are never
+deleted.
+
+Questions or problems? See the [user guide](docs/manual.md#troubleshooting) or open an
+[issue](https://github.com/altair-sossai/earshot/issues).
+
+---
+
+# For technical users
+
+Everything above can also be done from a terminal with the `earshot` command, and AI coding agents can work
+with your meetings directly. This part covers the [features in detail](#features),
+[installing without the installer](#installing-in-detail),
+[how the app and the command line fit together](#the-app-and-the-command-line),
+the [daily workflow with an AI agent](#daily-workflow), every [command](#commands),
+[how it works](#how-it-works), the [AI summaries](#meeting-details), the [configuration](#configuration) and
+[building from source](#building-from-source).
+
+## Features
+
+| | |
+|---|---|
+| **Hands-free** | Detects meetings by watching which apps use the microphone; starts and stops by itself, one transcript per meeting even when calls are back to back. |
+| **Both sides of the call** | Your microphone (*Me*) and the computer's sound (*Others*) are recorded as separate tracks and merged in time order. |
+| **Who said what** | Optional speaker diarization tells the other participants apart: *Speaker 1*, *Speaker 2*… |
+| **100% local** | Whisper (whisper.cpp) and the diarization models run on your machine. No account, no telemetry, no cloud (unless you choose an AI provider for [meeting details](#meeting-details)). |
+| **GPU accelerated** | Vulkan on any GPU out of the box, preferring the dedicated one; optional CUDA for NVIDIA (`earshot gpu install`), or CPU. |
+| **Clean output** | Voice-activity detection skips silence; echo from speakers and common Whisper hallucinations are removed. |
+| **Audio alongside, then cleaned up** | Each transcript gets the meeting's audio (`.mp3`, same name) to play back a doubtful passage; transcripts, screenshots and audio are kept for 30 days (configurable), then deleted automatically. |
+| **Crash safe** | Audio is written to disk while recording; interrupted sessions are transcribed on the next start. A meeting that cannot be transcribed keeps its audio and is flagged in the tray, ready for `earshot retry`. |
+| **Always up to date** | Updates itself from GitHub Releases (SHA-256 verified), only when no meeting is in progress. |
+| **Lives in the tray** | Runs as an icon near the clock (red dot while recording, orange badge that fills up while transcribing); a dashboard window opens on demand, with a progress bar for each meeting waiting to be transcribed. |
+| **Screenshots** | Press `Shift+Win+X` during a meeting to capture the window in front; the image lands in the transcript at that moment. |
+| **Find any meeting** | Each meeting gets a subject, tags, the people and a short summary in the list and the search: written by your AI agent with its analysis, or by a language model (optional): on your computer, or Claude, GPT or Gemini with your own key. |
+| **Ready for your AI agent** | A bundled skill turns transcripts into decisions, requirements, tasks and open questions inside your project, for Claude Code, Codex, Copilot, Gemini CLI, Cursor and Antigravity. |
+| **A window or a terminal** | The Earshot app for everyday use (settings, search, voices, models), and the `earshot` command line for scripts and AI agents. Both drive the same recorder. |
+| **Easy to install** | An installer without admin rights, or a single `earshot.exe` (about 55 MB) with .NET built in: nothing else to install. |
+
+A transcript looks like this:
 
 ```markdown
 ---
@@ -48,29 +156,7 @@ audio: "E:\\Earshot\\recordings\\20261202-140000-ms-teams"
 **[00:00:19] Speaker 2:** We also need refunds and a daily settlement report.
 ```
 
-## Features
-
-| | |
-|---|---|
-| **Hands-free** | Detects meetings by watching which apps use the microphone; starts and stops by itself, one transcript per meeting even when calls are back to back. |
-| **Both sides of the call** | Your microphone (*Me*) and the computer's sound (*Others*) are recorded as separate tracks and merged in time order. |
-| **Who said what** | Optional speaker diarization tells the other participants apart: *Speaker 1*, *Speaker 2*… |
-| **100% local** | Whisper (whisper.cpp) and the diarization models run on your machine. No account, no telemetry, no cloud (unless you choose an AI provider for [meeting details](#meeting-details)). |
-| **GPU accelerated** | Vulkan on any GPU out of the box, preferring the dedicated one; optional CUDA for NVIDIA (`earshot gpu install`), or CPU. |
-| **Clean output** | Voice-activity detection skips silence; echo from speakers and common Whisper hallucinations are removed. |
-| **Audio alongside, then cleaned up** | Each transcript gets the meeting's audio (`.mp3`, same name) to play back a doubtful passage; transcripts, screenshots and audio are kept for 30 days (configurable), then deleted automatically. |
-| **Crash safe** | Audio is written to disk while recording; interrupted sessions are transcribed on the next start. A meeting that cannot be transcribed keeps its audio and is flagged in the tray, ready for `earshot retry`. |
-| **Always up to date** | Updates itself from GitHub Releases (SHA-256 verified), only when no meeting is in progress. |
-| **Lives in the tray** | Runs as an icon near the clock (red dot while recording, orange badge that fills up while transcribing); a dashboard window opens on demand, with a progress bar for each meeting waiting to be transcribed. |
-| **Screenshots** | Press `Shift+Win+X` during a meeting to capture the window in front; the image lands in the transcript at that moment. |
-| **Find any meeting** | Each meeting gets a subject, tags, the people and a short summary in the list and the search: written by your AI agent with its analysis, or by a small language model on your computer (optional). |
-| **Ready for your AI agent** | A bundled skill turns transcripts into decisions, requirements, tasks and open questions inside your project, for Claude Code, Codex, Copilot, Gemini CLI, Cursor and Antigravity. |
-| **A window or a terminal** | The Earshot app for everyday use (settings, search, voices, models), and the `earshot` command line for scripts and AI agents. Both drive the same recorder. |
-| **Easy to install** | An installer without admin rights, or a single `earshot.exe` (about 55 MB) with .NET built in: nothing else to install. |
-
-## Quick start
-
-New to Earshot? The [user guide](docs/manual.md) walks through everything in plain language.
+## Installing in detail
 
 1. Download **`earshot-setup.exe`** from the [latest release](https://github.com/altair-sossai/earshot/releases/latest)
    and run it. It installs Earshot for your user (no admin rights) in `%LOCALAPPDATA%\Programs\Earshot`, with
@@ -103,20 +189,10 @@ transcripts are never deleted.
 **Requirements:** Windows 10/11 x64; .NET is built into the executable. A GPU is recommended for the
 large models; without one, choose `large-v3-turbo-q5_0`.
 
-## The Earshot app
+## The app and the command line
 
-![The Earshot app while recording a meeting](docs/images/en/app-home-recording.jpg)
-
-The app (`earshot-app.exe`) is a window over the recorder, organized in pages: **Home** (what is happening
-now, pause or discard a recording, the latest meetings), **Meetings** (every transcript with its subject, tags,
-people and summary, and a search over what was said), **Recording** (when and what to record, screenshots),
-**Transcription** (language, vocabulary, accuracy), **People** (telling speakers apart, names, teaching voices),
-**Models** (download and switch speech models, GPU support, [meeting details](#meeting-details)), **Files** (folders, audio, clean-up), **Preferences** (language, theme, accent color,
-notifications, updates, integrations) and **About**. Every option has a **?** with a plain-language explanation
-(on hover, click or the keyboard, and read by screen readers), and changes apply right away. The [user guide](docs/manual.md)
-walks through each page.
-
-How it fits with the command line:
+The app (`earshot-app.exe`) is a window over the recorder; the [user guide](docs/manual.md) walks through each
+page. How it fits with the command line:
 
 - **One recorder.** Recording is always done by `earshot.exe` in the background (`earshot run --background`,
   the tray icon). The app starts it when it is not running and never records by itself, so a meeting is never
@@ -375,7 +451,8 @@ To find a meeting weeks later without opening it, each one can have a **subject*
 clients, systems), the **people** who took part and a **short summary**. The app's Meetings page shows them on
 every meeting (a click on a tag looks for the others with it), and the search, `earshot search` and the MCP
 server look into them too. They come from your AI agent and, if you want, from a language model that writes
-them after each meeting, all configurable on the **Models** page (or under `Details` in the configuration):
+them after each meeting, all configurable on the app's **AI summaries** page (or under `Details` in the
+configuration):
 
 - **Your AI agent.** When an agent analyzes a meeting with the [bundled skill](#from-transcript-to-tasks-ai-agents),
   it writes them at the top of the meeting's summary (`1400-ms-teams.summary.md`) as YAML front matter. These
@@ -406,8 +483,9 @@ them after each meeting, all configurable on the **Models** page (or under `Deta
   (Gemini), with your own API key, instead of the model on your computer. The details are usually better,
   in a few seconds and without a graphics card, but **each meeting's transcript is sent to the provider**
   (the text only, with the vocabulary; no audio, screenshots or settings) and the provider charges your
-  account. Choose it on the Models page, paste the key there and pick a model; the page shows what an hour of
-  meeting costs with each one (December 2026 prices):
+  account. On the **AI summaries** page, pick the provider, click *Get a key*, paste the key and *Save* (Earshot
+  tests it right away), then pick a model; the page shows what an hour of meeting costs with each one
+  (December 2026 prices):
 
   | Provider | Models in the list (first: most capable) | About per hour of meeting |
   |---|---|---|
@@ -415,14 +493,14 @@ them after each meeting, all configurable on the **Models** page (or under `Deta
   | OpenAI (GPT) | `gpt-6.2-astra` (default), `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna` | US$ 0.20 / 0.05 / 0.03 / 0.003 |
   | Google (Gemini) | `gemini-4-carbon`, `gemini-4-hydrogen`, `gemini-3.8-flash` (default), `gemini-3.5-flash-lite` | US$ 0.10 / 0.04 / 0.04 / 0.01 |
 
-  *Update list* adds every other text model your key can use, and any model ID can be typed. How the key is
-  kept:
+  *Another model* takes any model ID, and *Load my models* lists every other text model your key can use. How
+  the key is kept:
 
   - It is stored in the **Windows Credential Manager** (what Windows recommends for desktop apps): encrypted
     by Windows with your sign-in, on this computer only, as `Earshot/anthropic` (or `openai`, `google`).
     Never in Earshot's files, logs, status or MCP server, and never shown again in full (only `…x9F2`).
-    Remove it on the Models page, with `earshot details key <provider> --remove`, or in Control Panel →
-    Credential Manager.
+    Replace or remove it on the AI summaries page, with `earshot details key <provider> --remove`, or in
+    Control Panel → Credential Manager.
   - It is typed only in the app (a password box), never on the command line, so it stays out of shell history.
   - It is sent only to the provider's own address (`api.anthropic.com`, `api.openai.com`,
     `generativelanguage.googleapis.com`), over HTTPS. Earshot refuses any other host, even if an environment
@@ -476,7 +554,8 @@ it by name (e.g. `/analyze-meeting <file>` in Claude Code).
 answer "what did we decide about the invoice last week?" or "when did the client mention the deadline?" on its
 own, by searching and reading your meetings. It only reads the transcripts folder (and their summaries), runs
 on your computer and sends nothing anywhere; the agent sees what it asks for. Run `earshot mcp` in a terminal
-for the command with your path, e.g. for Claude Code:
+for the command with your path (the app's AI summaries page copies it too, under *AI agents*), e.g. for
+Claude Code:
 
 ```powershell
 claude mcp add earshot --scope user -- "$env:LOCALAPPDATA\Programs\Earshot\earshot.exe" mcp
@@ -700,7 +779,7 @@ src/Earshot.App      Windows app (WPF, MahApps.Metro): a window over the same re
 tests/Earshot.Tests  unit and integration tests (synthetic audio only)
 tests/Earshot.App.Tests  app tests (texts in the three languages, themes and contrast, help on every option, settings, one window at a time, every page loads)
 installer            NSIS installer (per user) and its build script
-docs                 user guide (English and Portuguese)
+docs                 user guide (English, Portuguese and Spanish) and its screenshots
 ```
 
 **Releases:** every push to `main` runs CI; when it passes, the next patch version is tagged and
