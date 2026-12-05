@@ -9,6 +9,7 @@ using Earshot.Core.Configuration;
 using Earshot.Core.Detection;
 using Earshot.Core.Diagnostics;
 using Earshot.Core.Pipeline;
+using Earshot.Core.Platform;
 using Earshot.Core.Retention;
 using Earshot.Core.Transcription;
 using Earshot.Core.Updates;
@@ -71,7 +72,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
                 return await RunEngineAsync(EngineHostMode.Tray, cancellationToken);
             }
 
-            if (SingleInstance.IsRunningElsewhere())
+            if (EngineControl.IsRunningElsewhere())
             {
                 return 0;
             }
@@ -100,10 +101,10 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             return 1;
         }
 
-        if (!SingleInstance.IsRunningElsewhere())
+        if (!EngineControl.IsRunningElsewhere())
         {
             Ui.Info("Starting Earshot in the background...");
-            if (!BackgroundMode.Start() || !BackgroundMode.WaitUntilRunning(TimeSpan.FromSeconds(20)))
+            if (!BackgroundMode.Start() || !EngineControl.WaitUntilRunning(TimeSpan.FromSeconds(20)))
             {
                 Ui.Error("Earshot could not start in the background. Try 'earshot run --foreground' and check the logs.");
                 return 1;
@@ -236,7 +237,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
     private async Task<int> RunEngineAsync(EngineHostMode mode, CancellationToken cancellationToken)
     {
         var liveUi = mode == EngineHostMode.LiveConsole;
-        if (!SingleInstance.TryAcquire())
+        if (!EngineControl.TryAcquire())
         {
             if (liveUi)
             {
@@ -261,7 +262,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             cts.Cancel();
             stopped.Wait(TimeSpan.FromSeconds(4));
         });
-        using var stopListener = BackgroundMode.ListenForStop(() =>
+        using var stopListener = EngineControl.ListenForStop(() =>
         {
             Log.Info("Stop requested.");
             cts.Cancel();
@@ -292,9 +293,9 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
         var updateTask = UpdateLoopAsync(options, engine, cts);
         var retentionTask = RetentionLoopAsync(options, cts.Token);
         var statusTask = PublishStatusAsync(Snapshot, engineTask);
-        using var retryListener = BackgroundMode.ListenForRetry(() => engine.RetryFailed());
-        using var pauseListener = BackgroundMode.ListenForPauseReload(engine.ApplySavedPause);
-        using var skipListener = BackgroundMode.ListenForSkip(() => engine.DiscardCurrent());
+        using var retryListener = EngineControl.ListenForRetry(() => engine.RetryFailed());
+        using var pauseListener = EngineControl.ListenForPauseReload(engine.ApplySavedPause);
+        using var skipListener = EngineControl.ListenForSkip(() => engine.DiscardCurrent());
         using var trayIcon = mode == EngineHostMode.Tray ? new TrayIcon(() => StatusFile.Read(), () => options.Output.Notifications, new TrayActions(
                 () => cts.Cancel(),
                 () => engine.RetryFailed(),

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Earshot.Cli.Infrastructure;
 using Earshot.Core.Configuration;
 using Earshot.Core.Diagnostics;
+using Earshot.Core.Platform;
 using Earshot.Core.Transcription;
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -121,7 +122,7 @@ public sealed class GpuInstallCommand : AsyncCommand<GpuInstallSettings>
             Ui.Info($"Model.Runtimes is now {string.Join(", ", options.Model.Runtimes)}.");
         }
 
-        Ui.Info(SingleInstance.IsRunningElsewhere()
+        Ui.Info(EngineControl.IsRunningElsewhere()
             ? "Restart Earshot (Exit in the tray menu, then start it again) to transcribe with CUDA."
             : "The next transcription uses CUDA ('earshot gpu' shows what was used).");
         return 0;

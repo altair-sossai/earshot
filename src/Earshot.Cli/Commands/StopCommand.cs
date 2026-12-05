@@ -1,5 +1,5 @@
-using Earshot.Cli.Background;
 using Earshot.Cli.Infrastructure;
+using Earshot.Core.Platform;
 using Spectre.Console.Cli;
 
 namespace Earshot.Cli.Commands;
@@ -9,19 +9,19 @@ public sealed class StopCommand : Command<EmptyCommandSettings>
 {
     public override int Execute(CommandContext context, EmptyCommandSettings settings, CancellationToken cancellationToken)
     {
-        if (!SingleInstance.IsRunningElsewhere() || !BackgroundMode.RequestStop())
+        if (!EngineControl.IsRunningElsewhere() || !EngineControl.RequestStop())
         {
             Ui.Info("Earshot is not running.");
             return 0;
         }
 
         var deadline = DateTime.UtcNow.AddSeconds(15);
-        while (SingleInstance.IsRunningElsewhere() && DateTime.UtcNow < deadline)
+        while (EngineControl.IsRunningElsewhere() && DateTime.UtcNow < deadline)
         {
             Thread.Sleep(250);
         }
 
-        if (SingleInstance.IsRunningElsewhere())
+        if (EngineControl.IsRunningElsewhere())
         {
             Ui.Warning("Earshot is still finishing; it will stop in a moment.");
             return 1;

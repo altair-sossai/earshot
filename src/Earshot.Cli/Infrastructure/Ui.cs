@@ -1,4 +1,5 @@
 using Earshot.Core.Configuration;
+using Earshot.Core.Platform;
 using Earshot.Core.Transcription;
 using Spectre.Console;
 
@@ -22,7 +23,7 @@ internal static class Ui
     /// </summary>
     public static bool RequireEarshotClosed(string reason)
     {
-        if (!SingleInstance.IsRunningElsewhere())
+        if (!EngineControl.IsRunningElsewhere())
         {
             return true;
         }

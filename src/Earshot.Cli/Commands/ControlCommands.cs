@@ -1,9 +1,9 @@
 using System.ComponentModel;
-using Earshot.Cli.Background;
 using Earshot.Cli.Infrastructure;
 using Earshot.Core;
 using Earshot.Core.Configuration;
 using Earshot.Core.Pipeline;
+using Earshot.Core.Platform;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
@@ -26,7 +26,7 @@ public sealed class PauseCommand : Command<PauseSettings>
     {
         var until = DateTimeOffset.Now.AddMinutes(settings.Minutes);
         PauseState.Write(EarshotPaths.LocalDir, until);
-        if (SingleInstance.IsRunningElsewhere() && BackgroundMode.RequestPauseReload())
+        if (EngineControl.IsRunningElsewhere() && EngineControl.RequestPauseReload())
         {
             Ui.Success($"Recording paused until {until:HH:mm}. The current meeting (if any) stops here and is transcribed. 'earshot resume' ends the pause.");
         }
@@ -46,9 +46,9 @@ public sealed class ResumeCommand : Command<EmptyCommandSettings>
     {
         var wasPaused = PauseState.Read(EarshotPaths.LocalDir) is { } until && until > DateTimeOffset.Now;
         PauseState.Clear(EarshotPaths.LocalDir);
-        if (SingleInstance.IsRunningElsewhere())
+        if (EngineControl.IsRunningElsewhere())
         {
-            BackgroundMode.RequestPauseReload();
+            EngineControl.RequestPauseReload();
         }
 
         if (wasPaused)
@@ -77,7 +77,7 @@ public sealed class SkipCommand : Command<SkipSettings>
     public override int Execute(CommandContext context, SkipSettings settings, CancellationToken cancellationToken)
     {
         var status = StatusFile.Read();
-        if (!SingleInstance.IsRunningElsewhere() || status is null || status.IsStale(DateTimeOffset.Now))
+        if (!EngineControl.IsRunningElsewhere() || status is null || status.IsStale(DateTimeOffset.Now))
         {
             Ui.Info("Earshot is not running.");
             return 1;
@@ -104,7 +104,7 @@ public sealed class SkipCommand : Command<SkipSettings>
             }
         }
 
-        BackgroundMode.RequestSkip();
+        EngineControl.RequestSkip();
         Ui.Success($"The meeting ({meeting}) was not kept. Earshot records again when the next meeting starts.");
         return 0;
     }

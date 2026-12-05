@@ -5,6 +5,7 @@ using Earshot.Core;
 using Earshot.Core.Audio;
 using Earshot.Core.Configuration;
 using Earshot.Core.Pipeline;
+using Earshot.Core.Platform;
 using Earshot.Core.Transcription;
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -34,7 +35,7 @@ public sealed class RecordCommand : AsyncCommand<RecordSettings>
     public override async Task<int> ExecuteAsync(CommandContext context, RecordSettings settings, CancellationToken cancellationToken)
     {
         // Same single-instance lock as "run": two recorders would capture the same meeting twice.
-        if (!SingleInstance.TryAcquire())
+        if (!EngineControl.TryAcquire())
         {
             Ui.Warning("Earshot is already running and records meetings automatically. Close it to record manually.");
             return 1;

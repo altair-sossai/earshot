@@ -121,7 +121,7 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
         {
             if (Directory.Exists(currentModels) && Directory.EnumerateFiles(currentModels).Any(f => ModelCatalog.IsModelFile(Path.GetFileName(f))))
             {
-                if (SingleInstance.IsRunningElsewhere())
+                if (EngineControl.IsRunningElsewhere())
                 {
                     Ui.Warning("Earshot is running; move the existing models later with 'earshot models move'.");
                 }

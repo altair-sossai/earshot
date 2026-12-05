@@ -4,6 +4,7 @@ using Earshot.Cli.Commands;
 using Earshot.Cli.Infrastructure;
 using Earshot.Core;
 using Earshot.Core.Diagnostics;
+using Earshot.Core.Platform;
 using Earshot.Core.Updates;
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -178,7 +179,7 @@ try
 }
 finally
 {
-    SingleInstance.Release();
+    EngineControl.Release();
 }
 
 if (RestartRequest.Pending is { } restart)

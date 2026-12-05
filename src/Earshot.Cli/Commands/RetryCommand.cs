@@ -1,9 +1,9 @@
 using System.ComponentModel;
-using Earshot.Cli.Background;
 using Earshot.Cli.Infrastructure;
 using Earshot.Core;
 using Earshot.Core.Configuration;
 using Earshot.Core.Pipeline;
+using Earshot.Core.Platform;
 using Earshot.Core.Transcription;
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -56,9 +56,9 @@ public sealed class RetryCommand : AsyncCommand<RetrySettings>
             return 0;
         }
 
-        if (SingleInstance.IsRunningElsewhere())
+        if (EngineControl.IsRunningElsewhere())
         {
-            if (!BackgroundMode.RequestRetry())
+            if (!EngineControl.RequestRetry())
             {
                 Ui.Error("Earshot is running but did not answer. Restart it and try again.");
                 return 1;
@@ -68,7 +68,7 @@ public sealed class RetryCommand : AsyncCommand<RetrySettings>
             return 0;
         }
 
-        if (!SingleInstance.TryAcquire())
+        if (!EngineControl.TryAcquire())
         {
             Ui.Warning("Earshot is starting; run 'earshot retry' again in a moment.");
             return 1;

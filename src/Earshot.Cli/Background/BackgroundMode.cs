@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Earshot.Cli.Infrastructure;
 using Earshot.Core.Diagnostics;
-using Earshot.Core.Platform;
 
 namespace Earshot.Cli.Background;
 
@@ -53,28 +52,4 @@ internal static class BackgroundMode
         info.Environment[Variable] = "1";
         return info;
     }
-
-    /// <summary>Waits until the background process holds the single-instance lock.</summary>
-    public static bool WaitUntilRunning(TimeSpan timeout) => EngineControl.WaitUntilRunning(timeout);
-
-    /// <summary>Asks the running background process to stop. Returns false when none is running.</summary>
-    public static bool RequestStop() => EngineControl.RequestStop();
-
-    /// <summary>Invokes <paramref name="onStop"/> when another process calls <see cref="RequestStop"/>.</summary>
-    public static IDisposable ListenForStop(Action onStop) => EngineControl.ListenForStop(onStop);
-
-    /// <summary>Asks the running recorder to transcribe its failed meetings again. Returns false when none is running.</summary>
-    public static bool RequestRetry() => EngineControl.RequestRetry();
-
-    public static IDisposable ListenForRetry(Action onRetry) => EngineControl.ListenForRetry(onRetry);
-
-    /// <summary>Asks the running recorder to reread the pause state ("earshot pause" / "earshot resume").</summary>
-    public static bool RequestPauseReload() => EngineControl.RequestPauseReload();
-
-    public static IDisposable ListenForPauseReload(Action onPause) => EngineControl.ListenForPauseReload(onPause);
-
-    /// <summary>Asks the running recorder to stop and delete the meeting being recorded ("earshot skip").</summary>
-    public static bool RequestSkip() => EngineControl.RequestSkip();
-
-    public static IDisposable ListenForSkip(Action onSkip) => EngineControl.ListenForSkip(onSkip);
 }

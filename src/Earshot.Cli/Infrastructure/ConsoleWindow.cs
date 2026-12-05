@@ -8,7 +8,6 @@ internal static partial class ConsoleWindow
     private const int StdInputHandle = -10;
     private const uint EnableQuickEditMode = 0x0040;
     private const uint EnableExtendedFlags = 0x0080;
-    private const int SwMinimize = 6;
 
     // Kept alive for the lifetime of the process (the OS calls it from another thread).
     private static HandlerRoutine? _closeHandler;
@@ -28,15 +27,6 @@ internal static partial class ConsoleWindow
         }
 
         SetConsoleMode(handle, (mode & ~EnableQuickEditMode) | EnableExtendedFlags);
-    }
-
-    public static void Minimize()
-    {
-        var window = GetConsoleWindow();
-        if (window != IntPtr.Zero)
-        {
-            ShowWindow(window, SwMinimize);
-        }
     }
 
     /// <summary>
@@ -81,9 +71,6 @@ internal static partial class ConsoleWindow
         SetForegroundWindow(window);
     }
 
-    /// <summary>Lets the process we are about to signal take the foreground (we got it from the user's click).</summary>
-    public static void AllowAnyToTakeForeground() => AllowSetForegroundWindow(-1); // ASFW_ANY
-
     [DllImport("user32.dll")]
     private static extern IntPtr GetWindow(IntPtr window, uint command);
 
@@ -94,10 +81,6 @@ internal static partial class ConsoleWindow
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetForegroundWindow(IntPtr window);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool AllowSetForegroundWindow(int processId);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr GetStdHandle(int handle);
