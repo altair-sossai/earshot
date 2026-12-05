@@ -8,7 +8,8 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="24,6,24,24" MaxWidth="780">
 
-            <TextBlock Text="{l:T people.intro}" Style="{StaticResource E.SubTextStyle}" Margin="4,10,0,0" />
+            <c:PageHeader Title="{l:T nav.people}" Text="{l:T people.intro}" />
+
 
             <!-- Telling people apart. -->
             <TextBlock Text="{l:T people.section.separation, Upper=True}" Style="{StaticResource E.SectionHeader}" />
@@ -65,7 +66,7 @@
 
             <!-- The people Earshot knows. -->
             <TextBlock Text="{l:T people.section.known, Upper=True}" Style="{StaticResource E.SectionHeader}" />
-            <Border Style="{StaticResource E.CardStyle}" Margin="0,0,0,10" Background="{DynamicResource E.Banner}" BorderBrush="{DynamicResource E.BannerBorder}"
+            <Border Style="{StaticResource E.Notice}" Margin="0,0,0,10"
                     Visibility="{Binding Voices.DiarizationOff, Converter={StaticResource BoolToVisibility}}">
                 <TextBlock Text="{l:T people.diarization.off}" Style="{StaticResource E.TextStyle}" />
             </Border>

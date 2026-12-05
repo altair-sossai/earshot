@@ -123,6 +123,7 @@ internal static class Strings
         ["meetings.people"] = ("People", "Pessoas", "Personas"),
 
         // ---- Recording ----
+        ["recording.intro"] = ("Earshot records your meetings by itself. Choose when it starts and what it records.", "O Earshot grava suas reuniões sozinho. Escolha quando ele começa e o que ele grava.", "Earshot graba tus reuniones solo. Elige cuándo empieza y qué graba."),
         ["recording.section.when"] = ("When to record", "Quando gravar", "Cuándo grabar"),
         ["recording.section.what"] = ("What to record", "O que gravar", "Qué grabar"),
         ["recording.section.screenshots"] = ("Screenshots", "Capturas de tela", "Capturas de pantalla"),
@@ -155,6 +156,7 @@ internal static class Strings
         ["recording.sound.info"] = ("A soft click confirms each screenshot.", "Um clique baixo confirma cada captura.", "Un clic suave confirma cada captura."),
 
         // ---- Transcription ----
+        ["transcription.intro"] = ("How each recording becomes text, and how to make that text more accurate.", "Como cada gravação vira texto, e como deixar esse texto mais preciso.", "Cómo cada grabación se convierte en texto, y cómo hacer ese texto más preciso."),
         ["transcription.section.main"] = ("Transcription", "Transcrição", "Transcripción"),
         ["transcription.section.quality"] = ("Accuracy", "Precisão", "Precisión"),
         ["transcription.transcribe"] = ("Transcribe meetings", "Transcrever as reuniões", "Transcribir las reuniones"),
@@ -354,6 +356,7 @@ internal static class Strings
         ["model.tiny"] = ("", "O mais rápido e o menos preciso.", "El más rápido y el menos preciso."),
 
         // ---- Files ----
+        ["files.intro"] = ("Where meetings are saved, and when old ones are deleted.", "Onde as reuniões são salvas, e quando as antigas são apagadas.", "Dónde se guardan las reuniones, y cuándo se borran las antiguas."),
         ["files.section.transcripts"] = ("Transcripts", "Transcrições", "Transcripciones"),
         ["files.folder"] = ("Transcripts folder", "Pasta das transcrições", "Carpeta de transcripciones"),
         ["files.folder.info"] = ("Where each meeting's text is saved: one folder per day, one file per meeting (.md, opens in Notepad).", "Onde o texto de cada reunião é salvo: uma pasta por dia, um arquivo por reunião (.md, abre no Bloco de Notas).", "Dónde se guarda el texto de cada reunión: una carpeta por día, un archivo por reunión (.md, se abre en el Bloc de notas)."),
@@ -382,6 +385,7 @@ internal static class Strings
         ["files.logs.info"] = ("What Earshot did (never what was said). Useful to understand a problem or attach to a bug report.", "O que o Earshot fez (nunca o que foi dito). Útil para entender um problema ou anexar num relato de erro.", "Lo que hizo Earshot (nunca lo que se dijo). Útil para entender un problema o adjuntarlo a un informe de error."),
 
         // ---- Preferences ----
+        ["prefs.intro"] = ("How this window looks, notifications and updates.", "A aparência desta janela, avisos e atualizações.", "El aspecto de esta ventana, avisos y actualizaciones."),
         ["prefs.section.appearance"] = ("Appearance", "Aparência", "Apariencia"),
         ["prefs.language"] = ("Language", "Idioma", "Idioma"),
         ["prefs.language.info"] = ("The language of this window. \"Same as Windows\" follows Windows (English if it is neither Portuguese nor Spanish).", "O idioma desta janela. \"Igual ao Windows\" segue o Windows (inglês se não for português nem espanhol).", "El idioma de esta ventana. \"Igual que Windows\" sigue a Windows (inglés si no es portugués ni español)."),

@@ -8,9 +8,10 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="24,6,24,24" MaxWidth="780">
 
+            <c:PageHeader Title="{l:T nav.models}" Text="{l:T models.intro}" />
+
             <!-- Transcription models. -->
-            <TextBlock Text="{l:T models.section, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="4,8,0,4" />
-            <TextBlock Text="{l:T models.intro}" Style="{StaticResource E.SubTextStyle}" Margin="4,0,0,10" />
+            <TextBlock Text="{l:T models.section, Upper=True}" Style="{StaticResource E.SectionHeader}" />
             <Border Style="{StaticResource E.CardStyle}" Padding="0">
                 <ItemsControl ItemsSource="{Binding Models}" AlternationCount="100000" Focusable="False" ItemTemplate="{StaticResource E.ModelRow}" />
             </Border>

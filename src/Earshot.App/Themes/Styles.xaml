@@ -25,6 +25,23 @@
         <Setter Property="Margin" Value="4,0,0,2" />
     </Style>
 
+    <!-- The top of a settings page: its name, then what it is for. -->
+    <Style TargetType="c:PageHeader">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Margin" Value="4,14,0,2" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:PageHeader">
+                    <StackPanel>
+                        <TextBlock Text="{TemplateBinding Title}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource E.Text}" />
+                        <TextBlock Text="{TemplateBinding Text}" FontSize="12.5" Foreground="{DynamicResource E.SubText}" TextWrapping="Wrap"
+                                   Margin="0,4,0,0" />
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="E.TextStyle" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource E.Text}" />
         <Setter Property="FontSize" Value="13" />

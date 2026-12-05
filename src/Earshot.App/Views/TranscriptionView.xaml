@@ -8,8 +8,10 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="24,6,24,24" MaxWidth="780">
 
+            <c:PageHeader Title="{l:T nav.transcription}" Text="{l:T transcription.intro}" />
+
             <!-- Whether and how meetings become text. -->
-            <TextBlock Text="{l:T transcription.section.main, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="4,8,0,8" />
+            <TextBlock Text="{l:T transcription.section.main, Upper=True}" Style="{StaticResource E.SectionHeader}" />
             <c:SettingsCard>
                 <c:SettingRow Label="{l:T transcription.transcribe}" Info="{l:T transcription.transcribe.info}">
                     <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding TranscribeMeetings}" AutomationProperties.Name="{l:T transcription.transcribe}" />

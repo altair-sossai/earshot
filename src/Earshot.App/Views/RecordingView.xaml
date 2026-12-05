@@ -8,8 +8,10 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="24,6,24,24" MaxWidth="780">
 
+            <c:PageHeader Title="{l:T nav.recording}" Text="{l:T recording.intro}" />
+
             <!-- When a recording starts and ends. -->
-            <TextBlock Text="{l:T recording.section.when, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="4,8,0,8" />
+            <TextBlock Text="{l:T recording.section.when, Upper=True}" Style="{StaticResource E.SectionHeader}" />
             <c:SettingsCard>
                 <c:SettingRow Label="{l:T recording.startup}" Info="{l:T recording.startup.info}">
                     <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding StartWithWindows}" IsEnabled="{Binding CliAvailable}"

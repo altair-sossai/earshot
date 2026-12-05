@@ -8,8 +8,10 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="24,6,24,24" MaxWidth="780">
 
+            <c:PageHeader Title="{l:T nav.preferences}" Text="{l:T prefs.intro}" />
+
             <!-- How the window looks and speaks. -->
-            <TextBlock Text="{l:T prefs.section.appearance, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="4,8,0,8" />
+            <TextBlock Text="{l:T prefs.section.appearance, Upper=True}" Style="{StaticResource E.SectionHeader}" />
             <c:SettingsCard>
                 <c:SettingRow Label="{l:T prefs.language}" Info="{l:T prefs.language.info}">
                     <ComboBox Style="{StaticResource E.Combo}" MinWidth="200" ItemsSource="{Binding Languages}" DisplayMemberPath="Label"

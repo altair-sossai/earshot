@@ -8,8 +8,10 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="24,6,24,24" MaxWidth="780">
 
+            <c:PageHeader Title="{l:T nav.files}" Text="{l:T files.intro}" />
+
             <!-- Transcripts. -->
-            <TextBlock Text="{l:T files.section.transcripts, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="4,8,0,8" />
+            <TextBlock Text="{l:T files.section.transcripts, Upper=True}" Style="{StaticResource E.SectionHeader}" />
             <c:SettingsCard>
                 <c:SettingRow Label="{l:T files.folder}" Info="{l:T files.folder.info}" Description="{Binding TranscriptsDir}">
                     <StackPanel Orientation="Horizontal">

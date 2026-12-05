@@ -39,6 +39,31 @@ public sealed class SettingRow : ContentControl
     }
 }
 
+/// <summary>The top of a settings page: its name and one sentence on what it is for.</summary>
+public sealed class PageHeader : Control
+{
+    public static readonly DependencyProperty TitleProperty =
+        DependencyProperty.Register(nameof(Title), typeof(string), typeof(PageHeader), new PropertyMetadata(""));
+
+    public static readonly DependencyProperty TextProperty =
+        DependencyProperty.Register(nameof(Text), typeof(string), typeof(PageHeader), new PropertyMetadata(null));
+
+    static PageHeader() =>
+        DefaultStyleKeyProperty.OverrideMetadata(typeof(PageHeader), new FrameworkPropertyMetadata(typeof(PageHeader)));
+
+    public string Title
+    {
+        get => (string)GetValue(TitleProperty);
+        set => SetValue(TitleProperty, value);
+    }
+
+    public string? Text
+    {
+        get => (string?)GetValue(TextProperty);
+        set => SetValue(TextProperty, value);
+    }
+}
+
 /// <summary>A rounded card holding <see cref="SettingRow"/>s, with a thin line between them.</summary>
 public sealed class SettingsCard : ItemsControl
 {

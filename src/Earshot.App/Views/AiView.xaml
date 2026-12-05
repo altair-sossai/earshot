@@ -8,10 +8,10 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="24,6,24,24" MaxWidth="780">
 
-            <TextBlock Text="{l:T ai.intro}" Style="{StaticResource E.SubTextStyle}" Margin="4,10,0,12" />
+            <c:PageHeader Title="{l:T nav.ai}" Text="{l:T ai.intro}" />
 
             <!-- Where things stand: off, what is missing, or who writes the details. -->
-            <Border CornerRadius="8" BorderThickness="1" Padding="14,10" Background="{DynamicResource E.Card}" BorderBrush="{DynamicResource E.CardBorder}">
+            <Border Margin="0,16,0,0" CornerRadius="8" BorderThickness="1" Padding="14,10" Background="{DynamicResource E.Card}" BorderBrush="{DynamicResource E.CardBorder}">
                 <DockPanel>
                     <icons:PackIconMaterial Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center">
                         <icons:PackIconMaterial.Style>
