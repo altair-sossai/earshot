@@ -8,14 +8,19 @@ enviado para a internet.
 Este manual é para quem **não é programador**: tudo é feito pela janela do Earshot, com cliques. Quem prefere
 o Terminal encontra os comandos no fim, em [Para usuários técnicos](#para-usuários-técnicos).
 
-[Read in English](manual.md)
+[Read in English](manual.md) · [Leer en español](manual.es.md)
 
 **Neste manual:** [Instalar](#instalar) · [Primeira vez](#a-primeira-vez) · [O dia a dia](#o-dia-a-dia) ·
-[Geral](#página-geral) · [Reuniões](#página-reuniões) · [Vozes](#página-vozes) · [Modelos](#página-modelos) ·
-[Avançado](#página-avançado) · [Sobre](#página-sobre) · [O ícone](#o-ícone-perto-do-relógio) ·
+[Ajuda](#ajuda-em-cada-opção) · [Início](#início) · [Reuniões](#reuniões) · [Gravação](#gravação) ·
+[Transcrição](#transcrição) · [Pessoas](#pessoas) · [Modelos](#modelos) · [Arquivos](#arquivos) ·
+[Preferências](#preferências) · [Sobre](#sobre) · [O ícone](#o-ícone-perto-do-relógio) ·
 [As transcrições](#onde-ficam-as-transcrições) · [Com IA](#usando-com-um-assistente-de-ia) ·
 [Atualizar](#atualizações) · [Desinstalar](#desinstalar) · [Privacidade](#privacidade-e-consentimento) ·
 [Problemas](#problemas-comuns) · [Técnico](#para-usuários-técnicos)
+
+> A janela fala **português (Brasil), inglês e espanhol**. Ela segue o idioma do Windows (inglês quando o
+> Windows está em outro idioma) e pode ser trocada em [Preferências](#preferências). O tema claro ou escuro e a
+> cor de destaque também seguem o Windows até você escolher os seus.
 
 ## Para que serve
 
@@ -47,11 +52,11 @@ Depois de instalado, o Earshot aparece no menu Iniciar e na área de trabalho co
 Na primeira vez, o Earshot faz poucas perguntas. Na dúvida, deixe como está e clique em **Baixar e começar**:
 as respostas sugeridas servem para a maioria das pessoas.
 
-![A janela de boas-vindas do Earshot](images/app-setup.jpg)
+![A janela de boas-vindas do Earshot](images/pt-BR/app-setup.jpg)
 
 | Opção | O que significa |
 |---|---|
-| **Idioma** | O idioma das suas reuniões. |
+| **Idioma das reuniões** | O idioma falado nas suas reuniões. Escolher dá resultado melhor do que *Detectar automaticamente*. |
 | **Modelo** | O "cérebro" que transforma voz em texto. Com placa de vídeo, fique com o sugerido. Sem placa de vídeo (ou num notebook simples), escolha **large-v3-turbo-q5_0**, que é mais leve. |
 | **Separar quem falou** | Ligado, os outros participantes aparecem como *Pessoa 1*, *Pessoa 2*... em vez de todos juntos como *Outros*. |
 | **Pasta das transcrições** | Onde as transcrições vão aparecer. Escolha uma pasta fácil de achar. |
@@ -59,8 +64,6 @@ as respostas sugeridas servem para a maioria das pessoas.
 
 O Earshot baixa o modelo uma única vez (cerca de 1 GB; alguns minutos, conforme a sua internet) e abre a
 janela principal. Pronto: ele já está esperando a próxima reunião.
-
-> Passe o mouse sobre o **ⓘ** ao lado de qualquer opção, em qualquer página, para ver uma explicação.
 
 ## O dia a dia
 
@@ -72,132 +75,177 @@ da chamada a transcrição está pronta.
   cliques no ícone perto do relógio.
 - **Só uma janela do Earshot fica aberta por vez.** Se você abrir o Earshot de novo, a janela que já estava
   aberta vem para a frente.
+- **Toda mudança vale na hora**, sem salvar nem reiniciar. Para as poucas opções que precisam reiniciar, uma
+  barra no topo oferece reiniciar o Earshot.
 
-## Página Geral
+As páginas à esquerda seguem o que você costuma precisar: **Início** e **Reuniões** para o dia a dia;
+**Gravação**, **Transcrição** e **Pessoas** para o que é gravado e como vira texto; **Modelos** e **Arquivos**
+para o que fica no disco; **Preferências** para a própria janela.
+
+## Ajuda em cada opção
+
+Toda opção tem um **?** redondo ao lado do nome. Pare o mouse em cima (ou clique, ou chegue nele com **Tab** e
+aperte **Enter**) para ler o que a opção faz, quando mudar e o valor de costume. **Esc** fecha. Leitores de tela
+leem o mesmo texto.
+
+![A ajuda ao lado de uma opção](images/pt-BR/app-help.jpg)
+
+## Início
 
 É a página que abre primeiro. Em cima, o quadro **Agora** mostra o que o Earshot está fazendo.
 
-![Página Geral, esperando uma reunião](images/app-general.jpg)
+![Início, esperando uma reunião](images/pt-BR/app-home.jpg)
 
-Durante uma reunião, ele mostra o nome do aplicativo, o tempo gravado e dois medidores: **Você** (o seu
-microfone) e **Outros** (o som do computador). Se os medidores se mexem quando alguém fala, está tudo certo.
+Durante uma reunião, ele mostra o nome do aplicativo, há quanto tempo está gravando e dois medidores: **Você**
+(o seu microfone) e **Outros** (o som do computador). Se os medidores se mexem quando alguém fala, está tudo
+certo.
 
-![Página Geral, gravando uma reunião](images/app-recording.jpg)
+![Início, gravando uma reunião](images/pt-BR/app-home-recording.jpg)
 
 | Botão | O que faz |
 |---|---|
-| **Descartar** | Para de gravar esta reunião e apaga o que foi gravado (pede confirmação). O Earshot continua esperando a próxima. |
+| **Descartar** | Para de gravar esta reunião e apaga o que foi gravado (pergunta antes). O Earshot continua esperando a próxima. |
 | **Pausar 1 h** / **Retomar** | Não grava nada por uma hora / volta a gravar antes disso. |
-| **Iniciar** | Aparece quando o Earshot está parado: liga a gravação automática de novo. |
+| **Iniciar** | Aparece quando o Earshot está parado: liga de novo a gravação automática. |
 | **Abrir última transcrição** | Abre a transcrição mais recente. |
 | **Abrir pasta das transcrições** | Abre a pasta com todas elas. |
 
-Depois da reunião, o quadro mostra a transcrição em andamento, com uma barra de progresso. Se uma transcrição
-falhar, aparece um aviso vermelho com o botão **Tentar de novo** (o áudio fica guardado, nada se perde).
+Depois de uma reunião, o quadro mostra a transcrição em andamento, com uma barra de progresso. Se uma
+transcrição falhar, aparece um aviso vermelho com o botão **Tentar de novo** (o áudio fica guardado, nada se
+perde).
 
-Abaixo do quadro ficam as configurações principais:
+Mais abaixo, **Reuniões recentes** lista as cinco últimas, com **Abrir**; **Ver todas** leva à página Reuniões.
 
-- **Gravação:** *Iniciar com o Windows*; *Quando gravar* (automático, quando uma reunião usa o microfone, ou
-  sempre); *Microfone*; *Gravar as outras pessoas* (deixe ligado: é assim que a voz dos outros é gravada).
-- **Transcrição:** *Transcrever as reuniões* (desligado, o Earshot só grava o áudio); *Idioma*; *Transcrever
-  durante a gravação* (a transcrição fica pronta logo depois do fim); *Separar quem falou*; *Número de pessoas*
-  (0 = o Earshot descobre sozinho; se você sabe quantas pessoas falam, informe).
-- **Arquivos:** a *Pasta das transcrições*, se as *gravações* originais são guardadas, qual *áudio* fica junto
-  do texto (a reunião inteira num arquivo, por padrão) e as *notificações*.
-
-Tudo o que você muda vale na hora, sem reiniciar. Nas raras opções que precisam de reinício, aparece uma faixa
-no topo com o botão para reiniciar o Earshot.
-
-## Página Reuniões
+## Reuniões
 
 Todas as reuniões transcritas, da mais nova para a mais antiga.
 
-![Página Reuniões](images/app-meetings.jpg)
+![Página Reuniões](images/pt-BR/app-meetings.jpg)
 
-**Para achar em que reunião algo foi dito**, digite na caixa de pesquisa. A busca ignora acentos e
-maiúsculas e mostra cada frase encontrada, com o horário e quem falou. Use o filtro ao lado para buscar só
-em hoje, nos últimos 7 dias ou nos últimos 30 dias.
+**Para achar a reunião em que algo foi dito**, digite na caixa de pesquisa. A pesquisa ignora acentos e
+maiúsculas e mostra cada fala encontrada, com o horário e quem falou. Use o filtro ao lado para pesquisar só
+hoje, nos últimos 7 dias ou nos últimos 30 dias.
 
-![Pesquisando "orçamento" nas reuniões](images/app-search.jpg)
+![Pesquisando nas reuniões](images/pt-BR/app-search.jpg)
 
 Em cada reunião:
 
 | Botão | O que faz |
 |---|---|
 | **Abrir** | Abre a transcrição. |
-| Ícone de documento | Abre o resumo, quando há um (feito por um assistente de IA, veja [Com IA](#usando-com-um-assistente-de-ia)). |
-| Ícone de pessoa | Vai para a página Vozes para ensinar a voz de alguém desta reunião. |
+| Ícone de documento | Abre o resumo, quando existe (feito por um assistente de IA, veja [Com IA](#usando-com-um-assistente-de-ia)). |
+| Ícone de pessoa | Vai para a página Pessoas para ensinar a voz de alguém desta reunião. |
 | Ícone de pasta | Mostra o arquivo na pasta. |
 
-## Página Vozes
+## Gravação
 
-Com **Separar quem falou** ligado, os outros participantes aparecem como *Pessoa 1*, *Pessoa 2*... Para ver
-**nomes de verdade**, ensine ao Earshot a voz de quem participa sempre das suas reuniões.
+Quando o Earshot grava e o que ele grava.
 
-![Página Vozes](images/app-voices.jpg)
-
-1. Em **Nome**, digite o nome da pessoa (por exemplo, *Ana*).
-2. Em **De uma reunião**, escolha uma reunião em que ela falou bastante.
-3. Em **Quem é no texto**, escolha como ela aparece nessa transcrição (por exemplo, *Pessoa 2*). Na dúvida,
-   abra a transcrição e confira.
-4. Clique em **Aprender**.
-
-Dali em diante, quando a voz da Ana for reconhecida, as novas transcrições mostram **Ana** no lugar de
-*Pessoa N*. Ensinar a mesma pessoa a partir de outra reunião deixa o reconhecimento mais seguro.
-
-Também dá para usar **um arquivo de áudio** só com a voz da pessoa (20 segundos ou mais): clique em
-**Escolher arquivo...**.
-
-Para aprender de uma reunião, o Earshot precisa da gravação original dela: deixe **Guardar as gravações**
-ligado na página Geral (as gravações são apagadas junto com a reunião, depois do prazo de limpeza). Só uma
-"impressão" numérica da voz é guardada, nunca o áudio. Para esquecer uma voz, use o botão de lixeira ao lado
-do nome.
-
-## Página Modelos
-
-O modelo é o que transforma voz em texto. Modelos maiores erram menos, porém são mais lentos.
-
-![Página Modelos](images/app-models.jpg)
-
-- **Baixar** baixa um modelo; **Usar** passa a usá-lo a partir da próxima reunião. O que está em uso tem o
-  selo **Em uso**.
-- **Sem placa de vídeo**, o **large-v3-turbo-q5_0** é a melhor escolha: quase a mesma precisão, bem mais rápido.
-- Em **Velocidade**: *Usar a placa de vídeo (NVIDIA)* instala o suporte que acelera a transcrição em placas
-  NVIDIA (outras placas já são usadas sem instalar nada); *Pular silêncios* deixa a transcrição mais rápida e
-  mais limpa.
-- Em **Pessoas**, os *Modelos de pessoas* (cerca de 32 MB) são necessários para separar quem falou e
-  reconhecer vozes. O Earshot oferece baixá-los quando precisa.
-
-## Página Avançado
-
-Ajustes finos. Para a maioria das pessoas, os valores que já vêm servem.
-
-![Página Avançado](images/app-advanced.jpg)
+![Página Gravação](images/pt-BR/app-recording.jpg)
 
 | Seção | O que dá para fazer |
 |---|---|
-| **Aparência** | Tema claro, escuro ou igual ao Windows. |
-| **Transcrição** | **Vocabulário**: nomes que costumam sair errados (clientes, sistemas, siglas). Digite e clique em *Adicionar*. *Contexto*: uma frase sobre o assunto das reuniões. *Remover frases inventadas* e *Remover eco* (deixe ligados). |
-| **Pessoas** | *Seu nome no texto* (padrão: *Eu*); como chamar *as outras pessoas* (`Pessoa {n}` vira *Pessoa 1*, *Pessoa 2*...); *Várias pessoas no meu microfone* (sala de reunião com um só microfone); a sensibilidade da *separação de pessoas* e do *reconhecimento de voz*. |
-| **Detecção de reuniões** | *Começar depois de*: ignora testes de microfone e áudios curtos. *Esperar antes de encerrar*: não corta a reunião numa pausa. *Reunião mais curta*: descarta gravações muito curtas. *Apps ignorados*: aplicativos que nunca devem iniciar uma gravação (um jogo, um chat de voz). |
-| **Limpeza** | Depois de quantos dias apagar as reuniões antigas (padrão: 30; 0 = nunca), e se apaga as gravações e as transcrições. O Earshot só apaga o que ele mesmo criou. |
-| **Capturas de tela** | Liga as capturas durante reuniões, a combinação de teclas (padrão `Shift + Win + X`) e o som de câmera. |
-| **Atualizações** | Procurar atualizações e instalá-las sozinho (só quando não há reunião acontecendo). |
-| **Integrações** | *Comando após cada reunião* (para quem quer copiar a transcrição para outro lugar automaticamente) e *Usar com o Claude (MCP)*, que copia o comando para conectar a busca de reuniões a um assistente. |
-| **Arquivos** | Abre o arquivo de configurações (todas as opções, inclusive as que não aparecem aqui) e os registros (logs), úteis para entender um problema. |
+| **Quando gravar** | *Iniciar com o Windows*. *Modo de gravação*: automático, quando uma reunião usa o microfone, ou sempre. *Começar depois de*: ignora testes de microfone e áudios curtos. *Esperar antes de encerrar*: não corta a reunião numa pausa. *Reunião mais curta*: descarta gravações muito curtas. *Apps ignorados*: aplicativos que nunca devem iniciar uma gravação (um jogo, um chat de voz). |
+| **O que gravar** | O *Microfone* (o padrão do Windows ou um específico) e *Gravar as outras pessoas* (deixe ligado: é assim que a voz dos outros é gravada). |
+| **Capturas de tela** | Liga ou desliga as capturas durante reuniões, a *Combinação de teclas* (padrão `Shift + Win + X`) e o *Som de câmera*. |
 
-### Prints da tela durante a reunião
+### Capturas de tela durante a reunião
 
-Apareceu algo na tela que vale guardar (um slide, uma planilha)? Aperte **`Shift + Win + X`**. Um "tique"
-baixo e um contorno azul em volta da janela confirmam. O print entra na transcrição no minuto em que foi
-tirado.
+Apareceu algo na tela que vale guardar (um slide, uma planilha)? Aperte **`Shift + Win + X`**. Um "clique"
+suave e uma borda azul em volta da janela confirmam. A captura entra na transcrição no minuto em que foi
+tirada.
 
-## Página Sobre
+## Transcrição
 
-A versão instalada, links para este manual, para a página do projeto, para relatar um problema e para as
-novidades de cada versão, e os créditos.
+Como a fala vira texto.
 
-![Página Sobre](images/app-about.jpg)
+![Página Transcrição](images/pt-BR/app-transcription.jpg)
+
+- **Transcrever as reuniões** (desligado, o Earshot só grava o áudio); **Idioma das reuniões**; **Transcrever
+  durante a gravação** (a transcrição fica pronta logo depois do fim). **Modelo em uso** mostra o modelo;
+  **Alterar...** leva à página Modelos.
+- Em **Precisão**: o **Vocabulário**, nomes que saem errados (clientes, sistemas, siglas): digite um e clique
+  em *Adicionar*. **Contexto**: uma frase sobre o assunto das suas reuniões. **Pular silêncios**, **Remover
+  frases inventadas** e **Remover eco**: deixe ligados.
+
+## Pessoas
+
+Quem disse o quê. Com **Separar quem falou** ligado, os outros participantes aparecem como *Pessoa 1*,
+*Pessoa 2*... Para ver **nomes de verdade**, ensine ao Earshot a voz das pessoas que costumam estar nas suas
+reuniões.
+
+![Página Pessoas](images/pt-BR/app-people.jpg)
+
+| Seção | O que dá para fazer |
+|---|---|
+| **Quem falou** | *Separar quem falou*; *Número de pessoas* (0 = o Earshot descobre; se você sabe quantas pessoas falam, informe); *Sensibilidade da separação*; *Várias pessoas no meu microfone* (uma sala de reunião com um só microfone). Os *Modelos de pessoas* (cerca de 32 MB) são necessários para tudo isso; **Baixar** busca os modelos. |
+| **Nomes no texto** | *Seu nome* (padrão: *Eu*); *Os outros, juntos* (padrão: *Outros*); *Pessoas desconhecidas* (`Pessoa {n}` vira *Pessoa 1*, *Pessoa 2*...); *Certeza do reconhecimento*. |
+| **Vozes que o Earshot conhece** | As vozes já ensinadas. O botão de lixeira esquece uma. |
+| **Ensinar uma voz** | Veja abaixo. |
+
+Para ensinar uma voz:
+
+1. Em **Nome**, digite o nome da pessoa (por exemplo, *Ana*).
+2. Em **De uma reunião**, escolha uma reunião em que ela falou bastante.
+3. Em **Quem é no texto**, escolha como ela aparece naquela transcrição (por exemplo, *Pessoa 2*). Na dúvida,
+   abra a transcrição e confira.
+4. Clique em **Aprender**.
+
+A partir daí, quando a voz da Ana for reconhecida, as novas transcrições mostram **Ana** em vez de *Pessoa N*.
+Ensinar a mesma pessoa a partir de outra reunião deixa o reconhecimento mais confiável. Também dá para usar
+**um arquivo de áudio** só com a voz da pessoa (20 segundos ou mais): **De um arquivo de áudio → Escolher
+arquivo...**.
+
+Para aprender a partir de uma reunião, o Earshot precisa da gravação original: deixe **Guardar as gravações**
+ligado (página Arquivos). Só uma "impressão digital" numérica da voz é guardada, nunca o áudio.
+
+## Modelos
+
+O modelo é o que transforma voz em texto. Modelos maiores erram menos, porém são mais lentos.
+
+![Página Modelos](images/pt-BR/app-models.jpg)
+
+- **Baixar** baixa um modelo; **Usar** passa a usá-lo a partir da próxima reunião. O que está em uso tem a
+  etiqueta **Em uso**.
+- **Sem placa de vídeo**, **large-v3-turbo-q5_0** é a melhor escolha: quase a mesma precisão, bem mais rápido.
+- Em **Velocidade**, *Usar a placa de vídeo* instala o suporte que acelera a transcrição em placas NVIDIA
+  (outras placas são usadas sem instalar nada). *Pasta dos modelos* mostra onde eles ficam.
+
+## Arquivos
+
+Onde tudo fica guardado, e por quanto tempo.
+
+![Página Arquivos](images/pt-BR/app-files.jpg)
+
+| Seção | O que dá para fazer |
+|---|---|
+| **Transcrições** | A *Pasta das transcrições* (**Alterar...**) e qual *Áudio junto do texto* (a reunião inteira num arquivo, por padrão). |
+| **Gravações** | *Guardar as gravações* (necessário para ensinar vozes a partir de uma reunião e para transcrevê-la de novo) e onde elas ficam. |
+| **Limpeza** | Depois de quantos dias as reuniões antigas são apagadas (padrão: 30; 0 = nunca), e se áudios e transcrições antigos são apagados. O Earshot só apaga o que ele mesmo criou. |
+| **Arquivos do Earshot** | Abre o arquivo de configurações (todas as opções, inclusive as que não aparecem na janela) e os registros, úteis para entender um problema. |
+
+## Preferências
+
+Como a janela aparece e fala com você.
+
+![Página Preferências](images/pt-BR/app-preferences.jpg)
+
+| Seção | O que dá para fazer |
+|---|---|
+| **Aparência** | *Idioma* (Igual ao Windows, Português (Brasil), English, Español: a janela reabre nesta página no idioma novo). *Tema*: claro, escuro ou igual ao Windows. *Cor de destaque*: a cor dos botões e da página selecionada, a do Windows ou uma da lista. O texto sobre ela sempre fica legível. |
+| **Notificações** | *Avisos do Windows* quando uma gravação começa e quando uma transcrição fica pronta. |
+| **Atualizações** | *Procurar atualizações* e *Instalar atualizações automaticamente* (só quando não há reunião acontecendo). |
+| **Integrações** | *Usar com o Claude Code (MCP)* copia o comando que liga a pesquisa de reuniões a um assistente. *Comando após cada reunião* roda um comando seu com a transcrição (para copiá-la para outro lugar automaticamente). |
+
+Com *Igual ao Windows*, uma mudança no Windows (**Configurações → Personalização → Cores**) aparece na janela
+na hora.
+
+## Sobre
+
+A versão instalada, links para este manual, a página do projeto, relatar um problema e as novidades de cada
+versão, e os créditos.
+
+![Página Sobre](images/pt-BR/app-about.jpg)
 
 No rodapé de todas as páginas ficam o estado atual (à esquerda), o modelo em uso e, à direita,
 **Procurar atualizações** com a versão instalada.
@@ -238,7 +286,7 @@ fala traz o horário e quem falou:
 ```
 
 Achou um trecho estranho? Dê play no `.mp3` no mesmo horário: o reconhecimento de voz às vezes erra nomes e
-números (o [Vocabulário](#página-avançado) ajuda).
+números (o [Vocabulário](#transcrição) ajuda).
 
 ## Usando com um assistente de IA
 
@@ -253,7 +301,7 @@ que a sua empresa e os participantes permitem.
 
 ## Atualizações
 
-Com **Instalar atualizações sozinho** ligado (página Avançado), o Earshot se atualiza sem você fazer nada,
+Com **Instalar atualizações automaticamente** ligado (página Preferências), o Earshot se atualiza sem você fazer nada,
 só quando não há reunião acontecendo. Para atualizar na hora, clique em **Procurar atualizações** no rodapé.
 A janela se fecha e abre de novo já na versão nova. Você também pode baixar e rodar o instalador novo por
 cima: as suas configurações e reuniões continuam lá.
@@ -279,14 +327,14 @@ desinstalador: apague a pasta delas você mesmo, se quiser.
 
 | Problema | O que fazer |
 |---|---|
-| A reunião não foi gravada | Na página Geral, veja se o quadro **Agora** não está parado ou pausado, e se o **Microfone** certo está escolhido. Confira também *Apps ignorados* na página Avançado. |
-| Apareceu "não puderam ser transcritas" | O áudio foi guardado. Clique em **Tentar de novo** na página Geral. Se falhar de novo, abra os **Registros** (página Avançado); em geral é falta de espaço em disco. |
-| Cada fala aparece duas vezes (Eu e Outros) | Você está usando caixas de som: use fone de ouvido, ou deixe **Remover eco** ligado (página Avançado). |
-| Nomes e termos saem errados | Adicione-os ao **Vocabulário** (página Avançado) e escolha o **Idioma** certo (página Geral). |
-| A transcrição demora muito | Sem placa de vídeo, use o modelo **large-v3-turbo-q5_0** (página Modelos). Com NVIDIA, ligue *Usar a placa de vídeo*. |
-| Pessoas de mais ou de menos | Informe o **Número de pessoas** (página Geral). |
-| Um jogo ou outro app inicia gravações | Adicione o app em **Apps ignorados** (página Avançado). |
-| Testes de microfone viram gravações | Aumente **Começar depois de** (página Avançado), por exemplo para 15 segundos. |
+| A reunião não foi gravada | Na página Início, veja se o quadro **Agora** não está parado ou pausado. Na página Gravação, confira o **Microfone** e os *Apps ignorados*. |
+| Apareceu "não puderam ser transcritas" | O áudio foi guardado. Clique em **Tentar de novo** na página Início. Se falhar de novo, abra os **Registros** (página Arquivos); em geral é falta de espaço em disco. |
+| Cada fala aparece duas vezes (Eu e Outros) | Você está usando caixas de som: use fone de ouvido, ou deixe **Remover eco** ligado (página Transcrição). |
+| Nomes e termos saem errados | Adicione-os ao **Vocabulário** e escolha o **Idioma das reuniões** certo (página Transcrição). |
+| A transcrição demora muito | Sem placa de vídeo, use o modelo **large-v3-turbo-q5_0** (página Modelos). Com NVIDIA, instale *Usar a placa de vídeo* (página Modelos). |
+| Pessoas de mais ou de menos | Informe o **Número de pessoas** (página Pessoas). |
+| Um jogo ou outro app inicia gravações | Adicione o app em **Apps ignorados** (página Gravação). |
+| Testes de microfone viram gravações | Aumente **Começar depois de** (página Gravação), por exemplo para 15 segundos. |
 
 Ainda com problema? Abra uma [issue no GitHub](https://github.com/altair-sossai/earshot/issues) contando o que
 aconteceu (sem colar o conteúdo das reuniões). Os registros ficam em `%LOCALAPPDATA%\Earshot\logs`.
@@ -309,8 +357,9 @@ ser feito no Terminal:
 |---|---|
 | Primeira configuração | `earshot config` |
 | Mudar uma opção | `earshot config set Transcription.Language pt` (`earshot config show` lista todas) |
+| Idioma da janela | `EARSHOT_LANG=pt`, `en` ou `es` (variável de ambiente; vale mais que o Windows e as Preferências) |
 | Pesquisar | `earshot search "nota fiscal" --since 7d` |
-| Vozes | `earshot voices add Ana --transcript <arquivo.md> --speaker "Pessoa 2"` · `earshot voices` · `earshot voices remove Ana` |
+| Pessoas (vozes) | `earshot voices add Ana --transcript <arquivo.md> --speaker "Pessoa 2"` · `earshot voices` · `earshot voices remove Ana` |
 | Modelos | `earshot models download large-v3-turbo-q5_0 --use` · `earshot gpu install` |
 | Vocabulário | `earshot vocabulary add Braskem "Nota do Milhão"` |
 | Iniciar com o Windows | `earshot startup enable` / `disable` |

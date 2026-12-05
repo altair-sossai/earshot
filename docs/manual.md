@@ -7,17 +7,19 @@ transcript appears in a folder, with the audio next to it. No bot joins the call
 This guide is for people who **are not programmers**: everything is done in the Earshot window, with clicks.
 If you prefer the terminal, the commands are at the end, in [For technical users](#for-technical-users).
 
-[Leia em português](manual.pt-BR.md)
+[Leia em português](manual.pt-BR.md) · [Leer en español](manual.es.md)
 
 **In this guide:** [Install](#install) · [First run](#the-first-run) · [Day to day](#day-to-day) ·
-[General](#general-page) · [Meetings](#meetings-page) · [Voices](#voices-page) · [Models](#models-page) ·
-[Advanced](#advanced-page) · [About](#about-page) · [The icon](#the-icon-near-the-clock) ·
+[Help](#help-on-every-option) · [Home](#home) · [Meetings](#meetings) · [Recording](#recording) ·
+[Transcription](#transcription) · [People](#people) · [Models](#models) · [Files](#files) ·
+[Preferences](#preferences) · [About](#about) · [The icon](#the-icon-near-the-clock) ·
 [Transcripts](#where-transcripts-are-saved) · [With AI](#using-it-with-an-ai-assistant) ·
 [Updates](#updates) · [Uninstall](#uninstall) · [Privacy](#privacy-and-consent) ·
 [Troubleshooting](#troubleshooting) · [Technical](#for-technical-users)
 
-> The screenshots show the window in Portuguese; in English the layout is the same and the labels are the ones
-> written in this guide. Earshot follows the language of Windows.
+> The window speaks **English, Portuguese (Brazil) and Spanish**. It follows the language of Windows (English
+> when Windows is in another language), and it can be changed in [Preferences](#preferences). Light or dark
+> and the accent color also follow Windows until you pick your own.
 
 ## What it is for
 
@@ -47,11 +49,11 @@ Once installed, Earshot is in the Start menu and on the desktop as **Earshot**.
 The first time, Earshot asks a few questions. When in doubt, leave them as they are and click **Download and
 start**: the suggested answers suit most people.
 
-![The Earshot welcome window](images/app-setup.jpg)
+![The Earshot welcome window](images/en/app-setup.jpg)
 
 | Option | What it means |
 |---|---|
-| **Language** | The language of your meetings. |
+| **Meeting language** | The language spoken in your meetings. Picking it works better than *Detect automatically*. |
 | **Model** | The "brain" that turns speech into text. With a graphics card, keep the suggested one. Without one (or on a basic laptop), choose **large-v3-turbo-q5_0**, which is lighter. |
 | **Tell speakers apart** | On, the other participants show up as *Speaker 1*, *Speaker 2*... instead of all together as *Others*. |
 | **Transcripts folder** | Where transcripts appear. Pick a folder that is easy to find. |
@@ -59,8 +61,6 @@ start**: the suggested answers suit most people.
 
 Earshot downloads the model once (about 1 GB; a few minutes, depending on your connection) and opens the main
 window. That's it: it is already waiting for the next meeting.
-
-> Hover the **ⓘ** next to any option, on any page, for an explanation.
 
 ## Day to day
 
@@ -72,17 +72,31 @@ ends the transcript is ready.
   it again, use the **Earshot** shortcut in the Start menu or double-click the icon near the clock.
 - **Only one Earshot window is open at a time.** If you open Earshot again, the window that was already open
   comes to the front.
+- **Every change applies right away**, without saving or restarting. For the few options that need a restart, a
+  bar at the top offers to restart Earshot.
 
-## General page
+The pages on the left follow what you usually need: **Home** and **Meetings** for every day; **Recording**,
+**Transcription** and **People** for what is recorded and how it becomes text; **Models** and **Files** for
+what is on disk; **Preferences** for the window itself.
+
+## Help on every option
+
+Every option has a round **?** next to its name. Rest the mouse on it (or click it, or reach it with **Tab** and
+press **Enter**) to read what the option does, when to change it and the usual value. **Esc** closes it. Screen
+readers read the same text.
+
+![The help next to an option](images/en/app-help.jpg)
+
+## Home
 
 The page that opens first. At the top, the **Now** box shows what Earshot is doing.
 
-![General page, waiting for a meeting](images/app-general.jpg)
+![Home, waiting for a meeting](images/en/app-home.jpg)
 
 During a meeting it shows the app's name, how long it has been recording and two meters: **You** (your
 microphone) and **Others** (the computer's sound). If the meters move when someone speaks, all is well.
 
-![General page, recording a meeting](images/app-recording.jpg)
+![Home, recording a meeting](images/en/app-home-recording.jpg)
 
 | Button | What it does |
 |---|---|
@@ -95,30 +109,19 @@ microphone) and **Others** (the computer's sound). If the meters move when someo
 After a meeting, the box shows the transcription in progress, with a progress bar. If a transcription fails, a
 red notice appears with a **Try again** button (the audio is kept, nothing is lost).
 
-Below the box are the main settings:
+Below, **Recent meetings** lists the last five, with **Open**; **See all** goes to the Meetings page.
 
-- **Recording:** *Start with Windows*; *When to record* (automatically, when a meeting uses the microphone, or
-  always); *Microphone*; *Record the other people* (leave it on: this is how the others' voices are recorded).
-- **Transcription:** *Transcribe meetings* (off, Earshot only records the audio); *Language*; *Transcribe while
-  recording* (the transcript is ready right after the end); *Tell speakers apart*; *Number of speakers* (0 =
-  Earshot works it out; if you know how many people speak, say so).
-- **Files:** the *Transcripts folder*, whether to *Keep the recordings*, which *audio* goes next to the text (the
-  whole meeting in one file, by default) and *notifications*.
-
-Every change applies right away, without restarting. For the few options that need a restart, a bar at the top
-offers to restart Earshot.
-
-## Meetings page
+## Meetings
 
 Every transcribed meeting, newest first.
 
-![Meetings page](images/app-meetings.jpg)
+![Meetings page](images/en/app-meetings.jpg)
 
 **To find the meeting where something was said**, type in the search box. The search ignores accents and
 upper/lower case and shows each matching line, with its time and who said it. Use the filter next to it to
 search only today, the last 7 days or the last 30 days.
 
-![Searching the meetings](images/app-search.jpg)
+![Searching the meetings](images/en/app-search.jpg)
 
 On each meeting:
 
@@ -126,15 +129,54 @@ On each meeting:
 |---|---|
 | **Open** | Opens the transcript. |
 | Document icon | Opens the summary, when there is one (written by an AI assistant, see [With AI](#using-it-with-an-ai-assistant)). |
-| Person icon | Goes to the Voices page to teach the voice of someone in this meeting. |
+| Person icon | Goes to the People page to teach the voice of someone in this meeting. |
 | Folder icon | Shows the file in its folder. |
 
-## Voices page
+## Recording
 
-With **Tell speakers apart** on, the other participants show up as *Speaker 1*, *Speaker 2*... To see **real
-names**, teach Earshot the voices of the people who are often in your meetings.
+When Earshot records and what it records.
 
-![Voices page](images/app-voices.jpg)
+![Recording page](images/en/app-recording.jpg)
+
+| Section | What you can do |
+|---|---|
+| **When to record** | *Start with Windows*. *Recording mode*: automatic, when a meeting uses the microphone, or always. *Start after*: ignores microphone tests and short clips. *Wait before ending*: does not cut a meeting at a pause. *Shortest meeting*: drops very short recordings. *Ignored apps*: apps that must never start a recording (a game, a voice chat). |
+| **What to record** | The *Microphone* (Windows default, or a specific one) and *Record the other people* (leave it on: this is how the others' voices are recorded). |
+| **Screenshots** | Turns screenshots during meetings on or off, the *Key combination* (default `Shift + Win + X`) and the *Camera sound*. |
+
+### Screenshots during a meeting
+
+Something on screen worth keeping (a slide, a spreadsheet)? Press **`Shift + Win + X`**. A soft "click" and a
+blue outline around the window confirm it. The screenshot goes into the transcript at the minute it was taken.
+
+## Transcription
+
+How speech becomes text.
+
+![Transcription page](images/en/app-transcription.jpg)
+
+- **Transcribe meetings** (off, Earshot only records the audio); **Meeting language**; **Transcribe while
+  recording** (the transcript is ready right after the end). **Model in use** shows the model; **Change...**
+  goes to the Models page.
+- Under **Accuracy**: the **Vocabulary**, names that come out wrong (clients, systems, acronyms): type one and
+  click *Add*. **Context**: a sentence about what your meetings are about. **Skip silence**, **Remove made-up
+  phrases** and **Remove echo**: leave them on.
+
+## People
+
+Who said what. With **Tell speakers apart** on, the other participants show up as *Speaker 1*, *Speaker 2*...
+To see **real names**, teach Earshot the voices of the people who are often in your meetings.
+
+![People page](images/en/app-people.jpg)
+
+| Section | What you can do |
+|---|---|
+| **Who spoke** | *Tell speakers apart*; *Number of people* (0 = Earshot works it out; if you know how many people speak, say so); *Separation sensitivity*; *Several people at my microphone* (a meeting room with a single microphone). *Speaker models* (about 32 MB) are needed for all of this; **Download** fetches them. |
+| **Names in the text** | *Your name* (default: *Me*); *The others, together* (default: *Others*); *Unknown people* (`Speaker {n}` becomes *Speaker 1*, *Speaker 2*...); *Recognition certainty*. |
+| **Voices Earshot knows** | The voices already taught. The bin button forgets one. |
+| **Teach a voice** | See below. |
+
+To teach a voice:
 
 1. In **Name**, type the person's name (for example, *Ana*).
 2. In **From a meeting**, pick a meeting where she spoke a fair amount.
@@ -143,57 +185,59 @@ names**, teach Earshot the voices of the people who are often in your meetings.
 4. Click **Learn**.
 
 From then on, when Ana's voice is recognized, new transcripts show **Ana** instead of *Speaker N*. Teaching the
-same person from another meeting makes recognition more reliable.
+same person from another meeting makes recognition more reliable. You can also use **an audio file** with only
+that person's voice (20 seconds or more): **From an audio file → Choose file...**.
 
-You can also use **an audio file** with only that person's voice (20 seconds or more): click **Choose file...**.
+To learn from a meeting, Earshot needs its original recording: leave **Keep the recordings** on (Files page).
+Only a numeric "fingerprint" of the voice is stored, never the audio.
 
-To learn from a meeting, Earshot needs its original recording: leave **Keep the recordings** on in the General
-page (recordings are deleted with the meeting, after the clean-up period). Only a numeric "fingerprint" of the
-voice is stored, never the audio. To forget a voice, use the bin button next to the name.
-
-## Models page
+## Models
 
 The model is what turns speech into text. Bigger models make fewer mistakes but are slower.
 
-![Models page](images/app-models.jpg)
+![Models page](images/en/app-models.jpg)
 
 - **Download** downloads a model; **Use** switches to it from the next meeting on. The one in use has the
   **In use** tag.
 - **Without a graphics card**, **large-v3-turbo-q5_0** is the best choice: almost the same accuracy, much faster.
-- Under **Speed**: *Use the graphics card (NVIDIA)* installs the support that speeds up transcription on NVIDIA
-  cards (other cards are used without installing anything); *Skip silence* makes transcription faster and cleaner.
-- Under **Speakers**, the *Speaker models* (about 32 MB) are needed to tell speakers apart and recognize voices.
-  Earshot offers to download them when needed.
+- Under **Speed**, *Use the graphics card* installs the support that speeds up transcription on NVIDIA cards
+  (other cards are used without installing anything). *Models folder* shows where they are kept.
 
-## Advanced page
+## Files
 
-Fine tuning. For most people, the values it comes with are fine.
+Where everything is kept, and for how long.
 
-![Advanced page](images/app-advanced.jpg)
+![Files page](images/en/app-files.jpg)
 
 | Section | What you can do |
 |---|---|
-| **Appearance** | Light theme, dark theme or the same as Windows. |
-| **Transcription** | **Vocabulary**: names that come out wrong (clients, systems, acronyms). Type one and click *Add*. *Context*: a sentence about what your meetings are about. *Remove made-up phrases* and *Remove echo* (leave them on). |
-| **Speakers** | *Your name in the text* (default: *Me*); what to call *Other speakers* (`Speaker {n}` becomes *Speaker 1*, *Speaker 2*...); *Several people at my microphone* (a meeting room with a single microphone); how sensitive *Speaker separation* and *Voice recognition* are. |
-| **Meeting detection** | *Start after*: ignores microphone tests and short clips. *Wait before ending*: does not cut a meeting at a pause. *Shortest meeting*: drops very short recordings. *Ignored apps*: apps that must never start a recording (a game, a voice chat). |
-| **Clean-up** | After how many days old meetings are deleted (default: 30; 0 = never), and whether recordings and transcripts are deleted. Earshot only deletes what it created itself. |
-| **Screenshots** | Turns screenshots during meetings on or off, the key combination (default `Shift + Win + X`) and the camera sound. |
-| **Updates** | Check for updates and install them by themselves (only when no meeting is in progress). |
-| **Integrations** | *Command after each meeting* (to copy the transcript somewhere else automatically) and *Use with Claude (MCP)*, which copies the command that connects the meeting search to an assistant. |
-| **Files** | Opens the settings file (every option, including those not shown in the window) and the logs, useful to understand a problem. |
+| **Transcripts** | The *Transcripts folder* (**Change...**) and which *Audio next to the text* (the whole meeting in one file, by default). |
+| **Recordings** | *Keep the recordings* (needed to teach voices from a meeting and to transcribe it again) and where they are. |
+| **Clean-up** | After how many days old meetings are deleted (default: 30; 0 = never), and whether old audio and transcripts are deleted. Earshot only deletes what it created itself. |
+| **Earshot's files** | Opens the settings file (every option, including those not shown in the window) and the logs, useful to understand a problem. |
 
-### Screenshots during a meeting
+## Preferences
 
-Something on screen worth keeping (a slide, a spreadsheet)? Press **`Shift + Win + X`**. A soft "click" and a
-blue outline around the window confirm it. The screenshot goes into the transcript at the minute it was taken.
+How the window looks and talks to you.
 
-## About page
+![Preferences page](images/en/app-preferences.jpg)
+
+| Section | What you can do |
+|---|---|
+| **Appearance** | *Language* (Same as Windows, Português (Brasil), English, Español: the window reopens on this page in the new language). *Theme*: light, dark or the same as Windows. *Accent color*: the color of buttons and the selected page, Windows' own or one of the list. Text on it is always kept readable. |
+| **Notifications** | *Windows notifications* when a recording starts and when a transcript is ready. |
+| **Updates** | *Check for updates* and *Install updates automatically* (only when no meeting is in progress). |
+| **Integrations** | *Use with Claude Code (MCP)* copies the command that connects the meeting search to an assistant. *Command after each meeting* runs a command of yours with the transcript (to copy it somewhere else automatically). |
+
+With *Same as Windows*, a change in Windows (**Settings → Personalization → Colors**) shows up in the window right
+away.
+
+## About
 
 The installed version, links to this guide, the project page, reporting a problem and what is new in each
 version, and the credits.
 
-![About page](images/app-about.jpg)
+![About page](images/en/app-about.jpg)
 
 The footer of every page shows the current state (left), the model in use and, on the right, **Check for
 updates** with the installed version.
@@ -233,7 +277,7 @@ who spoke:
 ```
 
 Something looks odd? Play the `.mp3` at the same time: speech recognition sometimes gets names and numbers
-wrong (the [Vocabulary](#advanced-page) helps).
+wrong (the [Vocabulary](#transcription) helps).
 
 ## Using it with an AI assistant
 
@@ -248,7 +292,7 @@ company and the participants allow.
 
 ## Updates
 
-With **Install updates by themselves** on (Advanced page), Earshot updates itself without you doing anything,
+With **Install updates automatically** on (Preferences page), Earshot updates itself without you doing anything,
 only when no meeting is in progress. To update right away, click **Check for updates** in the footer. The window
 closes and opens again in the new version. You can also download and run the new installer over the old one:
 your settings and meetings stay.
@@ -273,14 +317,14 @@ if you want.
 
 | Problem | What to do |
 |---|---|
-| The meeting was not recorded | On the General page, check that the **Now** box is not stopped or paused, and that the right **Microphone** is selected. Also check *Ignored apps* on the Advanced page. |
-| "could not be transcribed" shows up | The audio was kept. Click **Try again** on the General page. If it fails again, open the **Logs** (Advanced page); usually the disk is full. |
-| Every line shows up twice (Me and Others) | You are using speakers: use headphones, or leave **Remove echo** on (Advanced page). |
-| Names and terms come out wrong | Add them to the **Vocabulary** (Advanced page) and pick the right **Language** (General page). |
-| Transcription takes too long | Without a graphics card, use the **large-v3-turbo-q5_0** model (Models page). With NVIDIA, turn on *Use the graphics card*. |
-| Too many or too few speakers | Set the **Number of speakers** (General page). |
-| A game or another app starts recordings | Add the app to **Ignored apps** (Advanced page). |
-| Microphone tests become recordings | Raise **Start after** (Advanced page), for example to 15 seconds. |
+| The meeting was not recorded | On the Home page, check that the **Now** box is not stopped or paused. On the Recording page, check the **Microphone** and *Ignored apps*. |
+| "could not be transcribed" shows up | The audio was kept. Click **Try again** on the Home page. If it fails again, open the **Logs** (Files page); usually the disk is full. |
+| Every line shows up twice (Me and Others) | You are using speakers: use headphones, or leave **Remove echo** on (Transcription page). |
+| Names and terms come out wrong | Add them to the **Vocabulary** and pick the right **Meeting language** (Transcription page). |
+| Transcription takes too long | Without a graphics card, use the **large-v3-turbo-q5_0** model (Models page). With NVIDIA, install *Use the graphics card* (Models page). |
+| Too many or too few speakers | Set the **Number of people** (People page). |
+| A game or another app starts recordings | Add the app to **Ignored apps** (Recording page). |
+| Microphone tests become recordings | Raise **Start after** (Recording page), for example to 15 seconds. |
 
 Still stuck? Open a [GitHub issue](https://github.com/altair-sossai/earshot/issues) describing what happened
 (without pasting meeting content). Logs are in `%LOCALAPPDATA%\Earshot\logs`.
@@ -303,8 +347,9 @@ terminal:
 |---|---|
 | First run | `earshot config` |
 | Change an option | `earshot config set Transcription.Language en` (`earshot config show` lists them all) |
+| Window language | `EARSHOT_LANG=en`, `pt` or `es` (environment variable; wins over Windows and Preferences) |
 | Search | `earshot search "invoice" --since 7d` |
-| Voices | `earshot voices add Ana --transcript <file.md> --speaker "Speaker 2"` · `earshot voices` · `earshot voices remove Ana` |
+| People (voices) | `earshot voices add Ana --transcript <file.md> --speaker "Speaker 2"` · `earshot voices` · `earshot voices remove Ana` |
 | Models | `earshot models download large-v3-turbo-q5_0 --use` · `earshot gpu install` |
 | Vocabulary | `earshot vocabulary add Kubernetes "Project Phoenix"` |
 | Start with Windows | `earshot startup enable` / `disable` |

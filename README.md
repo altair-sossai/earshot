@@ -21,9 +21,10 @@ Antigravity) or any chat assistant. You get meeting notes, decisions, the tasks 
 and the questions to confirm with the client. See the [daily workflow](#daily-workflow).
 
 Prefer clicks to a terminal? The **Earshot app** does it all in a window: settings, searching past meetings,
-teaching voices, choosing models. The [user guide](docs/manual.md) shows it step by step, with screenshots.
+teaching voices, choosing models, in English, Portuguese or Spanish. The [user guide](docs/manual.md) shows it step
+by step, with screenshots ([português](docs/manual.pt-BR.md), [español](docs/manual.es.md)).
 
-<p align="center"><img src="docs/images/app-search.jpg" alt="The Earshot app: searching what was said in past meetings" width="640"></p>
+<p align="center"><img src="docs/images/en/app-search.jpg" alt="The Earshot app: searching what was said in past meetings" width="640"></p>
 
 [Leia em português](README.pt-BR.md)
 
@@ -102,13 +103,15 @@ large models; without one, choose `large-v3-turbo-q5_0`.
 
 ## The Earshot app
 
-![The Earshot app while recording a meeting](docs/images/app-recording.jpg)
+![The Earshot app while recording a meeting](docs/images/en/app-home-recording.jpg)
 
-The app (`earshot-app.exe`) is a window over the recorder, organized in pages: **General** (what is happening
-now, pause or discard a recording, the main settings), **Meetings** (every transcript, with a search over what
-was said), **Voices** (teach Earshot who is who), **Models** (download and switch speech models, GPU support),
-**Advanced** (vocabulary, detection, clean-up, screenshots, updates, integrations) and **About**. Every option
-has an ⓘ with a plain-language explanation, and changes apply right away. The [user guide](docs/manual.md)
+The app (`earshot-app.exe`) is a window over the recorder, organized in pages: **Home** (what is happening
+now, pause or discard a recording, the latest meetings), **Meetings** (every transcript, with a search over what
+was said), **Recording** (when and what to record, screenshots), **Transcription** (language, vocabulary,
+accuracy), **People** (telling speakers apart, names, teaching voices), **Models** (download and switch speech
+models, GPU support), **Files** (folders, audio, clean-up), **Preferences** (language, theme, accent color,
+notifications, updates, integrations) and **About**. Every option has a **?** with a plain-language explanation
+(on hover, click or the keyboard, and read by screen readers), and changes apply right away. The [user guide](docs/manual.md)
 walks through each page.
 
 How it fits with the command line:
@@ -124,8 +127,10 @@ How it fits with the command line:
 - **Updated together.** `earshot update` (or the app's *Check for updates*) replaces `earshot.exe` and, when it
   is installed next to it, `earshot-app.exe`, each SHA-256 verified; an open app window notices the newer recorder
   and reopens itself as the new version.
-- **Language.** The app follows the Windows display language (Portuguese or English); `EARSHOT_LANG=pt|en`
-  forces one. `EARSHOT_CLI` points a development build of the app at a specific `earshot.exe`.
+- **Language and look.** The app speaks English, Portuguese (Brazil) and Spanish, following the Windows display
+  language (English for any other) unless one is picked in *Preferences*; `EARSHOT_LANG=en|pt|es` forces one.
+  Light or dark and the accent color follow Windows too (and change with it) unless picked; accent colors are
+  adjusted to keep text readable (WCAG AA). These choices live in `app.json` next to `config.json`. `EARSHOT_CLI` points a development build of the app at a specific `earshot.exe`.
 
 ## Daily workflow
 
@@ -576,7 +581,7 @@ src/Earshot.Core     detection, audio, transcription, diarization, pipeline, ret
 src/Earshot.Cli      console app (Spectre.Console): commands, live dashboard and the background recorder
 src/Earshot.App      Windows app (WPF, MahApps.Metro): a window over the same recorder
 tests/Earshot.Tests  unit and integration tests (synthetic audio only)
-tests/Earshot.App.Tests  app tests (texts in both languages, settings, one window at a time, every page loads)
+tests/Earshot.App.Tests  app tests (texts in the three languages, themes and contrast, help on every option, settings, one window at a time, every page loads)
 installer            NSIS installer (per user) and its build script
 docs                 user guide (English and Portuguese)
 ```

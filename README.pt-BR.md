@@ -22,10 +22,10 @@ relacionadas ao seu código e as dúvidas para confirmar com o cliente. Veja o
 [fluxo de trabalho no dia a dia](#fluxo-de-trabalho-no-dia-a-dia).
 
 Prefere clicar a usar o Terminal? O **aplicativo do Earshot** faz tudo numa janela: configurações, busca nas
-reuniões, ensinar vozes, escolher modelos. O [manual de uso](docs/manual.pt-BR.md) mostra passo a passo, com
-imagens.
+reuniões, ensinar vozes, escolher modelos, em português, inglês ou espanhol. O [manual de uso](docs/manual.pt-BR.md)
+mostra passo a passo, com imagens ([English](docs/manual.md), [español](docs/manual.es.md)).
 
-<p align="center"><img src="docs/images/app-search.jpg" alt="O aplicativo do Earshot: pesquisando o que foi dito nas reuniões" width="640"></p>
+<p align="center"><img src="docs/images/pt-BR/app-search.jpg" alt="O aplicativo do Earshot: pesquisando o que foi dito nas reuniões" width="640"></p>
 
 [Read in English](README.md)
 
@@ -95,14 +95,15 @@ grandes; sem GPU, use `large-v3-turbo-q5_0`.
 
 ## O aplicativo do Earshot
 
-![O aplicativo do Earshot gravando uma reunião](docs/images/app-recording.jpg)
+![O aplicativo do Earshot gravando uma reunião](docs/images/pt-BR/app-home-recording.jpg)
 
-O aplicativo (`earshot-app.exe`) é uma janela sobre o gravador, organizada em páginas: **Geral** (o que está
-acontecendo agora, pausar ou descartar uma gravação, as configurações principais), **Reuniões** (todas as
-transcrições, com busca no que foi dito), **Vozes** (ensinar ao Earshot quem é quem), **Modelos** (baixar e
-trocar modelos de voz, suporte à placa de vídeo), **Avançado** (vocabulário, detecção, limpeza, prints,
-atualizações, integrações) e **Sobre**. Cada opção tem um ⓘ com uma explicação simples, e as mudanças valem na
-hora. O [manual de uso](docs/manual.pt-BR.md) explica cada página.
+O aplicativo (`earshot-app.exe`) é uma janela sobre o gravador, organizada em páginas: **Início** (o que está
+acontecendo agora, pausar ou descartar uma gravação, as últimas reuniões), **Reuniões** (todas as transcrições,
+com busca no que foi dito), **Gravação** (quando e o que gravar, prints), **Transcrição** (idioma, vocabulário,
+precisão), **Pessoas** (separar quem falou, nomes, ensinar vozes), **Modelos** (baixar e trocar modelos de voz,
+suporte à placa de vídeo), **Arquivos** (pastas, áudio, limpeza), **Preferências** (idioma, tema, cor de
+destaque, avisos, atualizações, integrações) e **Sobre**. Cada opção tem um **?** com uma explicação simples (ao
+parar o mouse, clicar ou pelo teclado, e lida por leitores de tela), e as mudanças valem na hora. O [manual de uso](docs/manual.pt-BR.md) explica cada página.
 
 Como ele convive com a linha de comando:
 
@@ -117,7 +118,11 @@ Como ele convive com a linha de comando:
 - **Atualizados juntos.** O `earshot update` (ou *Procurar atualizações* no aplicativo) troca o `earshot.exe` e,
   quando ele está instalado ao lado, o `earshot-app.exe`, cada um conferido por SHA-256; uma janela aberta percebe
   o gravador mais novo e se reabre na versão nova.
-- **Idioma.** O aplicativo segue o idioma do Windows (português ou inglês); `EARSHOT_LANG=pt|en` força um deles.
+- **Idioma e aparência.** O aplicativo fala português (Brasil), inglês e espanhol, seguindo o idioma do Windows
+  (inglês para qualquer outro), a não ser que um seja escolhido em *Preferências*; `EARSHOT_LANG=pt|en|es` força
+  um deles. O tema claro ou escuro e a cor de destaque também seguem o Windows (e mudam junto com ele) até serem
+  escolhidos; as cores de destaque são ajustadas para o texto continuar legível (WCAG AA). Essas escolhas ficam
+  no `app.json`, ao lado do `config.json`.
   `EARSHOT_CLI` aponta uma versão de desenvolvimento do aplicativo para um `earshot.exe` específico.
 
 ## Fluxo de trabalho no dia a dia
