@@ -90,6 +90,57 @@ public class RetentionTests
     }
 
     [Fact]
+    public void What_belongs_to_an_old_transcript_goes_with_it_and_a_dry_run_counts_the_same()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var old = WriteTranscript(options, Now.AddDays(-10));
+        var basePath = Path.Combine(Path.GetDirectoryName(old)!, Path.GetFileNameWithoutExtension(old));
+        var images = TranscriptWriter.ImagesDirectory(old);
+        Directory.CreateDirectory(images);
+        var companions = new Dictionary<string, int>
+        {
+            [Path.Combine(images, "00-12-34.png")] = 300,
+            [Path.Combine(images, "01-02-03-2.png")] = 200,
+            [basePath + ".mp3"] = 5000,
+            [basePath + ".me.wav"] = 7000,
+            [MeetingSummary.PathOf(old)] = 40,
+            [MeetingDetailsFile.PathOf(old)] = 60,
+        };
+        foreach (var (path, size) in companions)
+        {
+            File.WriteAllBytes(path, new byte[size]);
+        }
+
+        var mine = Path.Combine(images, "diagram.png"); // not a screenshot of Earshot's: kept, and so is its folder
+        File.WriteAllBytes(mine, new byte[10]);
+        var session = Session(new SessionStore(options.Output.AudioDir), Now.AddDays(-8), SessionStatus.Done);
+        var expectedBytes = new FileInfo(old).Length + companions.Values.Sum() + Directory.EnumerateFiles(session.Directory, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+
+        var dry = RetentionService.Run(options, Now, dryRun: true);
+        Assert.True(File.Exists(old) && companions.Keys.All(File.Exists) && Directory.Exists(session.Directory));
+
+        var real = RetentionService.Run(options, Now);
+
+        Assert.Equal([old], real.Transcripts);
+        Assert.Equal([session.Directory], real.Sessions);
+        Assert.Equal(expectedBytes, real.Bytes);
+        Assert.Equal((real.Transcripts, real.Sessions, real.Bytes), (dry.Transcripts, dry.Sessions, dry.Bytes), new ResultComparer());
+        Assert.False(File.Exists(old));
+        Assert.DoesNotContain(companions.Keys, File.Exists);
+        Assert.True(File.Exists(mine));
+        Assert.False(Directory.Exists(session.Directory));
+    }
+
+    private sealed class ResultComparer : IEqualityComparer<(IReadOnlyList<string>, IReadOnlyList<string>, long)>
+    {
+        public bool Equals((IReadOnlyList<string>, IReadOnlyList<string>, long) x, (IReadOnlyList<string>, IReadOnlyList<string>, long) y) =>
+            x.Item1.SequenceEqual(y.Item1) && x.Item2.SequenceEqual(y.Item2) && x.Item3 == y.Item3;
+
+        public int GetHashCode((IReadOnlyList<string>, IReadOnlyList<string>, long) obj) => obj.Item3.GetHashCode();
+    }
+
+    [Fact]
     public void Dry_run_reports_without_deleting()
     {
         using var temp = new TempDirectory();

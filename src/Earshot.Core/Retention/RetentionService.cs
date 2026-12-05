@@ -28,48 +28,18 @@ public static partial class RetentionService
         }
 
         var cutoff = now - TimeSpan.FromDays(retention.Days);
+        var deleter = new Deleter(dryRun);
         long bytes = 0;
         var transcripts = new List<string>();
         var sessions = new List<string>();
-
         if (retention.DeleteTranscripts)
         {
-            var root = options.Output.ExpandedTranscriptsDir;
-            foreach (var file in OldTranscripts(root, cutoff))
-            {
-                var size = file.Length;
-                if (dryRun || SafeFile.Try(() => file.Delete()))
-                {
-                    transcripts.Add(file.FullName);
-                    bytes += size + DeleteScreenshots(file.FullName, dryRun) + DeleteAudioFiles(file.FullName, dryRun) + DeleteSummary(file.FullName, dryRun) + DeleteDetails(file.FullName, dryRun);
-                }
-            }
-
-            if (!dryRun)
-            {
-                RemoveEmptyDirectories(root);
-            }
+            bytes += DeleteOldTranscripts(options.Output.ExpandedTranscriptsDir, cutoff, deleter, transcripts);
         }
 
         if (retention.DeleteAudio)
         {
-            var store = new SessionStore(options.Output.ExpandedAudioDir);
-            foreach (var session in store.All())
-            {
-                // Failed meetings have no transcript yet: their audio is all there is, so it waits for a retry
-                // ("earshot retry") or an explicit discard ("earshot retry --discard").
-                if (session.Status != SessionStatus.Done || (session.EndedAt ?? session.StartedAt) >= cutoff)
-                {
-                    continue;
-                }
-
-                var size = DirectorySize(session.Directory);
-                if (dryRun || SafeFile.Try(() => Directory.Delete(session.Directory, recursive: true)))
-                {
-                    sessions.Add(session.Directory);
-                    bytes += size;
-                }
-            }
+            bytes += DeleteOldRecordings(options.Output.ExpandedAudioDir, cutoff, deleter, sessions);
         }
 
         if (!dryRun)
@@ -82,6 +52,58 @@ public static partial class RetentionService
         }
 
         return new RetentionResult(transcripts, sessions, bytes);
+    }
+
+    /// <summary>
+    /// Deletes Earshot's transcripts last written before <paramref name="cutoff"/>, with what belongs to each (screenshots,
+    /// audio, summary, details), then the folders left empty. Adds each transcript to <paramref name="deleted"/>; returns the bytes.
+    /// </summary>
+    private static long DeleteOldTranscripts(string root, DateTimeOffset cutoff, Deleter deleter, List<string> deleted)
+    {
+        long bytes = 0;
+        foreach (var file in OldTranscripts(root, cutoff))
+        {
+            var size = file.Length;
+            if (deleter.Delete(file))
+            {
+                deleted.Add(file.FullName);
+                bytes += size + DeleteScreenshots(file.FullName, deleter) + DeleteAudioFiles(file.FullName, deleter) + deleter.DeleteIfExists(MeetingSummary.PathOf(file.FullName)) + deleter.DeleteIfExists(MeetingDetailsFile.PathOf(file.FullName));
+            }
+        }
+
+        if (!deleter.DryRun)
+        {
+            RemoveEmptyDirectories(root);
+        }
+
+        return bytes;
+    }
+
+    /// <summary>
+    /// Deletes the recordings of meetings transcribed and ended before <paramref name="cutoff"/>. Adds each folder to
+    /// <paramref name="deleted"/>; returns the bytes.
+    /// </summary>
+    private static long DeleteOldRecordings(string audioDir, DateTimeOffset cutoff, Deleter deleter, List<string> deleted)
+    {
+        long bytes = 0;
+        foreach (var session in new SessionStore(audioDir).All())
+        {
+            // Failed meetings have no transcript yet: their audio is all there is, so it waits for a retry
+            // ("earshot retry") or an explicit discard ("earshot retry --discard").
+            if (session.Status != SessionStatus.Done || (session.EndedAt ?? session.StartedAt) >= cutoff)
+            {
+                continue;
+            }
+
+            var size = DirectorySize(session.Directory);
+            if (deleter.DeleteDirectory(session.Directory))
+            {
+                deleted.Add(session.Directory);
+                bytes += size;
+            }
+        }
+
+        return bytes;
     }
 
     /// <summary>True when the file was written by Earshot (front matter or footer marker); never a meeting summary.</summary>
@@ -136,7 +158,7 @@ public static partial class RetentionService
     /// Deletes the screenshots that belong to a transcript ("1400-teams/00-12-34.png" next to "1400-teams.md").
     /// Only PNG files named after a timestamp are touched; the folder goes only when it ends up empty.
     /// </summary>
-    private static long DeleteScreenshots(string transcriptPath, bool dryRun)
+    private static long DeleteScreenshots(string transcriptPath, Deleter deleter)
     {
         var directory = TranscriptWriter.ImagesDirectory(transcriptPath);
         if (!Directory.Exists(directory))
@@ -144,17 +166,8 @@ public static partial class RetentionService
             return 0;
         }
 
-        long bytes = 0;
-        foreach (var image in new DirectoryInfo(directory).EnumerateFiles("*.png").Where(f => ScreenshotName().IsMatch(f.Name)).ToList())
-        {
-            var size = image.Length;
-            if (dryRun || SafeFile.Try(image.Delete))
-            {
-                bytes += size;
-            }
-        }
-
-        if (!dryRun && !Directory.EnumerateFileSystemEntries(directory).Any())
+        var bytes = deleter.DeleteAll(new DirectoryInfo(directory).EnumerateFiles("*.png").Where(f => ScreenshotName().IsMatch(f.Name)).ToList());
+        if (!deleter.DryRun && !Directory.EnumerateFileSystemEntries(directory).Any())
         {
             SafeFile.Try(() => Directory.Delete(directory));
         }
@@ -163,46 +176,8 @@ public static partial class RetentionService
     }
 
     /// <summary>Deletes the audio saved next to a transcript ("1400-teams.mp3", "1400-teams.me.mp3"...).</summary>
-    private static long DeleteAudioFiles(string transcriptPath, bool dryRun)
-    {
-        long bytes = 0;
-        foreach (var audio in MeetingAudioExporter.FilesOf(transcriptPath).Select(f => new FileInfo(f)).ToList())
-        {
-            var size = audio.Length;
-            if (dryRun || SafeFile.Try(audio.Delete))
-            {
-                bytes += size;
-            }
-        }
-
-        return bytes;
-    }
-
-    /// <summary>Deletes the summary an agent wrote next to a transcript ("1400-teams.summary.md").</summary>
-    private static long DeleteSummary(string transcriptPath, bool dryRun)
-    {
-        var summary = new FileInfo(MeetingSummary.PathOf(transcriptPath));
-        if (!summary.Exists)
-        {
-            return 0;
-        }
-
-        var size = summary.Length;
-        return dryRun || SafeFile.Try(summary.Delete) ? size : 0;
-    }
-
-    /// <summary>Deletes the details a local model wrote next to a transcript ("1400-teams.details.json").</summary>
-    private static long DeleteDetails(string transcriptPath, bool dryRun)
-    {
-        var details = new FileInfo(MeetingDetailsFile.PathOf(transcriptPath));
-        if (!details.Exists)
-        {
-            return 0;
-        }
-
-        var size = details.Length;
-        return dryRun || SafeFile.Try(details.Delete) ? size : 0;
-    }
+    private static long DeleteAudioFiles(string transcriptPath, Deleter deleter) =>
+        deleter.DeleteAll(MeetingAudioExporter.FilesOf(transcriptPath).Select(f => new FileInfo(f)).ToList());
 
     [GeneratedRegex(@"^\d{2,}-\d{2}-\d{2}(-\d+)?\.png$", RegexOptions.IgnoreCase)]
     private static partial Regex ScreenshotName();
@@ -227,4 +202,43 @@ public static partial class RetentionService
         Directory.Exists(directory)
             ? new DirectoryInfo(directory).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length)
             : 0;
+
+    /// <summary>Deletes files and folders, or with <see cref="DryRun"/> only says it would: each call returns as if it had.</summary>
+    private sealed class Deleter(bool dryRun)
+    {
+        public bool DryRun { get; } = dryRun;
+
+        public bool Delete(FileInfo file) => DryRun || SafeFile.Try(file.Delete);
+
+        public bool DeleteDirectory(string directory) => DryRun || SafeFile.Try(() => Directory.Delete(directory, recursive: true));
+
+        /// <summary>The bytes of the files deleted (each one's size is read before it goes).</summary>
+        public long DeleteAll(IEnumerable<FileInfo> files)
+        {
+            long bytes = 0;
+            foreach (var file in files)
+            {
+                var size = file.Length;
+                if (Delete(file))
+                {
+                    bytes += size;
+                }
+            }
+
+            return bytes;
+        }
+
+        /// <summary>Deletes the file at <paramref name="path"/>, if there is one ("1400-teams.summary.md", "1400-teams.details.json"); returns its bytes.</summary>
+        public long DeleteIfExists(string path)
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists)
+            {
+                return 0;
+            }
+
+            var size = file.Length;
+            return Delete(file) ? size : 0;
+        }
+    }
 }
