@@ -190,6 +190,13 @@ The report above is for doing the work; the summary is for remembering the meeti
 for someone who was not there. Write it like a colleague's notes, in plain sentences:
 
 ```markdown
+---
+subject: "<Assunto da reunião>"
+tags: [<projeto>, <cliente>, <sistema ou módulo>, <tema principal>]
+people: [<Nome>, <Nome>]
+summary: "<Uma ou duas frases: por que a reunião aconteceu e o que saiu dela.>"
+---
+
 # <Assunto da reunião> - <dd/mm/aaaa>, <hh:mm>-<hh:mm> (<duração>)
 
 **Participantes:** <names or roles, as inferred in section 2>
@@ -212,6 +219,18 @@ concerns raised, and where the conversation landed.
 - <what is still undecided or must be confirmed>
 ```
 
+- Always start the file with the front matter block above, exactly in that form: Earshot's app shows
+  it in its list of meetings and searches it, so the user finds the meeting by subject, tag or person.
+  - `subject`: the specific topic in at most about 8 words (the same as the title below), e.g.
+    "Refatoração offline do Progress Tracker", never just "Reunião" or "Daily".
+  - `tags`: 3 to 6 short tags - the projects, clients, systems, modules and main topics, spelled as in
+    the project (e.g. `[STOMP, Braskem, Progress Tracker, IndexedDB]`). No people, no generic words
+    such as "reunião".
+  - `people`: the names of the people who took part, as identified in section 2 (first names are
+    fine); `[]` when no one could be identified. Never "Me", "Others" or "Speaker 1".
+  - `summary`: one or two sentences, at most about 60 words.
+  - Write the values in the user's language. Put text values in double quotes and write a `"` inside
+    them as `\"`; list items with a comma, a colon or a quote go in double quotes too.
 - Plain language: no file paths, class names, requirement IDs, tables or size estimates (those belong
   in the report). Explain jargon the first time it shows up when it helps.
 - Use the right spelling of names and terms, silently fixing what speech recognition got wrong; when

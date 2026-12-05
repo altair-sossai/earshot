@@ -13,6 +13,20 @@ public sealed class EarshotOptions
     public UpdateOptions Updates { get; set; } = new();
     public RetentionOptions Retention { get; set; } = new();
     public ScreenshotOptions Screenshots { get; set; } = new();
+    public DetailsOptions Details { get; set; } = new();
+}
+
+/// <summary>
+/// Each meeting's subject, tags, people and a short summary, shown in the app's list of meetings and searched with it.
+/// They come from the top of the summary an AI agent writes (the "analyze-meeting" skill).
+/// </summary>
+public sealed class DetailsOptions
+{
+    /// <summary>Show the details in the app's list of meetings.</summary>
+    public bool ShowInList { get; set; } = true;
+
+    /// <summary>Use the details an AI agent writes at the top of a meeting's summary (".summary.md"). They win over the local ones.</summary>
+    public bool FromSummary { get; set; } = true;
 }
 
 public sealed class ScreenshotOptions

@@ -115,7 +115,7 @@ public sealed class McpServer(Func<string> transcriptsDir, Func<StatusSnapshot?>
             {
                 ["name"] = "search_meetings",
                 ["title"] = "Search meetings",
-                ["description"] = "Finds the meetings whose transcript or summary mention every term of the query (case and accents ignored; " +
+                ["description"] = "Finds the meetings whose transcript, summary or details (subject, tags, people) mention every term of the query (case and accents ignored; " +
                                   "\"quoted phrases\" stay whole), newest first, with the best matching lines and their time.",
                 ["inputSchema"] = Schema(
                     new JsonObject
@@ -134,7 +134,7 @@ public sealed class McpServer(Func<string> transcriptsDir, Func<StatusSnapshot?>
             {
                 ["name"] = "list_meetings",
                 ["title"] = "List meetings",
-                ["description"] = "Lists recorded meetings, newest first: start, app, title, duration, language, transcript and summary paths.",
+                ["description"] = "Lists recorded meetings, newest first: start, app, title, duration, language, transcript and summary paths, and when known the subject, tags, people and a short summary (\"about\").",
                 ["inputSchema"] = Schema(
                     new JsonObject
                     {
@@ -289,6 +289,10 @@ public sealed class McpServer(Func<string> transcriptsDir, Func<StatusSnapshot?>
         ["duration_minutes"] = m.Duration is { } d ? Math.Round(d.TotalMinutes, 1) : null,
         ["language"] = m.Language,
         ["summary_path"] = m.SummaryPath,
+        ["subject"] = m.Details?.Subject,
+        ["tags"] = m.Details is { Tags.Count: > 0 } d1 ? new JsonArray(d1.Tags.Select(t => (JsonNode?)t).ToArray()) : null,
+        ["people"] = m.Details is { People.Count: > 0 } d2 ? new JsonArray(d2.People.Select(p => (JsonNode?)p).ToArray()) : null,
+        ["about"] = m.Details?.Summary,
     };
 
     private static string? String(JsonObject args, string name) =>

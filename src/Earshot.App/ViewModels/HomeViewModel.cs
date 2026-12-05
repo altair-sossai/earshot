@@ -133,7 +133,7 @@ public sealed partial class HomeViewModel : ObservableObject
         var dir = TranscriptsDir;
         try
         {
-            var meetings = await Task.Run(() => TranscriptLibrary.List(dir, new MeetingFilter(Limit: RecentCount)));
+            var meetings = await Task.Run(() => TranscriptLibrary.List(dir, MeetingsViewModel.WithDetails(new MeetingFilter(Limit: RecentCount), _settings.Options)));
             Recent.Clear();
             foreach (var meeting in meetings)
             {

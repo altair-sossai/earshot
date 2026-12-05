@@ -15,12 +15,18 @@ public sealed partial class MeetingItem(MeetingEntry meeting, IReadOnlyList<Foun
 {
     public MeetingEntry Meeting { get; } = meeting;
 
-    public string Title { get; } = meeting.Title is { Length: > 0 } title ? title : meeting.App;
+    /// <summary>The subject from the meeting's details, else the title the app showed, else the app.</summary>
+    public string Title { get; } = meeting.Details?.Subject ?? (meeting.Title is { Length: > 0 } title ? title : meeting.App);
 
     public string Detail { get; } = string.Join(" · ", new[]
     {
         meeting.Start.ToString("g", Loc.Culture),
-        meeting.Title is { Length: > 0 } ? meeting.App : null,
+        (meeting.Details?.Subject, meeting.Title) switch
+        {
+            (not null, { Length: > 0 } shown) => $"{meeting.App}: {shown}", // the subject is the title: keep the one the app showed here
+            (not null, _) or (null, { Length: > 0 }) => meeting.App,
+            _ => null, // the app is the title
+        },
         meeting.Duration is { } d ? HomeViewModel.Format(d) : null,
     }.Where(s => s is not null));
 
@@ -32,8 +38,29 @@ public sealed partial class MeetingItem(MeetingEntry meeting, IReadOnlyList<Foun
 
     public bool HasSummary => Meeting.SummaryPath is not null;
 
+    /// <summary>The short summary from the meeting's details.</summary>
+    public string? About => Meeting.Details?.Summary;
+
+    public bool HasAbout => About is not null;
+
+    public IReadOnlyList<string> Tags => Meeting.Details?.Tags ?? [];
+
+    public bool HasTags => Tags.Count > 0;
+
+    public string? PeopleText => Meeting.Details is { People.Count: > 0 } details ? string.Join(", ", details.People) : null;
+
+    public bool HasPeople => PeopleText is not null;
+
+    /// <summary>Where the details came from, for the tooltip.</summary>
+    public string? DetailsSource => Meeting.Details switch
+    {
+        null => null,
+        { Source: Earshot.Core.Output.DetailsSource.Agent } => Loc.T("meetings.details.agent"),
+        var d => Loc.F("meetings.details.local", d.Model ?? ""),
+    };
+
     /// <summary>What a screen reader says for the meeting in the list.</summary>
-    public override string ToString() => $"{Title}, {Detail}";
+    public override string ToString() => string.Join(", ", new[] { Title, Detail, About }.Where(s => s is { Length: > 0 }));
 
     [RelayCommand]
     private void Open() => Shell.Open(Meeting.Path);
@@ -99,6 +126,16 @@ public sealed partial class MeetingsViewModel : ObservableObject
     [RelayCommand]
     private void OpenFolder() => Shell.OpenFolder(TranscriptsDir);
 
+    /// <summary>Looks for the meetings with this tag (a click on a tag).</summary>
+    [RelayCommand]
+    private void SearchTag(string? tag)
+    {
+        if (tag is { Length: > 0 })
+        {
+            Query = tag.Contains(' ', StringComparison.Ordinal) ? $"\"{tag}\"" : tag;
+        }
+    }
+
     [RelayCommand]
     private void TeachVoice(MeetingItem? item)
     {
@@ -124,7 +161,7 @@ public sealed partial class MeetingsViewModel : ObservableObject
             IsLoading = true;
             OnPropertyChanged(nameof(IsEmpty));
             var query = Query.Trim();
-            var filter = new MeetingFilter(Since(Period), Limit: query.Length > 0 ? 50 : 200);
+            var filter = WithDetails(new MeetingFilter(Since(Period), Limit: query.Length > 0 ? 50 : 200), _settings.Options);
             var dir = TranscriptsDir;
             var items = await Task.Run(() => query.Length > 0
                 ? TranscriptLibrary.Search(dir, query, filter, linesPerMeeting: 3)
@@ -163,6 +200,10 @@ public sealed partial class MeetingsViewModel : ObservableObject
             }
         }
     }
+
+    /// <summary>Reads the meetings' details as the settings say (none when the list does not show them).</summary>
+    internal static MeetingFilter WithDetails(MeetingFilter filter, Earshot.Core.Configuration.EarshotOptions options) =>
+        filter with { AgentDetails = options.Details.ShowInList && options.Details.FromSummary, LocalDetails = options.Details.ShowInList };
 
     private static DateTimeOffset? Since(string period) => period switch
     {

@@ -250,6 +250,37 @@
         </Style.Triggers>
     </Style>
 
+    <!-- Small rounded tag of a meeting (a project, a client): a click searches for it. -->
+    <Style x:Key="E.Tag" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource E.SubText}" />
+        <Setter Property="Background" Value="{DynamicResource E.Input}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource E.CardBorder}" />
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="Margin" Value="0,4,6,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Back" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                            CornerRadius="10" Padding="8,1,8,2">
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource E.Hover}" />
+                            <Setter Property="Foreground" Value="{DynamicResource E.Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource E.Accent}" />
+                            <Setter Property="Foreground" Value="{DynamicResource E.Accent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Small round icon button (reset, remove, open). -->
     <Style x:Key="E.IconButton" TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource E.SubText}" />

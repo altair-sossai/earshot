@@ -41,7 +41,7 @@ public static partial class RetentionService
                 if (dryRun || TryDelete(() => file.Delete()))
                 {
                     transcripts.Add(file.FullName);
-                    bytes += size + DeleteScreenshots(file.FullName, dryRun) + DeleteAudioFiles(file.FullName, dryRun) + DeleteSummary(file.FullName, dryRun);
+                    bytes += size + DeleteScreenshots(file.FullName, dryRun) + DeleteAudioFiles(file.FullName, dryRun) + DeleteSummary(file.FullName, dryRun) + DeleteDetails(file.FullName, dryRun);
                 }
             }
 
@@ -189,6 +189,19 @@ public static partial class RetentionService
 
         var size = summary.Length;
         return dryRun || TryDelete(summary.Delete) ? size : 0;
+    }
+
+    /// <summary>Deletes the details a local model wrote next to a transcript ("1400-teams.details.json").</summary>
+    private static long DeleteDetails(string transcriptPath, bool dryRun)
+    {
+        var details = new FileInfo(MeetingDetailsFile.PathOf(transcriptPath));
+        if (!details.Exists)
+        {
+            return 0;
+        }
+
+        var size = details.Length;
+        return dryRun || TryDelete(details.Delete) ? size : 0;
     }
 
     [GeneratedRegex(@"^\d{2,}-\d{2}-\d{2}(-\d+)?\.png$", RegexOptions.IgnoreCase)]

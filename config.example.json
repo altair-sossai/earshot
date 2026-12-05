@@ -74,5 +74,9 @@
     "Hotkey": "Shift+Win+X",
     "Sound": true,
     "Flash": true
+  },
+  "Details": {
+    "ShowInList": true,
+    "FromSummary": true
   }
 }

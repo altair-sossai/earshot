@@ -64,6 +64,7 @@ public sealed class ViewsTests : IDisposable
             **[00:00:01] Me:** Hello.
 
             """);
+        File.WriteAllText(Path.Combine(day, "0900-teams-planning.summary.md"), "---\nsubject: Sprint planning\ntags: [Braskem, \"Progress Tracker\"]\npeople: [Ana, Bob]\nsummary: \"Planned the sprint.\"\n---\n# Planning\n");
         SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
         var notifier = new Notifier();
         var monitor = new StatusMonitor(new StoppedEngine(), poll: false);
@@ -91,7 +92,11 @@ public sealed class ViewsTests : IDisposable
                 System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => Thread.Sleep(5), System.Windows.Threading.DispatcherPriority.Background);
             }
 
-            Assert.Single(meetings.Items);
+            var meeting = Assert.Single(meetings.Items);
+            Assert.Equal("Sprint planning", meeting.Title); // the subject from the agent's summary
+            Assert.Equal(["Braskem", "Progress Tracker"], meeting.Tags);
+            Assert.Equal("Ana, Bob", meeting.PeopleText);
+            Assert.Contains("teams: Planning", meeting.Detail, StringComparison.Ordinal);
             Show(new MeetingsView { DataContext = meetings });
             Show(new RecordingView { DataContext = new RecordingViewModel(settings, notifier, monitor.Engine) }, AssertEveryRowHasHelp);
             Show(new TranscriptionView { DataContext = new TranscriptionViewModel(settings, notifier) }, AssertEveryRowHasHelp);

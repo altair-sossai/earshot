@@ -12,7 +12,8 @@ public sealed record MeetingEntry(
     DateTimeOffset Start,
     TimeSpan? Duration,
     string? Language,
-    string? SummaryPath);
+    string? SummaryPath,
+    MeetingDetails? Details = null);
 
 /// <summary>One line of a transcript (or of its summary) that matched a search.</summary>
 public sealed record MatchedLine(string? Time, string? Speaker, string Text, bool FromSummary);
@@ -20,7 +21,11 @@ public sealed record MatchedLine(string? Time, string? Speaker, string Text, boo
 public sealed record SearchHit(MeetingEntry Meeting, IReadOnlyList<MatchedLine> Lines, int TotalMatches);
 
 /// <summary>Which meetings to look at: a time range, an app or title, and how many (newest first).</summary>
-public sealed record MeetingFilter(DateTimeOffset? Since = null, DateTimeOffset? Until = null, string? App = null, int Limit = 20);
+/// <remarks>
+/// <paramref name="AgentDetails"/> and <paramref name="LocalDetails"/>: read the details an agent wrote in the summary's front
+/// matter, and those a local model wrote next to the transcript (see <see cref="MeetingDetailsFile"/>).
+/// </remarks>
+public sealed record MeetingFilter(DateTimeOffset? Since = null, DateTimeOffset? Until = null, string? App = null, int Limit = 20, bool AgentDetails = true, bool LocalDetails = true);
 
 /// <summary>
 /// Lists, searches and reads the transcripts Earshot wrote (files without Earshot's header are left out), for
@@ -33,7 +38,7 @@ public static partial class TranscriptLibrary
         Meetings(transcriptsDir, filter).Take(Math.Max(1, filter.Limit)).ToList();
 
     /// <summary>
-    /// Meetings whose transcript, summary or title contain every term of <paramref name="query"/> (words, or
+    /// Meetings whose transcript, summary, title or details contain every term of <paramref name="query"/> (words, or
     /// "quoted phrases"), newest first, with up to <paramref name="linesPerMeeting"/> of the best matching lines.
     /// </summary>
     public static IReadOnlyList<SearchHit> Search(string transcriptsDir, string query, MeetingFilter filter, int linesPerMeeting = 5)
@@ -54,13 +59,13 @@ public static partial class TranscriptLibrary
                 continue;
             }
 
-            var haystack = Normalize(string.Join('\n', meeting.App, meeting.Title, text, summary));
+            var haystack = Normalize(string.Join('\n', meeting.App, meeting.Title, meeting.Details?.Text, text, summary));
             if (!terms.All(t => haystack.Contains(t, StringComparison.Ordinal)))
             {
                 continue;
             }
 
-            var lines = Lines(text, fromSummary: false).Concat(summary is null ? [] : Lines(summary, fromSummary: true))
+            var lines = Lines(text, fromSummary: false).Concat(summary is null ? [] : Lines(WithoutFrontMatter(summary), fromSummary: true))
                 .Select((line, order) => (line, order, score: terms.Count(t => Normalize(line.Text).Contains(t, StringComparison.Ordinal))))
                 .Where(x => x.score > 0)
                 .ToList();
@@ -90,7 +95,7 @@ public static partial class TranscriptLibrary
         var root = System.IO.Path.GetFullPath(transcriptsDir);
         var full = System.IO.Path.GetFullPath(System.IO.Path.IsPathRooted(path) ? path : System.IO.Path.Combine(root, path));
         var inside = full.StartsWith(System.IO.Path.TrimEndingDirectorySeparator(root) + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-        if (!inside || MeetingSummary.IsSummary(full) || Entry(new FileInfo(full)) is not { } meeting)
+        if (!inside || MeetingSummary.IsSummary(full) || Entry(new FileInfo(full), new MeetingFilter()) is not { } meeting)
         {
             return null;
         }
@@ -98,6 +103,10 @@ public static partial class TranscriptLibrary
         var text = ReadAll(full);
         return text is null ? null : (meeting, text, meeting.SummaryPath is null ? null : ReadAll(meeting.SummaryPath));
     }
+
+    /// <summary>The meeting of one transcript (without its details), or null when it is not an Earshot transcript.</summary>
+    public static MeetingEntry? Describe(string transcriptPath) =>
+        MeetingSummary.IsSummary(transcriptPath) ? null : Entry(new FileInfo(transcriptPath), new MeetingFilter(AgentDetails: false, LocalDetails: false));
 
     /// <summary>
     /// A point in time typed by a person or an agent: "2026-12-01" (start of that day, or its end with
@@ -205,14 +214,14 @@ public static partial class TranscriptLibrary
 
         var app = filter.App is { Length: > 0 } a ? Normalize(a) : null;
         return files
-            .Select(Entry)
+            .Select(f => Entry(f, filter))
             .OfType<MeetingEntry>()
             .Where(m => (filter.Since is null || m.Start >= filter.Since) && (filter.Until is null || m.Start <= filter.Until))
             .Where(m => app is null || Normalize(m.App).Contains(app, StringComparison.Ordinal) || Normalize(m.Title).Contains(app, StringComparison.Ordinal))
             .OrderByDescending(m => m.Start);
     }
 
-    private static MeetingEntry? Entry(FileInfo file)
+    private static MeetingEntry? Entry(FileInfo file, MeetingFilter filter)
     {
         if (!file.Exists)
         {
@@ -231,6 +240,9 @@ public static partial class TranscriptLibrary
 
         var summary = MeetingSummary.PathOf(file.FullName);
         var summaryPath = File.Exists(summary) ? summary : null;
+        MeetingDetails? Details() => filter.AgentDetails || filter.LocalDetails
+            ? MeetingDetailsFile.Load(file.FullName, summaryPath, filter.AgentDetails, filter.LocalDetails)
+            : null;
         if (head.Length > 0 && head[0] == "---")
         {
             var end = Array.IndexOf(head, "---", 1);
@@ -248,7 +260,7 @@ public static partial class TranscriptLibrary
                 ? parsed
                 : new DateTimeOffset(file.LastWriteTime);
             TimeSpan? duration = values.TryGetValue("duration", out var d) && TimeSpan.TryParse(d, CultureInfo.InvariantCulture, out var span) ? span : null;
-            return new MeetingEntry(file.FullName, values.GetValueOrDefault("app") ?? "", values.GetValueOrDefault("title"), start, duration, values.GetValueOrDefault("language"), summaryPath);
+            return new MeetingEntry(file.FullName, values.GetValueOrDefault("app") ?? "", values.GetValueOrDefault("title"), start, duration, values.GetValueOrDefault("language"), summaryPath, Details());
         }
 
         // Text transcripts: "Transcript 2026-12-04 09:02 - 09:14 (ms-teams, pt, model): Title" ... "-- Generated by Earshot".
@@ -269,7 +281,8 @@ public static partial class TranscriptLibrary
             startTime,
             endTime - startTime.DateTime,
             header.Groups["language"].Value,
-            summaryPath);
+            summaryPath,
+            Details());
     }
 
     private static IEnumerable<MatchedLine> Lines(string text, bool fromSummary)
@@ -290,6 +303,26 @@ public static partial class TranscriptLibrary
                 yield return new MatchedLine(null, null, line.Trim(), fromSummary);
             }
         }
+    }
+
+    /// <summary>The text after the YAML front matter (an agent's summary starts with the meeting's details).</summary>
+    private static string WithoutFrontMatter(string text)
+    {
+        if (!text.TrimStart('﻿').StartsWith("---", StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        var lines = text.Split('\n');
+        for (var i = 1; i < lines.Length; i++)
+        {
+            if (lines[i].TrimEnd('\r').Trim() == "---")
+            {
+                return string.Join('\n', lines.Skip(i + 1));
+            }
+        }
+
+        return text;
     }
 
     private static string? ReadAll(string path)

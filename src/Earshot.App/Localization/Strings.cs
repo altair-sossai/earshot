@@ -113,6 +113,10 @@ internal static class Strings
         ["meetings.open.summary"] = ("Open the summary", "Abrir o resumo", "Abrir el resumen"),
         ["meetings.teach"] = ("Teach a voice from this meeting", "Ensinar uma voz desta reunião", "Enseñar una voz de esta reunión"),
         ["meetings.reveal"] = ("Show in folder", "Mostrar na pasta", "Mostrar en la carpeta"),
+        ["meetings.details.agent"] = ("Details from the summary an AI agent wrote.", "Detalhes do resumo que um agente de IA escreveu.", "Detalles del resumen que escribió un agente de IA."),
+        ["meetings.details.local"] = ("Details written on this computer by {0}.", "Detalhes escritos neste computador pelo {0}.", "Detalles escritos en este equipo por {0}."),
+        ["meetings.tag"] = ("Show the meetings with this tag", "Mostrar as reuniões com esta tag", "Mostrar las reuniones con esta etiqueta"),
+        ["meetings.people"] = ("People", "Pessoas", "Personas"),
 
         // ---- Recording ----
         ["recording.section.when"] = ("When to record", "Quando gravar", "Cuándo grabar"),

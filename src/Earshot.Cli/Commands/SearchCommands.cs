@@ -71,7 +71,8 @@ public sealed class SearchCommand : Command<SearchSettings>
             settings.Since is null ? null : TranscriptLibrary.ParseWhen(settings.Since, now),
             settings.Until is null ? null : TranscriptLibrary.ParseWhen(settings.Until, now, endOfDay: true),
             settings.App,
-            settings.Limit);
+            settings.Limit,
+            AgentDetails: options.Details.FromSummary);
         var hits = TranscriptLibrary.Search(Environment.ExpandEnvironmentVariables(options.Output.TranscriptsDir), query, filter, settings.Lines);
         if (hits.Count == 0)
         {
@@ -87,6 +88,11 @@ public sealed class SearchCommand : Command<SearchSettings>
             var duration = m.Duration is { } d ? $" [grey]{Ui.FormatDuration(d)}[/]" : "";
             AnsiConsole.MarkupLine($"[cyan]{m.Start:yyyy-MM-dd HH:mm}[/] {Markup.Escape(m.App)}{title}{duration} [grey]({hit.TotalMatches} line(s))[/]");
             AnsiConsole.MarkupLine($"  [grey]{Markup.Escape(m.Path)}[/]");
+            if (m.Details is { } details)
+            {
+                AnsiConsole.MarkupLine($"  [green]{Markup.Escape(MeetingDetailsFile.Describe(details))}[/]");
+            }
+
             foreach (var line in hit.Lines)
             {
                 var where = line.FromSummary ? "[grey]summary[/] " : $"[grey]{line.Time}[/] {Markup.Escape(line.Speaker ?? "")}: ";

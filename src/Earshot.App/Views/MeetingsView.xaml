@@ -88,6 +88,28 @@
                                         <TextBlock Text="{Binding Detail}" Style="{StaticResource E.SubTextStyle}" Margin="0,2,0,0" />
                                     </StackPanel>
                                 </DockPanel>
+                                <TextBlock Text="{Binding About}" Style="{StaticResource E.TextStyle}" TextWrapping="Wrap" Margin="0,6,0,0" ToolTip="{Binding DetailsSource}"
+                                           Visibility="{Binding HasAbout, Converter={StaticResource BoolToVisibility}}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,5,0,0" Visibility="{Binding HasPeople, Converter={StaticResource BoolToVisibility}}"
+                                            AutomationProperties.Name="{l:T meetings.people}">
+                                    <icons:PackIconMaterial Kind="AccountMultipleOutline" Width="13" Height="13" VerticalAlignment="Center" Foreground="{DynamicResource E.SubText}" Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding PeopleText}" Style="{StaticResource E.SubTextStyle}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{Binding Tags}" Margin="0,2,0,0" Focusable="False"
+                                              Visibility="{Binding HasTags, Converter={StaticResource BoolToVisibility}}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource E.Tag}" Content="{Binding}"
+                                                    Command="{Binding DataContext.SearchTagCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
+                                                    ToolTip="{l:T meetings.tag}" AutomationProperties.HelpText="{l:T meetings.tag}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                                 <ItemsControl ItemsSource="{Binding Lines}" Margin="0,8,0,0" Visibility="{Binding HasLines, Converter={StaticResource BoolToVisibility}}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
