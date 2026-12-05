@@ -87,6 +87,92 @@ public class ConfigValidatorTests
         Assert.Contains(errors, e => e.Contains("FileNameTemplate", StringComparison.Ordinal));
         Assert.Contains(errors, e => e.Contains("Repository", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void Every_problem_is_listed_in_the_order_of_the_settings()
+    {
+        var options = new EarshotOptions();
+        options.Model.Name = "";
+        options.Model.Path = null;
+        options.Model.Runtimes = [];
+        options.Model.Threads = -1;
+        options.Model.GpuDevice = -2;
+        options.Transcription.BeamSize = 0;
+        options.Transcription.Language = "portuguese";
+        options.Transcription.Speakers = -1;
+        options.Transcription.DiarizationWindowMinutes = 1;
+        options.Transcription.DiarizationThreshold = 0;
+        options.Output.SpeakerLabelTemplate = "Speaker";
+        options.Output.TranscriptAudio = ["Everyone"];
+        options.Retention.Days = -1;
+        options.Trigger.PollSeconds = 0;
+        options.Trigger.StartSeconds = -1;
+        options.Trigger.GraceSeconds = -1;
+        options.Trigger.MinSessionSeconds = -1;
+        options.Trigger.ChunkMinutes = 0;
+        options.Output.TranscriptsDir = "";
+        options.Output.AudioDir = " ";
+        options.Output.FileNameTemplate = "";
+        options.Screenshots.Enabled = true;
+        options.Screenshots.Hotkey = "Nope+Q";
+        options.Details.Model = "nope";
+        options.Details.Provider = "nobody";
+        options.Details.OpenAIModel = "not an id!";
+        options.Updates.CheckIntervalHours = 0;
+        options.Updates.Repository = "earshot";
+        Assert.False(Earshot.Core.Platform.Hotkey.TryParse(options.Screenshots.Hotkey, out _, out var hotkeyError));
+
+        Assert.Equal(
+            [
+                "Model.Name or Model.Path must be set.",
+                "Model.Runtimes must contain at least one runtime.",
+                "Model.Threads must be 0 (auto) or positive.",
+                "Model.GpuDevice must be -1 (automatic) or a GPU index (0, 1...).",
+                "Transcription.BeamSize must be between 1 (greedy, default) and 10.",
+                "Transcription.Language must be 'auto' or an ISO 639-1 code such as 'pt' or 'en'.",
+                "Transcription.Speakers must be between 0 (automatic) and 20.",
+                "Transcription.DiarizationWindowMinutes must be 0 (whole track) or between 2 and 240 (default 10).",
+                "Transcription.DiarizationThreshold must be between 0 and 2 (default 0.5).",
+                "Output.SpeakerLabelTemplate must contain {n}, e.g. \"Speaker {n}\".",
+                "Output.TranscriptAudio: unknown audio 'Everyone'. Valid: Meeting, Me, Others (or empty for none).",
+                "Retention.Days must be between 0 (keep forever) and 3650.",
+                "Trigger.PollSeconds must be between 1 and 60.",
+                "Trigger.StartSeconds must be between 0 and 600.",
+                "Trigger.GraceSeconds must be between 0 and 600.",
+                "Trigger.MinSessionSeconds must not be negative.",
+                "Trigger.ChunkMinutes must be between 1 and 240.",
+                "Output.TranscriptsDir must be set.",
+                "Output.AudioDir must be set.",
+                "Output.FileNameTemplate must be set.",
+                $"Screenshots.Hotkey is invalid: {hotkeyError}.",
+                "Details.Model: unknown language model 'nope'. Valid: qwen3.5-4b, gemma-4-e4b, qwen3.5-9b.",
+                "Details.Provider: unknown provider 'nobody'. Valid: local, anthropic, openai, google.",
+                "Details.OpenAIModel must be a model ID such as the ones in 'earshot details models' (letters, digits and . _ - : /).",
+                "Updates.CheckIntervalHours must be between 1 and 720.",
+                "Updates.Repository must look like 'owner/name'.",
+            ],
+            ConfigValidator.Validate(options));
+    }
+
+    [Theory]
+    [InlineData("Transcription.BeamSize", 11, "Transcription.BeamSize must be between 1 (greedy, default) and 10.")]
+    [InlineData("Transcription.Speakers", 21, "Transcription.Speakers must be between 0 (automatic) and 20.")]
+    [InlineData("Transcription.DiarizationWindowMinutes", 241, "Transcription.DiarizationWindowMinutes must be 0 (whole track) or between 2 and 240 (default 10).")]
+    [InlineData("Retention.Days", 3651, "Retention.Days must be between 0 (keep forever) and 3650.")]
+    [InlineData("Trigger.PollSeconds", 61, "Trigger.PollSeconds must be between 1 and 60.")]
+    [InlineData("Trigger.StartSeconds", 601, "Trigger.StartSeconds must be between 0 and 600.")]
+    [InlineData("Trigger.GraceSeconds", 601, "Trigger.GraceSeconds must be between 0 and 600.")]
+    [InlineData("Trigger.ChunkMinutes", 241, "Trigger.ChunkMinutes must be between 1 and 240.")]
+    [InlineData("Updates.CheckIntervalHours", 721, "Updates.CheckIntervalHours must be between 1 and 720.")]
+    public void Ranges_are_checked_at_both_ends(string key, int tooBig, string error)
+    {
+        var options = new EarshotOptions();
+        ConfigPath.Set(options, key, (tooBig - 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Empty(ConfigValidator.Validate(options));
+
+        ConfigPath.Set(options, key, tooBig.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal([error], ConfigValidator.Validate(options));
+    }
 }
 
 public class ConfigStoreTests
