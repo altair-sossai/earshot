@@ -70,6 +70,10 @@ public sealed class DetailsDownloadSettings : CommandSettings
 /// <summary>Downloads llama.cpp and a language model, checking their SHA-256.</summary>
 public sealed class DetailsDownloadCommand : AsyncCommand<DetailsDownloadSettings>
 {
+    /// <summary>"Unknown language model 'x'. Valid: ...", for "details download" and "details run --model".</summary>
+    internal static string UnknownModel(string name) =>
+        $"Unknown language model '{name}'. Valid: {string.Join(", ", DetailsCatalog.Models.Select(m => m.Name))}.";
+
     public override async Task<int> ExecuteAsync(CommandContext context, DetailsDownloadSettings settings, CancellationToken cancellationToken)
     {
         var store = new ConfigStore();
@@ -83,7 +87,7 @@ public sealed class DetailsDownloadCommand : AsyncCommand<DetailsDownloadSetting
         {
             if (DetailsCatalog.Find(name) is not { } chosen)
             {
-                Ui.Error($"Unknown language model '{name}'. Valid: {string.Join(", ", DetailsCatalog.Models.Select(m => m.Name))}.");
+                Ui.Error(DetailsDownloadCommand.UnknownModel(name));
                 return 1;
             }
 
@@ -169,46 +173,12 @@ public sealed class DetailsRunCommand : AsyncCommand<DetailsRunSettings>
             return 1;
         }
 
-        if (settings.Provider is { } providerId)
+        if (!ApplyOverrides(options, settings))
         {
-            if (!ApiCatalog.IsProvider(providerId))
-            {
-                Ui.Error($"Unknown provider '{providerId}'. Valid: {ApiCatalog.Local}, {string.Join(", ", ApiCatalog.Providers.Select(p => p.Id))}.");
-                return 1;
-            }
-
-            options.Details.Provider = providerId.ToLowerInvariant();
+            return 1;
         }
 
         var api = ApiCatalog.Find(options.Details.Provider);
-        if (settings.Model is { } name)
-        {
-            if (api is not null)
-            {
-                if (!ApiCatalog.IsModelId(name))
-                {
-                    Ui.Error($"'{name}' is not a model ID (see 'earshot details models').");
-                    return 1;
-                }
-
-                options.Details.SetApiModel(api.Id, name);
-            }
-            else if (DetailsCatalog.Find(name) is { } chosen)
-            {
-                options.Details.Model = chosen.Name;
-            }
-            else
-            {
-                Ui.Error($"Unknown language model '{name}'. Valid: {string.Join(", ", DetailsCatalog.Models.Select(m => m.Name))}.");
-                return 1;
-            }
-        }
-
-        if (settings.Cpu)
-        {
-            options.Details.UseGpu = false;
-        }
-
         if (api is null && DetailsCatalog.Missing(options) is { Count: > 0 } missing)
         {
             Ui.Error($"{string.Join(" and ", missing.Select(m => m.Name))} is not downloaded: run 'earshot details download{(settings.Model is null ? "" : " " + options.Details.Model)}'.");
@@ -222,35 +192,9 @@ public sealed class DetailsRunCommand : AsyncCommand<DetailsRunSettings>
         }
 
         var dir = options.Output.ExpandedTranscriptsDir;
-        List<string> transcripts;
-        if (settings.Transcripts.Length > 0)
+        if (SelectTranscripts(settings, dir) is not { } transcripts)
         {
-            transcripts = [];
-            foreach (var path in settings.Transcripts.Select(Path.GetFullPath))
-            {
-                if (TranscriptLibrary.Describe(path) is null)
-                {
-                    Ui.Error($"{path} is not an Earshot transcript.");
-                    return 1;
-                }
-
-                transcripts.Add(path);
-            }
-        }
-        else
-        {
-            var since = settings.Since is null ? null : TranscriptLibrary.ParseWhen(settings.Since, DateTimeOffset.Now);
-            if (settings.Since is not null && since is null)
-            {
-                Ui.Error("--since must be a date (2026-12-01), 'today', 'yesterday' or a period such as '7d'.");
-                return 1;
-            }
-
-            transcripts = TranscriptLibrary.List(dir, new MeetingFilter(since, Limit: 100_000, AgentDetails: false))
-                .Where(m => settings.Force || m.Details is null)
-                .Select(m => m.Path)
-                .Reverse() // oldest first, like they were recorded
-                .ToList();
+            return 1;
         }
 
         if (transcripts.Count == 0)
@@ -270,26 +214,12 @@ public sealed class DetailsRunCommand : AsyncCommand<DetailsRunSettings>
             await DetailsGenerator.DescribeAllAsync(options, transcripts, result =>
             {
                 done++;
-                var name = Markup.Escape(Path.GetRelativePath(dir, result.TranscriptPath));
-                if (result.Details is { } details)
-                {
-                    AnsiConsole.MarkupLine($"[grey]{done}/{transcripts.Count}[/] {name} [grey]({result.Elapsed.TotalSeconds:0}s)[/]");
-                    AnsiConsole.MarkupLine($"  [green]{Markup.Escape(MeetingDetailsFile.Describe(details))}[/]");
-                    if (details.People.Count > 0)
-                    {
-                        AnsiConsole.MarkupLine($"  [grey]People:[/] {Markup.Escape(string.Join(", ", details.People))}");
-                    }
-
-                    if (details.Summary is { } summary)
-                    {
-                        AnsiConsole.MarkupLine($"  {Markup.Escape(summary)}");
-                    }
-                }
-                else
+                if (result.Details is null)
                 {
                     failed++;
-                    AnsiConsole.MarkupLine($"[grey]{done}/{transcripts.Count}[/] {name} [red]{Markup.Escape(result.Error ?? "failed")}[/]");
                 }
+
+                PrintResult(result, $"{done}/{transcripts.Count}", dir);
             }, cts.Token);
         }
         catch (OperationCanceledException)
@@ -304,6 +234,108 @@ public sealed class DetailsRunCommand : AsyncCommand<DetailsRunSettings>
         }
 
         return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>--provider, --model and --cpu, for this run only. False (the error said) when one is not valid.</summary>
+    private static bool ApplyOverrides(EarshotOptions options, DetailsRunSettings settings)
+    {
+        if (settings.Provider is { } providerId)
+        {
+            if (!ApiCatalog.IsProvider(providerId))
+            {
+                Ui.Error($"Unknown provider '{providerId}'. Valid: {ApiCatalog.Local}, {string.Join(", ", ApiCatalog.Providers.Select(p => p.Id))}.");
+                return false;
+            }
+
+            options.Details.Provider = providerId.ToLowerInvariant();
+        }
+
+        var api = ApiCatalog.Find(options.Details.Provider);
+        if (settings.Model is { } name)
+        {
+            if (api is not null)
+            {
+                if (!ApiCatalog.IsModelId(name))
+                {
+                    Ui.Error($"'{name}' is not a model ID (see 'earshot details models').");
+                    return false;
+                }
+
+                options.Details.SetApiModel(api.Id, name);
+            }
+            else if (DetailsCatalog.Find(name) is { } chosen)
+            {
+                options.Details.Model = chosen.Name;
+            }
+            else
+            {
+                Ui.Error(DetailsDownloadCommand.UnknownModel(name));
+                return false;
+            }
+        }
+
+        if (settings.Cpu)
+        {
+            options.Details.UseGpu = false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The transcripts named (each must be Earshot's), or else the meetings without details (all of them with --force)
+    /// since --since, oldest first. Null (the error said) when one is not a transcript or --since is not a date.
+    /// </summary>
+    private static List<string>? SelectTranscripts(DetailsRunSettings settings, string dir)
+    {
+        if (settings.Transcripts.Length > 0)
+        {
+            var transcripts = new List<string>();
+            foreach (var path in settings.Transcripts.Select(Path.GetFullPath))
+            {
+                if (TranscriptLibrary.Describe(path) is null)
+                {
+                    Ui.Error($"{path} is not an Earshot transcript.");
+                    return null;
+                }
+
+                transcripts.Add(path);
+            }
+
+            return transcripts;
+        }
+
+        var since = settings.Since is null ? null : TranscriptLibrary.ParseWhen(settings.Since, DateTimeOffset.Now);
+        if (settings.Since is not null && since is null)
+        {
+            Ui.Error("--since must be a date (2026-12-01), 'today', 'yesterday' or a period such as '7d'.");
+            return null;
+        }
+
+        return TranscriptLibrary.WithoutDetails(dir, agentDetails: false, since, again: settings.Force);
+    }
+
+    /// <summary>"3/12 2026-12-04/0902-ms-teams.md (41s)" and the details written, or what went wrong.</summary>
+    private static void PrintResult(DescribedMeeting result, string count, string dir)
+    {
+        var name = Markup.Escape(Path.GetRelativePath(dir, result.TranscriptPath));
+        if (result.Details is not { } details)
+        {
+            AnsiConsole.MarkupLine($"[grey]{count}[/] {name} [red]{Markup.Escape(result.Error ?? "failed")}[/]");
+            return;
+        }
+
+        AnsiConsole.MarkupLine($"[grey]{count}[/] {name} [grey]({result.Elapsed.TotalSeconds:0}s)[/]");
+        AnsiConsole.MarkupLine($"  [green]{Markup.Escape(MeetingDetailsFile.Describe(details))}[/]");
+        if (details.People.Count > 0)
+        {
+            AnsiConsole.MarkupLine($"  [grey]People:[/] {Markup.Escape(string.Join(", ", details.People))}");
+        }
+
+        if (details.Summary is { } summary)
+        {
+            AnsiConsole.MarkupLine($"  {Markup.Escape(summary)}");
+        }
     }
 }
 

@@ -473,11 +473,7 @@ public sealed partial class DescribeAllSection : AiSection
         }
 
         var dir = O.Output.ExpandedTranscriptsDir;
-        var missing = await Task.Run(() => TranscriptLibrary.List(dir, new MeetingFilter(Limit: 100_000, AgentDetails: O.Details.FromSummary))
-            .Where(m => m.Details is null)
-            .Select(m => m.Path)
-            .Reverse()
-            .ToList());
+        var missing = await Task.Run(() => TranscriptLibrary.WithoutDetails(dir, agentDetails: O.Details.FromSummary));
         if (missing.Count == 0)
         {
             Notifier.Info(Loc.T("details.all.none"));

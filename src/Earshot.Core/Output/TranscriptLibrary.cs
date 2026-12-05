@@ -38,6 +38,17 @@ public static partial class TranscriptLibrary
         Meetings(transcriptsDir, filter).Take(Math.Max(1, filter.Limit)).ToList();
 
     /// <summary>
+    /// The transcripts whose details are still to be written (or every one, with <paramref name="again"/>), oldest
+    /// first, as they were recorded. With <paramref name="agentDetails"/>, an AI agent's summary counts as details.
+    /// </summary>
+    public static List<string> WithoutDetails(string transcriptsDir, bool agentDetails, DateTimeOffset? since = null, bool again = false) =>
+        List(transcriptsDir, new MeetingFilter(since, Limit: 100_000, AgentDetails: agentDetails))
+            .Where(m => again || m.Details is null)
+            .Select(m => m.Path)
+            .Reverse()
+            .ToList();
+
+    /// <summary>
     /// Meetings whose transcript, summary, title or details contain every term of <paramref name="query"/> (words, or
     /// "quoted phrases"), newest first, with up to <paramref name="linesPerMeeting"/> of the best matching lines.
     /// </summary>

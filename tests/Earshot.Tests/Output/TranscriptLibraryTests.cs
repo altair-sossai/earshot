@@ -128,6 +128,23 @@ public class TranscriptLibraryTests
 
     [Fact]
     public void Rejects_what_is_not_a_date() => Assert.Null(TranscriptLibrary.ParseWhen("last tuesday", SampleLibrary.Now));
+
+    [Fact]
+    public void Meetings_without_details_come_oldest_first()
+    {
+        using var library = new SampleLibrary();
+
+        // The Teams meeting gets an agent's summary with details: they count only when asked to.
+        File.WriteAllText(MeetingSummary.PathOf(library.Teams), "---\nsubject: Contrato\ntags: [deploy]\n---\n# Resumo\n");
+        Assert.Equal([library.Teams, library.Zoom], TranscriptLibrary.WithoutDetails(library.Dir, agentDetails: false));
+        Assert.Equal([library.Zoom], TranscriptLibrary.WithoutDetails(library.Dir, agentDetails: true));
+        Assert.Equal([library.Zoom], TranscriptLibrary.WithoutDetails(library.Dir, agentDetails: false, since: new DateTimeOffset(2026, 12, 2, 0, 0, 0, SampleLibrary.Zone)));
+
+        MeetingDetailsFile.Write(library.Teams, MeetingDetails.Clean("Contrato", [], [], null, DetailsSource.Local, "qwen3.5-4b"));
+
+        Assert.Equal([library.Zoom], TranscriptLibrary.WithoutDetails(library.Dir, agentDetails: false));
+        Assert.Equal([library.Teams, library.Zoom], TranscriptLibrary.WithoutDetails(library.Dir, agentDetails: false, again: true)); // --force
+    }
 }
 
 public class McpServerTests
