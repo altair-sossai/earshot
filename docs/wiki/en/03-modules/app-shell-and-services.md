@@ -585,7 +585,8 @@ public static AppLanguage Resolve(LanguageChoice choice) =>
 
 `FromCode` trims and lower-cases (`" en "`, `"PT"` work) and returns `null` for anything else. `Code` gives
 the two-letter code back (`"pt"`), used by the setup window to suggest the meetings' language and by the two task
-pages to write the agent's prompt in the app's language (`AgentHandoff.DefaultTemplate`, `AgentHandoff.Prompt`).
+pages to write the agent's prompt in the app's language when the meetings' language has no default prompt
+(`AgentHandoff.PromptLanguage`).
 
 **`T` — a text:**
 

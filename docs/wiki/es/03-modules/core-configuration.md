@@ -305,7 +305,7 @@ Apagada por defecto; mientras `Enabled` es `false` (o lo es `Transcription.Enabl
 | `ClaudeApp` | `string` | `"code"` | Dónde abre el botón "Claude": `code` (la pestaña Code, en la carpeta de la tarea) o `chat` | uno de `ClaudeApps` (sin distinguir mayúsculas) | sí |
 | `DefaultFolder` | `string?` | `null` | Carpeta de una tarea que no coincide con ningún proyecto; `null` = el agente pregunta | — | sí |
 | `Projects` | `List<TaskProject>` | `[]` | Los proyectos del usuario: `Name`, `Path`, `Keywords` | todo proyecto tiene `Name` y `Path` | sí |
-| `PromptTemplate` | `string?` | `null` | El prompt para el agente; `null` = el de la app, en su idioma | como mucho 4000 caracteres | sí |
+| `PromptTemplate` | `string?` | `null` | El prompt para el agente; `null` = el predeterminado, en el idioma de las reuniones (si no, en el de la app) | como mucho 4000 caracteres | sí |
 | `Hotkey` | `string` | `"Shift+Win+K"` | Atajo "aquí hay una tarea"; vacío = ninguno | lo lee `Hotkey.TryParse` cuando no está en blanco; no puede tener las mismas teclas que `Screenshots.Hotkey` mientras las capturas están activadas | sí |
 | `ContextMinutes` | `int` | `2` | Minutos dichos antes de las líneas nuevas que van con ellas | 0–10 | sí |
 | `KeepDays` | `int` | `30` | Borrar las listas de tareas más antiguas que esto, aunque la transcripción se quede; 0 = mientras exista la transcripción | 0–3650 | sí |

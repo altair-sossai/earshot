@@ -69,8 +69,8 @@ note that the user marked a task there.
 
 ## Handing a task over
 
-`AgentHandoff.Prompt` fills the template (`TaskDetection.PromptTemplate`, or the default in the app's language) in one
-pass, so a `{quote}` the model wrote in a title is left as it is.
+`AgentHandoff.Prompt` fills the template (`TaskDetection.PromptTemplate`, or the default in the meetings' language,
+`AgentHandoff.PromptLanguage`, else the app's) in one pass, so a `{quote}` the model wrote in a title is left as it is.
 `AgentHandoff.Link` builds `codex://new?prompt=…&path=…` or `claude://code/new?q=…&prompt=…&folder=…`
 (`claude://claude.ai/new?q=…` for a chat), shortened past 8,000 characters (never between the two halves of an emoji). The app opens it with the shell, copies
 the prompt too, and marks the task sent. Nothing is sent by itself: the user reads the prompt in the agent's app and

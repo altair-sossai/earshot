@@ -305,7 +305,7 @@ Off by default; while `Enabled` is `false` (or `Transcription.Enabled` is), noth
 | `ClaudeApp` | `string` | `"code"` | Where the "Claude" button opens: `code` (the Code tab, in the task's folder) or `chat` | one of `ClaudeApps` (any case) | yes |
 | `DefaultFolder` | `string?` | `null` | Folder of a task no project matches; `null` = the agent asks | — | yes |
 | `Projects` | `List<TaskProject>` | `[]` | The user's projects: `Name`, `Path`, `Keywords` | every project has a `Name` and a `Path` | yes |
-| `PromptTemplate` | `string?` | `null` | The prompt for the agent; `null` = the app's, in its language | at most 4000 characters | yes |
+| `PromptTemplate` | `string?` | `null` | The prompt for the agent; `null` = the default, in the meetings' language (else the app's) | at most 4000 characters | yes |
 | `Hotkey` | `string` | `"Shift+Win+K"` | Shortcut "there is a task here"; empty = none | parsed by `Hotkey.TryParse` when not blank; not the same keys as `Screenshots.Hotkey` while screenshots are enabled | yes |
 | `ContextMinutes` | `int` | `2` | Minutes said before the new lines that go along with them | 0–10 | yes |
 | `KeepDays` | `int` | `30` | Delete task lists older than this, even when the transcript stays; 0 = as long as the transcript | 0–3650 | yes |

@@ -143,10 +143,12 @@ public override string Description => Loc.Optional("model." + Info.Name) ?? Info
 Uma tarefa detectada é enviada ao app do Codex ou do Claude como um prompt. O texto padrão dele não está na
 `Strings.Table`, e sim no Core, em três idiomas: `AgentHandoff.DefaultTemplate(language)` com `"en"`, `"pt"` ou `"es"`
 ([`TaskDetection/AgentHandoff.cs`](../../../../src/Earshot.Core/TaskDetection/AgentHandoff.cs)). As duas páginas de
-tarefas passam `Loc.Code(Loc.Language)`, então o prompt segue o idioma **do app**, como o resto da janela. Um modelo
-de prompt escrito pelo usuário (`TaskDetection.PromptTemplate`) é usado como está. A tarefa em si (título, descrição,
-perguntas) é escrita pelo modelo de linguagem no idioma **da reunião**: `TaskPrompt.System` recebe
-`Transcription.Language`, ou pede "the language the meeting is spoken in" quando ele é `auto`.
+tarefas passam `AgentHandoff.PromptLanguage(Transcription.Language, Loc.Code(Loc.Language))`: o prompt sai no idioma
+**das reuniões** quando ele é `en`, `pt` ou `es`, porque a tarefa dentro dele está escrita nesse idioma; senão
+(`auto`, outro idioma), no do app. Assim, reuniões em português dão um prompt em português mesmo num Windows em inglês.
+Um modelo de prompt escrito pelo usuário (`TaskDetection.PromptTemplate`) é usado como está. A tarefa em si (título,
+descrição, perguntas) é escrita pelo modelo de linguagem no idioma **da reunião**: `TaskPrompt.System` diz o nome dele
+(`TaskPrompt.LanguageName`: "Portuguese (pt)"), ou pede "the language the meeting is spoken in" quando ele é `auto`.
 
 ### Os testes mantêm os três idiomas em sincronia
 

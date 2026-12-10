@@ -672,7 +672,7 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `TaskDetection.Tools` | empty | Buttons of your own: `{ "Name": "ChatGPT", "Link": "https://chatgpt.com/?q={prompt}" }` (`{prompt}`, `{folder}`, `{title}`; links only, never a file or a program). |
 | `TaskDetection.Target` / `ClaudeApp` | `codex` / `code` | The main (first, highlighted) button: `codex`, `claude` or a tool's `Name`; Claude's Code tab (in the folder) or a `chat`. |
 | `TaskDetection.DefaultFolder` / `Projects` | empty | Where the agent works; projects with a name, folder and keywords. |
-| `TaskDetection.PromptTemplate` | empty (the app's) | The prompt: `{title}`, `{description}`, `{quote}`, `{requestedBy}`, `{meeting}`, `{time}`, `{questions}`, `{folder}`, `{id}`. |
+| `TaskDetection.PromptTemplate` | empty (the default, in the meetings' language) | The prompt: `{title}`, `{description}`, `{quote}`, `{requestedBy}`, `{meeting}`, `{time}`, `{questions}`, `{folder}`, `{id}`. |
 | `TaskDetection.Hotkey` | `Shift+Win+K` | "There is a task here" during a meeting (empty: none). Must differ from `Screenshots.Hotkey`. |
 | `TaskDetection.KeepDays` | `30` | Delete a meeting's task list (`<name>.tasks.json`) after this many days, even if the transcript is kept; `0` = as long as the transcript. |
 | `TaskDetection.IntervalSeconds` / `FastMargin` / `ContextMinutes` | `15` / `true` / `2` | How often the meeting is transcribed and read while detection is on, right after each pause, with how many minutes of context. |

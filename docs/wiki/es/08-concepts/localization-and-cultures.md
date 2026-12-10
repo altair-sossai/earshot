@@ -143,10 +143,12 @@ Por eso las filas `model.*` tienen la celda en inglés **vacía**: el inglés vi
 Una tarea detectada se envía a la app de Codex o de Claude como un prompt. Su texto predeterminado no está en
 `Strings.Table` sino en Core, en tres idiomas: `AgentHandoff.DefaultTemplate(language)` con `"en"`, `"pt"` o `"es"`
 ([`TaskDetection/AgentHandoff.cs`](../../../../src/Earshot.Core/TaskDetection/AgentHandoff.cs)). Las dos páginas de
-tareas pasan `Loc.Code(Loc.Language)`, así que el prompt sigue el idioma **de la app**, como el resto de la ventana.
-Una plantilla escrita por el usuario (`TaskDetection.PromptTemplate`) se usa tal cual. La tarea en sí (título,
-descripción, preguntas) la escribe el modelo de lenguaje en el idioma **de la reunión**: `TaskPrompt.System` recibe
-`Transcription.Language`, o pide "the language the meeting is spoken in" cuando es `auto`.
+tareas pasan `AgentHandoff.PromptLanguage(Transcription.Language, Loc.Code(Loc.Language))`: el prompt sale en el
+idioma **de las reuniones** cuando es `en`, `pt` o `es`, porque la tarea que contiene está escrita en ese idioma; si no
+(`auto`, otro idioma), en el de la app. Así, reuniones en portugués dan un prompt en portugués aunque Windows esté en
+inglés. Una plantilla escrita por el usuario (`TaskDetection.PromptTemplate`) se usa tal cual. La tarea en sí (título,
+descripción, preguntas) la escribe el modelo de lenguaje en el idioma **de la reunión**: `TaskPrompt.System` dice su
+nombre (`TaskPrompt.LanguageName`: "Portuguese (pt)"), o pide "the language the meeting is spoken in" cuando es `auto`.
 
 ### Las pruebas mantienen los tres idiomas al mismo paso
 

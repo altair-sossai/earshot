@@ -597,7 +597,7 @@ public static AppLanguage Resolve(LanguageChoice choice) =>
 `FromCode` recorta espacios y pasa a minúsculas (`" en "`, `"PT"` funcionan) y devuelve `null` para cualquier otra
 cosa. `Code` devuelve el código de dos letras (`"pt"`), que usa la ventana de configuración inicial para sugerir el
 idioma de las reuniones y que usan las dos páginas de tareas para escribir el prompt del agente en el idioma de la
-app (`AgentHandoff.DefaultTemplate`, `AgentHandoff.Prompt`).
+app cuando el idioma de las reuniones no tiene prompt predeterminado (`AgentHandoff.PromptLanguage`).
 
 **`T`: un texto:**
 

@@ -142,10 +142,12 @@ That is why the `model.*` rows have an **empty** English cell: English comes fro
 A detected task is sent to the Codex or Claude app as a prompt. Its default text is not in `Strings.Table` but in
 Core, in three languages: `AgentHandoff.DefaultTemplate(language)` with `"en"`, `"pt"` or `"es"`
 ([`TaskDetection/AgentHandoff.cs`](../../../../src/Earshot.Core/TaskDetection/AgentHandoff.cs)). The two task pages
-pass `Loc.Code(Loc.Language)`, so the prompt follows the **app's** language, like the rest of the window. A template
-the user wrote (`TaskDetection.PromptTemplate`) is used as it is. The task itself (title, description, questions) is
-written by the language model in the **meeting's** language: `TaskPrompt.System` receives `Transcription.Language`,
-or asks for "the language the meeting is spoken in" when it is `auto`.
+pass `AgentHandoff.PromptLanguage(Transcription.Language, Loc.Code(Loc.Language))`: the prompt is in the **meetings'**
+language when it is `en`, `pt` or `es`, because the task inside it is written in that language; otherwise (`auto`,
+another language) in the app's. So meetings in Portuguese give a Portuguese prompt even on an English Windows. A
+template the user wrote (`TaskDetection.PromptTemplate`) is used as it is. The task itself (title, description,
+questions) is written by the language model in the **meeting's** language: `TaskPrompt.System` names it
+(`TaskPrompt.LanguageName`: "Portuguese (pt)"), or asks for "the language the meeting is spoken in" when it is `auto`.
 
 ### Tests keep the three languages in step
 
