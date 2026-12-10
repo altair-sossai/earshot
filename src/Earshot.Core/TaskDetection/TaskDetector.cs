@@ -497,7 +497,8 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
 
     private DetectedTask ToDetected(Meeting meeting, FoundTask task, List<TranscriptSegment> fresh, DateTimeOffset now, bool final, bool marked)
     {
-        var at = TimeSpan.TryParse(task.At, CultureInfo.InvariantCulture, out var time) ? time : fresh.Count > 0 ? fresh[0].Start : TimeSpan.Zero;
+        // "00:12:34" as asked, or "12:34" (minutes and seconds, never hours and minutes).
+        var at = TranscriptWriter.TryParseTime(task.At, out var time) ? time : fresh.Count > 0 ? fresh[0].Start : TimeSpan.Zero;
         var said = fresh.Where(s => s.Start <= at + TimeSpan.FromSeconds(1)).Select(s => s.End).DefaultIfEmpty(at).Max();
         var project = FindProject(task);
         return new DetectedTask

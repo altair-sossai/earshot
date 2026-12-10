@@ -167,6 +167,19 @@ public class TaskDetectorTests
     }
 
     [Fact]
+    public async Task A_time_written_as_minutes_and_seconds_is_not_read_as_hours()
+    {
+        using var temp = new TempDirectory();
+        var (options, session) = Meeting(temp);
+        var model = new FakeModel(ColumnTask.Replace("\"00:00:10\"", "\"00:10\"", StringComparison.Ordinal));
+        await using var detector = Detector(options, model);
+        detector.OnLivePass(session, Said((10, "Outros", "Adiciona uma coluna último vencimento.")));
+
+        var file = await WaitForTasks(TaskStore.SessionPath(session.Directory), 1);
+        Assert.Equal("00:00:10", file.Tasks[0].At);
+    }
+
+    [Fact]
     public async Task Off_it_does_nothing_at_all()
     {
         using var temp = new TempDirectory();
