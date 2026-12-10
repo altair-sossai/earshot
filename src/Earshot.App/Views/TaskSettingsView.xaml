@@ -1,0 +1,234 @@
+<UserControl x:Class="Earshot.App.Views.TaskSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+             xmlns:icons="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             xmlns:c="clr-namespace:Earshot.App.Controls"
+             xmlns:l="clr-namespace:Earshot.App.Localization">
+    <UserControl.Resources>
+        <!-- A row's problem ("the link must..."), hidden while there is none. -->
+        <Style x:Key="ProblemText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource E.Recording}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="2,6,0,0" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Problem}" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Style="{StaticResource E.PageBody}">
+
+            <c:PageHeader Title="{l:T nav.tasksettings}" Text="{l:T tasks.settings.intro}" />
+
+            <!-- Where things stand: off, what is missing, or who reads the meeting. -->
+            <Border Style="{StaticResource E.CardStyle}" Margin="0,16,0,0">
+                <DockPanel>
+                    <icons:PackIconMaterial Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <icons:PackIconMaterial.Style>
+                            <Style TargetType="icons:PackIconMaterial">
+                                <Setter Property="Kind" Value="MinusCircleOutline" />
+                                <Setter Property="Foreground" Value="{DynamicResource E.Idle}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding State}" Value="Ready">
+                                        <Setter Property="Kind" Value="CheckCircle" />
+                                        <Setter Property="Foreground" Value="{DynamicResource E.Ok}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="Listening">
+                                        <Setter Property="Kind" Value="EarHearing" />
+                                        <Setter Property="Foreground" Value="{DynamicResource E.Recording}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="NeedsSetup">
+                                        <Setter Property="Kind" Value="AlertCircleOutline" />
+                                        <Setter Property="Foreground" Value="{DynamicResource E.Working}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </icons:PackIconMaterial.Style>
+                    </icons:PackIconMaterial>
+                    <TextBlock Text="{Binding StateText}" Style="{StaticResource E.TextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
+
+            <!-- On or off, and how the user hears about a task. -->
+            <TextBlock Text="{l:T tasks.section.detection, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T tasks.enabled}" Info="{l:T tasks.enabled.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding Enabled}" AutomationProperties.Name="{l:T tasks.enabled}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T tasks.sensitivity}" Info="{l:T tasks.sensitivity.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="200" ItemsSource="{Binding Sensitivities}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding Sensitivity}" AutomationProperties.Name="{l:T tasks.sensitivity}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T tasks.notify}" Info="{l:T tasks.notify.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="200" ItemsSource="{Binding NotifyModes}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding Notify}" AutomationProperties.Name="{l:T tasks.notify}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T tasks.hotkey}" Info="{l:T tasks.hotkey.info}">
+                    <TextBox Style="{StaticResource E.TextBox}" Width="200" Text="{Binding Hotkey}" AutomationProperties.Name="{l:T tasks.hotkey}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T tasks.keep}" Info="{l:T tasks.keep.info}">
+                    <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0" Maximum="3650" Interval="1" NumericInputMode="Numbers"
+                                       Value="{Binding KeepDays}" AutomationProperties.Name="{l:T tasks.keep}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Who reads the meeting, and what leaves the computer. -->
+            <TextBlock Text="{l:T tasks.section.model, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <Border Style="{StaticResource E.Notice}" Margin="0,0,0,10">
+                <DockPanel>
+                    <icons:PackIconMaterial Kind="ShieldAlertOutline" Width="16" Height="16" Margin="0,1,10,0" VerticalAlignment="Top" />
+                    <TextBlock Text="{Binding PrivacyText}" Style="{StaticResource E.NoteText}" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T tasks.provider}" Info="{l:T tasks.provider.info}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="200" ItemsSource="{Binding Providers}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding Provider}" AutomationProperties.Name="{l:T tasks.provider}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T tasks.model}" Info="{l:T tasks.model.info}" Visibility="{Binding UsesApi, Converter={StaticResource BoolToVisibility}}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="200" IsEditable="True" ItemsSource="{Binding Models}"
+                              Text="{Binding Model, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{l:T tasks.model}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- The buttons of each task, and where they open it. -->
+            <TextBlock Text="{l:T tasks.section.agent, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T tasks.show.codex}" Description="{Binding CodexText}" Info="{l:T tasks.codex.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding ShowCodex}" AutomationProperties.Name="{l:T tasks.show.codex}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T tasks.show.claude}" Description="{Binding ClaudeText}" Info="{l:T tasks.claude.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding ShowClaude}" AutomationProperties.Name="{l:T tasks.show.claude}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T tasks.claudeapp}" Info="{l:T tasks.claudeapp.info}" IsEnabled="{Binding ShowClaude}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="200" ItemsSource="{Binding ClaudeApps}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding ClaudeApp}" AutomationProperties.Name="{l:T tasks.claudeapp}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T tasks.target}" Info="{l:T tasks.target.info}" Description="{Binding TargetText}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="200" ItemsSource="{Binding Targets}" DisplayMemberPath="Label" IsEnabled="{Binding HasTargets}"
+                              SelectedValuePath="Value" SelectedValue="{Binding Target}" AutomationProperties.Name="{l:T tasks.target}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T tasks.folder}" Info="{l:T tasks.folder.info}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox Style="{StaticResource E.TextBox}" Width="220" Text="{Binding DefaultFolder}" AutomationProperties.Name="{l:T tasks.folder}" />
+                        <Button Style="{StaticResource E.Button}" Margin="6,0,0,0" Content="{l:T tasks.browse}" Command="{Binding BrowseFolderCommand}" />
+                    </StackPanel>
+                </c:SettingRow>
+            </c:SettingsCard>
+
+            <!-- Buttons of the user's own: a name and a link with {prompt}. -->
+            <DockPanel Margin="4,22,0,8">
+                <Button DockPanel.Dock="Right" Style="{StaticResource E.LinkButton}" VerticalAlignment="Bottom" Content="{l:T tasks.tools.add}"
+                        Command="{Binding AddToolCommand}" IsEnabled="{Binding CanAddTool}" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{l:T tasks.tools, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="0" VerticalAlignment="Center" />
+                    <c:HelpButton Margin="4,0,0,0" Title="{l:T tasks.tools}" Text="{l:T tasks.tools.info}" />
+                </StackPanel>
+            </DockPanel>
+            <Border Style="{StaticResource E.CardStyle}" Padding="18,14" Visibility="{Binding HasTools, Converter={StaticResource InverseBoolToVisibility}}">
+                <TextBlock Text="{l:T tasks.tools.none}" Style="{StaticResource E.SubTextStyle}" TextWrapping="Wrap" />
+            </Border>
+            <Border Style="{StaticResource E.CardStyle}" Padding="0" Visibility="{Binding HasTools, Converter={StaticResource BoolToVisibility}}">
+                <ItemsControl ItemsSource="{Binding Tools}" AlternationCount="100000" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="Row" BorderBrush="{DynamicResource E.Divider}" BorderThickness="0,1,0,0" Padding="14,10">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource E.IconButton}" Margin="6,0,0,0" Command="{Binding RemoveCommand}"
+                                                ToolTip="{l:T tasks.tools.remove}" AutomationProperties.Name="{l:T tasks.tools.remove}">
+                                            <icons:PackIconMaterial Kind="DeleteOutline" Width="15" Height="15" />
+                                        </Button>
+                                        <TextBox DockPanel.Dock="Left" Style="{StaticResource E.TextBox}" Width="150" Text="{Binding Name, UpdateSourceTrigger=LostFocus}"
+                                                 mah:TextBoxHelper.Watermark="{l:T tasks.tools.name}" AutomationProperties.Name="{l:T tasks.tools.name}" />
+                                        <TextBox Style="{StaticResource E.TextBox}" Margin="6,0,0,0" Text="{Binding Link, UpdateSourceTrigger=LostFocus}"
+                                                 mah:TextBoxHelper.Watermark="https://chatgpt.com/?q={prompt}" AutomationProperties.Name="{l:T tasks.tools.link}" />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Problem}" Style="{StaticResource ProblemText}" />
+                                </StackPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <Trigger Property="ItemsControl.AlternationIndex" Value="0">
+                                    <Setter TargetName="Row" Property="BorderThickness" Value="0" />
+                                </Trigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+            <!-- The user's projects: the agent opens in the folder of the task's project. -->
+            <DockPanel Margin="4,22,0,8">
+                <Button DockPanel.Dock="Right" Style="{StaticResource E.LinkButton}" VerticalAlignment="Bottom" Content="{l:T tasks.projects.add}"
+                        Command="{Binding AddProjectCommand}" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{l:T tasks.projects, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="0" VerticalAlignment="Center" />
+                    <c:HelpButton Margin="4,0,0,0" Title="{l:T tasks.projects}" Text="{l:T tasks.projects.info}" />
+                </StackPanel>
+            </DockPanel>
+            <Border Style="{StaticResource E.CardStyle}" Padding="18,14" Visibility="{Binding HasProjects, Converter={StaticResource InverseBoolToVisibility}}">
+                <TextBlock Text="{l:T tasks.projects.none}" Style="{StaticResource E.SubTextStyle}" TextWrapping="Wrap" />
+            </Border>
+            <Border Style="{StaticResource E.CardStyle}" Padding="0" Visibility="{Binding HasProjects, Converter={StaticResource BoolToVisibility}}">
+                <ItemsControl ItemsSource="{Binding Projects}" AlternationCount="100000" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="Row" BorderBrush="{DynamicResource E.Divider}" BorderThickness="0,1,0,0" Padding="14,10">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource E.IconButton}" Margin="6,0,0,0" Command="{Binding RemoveCommand}"
+                                            ToolTip="{l:T tasks.projects.remove}" AutomationProperties.Name="{l:T tasks.projects.remove}">
+                                        <icons:PackIconMaterial Kind="DeleteOutline" Width="15" Height="15" />
+                                    </Button>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource E.Button}" Margin="6,0,0,0" Content="{l:T tasks.browse}" Command="{Binding BrowseCommand}" />
+                                    <TextBox DockPanel.Dock="Left" Style="{StaticResource E.TextBox}" Width="130" Text="{Binding Name, UpdateSourceTrigger=LostFocus}"
+                                             mah:TextBoxHelper.Watermark="{l:T tasks.projects.name}" AutomationProperties.Name="{l:T tasks.projects.name}" />
+                                    <TextBox DockPanel.Dock="Left" Style="{StaticResource E.TextBox}" Width="190" Margin="6,0,0,0" Text="{Binding Path, UpdateSourceTrigger=LostFocus}"
+                                             mah:TextBoxHelper.Watermark="{l:T tasks.projects.path}" AutomationProperties.Name="{l:T tasks.projects.path}" />
+                                    <TextBox Style="{StaticResource E.TextBox}" Margin="6,0,0,0" Text="{Binding Keywords, UpdateSourceTrigger=LostFocus}"
+                                             mah:TextBoxHelper.Watermark="{l:T tasks.projects.keywords}" AutomationProperties.Name="{l:T tasks.projects.keywords}" />
+                                </DockPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <Trigger Property="ItemsControl.AlternationIndex" Value="0">
+                                    <Setter TargetName="Row" Property="BorderThickness" Value="0" />
+                                </Trigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+            <!-- What the agent receives. -->
+            <DockPanel Margin="4,22,0,8">
+                <Button DockPanel.Dock="Right" Style="{StaticResource E.LinkButton}" VerticalAlignment="Bottom" Content="{l:T tasks.prompt.reset}"
+                        Command="{Binding ResetPromptCommand}" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{l:T tasks.prompt, Upper=True}" Style="{StaticResource E.SectionHeader}" Margin="0" VerticalAlignment="Center" />
+                    <c:HelpButton Margin="4,0,0,0" Title="{l:T tasks.prompt}" Text="{l:T tasks.prompt.info}" />
+                </StackPanel>
+            </DockPanel>
+            <TextBox Style="{StaticResource E.TextBox}" Height="170" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                     VerticalScrollBarVisibility="Auto" Text="{Binding PromptTemplate, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{l:T tasks.prompt}" />
+
+            <!-- How fast. -->
+            <TextBlock Text="{l:T tasks.section.speed, Upper=True}" Style="{StaticResource E.SectionHeader}" />
+            <c:SettingsCard>
+                <c:SettingRow Label="{l:T tasks.interval}" Info="{l:T tasks.interval.info}">
+                    <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="5" Maximum="120" Interval="5" NumericInputMode="Numbers"
+                                       Value="{Binding IntervalSeconds}" AutomationProperties.Name="{l:T tasks.interval}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T tasks.fastmargin}" Info="{l:T tasks.fastmargin.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding FastMargin}" AutomationProperties.Name="{l:T tasks.fastmargin}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T tasks.context}" Info="{l:T tasks.context.info}">
+                    <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0" Maximum="10" Interval="1" NumericInputMode="Numbers"
+                                       Value="{Binding ContextMinutes}" AutomationProperties.Name="{l:T tasks.context}" />
+                </c:SettingRow>
+            </c:SettingsCard>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

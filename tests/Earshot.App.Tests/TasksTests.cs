@@ -8,17 +8,22 @@ using Earshot.Tests.Support;
 
 namespace Earshot.App.Tests;
 
-/// <summary>The task detection page: its cards, and sending a task to the Codex or Claude app only on a click.</summary>
+/// <summary>The task pages: the cards, sending a task to the Codex or Claude app only on a click, and the settings ("AI tasks").</summary>
 public sealed class TasksTests : IDisposable
 {
     private readonly TempDirectory _temp = new();
 
     public void Dispose() => _temp.Dispose();
 
+    private SettingsService? _settings;
+
+    /// <summary>The settings page, over the same settings as the tasks page of <see cref="Page"/>.</summary>
+    private TaskSettingsViewModel Settings() => new(_settings!, new Notifier()) { IsInstalled = _ => true };
+
     private (TasksViewModel Page, List<string> Links, List<string> Copied, string File) Page(bool enabled = true, string target = "codex")
     {
         var store = new ConfigStore(_temp.Combine("config.json"));
-        var settings = new SettingsService(store);
+        var settings = _settings = new SettingsService(store);
         settings.Load();
         settings.Options.Output.TranscriptsDir = _temp.Combine("transcripts");
         settings.Options.TaskDetection.Enabled = enabled;
@@ -99,18 +104,22 @@ public sealed class TasksTests : IDisposable
     public void The_buttons_follow_the_settings_and_the_main_one_comes_first()
     {
         var (page, _, _, _) = Page(target: "claude");
-        Assert.Equal([Loc.T("tasks.send.claude"), Loc.T("tasks.send.codex")], Texts(page));
+        Assert.Equal(["Claude", "Codex"], Texts(page));
         Assert.True(page.Meetings[0].Cards[0].SendButtons[0].IsMain);
+        Assert.Equal(Loc.F("tasks.send.to", "Claude"), page.Meetings[0].Cards[0].SendButtons[0].Tip);
 
-        page.ShowClaude = false; // the main one is hidden: the next one shown takes its place
-        Assert.Equal([Loc.T("tasks.send.codex")], Texts(page));
-        Assert.Equal("codex", page.Target);
+        var settings = Settings();
+        settings.ShowClaude = false; // the main one is hidden: the next one shown takes its place
+        page.Refresh();
+        Assert.Equal(["Codex"], Texts(page));
+        Assert.Equal("codex", settings.Target);
         Assert.Equal("codex", new ConfigStore(_temp.Combine("config.json")).Load().TaskDetection.Target);
 
-        page.ShowCodex = false;
+        settings.ShowCodex = false;
+        page.Refresh();
         Assert.Empty(page.Meetings[0].Cards[0].SendButtons);
-        Assert.False(page.HasTargets);
-        Assert.NotNull(page.TargetText);
+        Assert.False(settings.HasTargets);
+        Assert.NotNull(settings.TargetText);
     }
 
     [Fact]
@@ -118,8 +127,10 @@ public sealed class TasksTests : IDisposable
     {
         var (page, links, _, file) = Page();
         page.CanOpenToolOverride = _ => true;
-        page.AddToolCommand.Execute(null);
-        var row = page.Tools[0];
+        var settings = Settings();
+        settings.AddToolCommand.Execute(null);
+        Assert.True(settings.HasTools);
+        var row = settings.Tools[0];
         row.Name = "ChatGPT";
         row.Link = @"C:\Windows
 otepad.exe {prompt}"; // a program, not a link: refused
@@ -129,9 +140,11 @@ otepad.exe {prompt}"; // a program, not a link: refused
         row.Link = "https://chatgpt.com/?q={prompt}";
         Assert.Equal("", row.Problem);
         Assert.Equal("ChatGPT", Assert.Single(new ConfigStore(_temp.Combine("config.json")).Load().TaskDetection.Tools).Name);
-        Assert.Equal([Loc.T("tasks.send.codex"), Loc.T("tasks.send.claude"), "ChatGPT"], Texts(page));
+        page.Refresh();
+        Assert.Equal(["Codex", "Claude", "ChatGPT"], Texts(page));
 
-        page.Target = "ChatGPT";
+        settings.Target = "ChatGPT";
+        page.Refresh();
         Assert.Equal("ChatGPT", Texts(page)[0]);
         page.Meetings[0].Cards[0].SendButtons[0].Command.Execute(null);
         Assert.StartsWith("https://chatgpt.com/?q=", Assert.Single(links), StringComparison.Ordinal);
@@ -168,17 +181,23 @@ otepad.exe {prompt}"; // a program, not a link: refused
     {
         var (page, _, _, _) = Page(enabled: false);
         Assert.Equal(TasksState.Off, page.State);
-        page.Enabled = true;
+        var settings = Settings();
+        Assert.Equal(TasksState.Off, settings.State);
+        settings.Enabled = true;
         Assert.True(new ConfigStore(_temp.Combine("config.json")).Load().TaskDetection.Enabled);
+        Assert.NotEqual(TasksState.Off, settings.State);
+        page.Refresh();
         Assert.NotEqual(TasksState.Off, page.State);
     }
 
     [Fact]
     public void A_project_is_saved_once_it_has_a_name_and_a_folder()
     {
-        var (page, _, _, _) = Page();
-        page.AddProjectCommand.Execute(null);
-        var row = Assert.Single(page.Projects);
+        Page();
+        var settings = Settings();
+        Assert.False(settings.HasProjects);
+        settings.AddProjectCommand.Execute(null);
+        var row = Assert.Single(settings.Projects);
         row.Name = "Financeiro";
         Assert.Empty(new ConfigStore(_temp.Combine("config.json")).Load().TaskDetection.Projects);
         row.Path = @"D:\Financeiro";

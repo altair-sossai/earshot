@@ -53,7 +53,8 @@ public sealed partial class MainViewModel : ObservableObject
         Transcription = new TranscriptionViewModel(settings, notifier);
         Models = new ModelsViewModel(settings, notifier, monitor.Engine);
         Ai = new AiViewModel(settings, notifier, details, dialogs: dialogs);
-        Tasks = new TasksViewModel(settings, notifier, monitor, dialogs);
+        Tasks = new TasksViewModel(settings, notifier, monitor);
+        TaskSettings = new TaskSettingsViewModel(settings, notifier, monitor, dialogs);
         People = new PeopleViewModel(settings, notifier, dialogs, Models);
         Files = new FilesViewModel(settings, notifier, dialogs);
         Preferences = new PreferencesViewModel(settings, notifier, preferences);
@@ -67,6 +68,7 @@ public sealed partial class MainViewModel : ObservableObject
             new("models", Loc.T("nav.models"), PackIconMaterialKind.Chip, Models),
             new("people", Loc.T("nav.people"), PackIconMaterialKind.AccountVoice, People),
             new("ai", Loc.T("nav.ai"), PackIconMaterialKind.CreationOutline, Ai),
+            new("tasksettings", Loc.T("nav.tasksettings"), PackIconMaterialKind.RobotOutline, TaskSettings),
             new("files", Loc.T("nav.files"), PackIconMaterialKind.FolderOutline, Files),
             new("preferences", Loc.T("nav.preferences"), PackIconMaterialKind.CogOutline, Preferences),
             new("about", Loc.T("nav.about"), PackIconMaterialKind.InformationOutline, new AboutViewModel()),
@@ -103,8 +105,11 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>"AI summaries": meeting details and AI agents.</summary>
     public AiViewModel Ai { get; }
 
-    /// <summary>"Task detection": tasks found during meetings, handed to the Codex or Claude app.</summary>
+    /// <summary>"Tasks": tasks found during meetings, handed to the Codex or Claude app.</summary>
     public TasksViewModel Tasks { get; }
+
+    /// <summary>"AI tasks": the settings of task detection.</summary>
+    public TaskSettingsViewModel TaskSettings { get; }
 
     public FilesViewModel Files { get; }
 
