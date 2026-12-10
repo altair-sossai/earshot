@@ -59,6 +59,10 @@ public sealed class ViewsTests(WpfApp app) : IClassFixture<WpfApp>, IDisposable
         var withProvider = new AiViewModel(settings, notifier, new DetailsService(), vault) { Provider = "anthropic" };
         Show(new AiView { DataContext = withProvider }, AssertEveryRowHasHelp);
         withProvider.Provider = "local";
+        var tasks = new TasksViewModel(settings, notifier, monitor) { IsInstalled = _ => true };
+        tasks.Refresh();
+        Show(new TasksView { DataContext = tasks });
+        Show(new TaskSettingsView { DataContext = new TaskSettingsViewModel(settings, notifier, monitor, dialogs) { IsInstalled = _ => true } }, AssertEveryRowHasHelp);
         Show(new FilesView { DataContext = new FilesViewModel(settings, notifier, dialogs) }, AssertEveryRowHasHelp);
         Show(new PreferencesView { DataContext = new PreferencesViewModel(settings, notifier, new AppPreferences()) }, AssertEveryRowHasHelp);
         Show(new AboutView { DataContext = new AboutViewModel() });

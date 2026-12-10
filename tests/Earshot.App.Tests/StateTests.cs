@@ -51,7 +51,7 @@ public sealed class StateTests
     [Fact]
     public void ThePagesThatShowWhatChangesAreBroughtUpToDateWhenOpened()
     {
-        Type[] refreshed = [typeof(HomeViewModel), typeof(MeetingsViewModel), typeof(PeopleViewModel), typeof(TranscriptionViewModel), typeof(ModelsViewModel), typeof(AiViewModel)];
+        Type[] refreshed = [typeof(HomeViewModel), typeof(MeetingsViewModel), typeof(PeopleViewModel), typeof(TranscriptionViewModel), typeof(ModelsViewModel), typeof(AiViewModel), typeof(TasksViewModel), typeof(TaskSettingsViewModel)];
         Type[] still = [typeof(RecordingViewModel), typeof(FilesViewModel), typeof(PreferencesViewModel), typeof(AboutViewModel)];
 
         Assert.All(refreshed, t => Assert.True(t.IsAssignableTo(typeof(IPageShown)), t.Name));
