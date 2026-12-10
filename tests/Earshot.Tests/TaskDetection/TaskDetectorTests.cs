@@ -139,6 +139,34 @@ public class TaskDetectorTests
     }
 
     [Fact]
+    public async Task A_task_sent_while_the_meeting_is_transcribed_stays_sent_and_is_found_once_its_file_moved()
+    {
+        using var temp = new TempDirectory();
+        var (options, session) = Meeting(temp);
+        var model = new FakeModel(ColumnTask);
+        await using var detector = Detector(options, model);
+        detector.OnLivePass(session, Said((10, "Outros", "Adiciona uma coluna último vencimento.")));
+        var live = await WaitForTasks(TaskStore.SessionPath(session.Directory), 1);
+        var id = live.Tasks[0].Id;
+        detector.OnRecordingEnded(session, discarded: false);
+
+        // The app marks it sent while the meeting is being transcribed: the detector's copy of the file is now behind.
+        var transcripts = temp.Combine("transcripts");
+        TaskStore.UpdateMeeting(TaskStore.SessionPath(session.Directory), session.Id, transcripts, f => f.Find(id)!.State = TaskState.Sent);
+
+        var transcript = Path.Combine(transcripts, "0900-teams.md");
+        Directory.CreateDirectory(transcripts);
+        File.WriteAllLines(transcript, ["# Daily", "", "**[00:00:10] Outros:** Adiciona uma coluna último vencimento."]);
+        await detector.OnTranscribedAsync(session, transcript, CancellationToken.None);
+        Assert.Equal(TaskState.Sent, TaskStore.Load(TaskStore.PathOf(transcript))!.Find(id)!.State);
+
+        // A card the page read before the move still reaches its task, now next to the transcript.
+        var changed = TaskStore.UpdateMeeting(TaskStore.SessionPath(session.Directory), session.Id, transcripts, f => f.Find(id)!.State = TaskState.Dismissed);
+        Assert.NotNull(changed);
+        Assert.Equal(TaskState.Dismissed, TaskStore.Load(TaskStore.PathOf(transcript))!.Find(id)!.State);
+    }
+
+    [Fact]
     public async Task Off_it_does_nothing_at_all()
     {
         using var temp = new TempDirectory();

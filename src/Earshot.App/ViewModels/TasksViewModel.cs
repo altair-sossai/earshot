@@ -340,7 +340,15 @@ public sealed partial class TasksViewModel : SettingsPage, IPageShown
             return;
         }
 
-        AgentHandoff.MarkSent(card.FilePath, card.Id, target);
+        Change(card.FilePath, card.Meeting, f =>
+        {
+            if (f.Find(card.Id) is { } task)
+            {
+                task.State = TaskState.Sent;
+                task.SentTo = target;
+                task.SentAt = DateTimeOffset.Now;
+            }
+        });
         var trustNote = target == TaskDetectionOptions.CodexTarget && card.Task.Folder is { } folder && !AgentHandoff.CodexTrusts(folder)
             ? " " + Loc.T("tasks.send.trust")
             : "";
@@ -358,7 +366,7 @@ public sealed partial class TasksViewModel : SettingsPage, IPageShown
 
     internal void SetState(TaskCard card, TaskState state)
     {
-        TaskStore.Update(card.FilePath, f =>
+        Change(card.FilePath, card.Meeting, f =>
         {
             if (f.Find(card.Id) is { } task)
             {
@@ -370,9 +378,28 @@ public sealed partial class TasksViewModel : SettingsPage, IPageShown
 
     internal void SetPaused(TaskMeeting meeting, bool paused)
     {
-        TaskStore.Update(meeting.FilePath, f => f.Paused = paused);
+        Change(meeting.FilePath, meeting.File, f => f.Paused = paused);
         Notifier.Info(Loc.T(paused ? "tasks.meeting.paused.done" : "tasks.meeting.resumed.done"));
         Refresh();
+    }
+
+    /// <summary>
+    /// Changes a meeting's task file: where the page read it, or next to its transcript when it moved there meanwhile
+    /// (the meeting just ended). A failure is said, never thrown.
+    /// </summary>
+    private void Change(string path, TaskFile meeting, Action<TaskFile> change)
+    {
+        try
+        {
+            if (TaskStore.UpdateMeeting(path, meeting.SessionId, O.Output.ExpandedTranscriptsDir, change) is null)
+            {
+                Notifier.Error(Loc.T("tasks.gone"));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Notifier.Error(ex.Message);
+        }
     }
 
     private string PromptFor(TaskCard card) => AgentHandoff.Prompt(card.Task, card.Meeting, O.TaskDetection, Language);

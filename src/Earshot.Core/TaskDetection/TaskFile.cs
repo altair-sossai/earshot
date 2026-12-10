@@ -167,39 +167,84 @@ public static class TaskStore
     /// and writes it back with a new revision, while no other process does the same. Returns the file as written, or
     /// null when there was none and nothing to create from.
     /// </summary>
-    public static TaskFile? Update(string path, Action<TaskFile> change, Func<TaskFile>? create = null)
+    public static TaskFile? Update(string path, Action<TaskFile> change, Func<TaskFile>? create = null) => Locked(() =>
+    {
+        var file = Load(path) ?? create?.Invoke();
+        if (file is null)
+        {
+            return null;
+        }
+
+        change(file);
+        Write(path, file);
+        return file;
+    });
+
+    /// <summary>
+    /// Like <see cref="Update"/>, for a meeting's file that may have just moved next to its transcript: when
+    /// <paramref name="path"/> is gone, the file of the same meeting (<paramref name="sessionId"/>) in
+    /// <paramref name="transcriptsDir"/> is changed instead. Null when neither is found.
+    /// </summary>
+    public static TaskFile? UpdateMeeting(string path, string sessionId, string transcriptsDir, Action<TaskFile> change)
+    {
+        if (Update(path, change) is { } file)
+        {
+            return file;
+        }
+
+        var moved = sessionId.Length == 0 ? null : All(transcriptsDir).FirstOrDefault(p => Load(p)?.SessionId == sessionId);
+        return moved is null ? null : Update(moved, change);
+    }
+
+    /// <summary>
+    /// Moves a meeting's file from <paramref name="from"/> (its recording folder) to <paramref name="to"/> (next to its
+    /// transcript), applying <paramref name="change"/>, while no other process writes it: a task the app marks sent at
+    /// that moment is not lost. Starts from <paramref name="fallback"/> when <paramref name="from"/> cannot be read.
+    /// </summary>
+    public static TaskFile Move(string from, string to, Action<TaskFile> change, TaskFile fallback) => Locked(() =>
+    {
+        var file = Load(from) ?? fallback;
+        change(file);
+        file.Revision = Math.Max(file.Revision, Load(to)?.Revision ?? 0);
+        Write(to, file);
+        SafeFile.TryDelete(from);
+        return file;
+    });
+
+    private static void Write(string path, TaskFile file)
+    {
+        file.Revision++;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        SafeFile.WriteAllTextAtomic(path, JsonSerializer.Serialize(file, Json));
+    }
+
+    /// <summary>Runs <paramref name="action"/> while no other process (the recorder, the app) changes a task file.</summary>
+    private static T Locked<T>(Func<T> action)
     {
         using var mutex = new Mutex(false, EarshotPaths.KernelObjectName("Tasks"));
-        var owned = false;
+        bool owned;
         try
         {
-            try
-            {
-                owned = mutex.WaitOne(TimeSpan.FromSeconds(5));
-            }
-            catch (AbandonedMutexException)
-            {
-                owned = true; // the other process died while writing: the file is whole anyway (written aside first)
-            }
+            owned = mutex.WaitOne(TimeSpan.FromSeconds(30));
+        }
+        catch (AbandonedMutexException)
+        {
+            owned = true; // the other process died while writing: the file is whole anyway (written aside first)
+        }
 
-            var file = Load(path) ?? create?.Invoke();
-            if (file is null)
-            {
-                return null;
-            }
+        if (!owned)
+        {
+            // Never write without the lock: the other writer's change would be lost. Callers handle IOException.
+            throw new IOException("The task files are busy: another Earshot process did not let go of them.");
+        }
 
-            change(file);
-            file.Revision++;
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            SafeFile.WriteAllTextAtomic(path, JsonSerializer.Serialize(file, Json));
-            return file;
+        try
+        {
+            return action();
         }
         finally
         {
-            if (owned)
-            {
-                mutex.ReleaseMutex();
-            }
+            mutex.ReleaseMutex();
         }
     }
 

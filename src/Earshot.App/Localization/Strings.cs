@@ -483,6 +483,7 @@ internal static class Strings
         ["tasks.copy"] = ("Copy", "Copiar", "Copiar"),
         ["tasks.copy.tip"] = ("Copy prompt", "Copiar prompt", "Copiar prompt"),
         ["tasks.copied"] = ("Prompt copied.", "Prompt copiado.", "Prompt copiado."),
+        ["tasks.gone"] = ("This meeting's tasks are no longer there (deleted or moved).", "As tarefas desta reunião não estão mais lá (apagadas ou movidas).", "Las tareas de esta reunión ya no están (borradas o movidas)."),
         ["tasks.dismiss"] = ("Dismiss", "Descartar", "Descartar"),
         ["tasks.dismiss.tip"] = ("Set this task aside (it can be restored)", "Deixar esta tarefa de lado (dá para restaurar)", "Dejar esta tarea de lado (se puede restaurar)"),
         ["tasks.restore"] = ("Restore", "Restaurar", "Restaurar"),

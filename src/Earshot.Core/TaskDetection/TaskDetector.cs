@@ -164,19 +164,19 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
                 await DetectFinalAsync(meeting, transcriptPath, cancellationToken);
             }
 
+            // Moved under the task files' lock, from the file on disk: a task the app marked sent or dismissed since the
+            // last check stays so.
             var final = TaskStore.PathOf(transcriptPath);
-            var file = meeting.File;
-            file.State = TaskFileState.Done;
-            file.TranscriptPath = transcriptPath;
-            file.Title = session.Title ?? file.Title;
-            var written = TaskStore.Update(final, f => Copy(file, f), () => new TaskFile());
-            SafeFile.TryDelete(meeting.FilePath);
-            _lastFile = final;
-            Log.Info($"Task detection of {session.Id}: {file.Tasks.Count} task(s) in {file.Checks} check(s), saved next to the transcript.");
-            if (written is not null)
+            var written = TaskStore.Move(meeting.FilePath, final, f =>
             {
-                Notify(() => Finished?.Invoke(written, final));
-            }
+                f.State = TaskFileState.Done;
+                f.TranscriptPath = transcriptPath;
+                f.Title = session.Title ?? f.Title;
+            }, meeting.File);
+            meeting.File = written;
+            _lastFile = final;
+            Log.Info($"Task detection of {session.Id}: {written.Tasks.Count} task(s) in {written.Checks} check(s), saved next to the transcript.");
+            Notify(() => Finished?.Invoke(written, final));
         }
         finally
         {
@@ -547,24 +547,6 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
             change(meeting.File);
             return meeting.File;
         }
-    }
-
-    private static void Copy(TaskFile from, TaskFile to)
-    {
-        var revision = to.Revision;
-        to.SessionId = from.SessionId;
-        to.App = from.App;
-        to.Title = from.Title;
-        to.StartedAt = from.StartedAt;
-        to.State = from.State;
-        to.Paused = from.Paused;
-        to.ReadSeconds = from.ReadSeconds;
-        to.Checks = from.Checks;
-        to.CheckSeconds = from.CheckSeconds;
-        to.TranscriptPath = from.TranscriptPath;
-        to.Error = from.Error;
-        to.Tasks = from.Tasks;
-        to.Revision = Math.Max(revision, from.Revision);
     }
 
     private static void WriteLiveTranscript(SessionInfo session, LiveTranscript transcript)
