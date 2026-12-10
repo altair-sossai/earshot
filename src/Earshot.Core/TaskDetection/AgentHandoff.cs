@@ -55,6 +55,16 @@ public static partial class AgentHandoff
             """,
     };
 
+    /// <summary>
+    /// The language of the prompt sent to the agent: the meetings' own (<see cref="TranscriptionOptions.Language"/>), as
+    /// the task itself is written in it, when there is a default prompt in it; otherwise the app's.
+    /// </summary>
+    public static string PromptLanguage(string? meetingLanguage, string appLanguage)
+    {
+        var code = (meetingLanguage ?? "").Split('-')[0].Trim().ToLowerInvariant();
+        return code is "en" or "pt" or "es" ? code : appLanguage;
+    }
+
     /// <summary>The prompt for <paramref name="task"/>, from the settings' template or the default one in <paramref name="language"/>.</summary>
     public static string Prompt(DetectedTask task, TaskFile meeting, TaskDetectionOptions options, string language)
     {

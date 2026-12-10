@@ -67,7 +67,7 @@ public static class TaskPrompt
               string.Join("\n", options.Projects.Select(p => $"- {p.Name}" + (p.Keywords.Count > 0 ? $" (keywords: {string.Join(", ", p.Keywords)})" : "")));
         var writeIn = string.IsNullOrWhiteSpace(language) || language == "auto"
             ? "the language the meeting is spoken in"
-            : $"the meeting's language ({language})";
+            : $"the meeting's language: {LanguageName(language)}";
         return $"""
             You follow a work meeting while it happens, from a live speech-recognition transcript, and point out the tasks that come up in it, so that the user can hand each one to an AI agent (Codex or Claude) that works on their computer: code, spreadsheets, documents, files, queries, e-mails.
             The user is the person running the recorder: their lines are labelled "{output.MeLabel}". Other people are "{output.OthersLabel}" or "{output.SpeakerLabelTemplate.Replace("{n}", "N", StringComparison.Ordinal)}", or their names.
@@ -93,6 +93,14 @@ public static class TaskPrompt
 
             Answer with JSON only, {"tasks": []} when there is no new task. Most checks find none.
             """;
+    }
+
+    /// <summary>"Portuguese (pt)" for "pt": a model follows a language's name more surely than its code.</summary>
+    internal static string LanguageName(string code)
+    {
+        // Only a language .NET really knows ("xx" would get a made-up name).
+        var known = CultureInfo.GetCultures(CultureTypes.NeutralCultures).FirstOrDefault(c => c.Name.Equals(code, StringComparison.OrdinalIgnoreCase));
+        return known is null ? code : $"{known.EnglishName} ({code})";
     }
 
     /// <summary>

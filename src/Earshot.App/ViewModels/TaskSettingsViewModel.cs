@@ -325,14 +325,15 @@ public sealed partial class TaskSettingsViewModel : SettingsPage, IPageShown
         set => Set(o => o.TaskDetection.FastMargin = value);
     }
 
-    /// <summary>The prompt sent to the agent: the settings' own, or the default one in the app's language.</summary>
+    /// <summary>The prompt sent to the agent: the settings' own, or the default one in the meetings' language.</summary>
     public string PromptTemplate
     {
         get => O.TaskDetection.PromptTemplate ?? AgentHandoff.DefaultTemplate(Language);
         set => Set(o => o.TaskDetection.PromptTemplate = string.IsNullOrWhiteSpace(value) || value.Trim() == AgentHandoff.DefaultTemplate(Language).Trim() ? null : value);
     }
 
-    private static string Language => Loc.Code(Loc.Language);
+    /// <summary>The language of the prompt sent to the agent: the meetings' (the task is written in it), else the app's.</summary>
+    private string Language => AgentHandoff.PromptLanguage(O.Transcription.Language, Loc.Code(Loc.Language));
 
     /// <summary>The buttons of each card, the main one first.</summary>
     private IReadOnlyList<string> SendTargets() => O.TaskDetection.SendTargets();

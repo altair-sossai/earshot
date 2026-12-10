@@ -245,7 +245,8 @@ public sealed partial class TasksViewModel : SettingsPage, IPageShown
 
     public bool HasMeetings => Meetings.Count > 0;
 
-    private static string Language => Loc.Code(Loc.Language);
+    /// <summary>The language of the prompt sent to the agent: the meetings' (the task is written in it), else the app's.</summary>
+    private string Language => AgentHandoff.PromptLanguage(O.Transcription.Language, Loc.Code(Loc.Language));
 
     /// <summary>The send buttons of each card, the main one first.</summary>
     internal IReadOnlyList<string> SendTargets() => O.TaskDetection.SendTargets();

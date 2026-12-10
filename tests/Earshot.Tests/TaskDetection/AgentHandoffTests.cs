@@ -30,6 +30,24 @@ public class AgentHandoffTests
         Assert.Contains("get_task com o id a3f9c2b1", prompt, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("pt", "en", "pt")] // meetings in Portuguese, Windows in English: the prompt in Portuguese
+    [InlineData("es", "pt", "es")]
+    [InlineData("pt-BR", "en", "pt")]
+    [InlineData("auto", "pt", "pt")] // no known meeting language: the app's
+    [InlineData("de", "en", "en")] // no default prompt in German: the app's
+    [InlineData(null, "es", "es")]
+    public void The_prompt_is_in_the_meetings_language_when_there_is_one(string? meeting, string app, string expected) =>
+        Assert.Equal(expected, AgentHandoff.PromptLanguage(meeting, app));
+
+    [Fact]
+    public void The_model_is_told_the_meetings_language_by_name()
+    {
+        Assert.Equal("Portuguese (pt)", TaskPrompt.LanguageName("pt"));
+        Assert.Contains("the meeting's language: Portuguese (pt)", TaskPrompt.System(new TaskDetectionOptions(), new OutputOptions(), "pt"), StringComparison.Ordinal);
+        Assert.Equal("xx-nope", TaskPrompt.LanguageName("xx-nope"));
+    }
+
     [Fact]
     public void A_template_of_the_settings_wins()
     {

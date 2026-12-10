@@ -87,6 +87,16 @@ public sealed class TasksTests : IDisposable
     }
 
     [Fact]
+    public void The_prompt_is_written_in_the_meetings_language_whatever_the_apps()
+    {
+        var (page, _, copied, _) = Page();
+        _settings!.Options.Transcription.Language = "pt";
+        page.Meetings[0].Cards[0].CopyPromptCommand.Execute(null);
+        Assert.StartsWith("Tarefa que surgiu na reunião \"Daily\"", Assert.Single(copied), StringComparison.Ordinal);
+        Assert.StartsWith("Tarefa que surgiu", Settings().PromptTemplate, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Sending_opens_the_chosen_app_with_the_prompt_copies_it_and_marks_the_task_sent()
     {
         var (page, links, copied, file) = Page();
