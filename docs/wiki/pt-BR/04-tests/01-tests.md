@@ -12,7 +12,7 @@ Pastas: [`tests/Earshot.Tests`](../../../../tests/Earshot.Tests) e
 
 ```
 tests/
-├── Earshot.Tests/                       ← Core e linha de comando: 436 [Fact]/[Theory] + 2 [LocalModelFact]
+├── Earshot.Tests/                       ← Core e linha de comando: 439 [Fact]/[Theory] + 2 [LocalModelFact]
 │   ├── Earshot.Tests.csproj             ← referencia Earshot.Core e Earshot.Cli (para o earshot.exe ser compilado junto dos testes)
 │   ├── Support/
 │   │   ├── AudioFactory.cs              ← áudio sintético: tons senoidais, "palavras", silêncio, como arquivos WAV de 16 kHz
@@ -27,7 +27,7 @@ tests/
 │   ├── Audio/ Cli/ Configuration/ Details/ Detection/ Diagnostics/ Diarization/
 │   ├── Output/ Pipeline/ Platform/ Retention/ Screenshots/ TaskDetection/ Transcription/ Updates/
 │   └── DurationsTests.cs
-└── Earshot.App.Tests/                   ← o app WPF: 71 [Fact]/[Theory]
+└── Earshot.App.Tests/                   ← o app WPF: 72 [Fact]/[Theory]
     ├── Earshot.App.Tests.csproj         ← UseWPF, referencia Earshot.Core e Earshot.App, faz link do TempDirectory.cs
     ├── Support/
     │   ├── Fakes.cs                     ← StoppedEngine (nunca inicia um gravador), NoDialogs (todo diálogo responde "não")
@@ -558,7 +558,7 @@ sozinha:
 ## Catálogo das classes de teste
 
 As contagens são de atributos `[Fact]`/`[Theory]` por classe (uma `[Theory]` com várias linhas `[InlineData]` conta uma
-vez aqui, mas roda uma vez por linha). Total: **507** (436 no `Earshot.Tests`, 71 no `Earshot.App.Tests`), mais 2
+vez aqui, mas roda uma vez por linha). Total: **511** (439 no `Earshot.Tests`, 72 no `Earshot.App.Tests`), mais 2
 `[LocalModelFact]` que são pulados a não ser que estejam configurados.
 
 ### Áudio ([módulo](../03-modules/core-audio.md))
@@ -657,8 +657,8 @@ vez aqui, mas roda uma vez por linha). Total: **507** (436 no `Earshot.Tests`, 7
 
 | Classe | Testes | O que prova |
 |---|---|---|
-| `TaskDetectorTests` (`TaskDetection/TaskDetectorTests.cs`) | 12 | Com um `FakeModel`: uma tarefa encontrada nas falas novas é escrita com a pasta do seu projeto; só as falas ainda não lidas são enviadas, e uma tarefa não é listada duas vezes; no fim as falas que as passadas ao vivo não alcançaram são lidas e o arquivo vai para o lado da transcrição; uma tarefa enviada enquanto a reunião é transcrita continua enviada e é encontrada depois que o seu arquivo foi movido; `12:34` são minutos e segundos; **o log nunca guarda o que foi dito**; desligado, não faz nada; sem um modelo utilizável, nenhum ritmo mais rápido; uma reunião pausada no seu arquivo não é mais lida; o atalho acrescenta um cartão e relê o minuto anterior; verificação "mesma tarefa?" (theory ×2); a resposta é lida mesmo com texto em volta |
-| `AgentHandoffTests` | 7 | O prompt padrão tem a tarefa, as perguntas e o id dela; um template das configurações ganha; os links abrem o Codex na pasta e o Claude na aba Code ou num chat; as pastas em que o Codex confia são lidas; o que o modelo escreveu nunca é tomado por um placeholder; um prompt longo é encurtado sem partir um emoji; marcar uma tarefa como enviada guarda para onde ela foi |
+| `TaskDetectorTests` (`TaskDetection/TaskDetectorTests.cs`) | 13 | Com um `FakeModel`: uma tarefa encontrada nas falas novas é escrita com a pasta do seu projeto; só as falas ainda não lidas são enviadas, e uma tarefa não é listada duas vezes; no fim as falas que as passadas ao vivo não alcançaram são lidas e o arquivo vai para o lado da transcrição; uma tarefa enviada enquanto a reunião é transcrita continua enviada e é encontrada depois que o seu arquivo foi movido; `12:34` são minutos e segundos; **o log nunca guarda o que foi dito**; desligado, não faz nada; sem um modelo utilizável, nenhum ritmo mais rápido; uma reunião pausada no seu arquivo não é mais lida; o atalho acrescenta um cartão e relê o minuto anterior; verificação "mesma tarefa?" (theory ×2); a resposta é lida mesmo com texto em volta; com o modelo local a leitura final espera a sua vez na placa de vídeo (um `localTurn` falso, devolvido depois dela), as verificações ao vivo nunca esperam, e com um provedor não há vez (theory ×2) |
+| `AgentHandoffTests` | 9 | O prompt padrão tem a tarefa, as perguntas e o id dela; ele fica no idioma das reuniões quando há um, senão no do app (theory ×6); o modelo recebe o idioma das reuniões pelo nome; um template das configurações ganha; os links abrem o Codex na pasta e o Claude na aba Code ou num chat; as pastas em que o Codex confia são lidas; o que o modelo escreveu nunca é tomado por um placeholder; um prompt longo é encurtado sem partir um emoji; marcar uma tarefa como enviada guarda para onde ela foi |
 | `TaskToolsTests` | 5 | O botão principal vem primeiro e os ocultos ficam de fora; o link de uma ferramenta recebe o prompt, a pasta e o título codificados; **só links com `{prompt}` e um esquema são aceitos** (theory ×7: um caminho, um programa, `file:` e um link vazio recusados); as configurações conferem as ferramentas; o atalho de tarefas não pode ser o de prints |
 | `TaskMcpTests` | 2 | As ferramentas de tarefas são listadas (e podem ser chamadas) só enquanto a detecção está ligada; `get_task` devolve a tarefa com as falas da reunião em volta, `list_tasks` a lista, `live_transcript` lê o `live.md` (também só os seus últimos minutos) |
 
@@ -717,7 +717,7 @@ está ausente, para que esses testes apareçam como *pulados* (e não passando e
 
 | Classe | Testes | O que ela prova |
 |---|---|---|
-| `ViewsTests` | 6 (5 theories ×2 visuais + 1 fact) | Cada página e janela é montada e diagramada com os estilos reais em escuro/roxo e claro/laranja; **qualquer erro de binding do WPF faz o teste falhar**; toda linha de configuração tem ajuda; todo botão e item de lista tem um nome para leitores de tela; a paleta segue o tema; os estilos compartilhados (anel de ocupado, rótulo com ícone, indicação visual de foco) funcionam |
+| `ViewsTests` | 6 (5 theories ×2 visuais + 1 fact) | Cada página e janela (*Tarefas* e *Tarefas com IA* incluídas) é montada e diagramada com os estilos reais em escuro/roxo e claro/laranja; **qualquer erro de binding do WPF faz o teste falhar**; toda linha de configuração tem ajuda; todo botão e item de lista tem um nome para leitores de tela; a paleta segue o tema; os estilos compartilhados (anel de ocupado, rótulo com ícone, indicação visual de foco) funcionam |
 | `LocalizationTests` | 10 | Toda chave usada no XAML ou no C# existe; toda string tem inglês, português e espanhol com os mesmos placeholders; códigos de idioma; o idioma escolhido ganha do Windows |
 | `ThemeTests` | 7 | Segue o Windows até o usuário escolher; escolhas lembradas; arquivo danificado → padrões; qualquer cor de destaque continua legível; o contraste atende ao WCAG |
 | `SettingsTests` | 10 | Mudanças válidas salvas, inválidas desfeitas; banner de reinício; recarga das mudanças feitas pela CLI; as escolhas de áudio são mapeadas para a configuração |
@@ -727,8 +727,8 @@ está ausente, para que esses testes apareçam como *pulados* (e não passando e
 | `ExecutablesTests` | 2 | Uma janela atualizada (`.old`, `.old2`) encontra o seu arquivo instalado; o app e a CLI se encontram |
 | `FrontWindowTests` | 4 | Uma janela do Earshot por vez entre processos, com nomes de objetos do kernel de teste |
 | `SetupTests` | 4 | A primeira execução escreve os nomes dos falantes no idioma das reuniões |
-| `StateTests` | 4 | Como o arquivo de status é mostrado; as páginas se atualizam quando abertas |
-| `TasksTests` | 10 | Uma verificação que não muda nada do que é mostrado mantém os cartões; as tarefas das reuniões recentes mostradas como cartões; enviar abre o app escolhido com o prompt, copia-o e marca a tarefa como enviada; o segundo botão envia para o outro app; os botões seguem as configurações, o principal primeiro; uma ferramenta do usuário vira um botão que abre o link dela com o prompt; sem o app só o prompt é copiado; descartar e restaurar é salvo; desligada ela diz isso, e ligá-la é salvo; um projeto é salvo assim que tem um nome e uma pasta |
+| `StateTests` | 4 | Como o arquivo de status é mostrado; as páginas que mostram o que muda (*Tarefas* e *Tarefas com IA* entre elas) se atualizam quando abertas |
+| `TasksTests` | 11 | Uma verificação que não muda nada do que é mostrado mantém os cartões; as tarefas das reuniões recentes mostradas como cartões; o prompt é escrito no idioma das reuniões, seja qual for o do app; enviar abre o app escolhido com o prompt, copia-o e marca a tarefa como enviada; o segundo botão envia para o outro app; os botões seguem as configurações, o principal primeiro; uma ferramenta do usuário vira um botão que abre o link dela com o prompt; sem o app só o prompt é copiado; descartar e restaurar é salvo; desligada ela diz isso, e ligá-la é salvo; um projeto é salvo assim que tem um nome e uma pasta |
 
 ---
 

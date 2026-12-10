@@ -11,6 +11,7 @@ src/Earshot.Core/Details/
 ├── DetailsGenerator.cs   ← entry point: describes a batch of meetings with the local model or an AI provider, saves "<name>.details.json"
 ├── DetailsPrompt.cs      ← what the model is told (system + user prompts, JSON schema) and how its answer is read and cleaned
 ├── LlamaServer.cs        ← starts llama-server.exe on 127.0.0.1 with a one-time key, asks it for tokens counts and JSON answers, kills it
+├── LocalModelTurn.cs     ← one local language model at a time on this computer ("details.lock"): meeting details and task detection's final reading wait for each other
 ├── DetailsCatalog.cs     ← the three local language models (GGUF) and the llama.cpp build, pinned by URL, size and SHA-256
 ├── DetailsSetup.cs       ← downloads the model and llama.cpp, checks their SHA-256, keeps only the server's files
 ├── ApiCatalog.cs         ← the AI providers (Anthropic, OpenAI, Google), their best-known models and prices per million tokens
@@ -31,7 +32,7 @@ Pieces outside the folder that take part in the same feature:
 | [`Earshot.Cli/Commands/DetailsCommands.cs`](../../../../src/Earshot.Cli/Commands/DetailsCommands.cs) | `earshot details models | download | run | key` ([CLI commands](cli-program-and-commands.md)). |
 | [`Earshot.App/Services/DetailsService.cs`](../../../../src/Earshot.App/Services/DetailsService.cs) | The app's runner for a batch (one at a time, with progress and cancel). |
 | [`Earshot.App/ViewModels/AiViewModel.cs`](../../../../src/Earshot.App/ViewModels/AiViewModel.cs), [`AiSections.cs`](../../../../src/Earshot.App/ViewModels/AiSections.cs) | The *AI summaries* page: provider, key, model, local models, "describe all" ([App pages](app-pages.md)). |
-| [`TaskDetection/TaskModel.cs`](../../../../src/Earshot.Core/TaskDetection/TaskModel.cs) | Task detection's model: with a provider, an `ApiDetails` made for the task-detection model (`Create(options, providerId, model)`) asked through `AskJsonAsync`; locally, a `LlamaServer` of the details' model. See [Task detection](core-task-detection.md). |
+| [`TaskDetection/TaskModel.cs`](../../../../src/Earshot.Core/TaskDetection/TaskModel.cs) | Task detection's model: with a provider, an `ApiDetails` made for the task-detection model (`Create(options, providerId, model)`) asked through `AskJsonAsync`; locally, a `LlamaServer` of the details' model, whose final reading takes the same `LocalModelTurn` as the details. See [Task detection](core-task-detection.md). |
 | [`Earshot.Cli/Earshot.Cli.csproj`](../../../../src/Earshot.Cli/Earshot.Cli.csproj) | Roots the providers' SDKs whole when trimming and leaves them out of ReadyToRun ([.NET publishing](../02-fundamentals/06-dotnet-publishing.md)). |
 | Tests | [`tests/Earshot.Tests/Details/`](../../../../tests/Earshot.Tests/Details/) (`DetailsTests.cs`, `ApiDetailsTests.cs`, `ApiSettingsTests.cs`, `LlamaServerTests.cs`, `LocalModelTests.cs`) and [`tests/Earshot.App.Tests/DetailsTests.cs`](../../../../tests/Earshot.App.Tests/DetailsTests.cs). See [Tests](#tests). |
 
@@ -88,7 +89,7 @@ The hard parts, which most of this page explains, are:
 flowchart TD
     A["Caller: recorder after a transcript,<br/>'earshot details run', app"] --> B["DetailsGenerator.DescribeAllAsync"]
     B -->|"Details.UsesApi"| C["ApiDetails.Create<br/>(key from ApiKeyVault)"]
-    B -->|"local"| D["TakeTurnAsync<br/>(details.lock)"]
+    B -->|"local"| D["LocalModelTurn.TakeAsync<br/>(details.lock)"]
     D --> E["DetailsGenerator.StartAsync<br/>→ LlamaServer.StartAsync"]
     C --> F["DescribeEachAsync<br/>(one meeting at a time)"]
     E --> F
@@ -112,7 +113,7 @@ sequenceDiagram
     participant S as LlamaServer
     participant L as llama-server.exe
     R->>G: DescribeAllAsync(options, [path])
-    G->>G: TakeTurnAsync (details.lock)
+    G->>G: LocalModelTurn.TakeAsync (details.lock)
     G->>S: StartAsync(server, model, useGpu, 24576)
     S->>L: start process (127.0.0.1, free port, LLAMA_API_KEY, --offline)
     loop every 250 ms, up to 3 min
@@ -254,7 +255,7 @@ internal static async Task<IReadOnlyList<DescribedMeeting>> DescribeAllAsync(
     }
 
     // One language model at a time on this computer (the recorder and the app may both want one).
-    await using var turn = await TakeTurnAsync(cancellationToken);
+    await using var turn = await LocalModelTurn.TakeAsync(cancellationToken);
     await using var generator = await StartAsync(options, cancellationToken);
     return await DescribeEachAsync(transcripts, generator.DescribeAsync, results, onEach, cancellationToken);
 }
@@ -268,9 +269,9 @@ Line by line:
 - **API path:** one `ApiDetails` (one `HttpClient`, one SDK client) for the whole batch, disposed at the end
   by `using`. `ApiDetails.Create` throws `InvalidOperationException` if there is no key.
 - **Local path:** two `await using` resources, released in reverse order at the end:
-  1. `TakeTurnAsync` — a lock file so that **only one Earshot process runs a language model at a time** (the
+  1. `LocalModelTurn.TakeAsync` — a lock file so that **only one Earshot process runs a language model at a time** (the
      recorder and the app are separate processes and both may want one; two copies of a 3–6 GB model would
-     not fit most graphics cards).
+     not fit most graphics cards). Task detection's final reading takes the same turn ([below](#localmodelturn--one-model-per-computer)).
   2. `StartAsync` — the llama-server process, **started once for the batch**, not once per meeting (loading the
      model takes seconds), and killed when the batch ends.
 - Both paths share `DescribeEachAsync`; they differ only in the `describe` function passed in
@@ -391,24 +392,32 @@ while (true)
   not fit (llama-server will then refuse that part and the meeting fails with a clear error, instead of looping
   forever).
 
-### `TakeTurnAsync` — one model per computer
+### `LocalModelTurn` — one model per computer
+
+Its own public static class ([`LocalModelTurn.cs`](../../../../src/Earshot.Core/Details/LocalModelTurn.cs)), because
+two features take it: `DescribeAllAsync` above, and task detection's final reading with the local model.
 
 ```csharp
-var path = Path.Combine(EarshotPaths.LocalDir, "details.lock");
-Directory.CreateDirectory(EarshotPaths.LocalDir);
-while (true)
+public static async Task<IAsyncDisposable> TakeAsync(CancellationToken cancellationToken)
 {
-    try
+    var path = Path.Combine(EarshotPaths.LocalDir, "details.lock");
+    Directory.CreateDirectory(EarshotPaths.LocalDir);
+    while (true)
     {
-        return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
-    }
-    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) // in use (or being deleted) by another process
-    {
-        await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+        try
+        {
+            return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) // in use (or being deleted) by another process
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+        }
     }
 }
 ```
 
+- It returns an `IAsyncDisposable` (the `FileStream`), not the stream: the caller can only give the turn back
+  (`await using`).
 - A **file opened with `FileShare.None`** is an inter-process lock: while one process has it open, any other
   `open` fails with a sharing violation (`IOException`).
 - Why a file and not a named mutex (which Earshot uses elsewhere, see
@@ -422,6 +431,12 @@ while (true)
 - The path is under `EarshotPaths.LocalDir`, which follows `EARSHOT_HOME`
   ([Environment variables](../08-concepts/environment-variables.md)): a portable or test copy has its own lock.
 - The API path does **not** take this lock: nothing heavy runs on the computer.
+- **Task detection** ([`TaskDetector.OnTranscribedAsync`](core-task-detection.md)) takes it when
+  `TaskModels.IsLocal(options)`, for the final reading only: the recorder writes the meeting's details at that same
+  moment (the two run side by side, and a `FileShare.None` handle also shuts out a second open in the same process).
+  It gives the turn back in `finally`, once its llama-server is stopped. The live checks during the meeting never
+  take it: holding it for a whole meeting would make the previous meeting's details wait, and the transcription
+  queue behind them. `TaskDetector`'s optional constructor parameter `localTurn` lets tests pass a fake turn.
 
 ### `AskAsync` — one request, one parse
 
@@ -1770,6 +1785,7 @@ sequenceDiagram
 | The transcript is empty | The model gets `(no speech was detected)` and is told to say so. |
 | The file is not an Earshot transcript | `InvalidDataException` → error for that meeting. |
 | The recorder and the app both want the local model | The second waits on `details.lock` (polling every 2 s). |
+| A meeting's details and its task detection's final reading, both local, at the same time | One waits on `details.lock` for the other; the final reading gives the turn back only once its server is stopped. |
 | Earshot crashes while llama-server runs | The job object kills llama-server; Windows closes the lock file handle (and deletes it). |
 | llama-server cannot start or dies while loading | `Win32Exception` (cannot start) or "stopped while loading (exit code N)" with the last 12 log lines; "did not load within 3 minutes" after 3 minutes. |
 | The download is corrupted or tampered with | Size or SHA-256 mismatch → exception; the `.partial` is deleted; nothing is installed. |
@@ -1895,3 +1911,9 @@ answers in each provider's own format. See [Tests](../04-tests/01-tests.md) and
    while a mutex is owned by the thread that took it. A file handle belongs to the process, and Windows closes it
    if the process dies, so a crash never leaves the lock taken; `DeleteOnClose` removes the file when it is
    released.</details>
+
+9. Task detection with the local model takes `details.lock` for the final reading. Why not for the live checks too?
+   <details><summary>Answer</summary>The final reading happens right when the meeting's details are written, so the
+   two models would share the graphics card; it holds the turn only until its server is stopped. Live checks run for
+   the whole meeting: holding the turn that long would make the previous meeting's details wait, and the
+   transcription queue (which awaits them) behind them.</details>

@@ -181,7 +181,7 @@ proyecto y dónde aparece en Earshot.
 | Detalles de la reunión | llama.cpp (`llama-server`) con Qwen 3.5 / Gemma 4, o Anthropic, OpenAI, Google a través de `Microsoft.Extensions.AI` |
 | Audio | NAudio (captura y loopback con WASAPI), dos pistas WAV mono de 16 kHz por reunión |
 | Carpetas de datos | `%APPDATA%\Earshot\config.json`; `%LOCALAPPDATA%\Earshot` (logs, grabaciones, modelos, voces); transcripciones en `Documents\Earshot\Transcripts`; todo en una sola carpeta con `EARSHOT_HOME` |
-| Pruebas | xUnit, `tests/Earshot.Tests` y `tests/Earshot.App.Tests` (507 `[Fact]`/`[Theory]` el 10/12/2026) |
+| Pruebas | xUnit, `tests/Earshot.Tests` y `tests/Earshot.App.Tests` (511 `[Fact]`/`[Theory]` el 10/12/2026) |
 | CI/CD | GitHub Actions: `ci.yml` en cada push y PR; `auto-release.yml` crea el tag de la siguiente versión de parche cuando la CI pasa en `main`; `release.yml` publica los ejecutables, el instalador y sus SHA-256 |
 | Distribución | GitHub Releases: `earshot-setup.exe`, `earshot-win-x64.exe`, `earshot-app-win-x64.exe` (+ `.sha256`) |
 | Licencia | MIT-0 |

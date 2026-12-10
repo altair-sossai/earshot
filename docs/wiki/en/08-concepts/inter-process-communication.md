@@ -136,13 +136,16 @@ files. The app's *Tasks* page reads the task file again when the path or the rev
 ### Pattern 4: a file as a cross-process lock (`details.lock`)
 
 ```csharp
-// DetailsGenerator.cs, TakeTurnAsync (inside its retry loop)
+// LocalModelTurn.cs, TakeAsync (inside its retry loop)
 return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
 ```
 
 `FileShare.None` means any other process that tries to open it fails with `IOException`; it waits 2 s and tries
 again. Windows closes (and, with `DeleteOnClose`, deletes) the file if the holder dies. Why not a mutex? A mutex is
 owned by a thread, and this code is `async`, so it resumes on any thread. A file handle belongs to the process.
+Two features take it: the meeting details (`DetailsGenerator.DescribeAllAsync`) and, with the local model, task
+detection's final reading (`TaskDetector.OnTranscribedAsync`). In the recorder those two run side by side, and the
+sharing rule applies to every handle, so they wait for each other inside one process as well.
 
 ### Pattern 5: request/response over standard input/output (MCP)
 
@@ -355,5 +358,5 @@ else
 7. The recorder and the app both write `tasks.json`. Why is a named mutex fine here, when `details.lock` had to be a
    file?
    <details><summary>Answer</summary><code>TaskStore</code> owns the mutex only for one synchronous "read, change,
-   write" on one thread, so the same thread releases it. <code>DetailsGenerator</code> holds its lock across
+   write" on one thread, so the same thread releases it. <code>LocalModelTurn</code>'s holder keeps its lock across
    <code>await</code>s, where the code may resume on another thread.</details>

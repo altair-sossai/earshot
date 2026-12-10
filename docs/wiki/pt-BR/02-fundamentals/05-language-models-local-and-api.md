@@ -380,7 +380,10 @@ A detecção de tarefas com o modelo local dá ao llama-server outro ciclo de vi
 com um contexto menor (8.192 tokens, "a few minutes of meeting and the instructions") na primeira verificação de uma
 reunião, **mantido rodando enquanto a reunião é gravada** (uma pergunta a cada poucos segundos), parado quando a
 gravação termina (ele seguraria memória da placa de vídeo enquanto a reunião é transcrita) e iniciado de novo para a
-leitura final. Ele não pega o `details.lock`.
+leitura final. As verificações ao vivo não pegam o `details.lock` (segurá-lo durante a reunião inteira faria os
+detalhes da reunião anterior esperarem, e a fila de transcrição junto). A leitura final pega: os detalhes da reunião
+são escritos nesse mesmo momento, então o `TaskDetector.OnTranscribedAsync` pega a mesma vez
+(`LocalModelTurn.TakeAsync`) antes de iniciar o seu servidor, e só a devolve depois que o servidor parou.
 
 ---
 
@@ -564,7 +567,7 @@ ganha um aviso.
 | JSON | Restrito por gramática (`json_schema`, `strict`, `maxItems`) | Saída estruturada do provedor (schema sem `maxItems`) |
 | Amostragem | `temperature 0.2`, `top_p 0.9` | Padrões do provedor |
 | Raciocínio | Desligado (`--reasoning off`, `enable_thinking: false`) | Permitido (limite de 16.000 tokens) |
-| Concorrência | Um modelo por computador (`details.lock`) | Sem lock |
+| Concorrência | Um modelo por computador (`details.lock`, dividido com a leitura final da detecção de tarefas) | Sem lock |
 | Fallback de segurança | — | Fallback do lado do servidor da Anthropic para Opus/Sonnet 5.5 |
 | `source` no `.details.json` | omitido (= local) | o ID do provedor |
 

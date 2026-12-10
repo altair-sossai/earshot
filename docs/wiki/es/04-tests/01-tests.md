@@ -12,7 +12,7 @@ Carpetas: [`tests/Earshot.Tests`](../../../../tests/Earshot.Tests) y
 
 ```
 tests/
-├── Earshot.Tests/                       ← Core y línea de comandos: 436 [Fact]/[Theory] + 2 [LocalModelFact]
+├── Earshot.Tests/                       ← Core y línea de comandos: 439 [Fact]/[Theory] + 2 [LocalModelFact]
 │   ├── Earshot.Tests.csproj             ← referencia Earshot.Core y Earshot.Cli (para que earshot.exe se compile junto a las pruebas)
 │   ├── Support/
 │   │   ├── AudioFactory.cs              ← audio sintético: tonos senoidales, "palabras", silencio, como archivos WAV de 16 kHz
@@ -27,7 +27,7 @@ tests/
 │   ├── Audio/ Cli/ Configuration/ Details/ Detection/ Diagnostics/ Diarization/
 │   ├── Output/ Pipeline/ Platform/ Retention/ Screenshots/ TaskDetection/ Transcription/ Updates/
 │   └── DurationsTests.cs
-└── Earshot.App.Tests/                   ← la app WPF: 71 [Fact]/[Theory]
+└── Earshot.App.Tests/                   ← la app WPF: 72 [Fact]/[Theory]
     ├── Earshot.App.Tests.csproj         ← UseWPF, referencia Earshot.Core y Earshot.App, enlaza TempDirectory.cs
     ├── Support/
     │   ├── Fakes.cs                     ← StoppedEngine (nunca arranca un grabador), NoDialogs (todos los diálogos dicen "no")
@@ -564,7 +564,7 @@ se ejecute sola:
 ## Catálogo de clases de prueba
 
 Los recuentos son atributos `[Fact]`/`[Theory]` por clase (una `[Theory]` con varias filas `[InlineData]` cuenta una
-vez aquí, pero se ejecuta una vez por fila). Total: **507** (436 en `Earshot.Tests`, 71 en `Earshot.App.Tests`), más
+vez aquí, pero se ejecuta una vez por fila). Total: **511** (439 en `Earshot.Tests`, 72 en `Earshot.App.Tests`), más
 2 `[LocalModelFact]` que se saltan salvo que se configuren.
 
 ### Audio ([módulo](../03-modules/core-audio.md))
@@ -663,8 +663,8 @@ vez aquí, pero se ejecuta una vez por fila). Total: **507** (436 en `Earshot.Te
 
 | Clase | Pruebas | Qué demuestra |
 |---|---|---|
-| `TaskDetectorTests` (`TaskDetection/TaskDetectorTests.cs`) | 12 | Con un `FakeModel`: una tarea encontrada en las líneas nuevas se escribe con la carpeta de su proyecto; solo se envían las líneas aún no leídas, y una tarea no se lista dos veces; al final se leen las líneas a las que no habían llegado las pasadas en vivo y el archivo se mueve junto a la transcripción; una tarea enviada mientras se transcribe la reunión sigue enviada y se encuentra una vez movido su archivo; `12:34` son minutos y segundos; **el log nunca contiene lo que se dijo**; apagada no hace nada; sin un modelo utilizable no hay ritmo más rápido; una reunión pausada en su archivo deja de leerse; el atajo añade una tarjeta y vuelve a leer el minuto anterior; comprobación de "¿la misma tarea?" (theory ×2); la respuesta se lee aunque tenga texto alrededor |
-| `AgentHandoffTests` | 7 | El prompt por defecto tiene la tarea, las preguntas y su id; gana una plantilla de los ajustes; los enlaces abren Codex en la carpeta y Claude en su pestaña Code o en un chat; se leen las carpetas en las que confía Codex; lo que escribió el modelo nunca se toma por un marcador; un prompt largo se acorta sin partir un emoji; marcar una tarea como enviada conserva adónde fue |
+| `TaskDetectorTests` (`TaskDetection/TaskDetectorTests.cs`) | 13 | Con un `FakeModel`: una tarea encontrada en las líneas nuevas se escribe con la carpeta de su proyecto; solo se envían las líneas aún no leídas, y una tarea no se lista dos veces; al final se leen las líneas a las que no habían llegado las pasadas en vivo y el archivo se mueve junto a la transcripción; una tarea enviada mientras se transcribe la reunión sigue enviada y se encuentra una vez movido su archivo; `12:34` son minutos y segundos; **el log nunca contiene lo que se dijo**; apagada no hace nada; sin un modelo utilizable no hay ritmo más rápido; una reunión pausada en su archivo deja de leerse; el atajo añade una tarjeta y vuelve a leer el minuto anterior; comprobación de "¿la misma tarea?" (theory ×2); la respuesta se lee aunque tenga texto alrededor; con el modelo local la lectura final espera su turno en la tarjeta gráfica (un `localTurn` falso, devuelto después de ella), las comprobaciones en vivo nunca esperan, y con un proveedor no hay turno (theory ×2) |
+| `AgentHandoffTests` | 9 | El prompt por defecto tiene la tarea, las preguntas y su id; está en el idioma de las reuniones cuando hay uno, si no en el de la app (theory ×6); al modelo se le dice el idioma de las reuniones por su nombre; gana una plantilla de los ajustes; los enlaces abren Codex en la carpeta y Claude en su pestaña Code o en un chat; se leen las carpetas en las que confía Codex; lo que escribió el modelo nunca se toma por un marcador; un prompt largo se acorta sin partir un emoji; marcar una tarea como enviada conserva adónde fue |
 | `TaskToolsTests` | 5 | El botón principal va primero y los ocultos se omiten; el enlace de una herramienta recibe el prompt, la carpeta y el título codificados; **solo se permiten enlaces con `{prompt}` y un esquema** (theory ×7: se rechazan una ruta, un programa, `file:` y un enlace vacío); los ajustes comprueban las herramientas; el atajo de tareas no puede ser el de capturas |
 | `TaskMcpTests` | 2 | Las herramientas de tareas se listan (y se pueden llamar) solo mientras la detección está activada; `get_task` da la tarea con las líneas de la reunión a su alrededor, `list_tasks` la lista, `live_transcript` lee `live.md` (también solo sus últimos minutos) |
 
@@ -723,7 +723,7 @@ normal (commit `7ab7612`: "the real-model tests show as skipped").
 
 | Clase | Pruebas | Qué demuestra |
 |---|---|---|
-| `ViewsTests` | 6 (5 theories ×2 aspectos + 1 fact) | Cada página y ventana se construye y se dispone con los estilos reales en oscuro/morado y claro/naranja; **cualquier error de binding de WPF hace fallar la prueba**; cada fila de ajuste tiene ayuda; cada botón y elemento de lista tiene un nombre para lectores de pantalla; la paleta sigue al tema; los estilos compartidos (anillo de ocupado, etiqueta con icono, indicadores de foco) funcionan |
+| `ViewsTests` | 6 (5 theories ×2 aspectos + 1 fact) | Cada página y ventana (*Tareas* y *Tareas con IA* incluidas) se construye y se dispone con los estilos reales en oscuro/morado y claro/naranja; **cualquier error de binding de WPF hace fallar la prueba**; cada fila de ajuste tiene ayuda; cada botón y elemento de lista tiene un nombre para lectores de pantalla; la paleta sigue al tema; los estilos compartidos (anillo de ocupado, etiqueta con icono, indicadores de foco) funcionan |
 | `LocalizationTests` | 10 | Cada clave usada en XAML o C# existe; cada texto tiene inglés, portugués y español con los mismos marcadores; códigos de idioma; el idioma elegido gana sobre el de Windows |
 | `ThemeTests` | 7 | Sigue a Windows hasta que el usuario elige; las elecciones se recuerdan; archivo dañado → valores por defecto; cualquier acento sigue siendo legible; el contraste cumple WCAG |
 | `SettingsTests` | 10 | Los cambios válidos se guardan, los no válidos se deshacen; banner de reinicio; recarga de los cambios hechos por la CLI; las opciones de audio se corresponden con la configuración |
@@ -733,8 +733,8 @@ normal (commit `7ab7612`: "the real-model tests show as skipped").
 | `ExecutablesTests` | 2 | Una ventana actualizada (`.old`, `.old2`) encuentra su archivo instalado; la app y la CLI se encuentran mutuamente |
 | `FrontWindowTests` | 4 | Una sola ventana de Earshot a la vez entre procesos, con nombres de objetos de kernel de prueba |
 | `SetupTests` | 4 | La primera ejecución escribe los nombres de los hablantes en el idioma de las reuniones |
-| `StateTests` | 4 | Cómo se muestra el archivo de estado; las páginas se actualizan al abrirse |
-| `TasksTests` | 10 | Una comprobación que no cambia nada de lo mostrado conserva las tarjetas; las tareas de las reuniones recientes se muestran como tarjetas; enviar abre la app elegida con el prompt, lo copia y marca la tarea como enviada; el segundo botón envía a la otra app; los botones siguen los ajustes, el principal primero; una herramienta del usuario se vuelve un botón que abre su enlace con el prompt; sin la app solo se copia el prompt; descartar y restaurar se guarda; apagada lo dice, y activarla se guarda; un proyecto se guarda en cuanto tiene nombre y carpeta |
+| `StateTests` | 4 | Cómo se muestra el archivo de estado; las páginas que muestran lo que cambia (*Tareas* y *Tareas con IA* entre ellas) se actualizan al abrirse |
+| `TasksTests` | 11 | Una comprobación que no cambia nada de lo mostrado conserva las tarjetas; las tareas de las reuniones recientes se muestran como tarjetas; el prompt se escribe en el idioma de las reuniones, sea cual sea el de la app; enviar abre la app elegida con el prompt, lo copia y marca la tarea como enviada; el segundo botón envía a la otra app; los botones siguen los ajustes, el principal primero; una herramienta del usuario se vuelve un botón que abre su enlace con el prompt; sin la app solo se copia el prompt; descartar y restaurar se guarda; apagada lo dice, y activarla se guarda; un proyecto se guarda en cuanto tiene nombre y carpeta |
 
 ---
 

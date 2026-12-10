@@ -636,7 +636,9 @@ text to its API. A failure is a warning in the log; the queue goes on. See
 ### Tasks (optional)
 
 With task detection on, `TaskDetector.OnTranscribedAsync` waits for the last live check, reads the lines of the
-transcript the live passes had not reached (one more check, with the model started again), and moves the file
+transcript the live passes had not reached (one more check, with the model started again; with the local model it
+first waits for the same machine-wide turn as the details, `details.lock`, and gives it back once its server is
+stopped, so two models never share the graphics card), and moves the file
 next to the transcript as `<name>.tasks.json` with `TaskStore.Move`: under the task files' lock and from the file on
 disk, so a task the app marked sent meanwhile stays sent. Then `Finished` shows the balloon *Tasks from the
 meeting* when some are still new (unless `TaskDetection.Notify = off`).

@@ -12,7 +12,7 @@ Folders: [`tests/Earshot.Tests`](../../../../tests/Earshot.Tests) and
 
 ```
 tests/
-├── Earshot.Tests/                       ← Core and command line: 436 [Fact]/[Theory] + 2 [LocalModelFact]
+├── Earshot.Tests/                       ← Core and command line: 439 [Fact]/[Theory] + 2 [LocalModelFact]
 │   ├── Earshot.Tests.csproj             ← references Earshot.Core and Earshot.Cli (so earshot.exe is built next to the tests)
 │   ├── Support/
 │   │   ├── AudioFactory.cs              ← synthetic audio: sine tones, "words", silence, as 16 kHz WAV files
@@ -27,7 +27,7 @@ tests/
 │   ├── Audio/ Cli/ Configuration/ Details/ Detection/ Diagnostics/ Diarization/
 │   ├── Output/ Pipeline/ Platform/ Retention/ Screenshots/ TaskDetection/ Transcription/ Updates/
 │   └── DurationsTests.cs
-└── Earshot.App.Tests/                   ← the WPF app: 71 [Fact]/[Theory]
+└── Earshot.App.Tests/                   ← the WPF app: 72 [Fact]/[Theory]
     ├── Earshot.App.Tests.csproj         ← UseWPF, references Earshot.Core and Earshot.App, links TempDirectory.cs
     ├── Support/
     │   ├── Fakes.cs                     ← StoppedEngine (never starts a recorder), NoDialogs (every dialog says "no")
@@ -550,7 +550,7 @@ after another. Tests that share global state must be put in the same collection,
 ## Catalog of test classes
 
 Counts are `[Fact]`/`[Theory]` attributes per class (a `[Theory]` with several `[InlineData]` rows counts once
-here but runs once per row). Total: **507** (436 in `Earshot.Tests`, 71 in `Earshot.App.Tests`), plus 2
+here but runs once per row). Total: **511** (439 in `Earshot.Tests`, 72 in `Earshot.App.Tests`), plus 2
 `[LocalModelFact]` that are skipped unless configured.
 
 ### Audio ([module](../03-modules/core-audio.md))
@@ -649,8 +649,8 @@ here but runs once per row). Total: **507** (436 in `Earshot.Tests`, 71 in `Ears
 
 | Class | Tests | What it proves |
 |---|---|---|
-| `TaskDetectorTests` (`TaskDetection/TaskDetectorTests.cs`) | 12 | With a `FakeModel`: a task found in the new lines is written with its project folder; only lines not read yet are sent, and a task is not listed twice; at the end the lines the live passes had not reached are read and the file moves next to the transcript; a task sent while the meeting is transcribed stays sent and is found once its file moved; `12:34` is minutes and seconds; **the log never holds what was said**; off it does nothing; without a usable model no faster pace; a meeting paused in its file is no longer read; the shortcut adds a card and reads the minute before again; "same task?" check (theory ×2); the answer is read even with text around it |
-| `AgentHandoffTests` | 7 | The default prompt has the task, the questions and its id; a template of the settings wins; links open Codex in the folder and Claude in its Code tab or a chat; the folders Codex trusts are read; what the model wrote is never taken for a placeholder; a long prompt is shortened without splitting an emoji; marking a task sent keeps where it went |
+| `TaskDetectorTests` (`TaskDetection/TaskDetectorTests.cs`) | 13 | With a `FakeModel`: a task found in the new lines is written with its project folder; only lines not read yet are sent, and a task is not listed twice; at the end the lines the live passes had not reached are read and the file moves next to the transcript; a task sent while the meeting is transcribed stays sent and is found once its file moved; `12:34` is minutes and seconds; **the log never holds what was said**; off it does nothing; without a usable model no faster pace; a meeting paused in its file is no longer read; the shortcut adds a card and reads the minute before again; "same task?" check (theory ×2); the answer is read even with text around it; with the local model the final reading waits its turn on the graphics card (a fake `localTurn`, given back after it), live checks never do, and with a provider there is no turn (theory ×2) |
+| `AgentHandoffTests` | 9 | The default prompt has the task, the questions and its id; it is in the meetings' language when there is one, else the app's (theory ×6); the model is told the meetings' language by name; a template of the settings wins; links open Codex in the folder and Claude in its Code tab or a chat; the folders Codex trusts are read; what the model wrote is never taken for a placeholder; a long prompt is shortened without splitting an emoji; marking a task sent keeps where it went |
 | `TaskToolsTests` | 5 | The main button comes first and hidden ones are left out; a tool's link gets the prompt, folder and title encoded; **only links with `{prompt}` and a scheme are allowed** (theory ×7: a path, a program, `file:` and an empty link refused); the settings check the tools; the task shortcut cannot be the screenshot one |
 | `TaskMcpTests` | 2 | The task tools are listed (and callable) only while detection is on; `get_task` gives the task with the meeting lines around it, `list_tasks` lists it, `live_transcript` reads `live.md` (also its last minutes only) |
 
@@ -709,7 +709,7 @@ variable is missing, so these tests show as *skipped* (not silently passing) in 
 
 | Class | Tests | What it proves |
 |---|---|---|
-| `ViewsTests` | 6 (5 theories ×2 looks + 1 fact) | Every page and window is built and laid out with the real styles in dark/purple and light/orange; **any WPF binding error fails the test**; every setting row has help; every button and list item has a screen-reader name; the palette follows the theme; shared styles (busy ring, icon label, focus visuals) work |
+| `ViewsTests` | 6 (5 theories ×2 looks + 1 fact) | Every page and window (*Tasks* and *AI tasks* included) is built and laid out with the real styles in dark/purple and light/orange; **any WPF binding error fails the test**; every setting row has help; every button and list item has a screen-reader name; the palette follows the theme; shared styles (busy ring, icon label, focus visuals) work |
 | `LocalizationTests` | 10 | Every key used in XAML or C# exists; every string has English, Portuguese and Spanish with the same placeholders; language codes; the chosen language wins over Windows |
 | `ThemeTests` | 7 | Follows Windows until the user picks; choices remembered; damaged file → defaults; any accent stays readable; contrast matches WCAG |
 | `SettingsTests` | 10 | Valid changes saved, invalid ones undone; restart banner; reload of changes made by the CLI; audio choices map to the config |
@@ -719,8 +719,8 @@ variable is missing, so these tests show as *skipped* (not silently passing) in 
 | `ExecutablesTests` | 2 | An updated window (`.old`, `.old2`) finds its installed file; the app and CLI find each other |
 | `FrontWindowTests` | 4 | One Earshot window at a time across processes, with test kernel object names |
 | `SetupTests` | 4 | First run writes speaker names in the meetings' language |
-| `StateTests` | 4 | How the status file is shown; pages refresh when opened |
-| `TasksTests` | 10 | A check that changes nothing shown keeps the cards; the tasks of recent meetings shown as cards; sending opens the chosen app with the prompt, copies it and marks the task sent; the second button sends to the other app; the buttons follow the settings, the main one first; a tool of the user's becomes a button that opens its link with the prompt; without the app only the prompt is copied; dismissing and restoring is saved; off it says so and turning it on is saved; a project is saved once it has a name and a folder |
+| `StateTests` | 4 | How the status file is shown; the pages that show what changes (*Tasks* and *AI tasks* among them) refresh when opened |
+| `TasksTests` | 11 | A check that changes nothing shown keeps the cards; the tasks of recent meetings shown as cards; the prompt is written in the meetings' language whatever the app's; sending opens the chosen app with the prompt, copies it and marks the task sent; the second button sends to the other app; the buttons follow the settings, the main one first; a tool of the user's becomes a button that opens its link with the prompt; without the app only the prompt is copied; dismissing and restoring is saved; off it says so and turning it on is saved; a project is saved once it has a name and a folder |
 
 ---
 

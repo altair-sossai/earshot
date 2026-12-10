@@ -202,7 +202,7 @@ mantém e que qualquer processo pode encontrar pelo **nome**:
 |---|---|---|
 | **Mutex** nomeado | Um lock com nome. O Windows o libera se o dono morrer (o próximo dono recebe um aviso de "abandonado"). | `Local\Earshot.Run`: "há um gravador rodando". `Local\Earshot.Dashboard`: "há uma janela do Earshot aberta". `Local\Earshot.Tasks`: um escritor de arquivo de tarefas por vez (gravador e app). |
 | **Evento** nomeado | Um sinal com nome. `Set()` num processo acorda quem espera em outro. | `Local\Earshot.Stop`, `.Retry`, `.Pause`, `.Skip`; `Local\Earshot.Dashboard.Show`, `.Close`. |
-| **Arquivo** aberto com `FileShare.None` | Ninguém mais consegue abri-lo enquanto você o segura; o Windows o fecha quando o processo morre. | `details.lock`: um modelo de detalhes por vez na máquina. |
+| **Arquivo** aberto com `FileShare.None` | Ninguém mais consegue abri-lo enquanto você o segura; o Windows o fecha quando o processo morre. | `details.lock`: um modelo de linguagem local por vez na máquina (detalhes da reunião, leitura final da detecção de tarefas). |
 | **Job object** | Um grupo de processos; com "kill on job close" eles morrem quando o último handle do job é fechado. | `ChildProcessJob`: o `llama-server.exe` morre junto com o Earshot. |
 
 Mais em [Objetos nomeados do kernel](../08-concepts/named-kernel-objects.md), [Job objects](../08-concepts/job-objects.md)
@@ -463,7 +463,8 @@ O `DetectLiveAsync` repete enquanto `Pending` tiver sido marcado durante a sua v
 `meeting.Latest`: as passadas que terminam durante uma resposta lenta não entram numa fila uma a uma; só a
 transcrição mais nova é lida. O fim da reunião também é encadeado depois de `Running`: o `OnRecordingEnded` para o
 modelo com `Running.ContinueWith(...)`, e o `OnTranscribedAsync` aguarda `Running` antes da leitura final, então duas
-verificações da mesma reunião nunca se sobrepõem.
+verificações da mesma reunião nunca se sobrepõem. Com o modelo local, a leitura final ainda espera a vez da máquina
+([abaixo](#um-modelo-de-linguagem-por-vez-um-arquivo-de-lock)).
 
 #### Por dentro: orçamento de CPU durante a gravação
 
@@ -778,12 +779,13 @@ Mais em [Objetos nomeados do kernel](../08-concepts/named-kernel-objects.md).
 ### Um modelo de linguagem por vez: um arquivo de lock
 
 O `DetailsGenerator` pode rodar no gravador (depois de uma reunião) e no `earshot details run` ou no app ao mesmo
-tempo. Dois modelos de linguagem ao mesmo tempo não caberiam na memória. Um mutex nomeado funcionaria, mas a posse por
-thread entra em conflito com código `async`. Um arquivo não liga para threads:
+tempo, e a detecção de tarefas lê o fim de uma reunião enquanto os detalhes dela são escritos. Dois modelos de
+linguagem ao mesmo tempo não caberiam na memória. Um mutex nomeado funcionaria, mas a posse por thread entra em
+conflito com código `async`. Um arquivo não liga para threads:
 
 ```csharp
-// DetailsGenerator.cs
-private static async Task<FileStream> TakeTurnAsync(CancellationToken cancellationToken)
+// LocalModelTurn.cs
+public static async Task<IAsyncDisposable> TakeAsync(CancellationToken cancellationToken)
 {
     var path = Path.Combine(EarshotPaths.LocalDir, "details.lock");
     Directory.CreateDirectory(EarshotPaths.LocalDir);
@@ -802,10 +804,17 @@ private static async Task<FileStream> TakeTurnAsync(CancellationToken cancellati
 ```
 
 `FileShare.None` faz qualquer outra abertura falhar enquanto o seguramos. `DeleteOnClose` remove o arquivo quando o
-fechamos, ou quando o Windows o fecha porque o processo morreu. Quem chama o segura com `await using var turn = ...`.
+fechamos, ou quando o Windows o fecha porque o processo morreu. Quem chama só recebe um `IAsyncDisposable` (o
+`FileStream`) e o segura com `await using var turn = await LocalModelTurn.TakeAsync(cancellationToken);`
+(`DetailsGenerator.DescribeAllAsync`).
 
-O modelo local da detecção de tarefas não pega este lock: ele inicia o seu próprio llama-server para a reunião sendo
-gravada ([Modelos de linguagem](05-language-models-local-and-api.md#o-ciclo-de-vida-que-o-earshot-dá-ao-llama-server)).
+O modelo local da detecção de tarefas pega este lock **só para a leitura final**: o `TaskDetector.OnTranscribedAsync`,
+quando `TaskModels.IsLocal(options)`, pega a vez antes do `DetectFinalAsync` e a devolve no `finally`, depois que o
+modelo parou. No gravador essa leitura roda ao lado da fila (`_ = TellTranscribedAsync(...)`) enquanto o worker
+escreve os detalhes da mesma reunião; a regra de compartilhamento vale para todo handle, então os dois esperam um pelo
+outro dentro de um mesmo processo também. As verificações ao vivo durante a reunião nunca o pegam: segurar a vez
+durante a reunião inteira faria os detalhes da reunião anterior esperarem, e a fila de transcrição atrás deles
+([Modelos de linguagem](05-language-models-local-and-api.md#o-ciclo-de-vida-que-o-earshot-dá-ao-llama-server)).
 
 ### Arquivos de tarefas: um mutex nomeado compartilhado pelo gravador e pelo app
 
@@ -1157,8 +1166,8 @@ Veja [Testes](../04-tests/01-tests.md) para saber como os fakes funcionam.
    <details><summary>Resposta</summary>O Windows encerra o processo quando o handler retorna. Bloquear em `stopped` dá
    ao motor tempo para finalizar os arquivos WAV e salvar a sessão antes disso.</details>
 
-9. Por que o `TaskStore` pode usar um mutex nomeado, se o `DetailsGenerator` escolheu um arquivo de lock para o mesmo
+9. Por que o `TaskStore` pode usar um mutex nomeado, se o `LocalModelTurn` escolheu um arquivo de lock para o mesmo
    tipo de trabalho?
-   <details><summary>Resposta</summary>Um mutex pertence a uma thread. Quem segura a vez do `TakeTurnAsync` faz
+   <details><summary>Resposta</summary>Um mutex pertence a uma thread. Quem segura a vez do `LocalModelTurn.TakeAsync` faz
    `await` enquanto a segura, então pode voltar em outra thread. O `TaskStore.Locked` só roda código síncrono (ler,
    mudar, escrever), então a thread que esperou pelo mutex é a mesma que o libera.</details>

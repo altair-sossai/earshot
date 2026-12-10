@@ -649,7 +649,9 @@ su API. Un fallo es una advertencia en el log; la cola sigue. Mira
 
 Con la detección de tareas activada, `TaskDetector.OnTranscribedAsync` espera a la última comprobación en vivo, lee
 las líneas de la transcripción a las que las pasadas en vivo no habían llegado (una comprobación más, con el modelo
-arrancado de nuevo) y mueve el archivo junto a la transcripción como `<name>.tasks.json` con `TaskStore.Move`: bajo
+arrancado de nuevo; con el modelo local, antes espera el mismo turno de toda la máquina que los detalles,
+`details.lock`, y solo lo devuelve después de detener su servidor, para que dos modelos nunca compartan la tarjeta
+gráfica) y mueve el archivo junto a la transcripción como `<name>.tasks.json` con `TaskStore.Move`: bajo
 el lock de los archivos de tareas y a partir del archivo en disco, así que una tarea que la app marcó como enviada
 mientras tanto sigue enviada. Después, `Finished` muestra el globo *Tasks from the meeting* cuando todavía quedan
 tareas nuevas (salvo con `TaskDetection.Notify = off`).

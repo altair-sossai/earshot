@@ -176,7 +176,7 @@ When the recorder stops while a meeting is being transcribed:
 
 > ⚠️ **Watch out.** `lock` and `await` do not mix: a `lock` belongs to a thread, and after `await` you may be on
 > another one. The compiler refuses `await` inside `lock`. Earshot keeps its `lock (_gate)` blocks short and
-> synchronous, and uses a lock *file* (`details.lock`) where an async method must hold a cross-process lock.
+> synchronous, and uses a lock *file* (`details.lock`, `LocalModelTurn`) where an async method must hold a cross-process lock.
 
 > ⚠️ **Watch out.** `async void` methods cannot be awaited and their exceptions crash the process. Earshot uses
 > `async void` only for WPF event handlers, where the signature is imposed (for example `AiView.SaveKey_Click`).

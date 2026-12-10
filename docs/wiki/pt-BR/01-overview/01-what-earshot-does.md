@@ -167,7 +167,7 @@ aponta para um arquivo de configuração específico.
 | `open-page.txt` | LocalDir | o ícone perto do relógio, quando um balão de tarefa é clicado (`AppPageRequest.Write`) | o aplicativo, quando abre ou vem para a frente (`AppPageRequest.Take`, e depois apagado) | A página a mostrar (`tasks`). Ignorado depois de um minuto. |
 | `pause.json` | LocalDir | `earshot pause`, o aplicativo, o ícone perto do relógio (`PauseState`) | o gravador | Até quando a gravação está pausada. Ausente = não pausada. Sobrevive a reinícios. |
 | `voices.json` | LocalDir | `earshot voices add`, o aplicativo (`VoiceLibrary`) | o transcritor | Impressões de voz (números), nunca áudio. |
-| `details.lock` | LocalDir | `DetailsGenerator.TakeTurnAsync` | outros processos do Earshot | Um arquivo exclusivo, apagado ao fechar: um modelo de linguagem local por vez neste computador. |
+| `details.lock` | LocalDir | `LocalModelTurn.TakeAsync` (detalhes da reunião; leitura final da detecção de tarefas com o modelo local) | outros processos do Earshot | Um arquivo exclusivo, apagado ao fechar: um modelo de linguagem local por vez neste computador. |
 | `logs\earshot-yyyyMMdd.log` | LocalDir | `Log` em todo processo | você, `earshot gpu status` | Uma linha por evento. Mantido por 14 dias (`Log.Prune()` a cada inicialização da CLI). |
 | `models\ggml-*.bin` | models | `ModelDownloader` | `WhisperTranscriber` | Modelos Whisper e o modelo Silero VAD. |
 | `models\*.onnx` | models | `ModelDownloader` | diarização | Modelos de segmentação e de embeddings de quem fala. |

@@ -383,7 +383,11 @@ La detección de tareas con el modelo local le da a llama-server otra vida
 arrancado con un contexto menor (8.192 tokens, "unos minutos de reunión y las instrucciones") en la primera
 comprobación de una reunión, **mantenido en ejecución mientras se graba la reunión** (una pregunta cada pocos
 segundos), detenido cuando termina la grabación (ocuparía memoria gráfica mientras se transcribe la reunión) y
-arrancado de nuevo para la lectura final. No toma `details.lock`.
+arrancado de nuevo para la lectura final. Las comprobaciones en vivo no toman `details.lock` (tenerlo durante toda la
+reunión haría esperar a los detalles de la reunión anterior, y con ellos a la cola de transcripción). La lectura final
+sí: los detalles de la reunión se escriben en ese mismo momento, así que `TaskDetector.OnTranscribedAsync` toma el
+mismo turno (`LocalModelTurn.TakeAsync`) antes de arrancar su servidor, y solo lo devuelve cuando el servidor se ha
+detenido.
 
 ---
 
@@ -567,7 +571,7 @@ detalles y el log tiene una advertencia.
 | JSON | Restringido por gramática (`json_schema`, `strict`, `maxItems`) | Salida estructurada del proveedor (schema sin `maxItems`) |
 | Muestreo | `temperature 0.2`, `top_p 0.9` | Valores por defecto del proveedor |
 | Razonamiento | Desactivado (`--reasoning off`, `enable_thinking: false`) | Permitido (límite de 16.000 tokens) |
-| Concurrencia | Un modelo por equipo (`details.lock`) | Sin lock |
+| Concurrencia | Un modelo por equipo (`details.lock`, compartido con la lectura final de la detección de tareas) | Sin lock |
 | Alternativa de seguridad | — | Alternativa del lado del servidor de Anthropic para Opus/Sonnet 5.5 |
 | `source` en `.details.json` | omitido (= local) | el ID del proveedor |
 

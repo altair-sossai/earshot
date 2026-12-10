@@ -650,7 +650,8 @@ a API dele. Uma falha vira um aviso no log; a fila segue. Veja
 
 Com a detecção de tarefas ligada, `TaskDetector.OnTranscribedAsync` espera a última verificação ao vivo, lê as
 falas da transcrição que as passadas ao vivo não tinham alcançado (mais uma verificação, com o modelo iniciado de
-novo) e move o arquivo para o lado da transcrição como `<name>.tasks.json` com `TaskStore.Move`: sob a trava dos
+novo; com o modelo local, antes ele espera a mesma vez na máquina toda que os detalhes, o `details.lock`, e só a
+devolve depois de parar o seu servidor, para que dois modelos nunca dividam a placa de vídeo) e move o arquivo para o lado da transcrição como `<name>.tasks.json` com `TaskStore.Move`: sob a trava dos
 arquivos de tarefas e a partir do arquivo em disco, para que uma tarefa que o aplicativo marcou como enviada
 nesse meio-tempo continue enviada. Depois `Finished` mostra o balão *Tasks from the meeting* quando ainda há
 tarefas novas (a não ser com `TaskDetection.Notify = off`).

@@ -11,6 +11,7 @@ src/Earshot.Core/Details/
 ├── DetailsGenerator.cs   ← punto de entrada: describe un lote de reuniones con el modelo local o un proveedor de IA, guarda "<name>.details.json"
 ├── DetailsPrompt.cs      ← lo que se le dice al modelo (prompts de sistema y de usuario, JSON schema) y cómo se lee y se limpia su respuesta
 ├── LlamaServer.cs        ← inicia llama-server.exe en 127.0.0.1 con una clave de un solo uso, le pide conteos de tokens y respuestas JSON, lo mata
+├── LocalModelTurn.cs     ← un solo modelo de lenguaje local a la vez en este equipo ("details.lock"): los detalles de la reunión y la lectura final de la detección de tareas se esperan
 ├── DetailsCatalog.cs     ← los tres modelos de lenguaje locales (GGUF) y el build de llama.cpp, fijados por URL, tamaño y SHA-256
 ├── DetailsSetup.cs       ← descarga el modelo y llama.cpp, comprueba su SHA-256, conserva solo los archivos del servidor
 ├── ApiCatalog.cs         ← los proveedores de IA (Anthropic, OpenAI, Google), sus modelos más conocidos y los precios por millón de tokens
@@ -31,7 +32,7 @@ Piezas fuera de la carpeta que participan en la misma funcionalidad:
 | [`Earshot.Cli/Commands/DetailsCommands.cs`](../../../../src/Earshot.Cli/Commands/DetailsCommands.cs) | `earshot details models | download | run | key` ([Comandos de la CLI](cli-program-and-commands.md)). |
 | [`Earshot.App/Services/DetailsService.cs`](../../../../src/Earshot.App/Services/DetailsService.cs) | El ejecutor de lotes de la app (uno a la vez, con progreso y cancelación). |
 | [`Earshot.App/ViewModels/AiViewModel.cs`](../../../../src/Earshot.App/ViewModels/AiViewModel.cs), [`AiSections.cs`](../../../../src/Earshot.App/ViewModels/AiSections.cs) | La página *Resúmenes con IA*: proveedor, clave, modelo, modelos locales, "describir todas" ([Páginas de la aplicación](app-pages.md)). |
-| [`TaskDetection/TaskModel.cs`](../../../../src/Earshot.Core/TaskDetection/TaskModel.cs) | El modelo de la detección de tareas: con un proveedor, un `ApiDetails` creado para el modelo de la detección de tareas (`Create(options, providerId, model)`) al que se pregunta mediante `AskJsonAsync`; en local, un `LlamaServer` del modelo de los detalles. Ver [Detección de tareas](core-task-detection.md). |
+| [`TaskDetection/TaskModel.cs`](../../../../src/Earshot.Core/TaskDetection/TaskModel.cs) | El modelo de la detección de tareas: con un proveedor, un `ApiDetails` creado para el modelo de la detección de tareas (`Create(options, providerId, model)`) al que se pregunta mediante `AskJsonAsync`; en local, un `LlamaServer` del modelo de los detalles, cuya lectura final toma el mismo `LocalModelTurn` que los detalles. Ver [Detección de tareas](core-task-detection.md). |
 | [`Earshot.Cli/Earshot.Cli.csproj`](../../../../src/Earshot.Cli/Earshot.Cli.csproj) | Conserva enteros (root) los SDK de los proveedores en el trimming y los deja fuera de ReadyToRun ([Publicación .NET](../02-fundamentals/06-dotnet-publishing.md)). |
 | Pruebas | [`tests/Earshot.Tests/Details/`](../../../../tests/Earshot.Tests/Details/) (`DetailsTests.cs`, `ApiDetailsTests.cs`, `ApiSettingsTests.cs`, `LlamaServerTests.cs`, `LocalModelTests.cs`) y [`tests/Earshot.App.Tests/DetailsTests.cs`](../../../../tests/Earshot.App.Tests/DetailsTests.cs). Ver [Pruebas](#pruebas). |
 
@@ -90,7 +91,7 @@ Las partes difíciles, que explica la mayor parte de esta página, son:
 flowchart TD
     A["Llamador: grabador tras una transcripción,<br/>'earshot details run', app"] --> B["DetailsGenerator.DescribeAllAsync"]
     B -->|"Details.UsesApi"| C["ApiDetails.Create<br/>(clave de ApiKeyVault)"]
-    B -->|"local"| D["TakeTurnAsync<br/>(details.lock)"]
+    B -->|"local"| D["LocalModelTurn.TakeAsync<br/>(details.lock)"]
     D --> E["DetailsGenerator.StartAsync<br/>→ LlamaServer.StartAsync"]
     C --> F["DescribeEachAsync<br/>(una reunión a la vez)"]
     E --> F
@@ -114,7 +115,7 @@ sequenceDiagram
     participant S as LlamaServer
     participant L as llama-server.exe
     R->>G: DescribeAllAsync(options, [path])
-    G->>G: TakeTurnAsync (details.lock)
+    G->>G: LocalModelTurn.TakeAsync (details.lock)
     G->>S: StartAsync(server, model, useGpu, 24576)
     S->>L: inicia el proceso (127.0.0.1, puerto libre, LLAMA_API_KEY, --offline)
     loop cada 250 ms, hasta 3 min
@@ -258,7 +259,7 @@ internal static async Task<IReadOnlyList<DescribedMeeting>> DescribeAllAsync(
     }
 
     // One language model at a time on this computer (the recorder and the app may both want one).
-    await using var turn = await TakeTurnAsync(cancellationToken);
+    await using var turn = await LocalModelTurn.TakeAsync(cancellationToken);
     await using var generator = await StartAsync(options, cancellationToken);
     return await DescribeEachAsync(transcripts, generator.DescribeAsync, results, onEach, cancellationToken);
 }
@@ -272,9 +273,10 @@ Línea a línea:
 - **Camino por API:** un solo `ApiDetails` (un `HttpClient`, un cliente del SDK) para todo el lote, liberado al
   final por `using`. `ApiDetails.Create` lanza `InvalidOperationException` si no hay clave.
 - **Camino local:** dos recursos `await using`, liberados en orden inverso al final:
-  1. `TakeTurnAsync` — un archivo de bloqueo para que **solo un proceso de Earshot ejecute un modelo de lenguaje
+  1. `LocalModelTurn.TakeAsync` — un archivo de bloqueo para que **solo un proceso de Earshot ejecute un modelo de lenguaje
      a la vez** (el grabador y la app son procesos separados y los dos pueden querer uno; dos copias de un
-     modelo de 3–6 GB no cabrían en la mayoría de las tarjetas gráficas).
+     modelo de 3–6 GB no cabrían en la mayoría de las tarjetas gráficas). La lectura final de la detección de
+     tareas toma el mismo turno ([más abajo](#localmodelturn--un-modelo-por-equipo)).
   2. `StartAsync` — el proceso llama-server, **iniciado una vez por lote**, no una vez por reunión (cargar el
      modelo tarda segundos), y matado cuando termina el lote.
 - Los dos caminos comparten `DescribeEachAsync`; solo se diferencian en la función `describe` que se le pasa
@@ -399,24 +401,33 @@ while (true)
   caber (llama-server rechazará entonces esa parte y la reunión fallará con un error claro, en lugar de quedarse
   en un bucle infinito).
 
-### `TakeTurnAsync` — un modelo por equipo
+### `LocalModelTurn` — un modelo por equipo
+
+Una clase estática pública propia ([`LocalModelTurn.cs`](../../../../src/Earshot.Core/Details/LocalModelTurn.cs)),
+porque dos funciones la usan: `DescribeAllAsync` de arriba y la lectura final de la detección de tareas con el modelo
+local.
 
 ```csharp
-var path = Path.Combine(EarshotPaths.LocalDir, "details.lock");
-Directory.CreateDirectory(EarshotPaths.LocalDir);
-while (true)
+public static async Task<IAsyncDisposable> TakeAsync(CancellationToken cancellationToken)
 {
-    try
+    var path = Path.Combine(EarshotPaths.LocalDir, "details.lock");
+    Directory.CreateDirectory(EarshotPaths.LocalDir);
+    while (true)
     {
-        return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
-    }
-    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) // in use (or being deleted) by another process
-    {
-        await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+        try
+        {
+            return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) // in use (or being deleted) by another process
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+        }
     }
 }
 ```
 
+- Devuelve un `IAsyncDisposable` (el `FileStream`), no el stream: quien llama solo puede devolver el turno
+  (`await using`).
 - Un **archivo abierto con `FileShare.None`** es un bloqueo entre procesos: mientras un proceso lo tiene
   abierto, cualquier otro `open` falla con una violación de uso compartido (`IOException`).
 - ¿Por qué un archivo y no un mutex con nombre (que Earshot usa en otros lugares, ver
@@ -433,6 +444,13 @@ while (true)
   ([Variables de entorno](../08-concepts/environment-variables.md)): una copia portable o de prueba tiene su
   propio bloqueo.
 - El camino por API **no** toma este bloqueo: no se ejecuta nada pesado en el equipo.
+- La **detección de tareas** ([`TaskDetector.OnTranscribedAsync`](core-task-detection.md)) lo toma cuando
+  `TaskModels.IsLocal(options)`, solo para la lectura final: el grabador escribe los detalles de la reunión en ese
+  mismo momento (los dos corren en paralelo, y un handle con `FileShare.None` también impide una segunda apertura en
+  el mismo proceso). Devuelve el turno en el `finally`, cuando su llama-server se ha detenido. Las comprobaciones en
+  vivo durante la reunión nunca lo toman: tenerlo durante toda la reunión haría esperar a los detalles de la reunión
+  anterior, y a la cola de transcripción detrás de ellos. El parámetro opcional `localTurn` del constructor de
+  `TaskDetector` permite a las pruebas pasar un turno falso.
 
 ### `AskAsync` — una solicitud, un análisis
 
@@ -1814,6 +1832,7 @@ sequenceDiagram
 | La transcripción está vacía | El modelo recibe `(no speech was detected)` y se le pide que lo diga. |
 | El archivo no es una transcripción de Earshot | `InvalidDataException` → error para esa reunión. |
 | El grabador y la app quieren los dos el modelo local | El segundo espera en `details.lock` (consultando cada 2 s). |
+| Los detalles de una reunión y la lectura final de su detección de tareas, ambos locales, a la vez | Uno espera al otro en `details.lock`; la lectura final solo devuelve el turno cuando su servidor se ha detenido. |
 | Earshot falla mientras llama-server está en marcha | El job object mata llama-server; Windows cierra el handle del archivo de bloqueo (y lo borra). |
 | llama-server no puede arrancar o muere mientras carga | `Win32Exception` (no puede arrancar) o "stopped while loading (exit code N)" con las últimas 12 líneas del log; "did not load within 3 minutes" pasados 3 minutos. |
 | La descarga está corrupta o manipulada | El tamaño o el SHA-256 no coinciden → excepción; el `.partial` se borra; no se instala nada. |
@@ -1942,3 +1961,10 @@ solicitud y responde en el formato propio de cada proveedor. Ver [Pruebas](../04
    reanudarse en otros threads, mientras que un mutex pertenece al thread que lo tomó. Un handle de archivo
    pertenece al proceso, y Windows lo cierra si el proceso muere, así que un fallo nunca deja el bloqueo tomado;
    `DeleteOnClose` borra el archivo cuando se libera.</details>
+
+9. La detección de tareas con el modelo local toma `details.lock` para la lectura final. ¿Por qué no también para las
+   comprobaciones en vivo?
+   <details><summary>Respuesta</summary>La lectura final ocurre justo cuando se escriben los detalles de la reunión,
+   así que los dos modelos compartirían la tarjeta gráfica; tiene el turno solo hasta que su servidor se detiene. Las
+   comprobaciones en vivo corren durante toda la reunión: tener el turno tanto tiempo haría esperar a los detalles de
+   la reunión anterior, y a la cola de transcripción (que los espera) detrás de ellos.</details>

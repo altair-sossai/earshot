@@ -181,7 +181,7 @@ Quando o gravador para enquanto uma reunião está sendo transcrita:
 
 > ⚠️ **Atenção.** `lock` e `await` não combinam: um `lock` pertence a uma thread, e depois do `await` você pode
 > estar em outra. O compilador recusa `await` dentro de `lock`. O Earshot mantém seus blocos `lock (_gate)` curtos e
-> síncronos, e usa um *arquivo* de lock (`details.lock`) quando um método assíncrono precisa segurar um lock entre
+> síncronos, e usa um *arquivo* de lock (`details.lock`, `LocalModelTurn`) quando um método assíncrono precisa segurar um lock entre
 > processos.
 
 > ⚠️ **Atenção.** Métodos `async void` não podem ser aguardados e as exceções deles derrubam o processo. O Earshot

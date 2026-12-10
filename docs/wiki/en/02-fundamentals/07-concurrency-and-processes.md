@@ -197,7 +197,7 @@ and that any process can find by **name**:
 |---|---|---|
 | Named **mutex** | A lock with a name. Windows frees it if its owner dies (the next owner gets an "abandoned" notice). | `Local\Earshot.Run`: "a recorder is running". `Local\Earshot.Dashboard`: "an Earshot window is open". `Local\Earshot.Tasks`: one writer of a task file at a time (recorder and app). |
 | Named **event** | A signal with a name. `Set()` in one process wakes a waiter in another. | `Local\Earshot.Stop`, `.Retry`, `.Pause`, `.Skip`; `Local\Earshot.Dashboard.Show`, `.Close`. |
-| **File** opened with `FileShare.None` | No one else can open it while you hold it; Windows closes it when the process dies. | `details.lock`: one details model at a time on the machine. |
+| **File** opened with `FileShare.None` | No one else can open it while you hold it; Windows closes it when the process dies. | `details.lock`: one local language model at a time on the machine (meeting details, task detection's final reading). |
 | **Job object** | A group of processes; with "kill on job close" they die when the job's last handle closes. | `ChildProcessJob`: `llama-server.exe` dies with Earshot. |
 
 More in [Named kernel objects](../08-concepts/named-kernel-objects.md), [Job objects](../08-concepts/job-objects.md)
@@ -455,7 +455,9 @@ lock (_gate)
 `DetectLiveAsync` loops while `Pending` was set during its check, each time on `meeting.Latest`: passes that end
 during a slow answer are not queued one by one, only the newest transcript is read. The end of the meeting is
 chained after `Running` too: `OnRecordingEnded` stops the model with `Running.ContinueWith(...)`, and
-`OnTranscribedAsync` awaits `Running` before the final reading, so two checks of one meeting never overlap.
+`OnTranscribedAsync` awaits `Running` before the final reading, so two checks of one meeting never overlap. With
+the local model, the final reading then waits for the machine's turn too
+([below](#one-language-model-at-a-time-a-lock-file)).
 
 #### Inside: CPU budget while recording
 
@@ -767,12 +769,13 @@ More in [Named kernel objects](../08-concepts/named-kernel-objects.md).
 ### One language model at a time: a lock file
 
 `DetailsGenerator` may run in the recorder (after a meeting) and in `earshot details run` or the app at the same
-time. Two language models at once would not fit in memory. A named mutex would work, but ownership by thread clashes
-with `async` code. A file does not care about threads:
+time, and task detection reads the end of a meeting while its details are written. Two language models at once would
+not fit in memory. A named mutex would work, but ownership by thread clashes with `async` code. A file does not care
+about threads:
 
 ```csharp
-// DetailsGenerator.cs
-private static async Task<FileStream> TakeTurnAsync(CancellationToken cancellationToken)
+// LocalModelTurn.cs
+public static async Task<IAsyncDisposable> TakeAsync(CancellationToken cancellationToken)
 {
     var path = Path.Combine(EarshotPaths.LocalDir, "details.lock");
     Directory.CreateDirectory(EarshotPaths.LocalDir);
@@ -791,10 +794,16 @@ private static async Task<FileStream> TakeTurnAsync(CancellationToken cancellati
 ```
 
 `FileShare.None` makes every other open fail while we hold it. `DeleteOnClose` removes the file when we close it, or
-when Windows closes it because the process died. The caller holds it with `await using var turn = ...`.
+when Windows closes it because the process died. The caller only gets an `IAsyncDisposable` (the `FileStream`) and
+holds it with `await using var turn = await LocalModelTurn.TakeAsync(cancellationToken);` (`DetailsGenerator.DescribeAllAsync`).
 
-Task detection's local model does not take this lock: it starts its own llama-server for the meeting being
-recorded ([Language models](05-language-models-local-and-api.md#the-lifecycle-earshot-gives-llama-server)).
+Task detection's local model takes it **only for the final reading**: `TaskDetector.OnTranscribedAsync`, when
+`TaskModels.IsLocal(options)`, takes the turn before `DetectFinalAsync` and gives it back in `finally`, after the model
+is stopped. In the recorder that reading runs beside the queue (`_ = TellTranscribedAsync(...)`) while the worker
+writes the same meeting's details; the sharing rule applies to every handle, so the two wait for each other inside
+one process too. The live checks during the meeting never take it: holding the turn for a whole meeting would make
+the previous meeting's details wait, and the transcription queue behind them
+([Language models](05-language-models-local-and-api.md#the-lifecycle-earshot-gives-llama-server)).
 
 ### Task files: a named mutex shared by the recorder and the app
 
@@ -1141,7 +1150,7 @@ See [Tests](../04-tests/01-tests.md) for how the fakes work.
    <details><summary>Answer</summary>Windows ends the process when the handler returns. Blocking on `stopped` gives
    the engine time to finalize the WAV files and save the session before that.</details>
 
-9. Why can `TaskStore` use a named mutex, when `DetailsGenerator` chose a lock file for the same kind of job?
-   <details><summary>Answer</summary>A mutex is owned by a thread. `TakeTurnAsync`'s holder `await`s while it holds
+9. Why can `TaskStore` use a named mutex, when `LocalModelTurn` chose a lock file for the same kind of job?
+   <details><summary>Answer</summary>A mutex is owned by a thread. `LocalModelTurn.TakeAsync`'s holder `await`s while it holds
    the turn, so it may resume on another thread. `TaskStore.Locked` runs synchronous code only (read, change, write),
    so the thread that waited for the mutex is the one that releases it.</details>

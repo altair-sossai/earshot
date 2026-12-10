@@ -33,7 +33,7 @@ The engine never waits for it and catches whatever it throws:
 | Each poll while recording | `Pace(session)` | With detection on and the model usable: `LivePace(15 s, first pass at 15 s, margin 3 s)`; else `null`. |
 | A live pass ended | `OnLivePass(session, transcript)` | Writes `live.md` (for the MCP tool `live_transcript`) and starts a check, or marks one pending. |
 | Recording stopped | `OnRecordingEnded(session, discarded)` | Marks the file *Finishing*, or forgets a discarded meeting; stops the model (a local server would hold graphics memory while the meeting is transcribed), which the final reading starts again. |
-| Transcript written | `OnTranscribedAsync(session, path)` | Reads the lines the live passes had not reached, then moves the file next to the transcript (`<name>.tasks.json`) with `TaskStore.Move`: under the lock and from the file on disk, so a task the app marked sent meanwhile stays sent. |
+| Transcript written | `OnTranscribedAsync(session, path)` | Reads the lines the live passes had not reached, then moves the file next to the transcript (`<name>.tasks.json`) with `TaskStore.Move`: under the lock and from the file on disk, so a task the app marked sent meanwhile stays sent. With the local model it first takes the computer's turn (`LocalModelTurn.TakeAsync`, the details' `details.lock`: the meeting's details are written now too) and gives it back only once the model is stopped; live checks never take it. |
 
 The fast pace changes only **when** chunks are transcribed. `ChunkCache` keys chunks by their exact range, so a
 chunk cut differently live is simply transcribed again at the end: **the final transcript is the same**.

@@ -372,7 +372,10 @@ Task detection with the local model gives llama-server another life
 with a smaller context (8,192 tokens, "a few minutes of meeting and the instructions") at the first check of a
 meeting, **kept running while the meeting is recorded** (a question every few seconds), stopped when the
 recording ends (it would hold graphics memory while the meeting is transcribed), and started again for the
-final reading. It does not take `details.lock`.
+final reading. The live checks do not take `details.lock` (holding it for a whole meeting would make the previous
+meeting's details wait, and the transcription queue with them). The final reading does: the meeting's details are
+written at the same moment, so `TaskDetector.OnTranscribedAsync` takes the same turn (`LocalModelTurn.TakeAsync`)
+before it starts its server, and gives it back only once the server is stopped.
 
 ---
 
@@ -554,7 +557,7 @@ the log has a warning.
 | JSON | Grammar-constrained (`json_schema`, `strict`, `maxItems`) | Provider structured output (schema without `maxItems`) |
 | Sampling | `temperature 0.2`, `top_p 0.9` | Provider defaults |
 | Reasoning | Off (`--reasoning off`, `enable_thinking: false`) | Allowed (16,000-token cap) |
-| Concurrency | One model per computer (`details.lock`) | No lock |
+| Concurrency | One model per computer (`details.lock`, shared with task detection's final reading) | No lock |
 | Safety fallback | — | Anthropic server-side fallback for Opus/Sonnet 5.5 |
 | `source` in `.details.json` | omitted (= local) | the provider ID |
 

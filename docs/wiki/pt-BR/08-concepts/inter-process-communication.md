@@ -141,14 +141,17 @@ de até 2 s de atraso.
 ### Padrão 4: um arquivo como trava entre processos (`details.lock`)
 
 ```csharp
-// DetailsGenerator.cs, TakeTurnAsync (inside its retry loop)
+// LocalModelTurn.cs, TakeAsync (inside its retry loop)
 return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
 ```
 
 `FileShare.None` significa que qualquer outro processo que tente abri-lo falha com `IOException`; ele espera 2 s e
 tenta de novo. O Windows fecha (e, com `DeleteOnClose`, apaga) o arquivo se quem o segura morrer. Por que não um
 mutex? Um mutex pertence a uma thread, e este código é `async`, então ele retoma em qualquer thread. Um handle de
-arquivo pertence ao processo.
+arquivo pertence ao processo. Dois recursos o pegam: os detalhes da reunião (`DetailsGenerator.DescribeAllAsync`) e,
+com o modelo local, a leitura final da detecção de tarefas (`TaskDetector.OnTranscribedAsync`). No gravador os dois
+rodam lado a lado, e a regra de compartilhamento vale para todo handle, então eles esperam um pelo outro dentro de um
+mesmo processo também.
 
 ### Padrão 5: pedido/resposta pela entrada/saída padrão (MCP)
 
@@ -366,5 +369,5 @@ Apenas olhe.
 7. O gravador e o app escrevem o `tasks.json`. Por que um mutex nomeado serve aqui, se o `details.lock` precisou ser
    um arquivo?
    <details><summary>Resposta</summary>O <code>TaskStore</code> só fica com o mutex durante um "ler, alterar,
-   escrever" síncrono numa thread, então é a mesma thread que o libera. O <code>DetailsGenerator</code> segura a sua
+   escrever" síncrono numa thread, então é a mesma thread que o libera. Quem pega o <code>LocalModelTurn</code> segura a
    trava através de <code>await</code>s, em que o código pode continuar em outra thread.</details>

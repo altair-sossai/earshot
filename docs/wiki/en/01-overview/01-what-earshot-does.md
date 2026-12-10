@@ -166,7 +166,7 @@ points to a specific configuration file.
 | `open-page.txt` | LocalDir | the tray, when a task balloon is clicked (`AppPageRequest.Write`) | the app, when it opens or comes to the front (`AppPageRequest.Take`, then deleted) | The page to show (`tasks`). Ignored after a minute. |
 | `pause.json` | LocalDir | `earshot pause`, the app, the tray (`PauseState`) | the recorder | Until when recording is paused. Absent = not paused. Survives restarts. |
 | `voices.json` | LocalDir | `earshot voices add`, the app (`VoiceLibrary`) | the transcriber | Voice prints (numbers), never audio. |
-| `details.lock` | LocalDir | `DetailsGenerator.TakeTurnAsync` | other Earshot processes | An exclusive, delete-on-close file: one local language model at a time on this computer. |
+| `details.lock` | LocalDir | `LocalModelTurn.TakeAsync` (meeting details; task detection's final reading with the local model) | other Earshot processes | An exclusive, delete-on-close file: one local language model at a time on this computer. |
 | `logs\earshot-yyyyMMdd.log` | LocalDir | `Log` in every process | you, `earshot gpu status` | One line per event. Kept 14 days (`Log.Prune()` at each CLI start). |
 | `models\ggml-*.bin` | models | `ModelDownloader` | `WhisperTranscriber` | Whisper models and the Silero VAD model. |
 | `models\*.onnx` | models | `ModelDownloader` | diarization | Segmentation and speaker-embedding models. |
