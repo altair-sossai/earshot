@@ -21,6 +21,9 @@ public static class TaskModels
     /// <summary>The provider that reads the meeting ("local", "anthropic"...): the settings' own, or the meeting details' one.</summary>
     public static string Provider(EarshotOptions options) => options.TaskDetection.ResolveProvider(options.Details);
 
+    /// <summary>Whether the meeting is read by the language model on this computer (not an API).</summary>
+    public static bool IsLocal(EarshotOptions options) => Provider(options).Equals(ApiCatalog.Local, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The model ID used with the provider (or the local model's name).</summary>
     public static string ModelId(EarshotOptions options)
     {

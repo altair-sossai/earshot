@@ -106,7 +106,7 @@ public sealed class DetailsGenerator : IAsyncDisposable
         }
 
         // One language model at a time on this computer (the recorder and the app may both want one).
-        await using var turn = await TakeTurnAsync(cancellationToken);
+        await using var turn = await LocalModelTurn.TakeAsync(cancellationToken);
         await using var generator = await StartAsync(options, cancellationToken);
         return await DescribeEachAsync(transcripts, generator.DescribeAsync, results, onEach, cancellationToken);
     }
@@ -192,27 +192,6 @@ public sealed class DetailsGenerator : IAsyncDisposable
     }
 
     public ValueTask DisposeAsync() => _server.DisposeAsync();
-
-    /// <summary>
-    /// Waits until no other Earshot process is running a language model: holds a lock file that Windows releases if the
-    /// process dies.
-    /// </summary>
-    private static async Task<FileStream> TakeTurnAsync(CancellationToken cancellationToken)
-    {
-        var path = Path.Combine(EarshotPaths.LocalDir, "details.lock");
-        Directory.CreateDirectory(EarshotPaths.LocalDir);
-        while (true)
-        {
-            try
-            {
-                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) // in use (or being deleted) by another process
-            {
-                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
-            }
-        }
-    }
 
     private async Task<MeetingDetails> AskAsync(string system, string user, string transcript, CancellationToken cancellationToken)
     {

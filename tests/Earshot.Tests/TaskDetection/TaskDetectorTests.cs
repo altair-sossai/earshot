@@ -48,8 +48,22 @@ public class TaskDetectorTests
         TimeSpan.FromSeconds(lines.Max(l => l.Second) + 5),
         [.. lines.Select(l => new TranscriptSegment(TimeSpan.FromSeconds(l.Second), TimeSpan.FromSeconds(l.Second + 4), l.Speaker, l.Text))]);
 
-    private static TaskDetector Detector(EarshotOptions options, FakeModel model) =>
-        new(options, (_, _) => Task.FromResult<ITaskModel>(model), _ => null);
+    /// <summary>A turn of the local model that only says when it is taken and given back (the real one is a file of the install).</summary>
+    private sealed class FakeTurn(List<string> events) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync()
+        {
+            events.Add("turn given back");
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private static TaskDetector Detector(EarshotOptions options, FakeModel model, List<string>? events = null) =>
+        new(options, (_, _) => Task.FromResult<ITaskModel>(model), _ => null, localTurn: _ =>
+        {
+            events?.Add("turn taken");
+            return Task.FromResult<IAsyncDisposable>(new FakeTurn(events ?? []));
+        });
 
     private static async Task<TaskFile> WaitForTasks(string path, int count)
     {
@@ -211,6 +225,30 @@ public class TaskDetectorTests
         }
     }
 
+    [Theory]
+    [InlineData("local", true)]
+    [InlineData("anthropic", false)]
+    public async Task With_the_local_model_the_final_reading_waits_its_turn_on_the_graphics_card(string provider, bool waits)
+    {
+        using var temp = new TempDirectory();
+        var (options, session) = Meeting(temp);
+        options.TaskDetection.Provider = provider;
+        var events = new List<string>();
+        await using var detector = Detector(options, new FakeModel("""{"tasks": []}""", ColumnTask), events);
+        detector.OnLivePass(session, Said((5, "Eu", "Bom dia.")));
+        await WaitForTasks(TaskStore.SessionPath(session.Directory), 0);
+        Assert.Empty(events); // live checks never wait: the meeting's details are written after it
+
+        var transcript = temp.Combine("transcripts", "0900-teams.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(transcript)!);
+        File.WriteAllLines(transcript, ["# Daily", "", "**[00:00:30] Outros:** Adiciona uma coluna último vencimento."]);
+        detector.OnRecordingEnded(session, discarded: false);
+        await detector.OnTranscribedAsync(session, transcript, CancellationToken.None);
+
+        Assert.Single(TaskStore.Load(TaskStore.PathOf(transcript))!.Tasks);
+        Assert.Equal(waits ? ["turn taken", "turn given back"] : [], events);
+    }
+
     [Fact]
     public async Task Off_it_does_nothing_at_all()
     {
@@ -237,7 +275,7 @@ public class TaskDetectorTests
     {
         using var temp = new TempDirectory();
         var (options, session) = Meeting(temp);
-        await using var detector = new TaskDetector(options, (_, _) => throw new InvalidOperationException(), _ => "there is no key");
+        await using var detector = new TaskDetector(options, (_, _) => throw new InvalidOperationException(), _ => "there is no key", localTurn: _ => throw new InvalidOperationException("no turn without a model"));
 
         Assert.Null(detector.Pace(session));
         Assert.Equal("setup", detector.Status()!.State);

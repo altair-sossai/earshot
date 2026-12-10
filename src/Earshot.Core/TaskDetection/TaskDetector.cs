@@ -47,6 +47,7 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
     private readonly EarshotOptions _options;
     private readonly Func<EarshotOptions, CancellationToken, Task<ITaskModel>> _createModel;
     private readonly Func<EarshotOptions, string?> _problem;
+    private readonly Func<CancellationToken, Task<IAsyncDisposable>> _localTurn;
     private readonly TimeProvider _time;
     private readonly Lock _gate = new();
     private readonly Lock _problemGate = new();
@@ -59,12 +60,14 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
         EarshotOptions options,
         Func<EarshotOptions, CancellationToken, Task<ITaskModel>>? createModel = null,
         Func<EarshotOptions, string?>? problem = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        Func<CancellationToken, Task<IAsyncDisposable>>? localTurn = null)
     {
         _options = options;
         _createModel = createModel ?? ((o, ct) => TaskModels.CreateAsync(o, ct));
         _problem = problem ?? (o => TaskModels.Problem(o));
         _time = time ?? TimeProvider.System;
+        _localTurn = localTurn ?? Details.LocalModelTurn.TakeAsync;
     }
 
     /// <summary>A task was found (on a worker thread): the tray shows it.</summary>
@@ -163,11 +166,18 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
             meeting.ReadUpTo = TimeSpan.FromSeconds(left.ReadSeconds);
         }
 
+        IAsyncDisposable? turn = null;
         try
         {
             await meeting.Running;
             if (Enabled && !meeting.File.Paused && Problem() is null)
             {
+                if (TaskModels.IsLocal(_options))
+                {
+                    // The meeting's details are written now too, with a local model as well: one at a time on the card.
+                    turn = await _localTurn(cancellationToken);
+                }
+
                 await DetectFinalAsync(meeting, transcriptPath, cancellationToken);
             }
 
@@ -193,6 +203,10 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
             }
 
             await meeting.DisposeModelAsync();
+            if (turn is not null)
+            {
+                await turn.DisposeAsync(); // only once the model is stopped
+            }
         }
     }
 
