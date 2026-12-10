@@ -56,6 +56,20 @@ public sealed class TasksTests : IDisposable
     }
 
     [Fact]
+    public void A_check_that_changes_nothing_shown_keeps_the_cards()
+    {
+        var (page, _, _, file) = Page();
+        var before = Assert.Single(page.Meetings);
+        TaskStore.Update(file, f => f.Checks++); // what each check of a meeting does to its file
+        page.Refresh();
+        Assert.Same(before, Assert.Single(page.Meetings));
+
+        TaskStore.Update(file, f => f.Find("t1")!.Title = "Outra");
+        page.Refresh();
+        Assert.NotSame(before, Assert.Single(page.Meetings));
+    }
+
+    [Fact]
     public void Shows_the_tasks_of_recent_meetings_as_cards()
     {
         var (page, _, _, _) = Page();

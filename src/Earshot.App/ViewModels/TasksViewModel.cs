@@ -205,6 +205,7 @@ public sealed partial class TasksViewModel : SettingsPage, IPageShown
 
     private readonly StatusMonitor? _monitor;
     private (string? File, int Revision) _seen;
+    private string? _shown;
     private string? _problem;
 
     [ObservableProperty]
@@ -294,22 +295,38 @@ public sealed partial class TasksViewModel : SettingsPage, IPageShown
             // The transcripts folder is not reachable now (a disk that was removed): show what there is.
         }
 
-        Meetings.Clear();
-        foreach (var (path, file) in files.OrderByDescending(f => f.File.State != TaskFileState.Done).ThenByDescending(f => f.File.StartedAt))
+        var shown = files.OrderByDescending(f => f.File.State != TaskFileState.Done).ThenByDescending(f => f.File.StartedAt)
+            .Where(f => f.File.State != TaskFileState.Done || f.File.Tasks.Count > 0) // a meeting with no task says nothing
+            .ToList();
+
+        // Each check of a meeting changes its file; the cards are made again only when what they show changed, so a
+        // tooltip, the focus or the button under the mouse is not lost every few seconds.
+        var key = Shown(shown);
+        if (key != _shown)
         {
-            if (file.State == TaskFileState.Done && file.Tasks.Count == 0)
+            _shown = key;
+            Meetings.Clear();
+            foreach (var (path, file) in shown)
             {
-                continue; // a meeting with no task says nothing
+                var cards = file.Tasks.OrderBy(t => t.State == TaskState.Dismissed).ThenByDescending(t => t.Offset).Select(t => new TaskCard(this, path, file, t)).ToList();
+                Meetings.Add(new TaskMeeting(this, path, file, cards));
             }
 
-            var cards = file.Tasks.OrderBy(t => t.State == TaskState.Dismissed).ThenByDescending(t => t.Offset).Select(t => new TaskCard(this, path, file, t)).ToList();
-            Meetings.Add(new TaskMeeting(this, path, file, cards));
+            OnPropertyChanged(nameof(HasMeetings));
         }
 
-        OnPropertyChanged(nameof(HasMeetings));
         _problem = TasksStatus.Problem(O);
         (State, StateText) = TasksStatus.Describe(O, _problem, tasks);
     }
+
+    /// <summary>What the page shows of the meetings (and the settings their cards depend on), to tell when it changed.</summary>
+    private string Shown(List<(string Path, TaskFile File)> files) =>
+        System.Text.Json.JsonSerializer.Serialize(new
+        {
+            Files = files.Select(f => new { f.Path, f.File.Title, f.File.App, f.File.State, f.File.Paused, f.File.StartedAt, f.File.Error, f.File.Tasks }),
+            Targets = SendTargets().Select(DisplayName),
+            Language,
+        });
 
     /// <summary>Opens the task in <paramref name="target"/> with the prompt written (not sent), and copies the prompt too.</summary>
     internal void Send(TaskCard card, string target)
