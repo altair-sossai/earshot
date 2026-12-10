@@ -2,7 +2,7 @@
 
 [← Conceptos](README.md) · [Inicio](../README.md)
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 > **En una frase:** la localización consiste en hacer que un programa hable el idioma del usuario (sus textos) y
 > siga sus convenciones (cómo se escriben las fechas, las horas y los números); en .NET la segunda parte es una
@@ -67,7 +67,7 @@ public static AppLanguage Resolve(LanguageChoice choice) =>
 ### Encontrar un texto: una tabla, tres columnas
 
 Cada texto es una clave ("página.cosa") con una tupla de tres cadenas
-([`Localization/Strings.cs`](../../../../src/Earshot.App/Localization/Strings.cs), unas 400 claves):
+([`Localization/Strings.cs`](../../../../src/Earshot.App/Localization/Strings.cs), unas 520 claves):
 
 ```csharp
 ["nav.home"] = ("Home", "Início", "Inicio"),
@@ -138,6 +138,16 @@ public override string Description => Loc.Optional("model." + Info.Name) ?? Info
 
 Por eso las filas `model.*` tienen la celda en inglés **vacía**: el inglés viene del catálogo.
 
+### Textos que salen de la ventana: el prompt de la tarea
+
+Una tarea detectada se envía a la app de Codex o de Claude como un prompt. Su texto predeterminado no está en
+`Strings.Table` sino en Core, en tres idiomas: `AgentHandoff.DefaultTemplate(language)` con `"en"`, `"pt"` o `"es"`
+([`TaskDetection/AgentHandoff.cs`](../../../../src/Earshot.Core/TaskDetection/AgentHandoff.cs)). Las dos páginas de
+tareas pasan `Loc.Code(Loc.Language)`, así que el prompt sigue el idioma **de la app**, como el resto de la ventana.
+Una plantilla escrita por el usuario (`TaskDetection.PromptTemplate`) se usa tal cual. La tarea en sí (título,
+descripción, preguntas) la escribe el modelo de lenguaje en el idioma **de la reunión**: `TaskPrompt.System` recibe
+`Transcription.Language`, o pide "the language the meeting is spoken in" cuando es `auto`.
+
 ### Las pruebas mantienen los tres idiomas al mismo paso
 
 [`LocalizationTests`](../../../../tests/Earshot.App.Tests/LocalizationTests.cs):
@@ -152,8 +162,9 @@ Por eso las filas `model.*` tienen la celda en inglés **vacía**: el inglés vi
 | `ModelDescriptionsFallBackToTheCatalogInEnglish` | La alternativa de `Loc.Optional` |
 
 > ⚠️ **Cuidado.** La búsqueda de claves solo encuentra claves **literales**. Las claves construidas en tiempo de
-> ejecución (`"model." + name`, `"prefs.accent." + ...`) no las comprueba `EveryKeyUsedByTheAppIsTranslated`; si
-> faltara una, se vería la clave cruda en pantalla. Hoy existen todas.
+> ejecución (`"model." + name`, `"prefs.accent." + ...`, `"tasks.sensitivity." + ...`, `"tasks.notify." + ...`) no
+> las comprueba `EveryKeyUsedByTheAppIsTranslated`; si faltara una, se vería la clave cruda en pantalla. Hoy existen
+> todas.
 
 > ⚠️ **Cuidado.** No todo lo que se muestra en la ventana viene de la tabla. Los errores de validación de Core
 > (`ConfigValidator`) son frases en inglés, mostradas tras un prefijo traducido ("settings.invalid"); la CLI está
@@ -170,6 +181,7 @@ Por eso las filas `model.*` tienen la celda en inglés **vacía**: el inglés vi
 | [`ViewModels/PreferencesViewModel.cs`](../../../../src/Earshot.App/ViewModels/PreferencesViewModel.cs) | La lista de idiomas, cada uno con su propio nombre; `ReopenRequested` |
 | [`ViewModels/SetupViewModel.cs`](../../../../src/Earshot.App/ViewModels/SetupViewModel.cs) | Sugiere el idioma de las reuniones y las etiquetas de la transcripción (Eu/Yo) a partir del idioma de la app |
 | [`ViewModels/VoicesViewModel.cs`](../../../../src/Earshot.App/ViewModels/VoicesViewModel.cs) | Traduce los códigos `VoiceProblem` de Core en lugar de mostrar el texto en inglés de la CLI |
+| [`ViewModels/TasksViewModel.cs`](../../../../src/Earshot.App/ViewModels/TasksViewModel.cs), [`TaskSettingsViewModel.cs`](../../../../src/Earshot.App/ViewModels/TaskSettingsViewModel.cs) | Piden a Core el prompt del agente en el idioma de la app (`Loc.Code(Loc.Language)`) |
 | [`Controls/SettingRow.cs`](../../../../src/Earshot.App/Controls/SettingRow.cs) | El nombre accesible sigue a la etiqueta (traducida) |
 
 Página del módulo: [Shell y servicios de la app](../03-modules/app-shell-and-services.md). Vista del usuario: la

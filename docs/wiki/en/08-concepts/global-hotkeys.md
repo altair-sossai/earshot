@@ -2,7 +2,7 @@
 
 [← Concepts](README.md) · [Home](../README.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 > **In one sentence:** a *global hotkey* is a key combination that a program asks Windows to reserve for it, so the
 > program is told when the user presses it, even while another app has the focus.
@@ -11,7 +11,8 @@
 
 Normally key presses go to the window that has the **keyboard focus**. During a meeting that is Teams, a browser or
 a slide deck, never Earshot (which may not even have a visible window). Yet the user wants one key combination,
-pressed anywhere, to take a screenshot and attach it to the meeting.
+pressed anywhere, to take a screenshot and attach it to the meeting, and, with task detection on, another one to say
+"there is a task here".
 
 There are two ways to see keys pressed in other apps:
 
@@ -20,7 +21,7 @@ There are two ways to see keys pressed in other apps:
 | **Low-level keyboard hook** (`SetWindowsHookEx(WH_KEYBOARD_LL)`) | Windows calls you for **every** key press in every app. | You see everything the user types (a privacy and security smell), you slow typing down if you are slow, and antivirus tools distrust it. |
 | **Registered hotkey** (`RegisterHotKey`) | You name **one** combination; Windows sends you a message only when it is pressed. | Only one app may own a combination; you must pick keys nobody else uses. |
 
-Earshot uses the second one: it learns about exactly one combination and nothing else.
+Earshot uses the second one: it learns about exactly the combinations it registered and nothing else.
 
 ## Analogy
 
@@ -80,6 +81,16 @@ RegisterHotKey(hwnd, 0x4553, 0x400C, 0x58)
 ```
 
 `0x4553` is Earshot's id: the ASCII bytes of "ES".
+
+The task shortcut, `Shift+Win+K` by default (`TaskDetection.Hotkey`), works the same way on a thread and window of
+its own, with another id:
+
+```
+modifiers = Shift (0x4) | Win (0x8)          = 0x000C
+flags     = 0x000C | MOD_NOREPEAT (0x4000)   = 0x400C
+vk        = 'K'                              = 0x4B
+RegisterHotKey(hwnd, 0x4554, 0x400C, 0x4B)   // 0x4554 = "ET"
+```
 
 ```mermaid
 sequenceDiagram
@@ -152,6 +163,15 @@ Note the order: register, run the loop (which blocks until shutdown), unregister
 thread, because the hotkey belongs to the thread that owns the window. A failure does not stop recording:
 screenshots are a convenience.
 
+[`GlobalHotkey`](../../../../src/Earshot.Cli/Infrastructure/GlobalHotkey.cs) is the same code made general: a
+name (`"task"`) and an `Action` instead of the screenshot logic. `GlobalHotkey.Start(keys, name, pressed, notify)`
+returns null for empty keys, and for keys `Hotkey.TryParse` refuses (warning "The task shortcut is invalid (...)").
+When `RegisterHotKey` fails it logs and shows "Shortcut unavailable" with "The task shortcut Shift+Win+K is already
+used by another app. Choose another one in the Earshot app."; when it works the log says "Task shortcut:
+Shift+Win+K.". An exception thrown by the action is caught and logged ("The task shortcut failed."), so the loop
+keeps running. The action is `TaskDetector.MarkHere()`: a placeholder card at once, and the next check reads the
+last 90 seconds again (see [core-task-detection.md](../03-modules/core-task-detection.md)).
+
 ### Choosing safe combinations
 
 A global hotkey steals the keys from every other app. So Earshot's parser refuses a plain letter:
@@ -172,10 +192,16 @@ clash, but any app can still take one first.
 | [`Hotkey`](../03-modules/cli-screenshots.md#hotkey-core) (Core) | Parses text such as `Shift+Win+X` into modifiers (with the `MOD_*` values) and a virtual-key code; prints it back in a fixed order. |
 | [`ScreenshotHotkey`](../03-modules/cli-screenshots.md#screenshothotkey) | Owns the thread, the message-only window, `RegisterHotKey`/`UnregisterHotKey`, and `OnHotkey`. |
 | [`StaMessageLoop`](../03-modules/cli-background-and-tray.md#stamessageloop) | The message loop that delivers `WM_HOTKEY`. |
-| `ConfigValidator` ([core-configuration.md](../03-modules/core-configuration.md)) | Refuses an invalid `Screenshots.Hotkey` when screenshots are enabled. |
-| `TrayIcon` ([cli-background-and-tray.md](../03-modules/cli-background-and-tray.md#trayicon)) | Shows the "Screenshot shortcut unavailable" balloon through the `notify` callback. |
+| [`GlobalHotkey`](../../../../src/Earshot.Cli/Infrastructure/GlobalHotkey.cs) | The task shortcut: the same thread, window and registration, running any `Action`. Started by `RunCommand` only while `TaskDetection.Enabled`. |
+| `ConfigValidator` ([core-configuration.md](../03-modules/core-configuration.md)) | Refuses an invalid `Screenshots.Hotkey` when screenshots are enabled, and an invalid `TaskDetection.Hotkey` when it is not empty. |
+| `TrayIcon` ([cli-background-and-tray.md](../03-modules/cli-background-and-tray.md#trayicon)) | Shows the "Screenshot shortcut unavailable" and "Shortcut unavailable" balloons through the `notify` callback. |
 
-`Screenshots.*` settings are read at start, so a new hotkey needs a restart of the recorder.
+`Screenshots.*` settings are read at start, so a new screenshot hotkey needs a restart of the recorder. The task
+shortcut follows its settings live: `RunCommand.UpdateTaskHotkey` runs after every applied configuration reload and
+registers `TaskDetection.Hotkey` again when the keys or `TaskDetection.Enabled` changed (see
+[cli-program-and-commands.md](../03-modules/cli-program-and-commands.md#runengineasync-the-recorder-itself)).
+Nothing checks that the two shortcuts differ: if they are the same, the screenshot one is registered first and the
+task one gets "already used by another app".
 
 ## 🧪 Try it
 
@@ -231,3 +257,5 @@ Run it twice at the same time: the second copy prints "Taken". That is exactly t
    <details><summary>Answer</summary>F13–F24 are not typed in normal use (most keyboards lack them), so taking them alone steals nothing. F5 is used by browsers and many apps.</details>
 5. What would happen if the thread that called `RegisterHotKey` ran no message loop?
    <details><summary>Answer</summary><code>WM_HOTKEY</code> would sit in its queue unread, so nothing would happen when the user pressed the keys.</details>
+6. Why does a new `TaskDetection.Hotkey` apply without a restart while a new `Screenshots.Hotkey` does not?
+   <details><summary>Answer</summary><code>RunCommand</code> listens to <code>ConfigReloader.Applied</code> and, when the task keys changed, disposes the old <code>GlobalHotkey</code> (which unregisters it on its own thread) and starts a new one. <code>Screenshots.*</code> is restart-only, so <code>ScreenshotHotkey</code> is started once.</details>

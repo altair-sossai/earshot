@@ -2,7 +2,7 @@
 
 [← Core: shared helpers](core-shared.md) · [Modules](README.md) · [Home](../README.md) · Next: [CLI: background and tray →](cli-background-and-tray.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 Folder: [`src/Earshot.Cli`](../../../../src/Earshot.Cli) (the entry point) and [`src/Earshot.Cli/Commands`](../../../../src/Earshot.Cli/Commands)
 
@@ -31,6 +31,7 @@ src/Earshot.Cli/
     ├── VocabularyCommands.cs  ← "vocabulary list | add | remove": terms Whisper must spell exactly
     ├── GpuCommands.cs         ← "gpu status | install | remove": the optional CUDA runtime
     ├── DetailsCommands.cs     ← "details models | download | run | key": meeting details (local LLM or API)
+    ├── TasksCommands.cs       ← "tasks replay": task detection tried on a recorded meeting, as if it were live
     └── SkillCommand.cs        ← "skill install": writes the embedded analyze-meeting skill for coding agents
 ```
 
@@ -43,6 +44,9 @@ Pieces outside the folder that take part in the same feature:
 | [`Infrastructure/AfterUpdate.cs`](../../../../src/Earshot.Cli/Infrastructure/AfterUpdate.cs), [`RestartRequest.cs`](../../../../src/Earshot.Cli/Infrastructure/RestartRequest.cs) | Read by `Program.cs` around a self-update. |
 | [`Background/BackgroundMode.cs`](../../../../src/Earshot.Cli/Background/BackgroundMode.cs), [`TrayIcon.cs`](../../../../src/Earshot.Cli/Background/TrayIcon.cs) | Used by `RunCommand`. |
 | [`Screenshots/ScreenshotHotkey.cs`](../../../../src/Earshot.Cli/Screenshots/ScreenshotHotkey.cs) | Started by `run` and `record`. See [cli-screenshots.md](cli-screenshots.md). |
+| [`Infrastructure/GlobalHotkey.cs`](../../../../src/Earshot.Cli/Infrastructure/GlobalHotkey.cs) | The task shortcut (`TaskDetection.Hotkey`), started by `run` only while task detection is on. See [global hotkeys](../08-concepts/global-hotkeys.md). |
+| [`Core/TaskDetection/TaskDetector.cs`](../../../../src/Earshot.Core/TaskDetection/TaskDetector.cs), [`TaskReplay.cs`](../../../../src/Earshot.Core/TaskDetection/TaskReplay.cs) | The engine's companion created by `run`, and the replay behind `tasks replay`. See [core-task-detection.md](core-task-detection.md). |
+| [`Core/Audio/ReplayRecording.cs`](../../../../src/Earshot.Core/Audio/ReplayRecording.cs) | A recorded meeting played as the meeting being recorded, in a test copy only (`EARSHOT_REPLAY`). |
 | [`Core/Platform/EngineControl.cs`](../../../../src/Earshot.Core/Platform/EngineControl.cs) | The single-recorder lock and the stop/retry/pause/skip signals. See [core-platform.md](core-platform.md). |
 | [`Core/Pipeline/StatusFile.cs`](../../../../src/Earshot.Core/Pipeline/StatusFile.cs) | `status.json`, how other processes see the recorder. |
 | [`Core/Configuration/ConfigStore.cs`](../../../../src/Earshot.Core/Configuration/ConfigStore.cs), `ConfigValidator`, `ConfigPath`, `LiveConfig` | Settings read and written by almost every command. See [core-configuration.md](core-configuration.md). |
@@ -156,7 +160,7 @@ the old process id. The new process then waits for the old one to exit and delet
 swap left behind. On a normal start it still tries to delete leftovers (`CleanUpOldVersion`), because an earlier
 clean-up may have failed while the old file was in use.
 
-### The command tree (lines 29–179)
+### The command tree (lines 29–187)
 
 ```csharp
 var app = new CommandApp();
@@ -189,9 +193,9 @@ app.Configure(config =>
 - `SetDefaultCommand<RunCommand>()`: `earshot` with no arguments runs `run`. That is what the Start menu shortcut
   and a double-click do.
 - `AddCommand<T>("name")` registers a leaf command; `AddBranch("name", ...)` a group (`config`, `voices`,
-  `models`, `recordings`, `startup`, `skill`, `vocabulary`, `gpu`, `details`). Each branch has its own default
-  command, so `earshot config` is the wizard, `earshot voices` lists voices, `earshot gpu` shows the GPU status and
-  `earshot skill` installs the skill.
+  `models`, `recordings`, `startup`, `skill`, `vocabulary`, `gpu`, `details`, `tasks`). Most branches have their own
+  default command, so `earshot config` is the wizard, `earshot voices` lists voices, `earshot gpu` shows the GPU
+  status and `earshot skill` installs the skill (`recordings` and `tasks` have none).
 - `WithDescription` and `WithExample` only feed the generated help (`earshot --help`, `earshot models --help`).
 - `SetApplicationVersion` makes `earshot --version` print `AppInfo.Version`.
 
@@ -216,6 +220,7 @@ The full list of commands, branches and their defaults:
 | `vocabulary list / add / remove` | `VocabularyListCommand`, `VocabularyAddCommand`, `VocabularyRemoveCommand` | `vocabulary` → list |
 | `gpu status / install / remove` | `GpuStatusCommand`, `GpuInstallCommand`, `GpuRemoveCommand` | `gpu` → status |
 | `details models / download / run / key` | `DetailsModelsCommand`, `DetailsDownloadCommand`, `DetailsRunCommand`, `DetailsKeyCommand` | `details` → models |
+| `tasks replay` | `TasksReplayCommand` | (no default) |
 | `cleanup` | `CleanupCommand` | |
 | `status` | `StatusCommand` | |
 | `pause`, `resume`, `skip` | `PauseCommand`, `ResumeCommand`, `SkipCommand` | |
@@ -268,7 +273,7 @@ so a typo filled the log with stack traces. Now every error the user sees starts
 `Wrong_input_is_reported_like_every_other_error` checks both cases (`cleanup --days 0` and `transcribe` of a
 missing file) and that the old `Error:` prefix is gone.
 
-### Running, releasing and restarting (lines 181–204)
+### Running, releasing and restarting (lines 189–212)
 
 ```csharp
 int exitCode;
@@ -319,7 +324,7 @@ nothing had to be done; **1 when it does not**, or the input was wrong.
 | Situation | Exit |
 |---|---|
 | `stop` / `skip` with Earshot not running ("nothing is recorded" holds) | 0 |
-| `resume` when not paused, `retry` with no failed meeting, `cleanup` with retention 0 | 0 |
+| `resume` when not paused, `retry` with no failed meeting, `cleanup` with `Retention.Days` and `TaskDetection.KeepDays` both 0 | 0 |
 | `run --background` when a recorder already runs | 0 |
 | A second `earshot` when a window is already open (it is brought to the front) | 0 |
 | Unknown option, failed `Validate()`, unhandled exception | 1 |
@@ -666,14 +671,22 @@ if (options.Transcription.Enabled && !await Ui.EnsureModelsAsync(options, askFir
 }
 
 Log.Written += OnLog;
+
+// Task detection: does nothing unless turned on (TaskDetection.Enabled), and can be turned on and off live.
+await using var tasks = new TaskDetector(options);
+// A test copy may play a recorded meeting again as the meeting being recorded (EARSHOT_REPLAY): never the real install.
+var replay = ReplayRecording.FromEnvironment();
 var engine = new RecordingEngine(
     options,
-    new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
-    () => new DualTrackRecorder(options.Audio),
+    replay ?? (IMicUsageSource)new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
+    replay is null ? () => new DualTrackRecorder(options.Audio) : replay.CreateRecorder,
     () => new WhisperTranscriber(options.Model, options.Transcription),
     stateDirectory: EarshotPaths.LocalDir,
-    titleSource: new WindowTitleSource(),
-    voices: () => Earshot.Core.Diarization.VoiceLibrary.Load());
+    titleSource: replay ?? (IMeetingTitleSource)new WindowTitleSource(),
+    voices: () => Earshot.Core.Diarization.VoiceLibrary.Load())
+{
+    Companion = tasks,
+};
 ```
 
 This is the composition root: the only place where the concrete detection, recording, transcription and voice
@@ -682,8 +695,16 @@ classes are chosen and handed to `RecordingEngine` (see [core-pipeline.md](core-
 Recorder and transcriber are passed as **factories** (`() => new ...`), so the engine creates a fresh one per
 meeting and the test harness can pass fakes.
 
+- **The task detector is always created**, even when task detection is off: it reads `options.TaskDetection` on
+  each call, so turning it on in the app applies without a restart. It becomes the engine's `Companion`; the
+  engine never waits for it and logs whatever it throws. `await using` stops its model when the recorder ends.
+  See [core-task-detection.md](core-task-detection.md).
+- **`ReplayRecording.FromEnvironment()`** returns null unless both `EARSHOT_HOME` and `EARSHOT_REPLAY` are set.
+  Then the same object stands in for the microphone detection, the recorder and the window title, so a recorded
+  meeting plays as a live one (`EARSHOT_REPLAY_SPEED`, `EARSHOT_REPLAY_MINUTES`). The real install never takes this path.
+
 ```csharp
-StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now);
+StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now, TasksStatus(tasks));
 
 var reloader = new ConfigReloader(new ConfigStore(), options);
 var reloadTask = reloader.RunAsync(TimeSpan.FromSeconds(2), cts.Token);
@@ -703,7 +724,7 @@ Five concurrent loops, all ended by the same token:
 | `reloadTask` | 2 s | `ConfigReloader` checks `config.json`'s timestamp and applies a valid change live (`vocabulary add`, `config set`, the app). |
 | `engineTask` | — | Detection → recording → queue → transcription. Ends when cancelled and the current recording is finalized. |
 | `updateTask` | 1 min, then `Updates.CheckIntervalHours` | Looks for a new release, downloads it, waits until idle, asks for a restart. |
-| `retentionTask` | at start, then 1 h | Deletes data older than `Retention.Days`. |
+| `retentionTask` | at start, then 1 h | Deletes data older than `Retention.Days`, and task lists older than `TaskDetection.KeepDays`. |
 | `statusTask` | 1 s | Writes `status.json` until the engine task completes. |
 
 And three more signals from other processes: `Retry` (`earshot retry`, the app), `Pause` (`earshot pause/resume`
@@ -726,6 +747,60 @@ using var screenshots = ScreenshotHotkey.Start(options.Screenshots, engine.SaveS
 - The screenshot shortcut works in every mode; its failure notices go to the tray balloon when there is a tray,
   nowhere otherwise (the outline flash and the tone still say it). See [cli-screenshots.md](cli-screenshots.md).
 - `using var` disposes both when the method ends, which ends their message loops.
+
+Then the task shortcut and the task balloons:
+
+```csharp
+GlobalHotkey? taskHotkey = null;
+string? taskKeys = null;
+void UpdateTaskHotkey()
+{
+    var keys = options.TaskDetection.Enabled ? options.TaskDetection.Hotkey : null;
+    if (keys == taskKeys)
+    {
+        return;
+    }
+
+    taskHotkey?.Dispose();
+    taskKeys = keys;
+    taskHotkey = GlobalHotkey.Start(keys, "task", () => MarkTask(tasks, trayIcon), trayIcon is null ? null : trayIcon.ShowWarning);
+}
+
+UpdateTaskHotkey();
+reloader.Applied += _ => UpdateTaskHotkey();
+tasks.Found += (_, task) =>
+{
+    if (options.TaskDetection.Notify == "each")
+    {
+        trayIcon?.ShowForPage("Task detected" + (task.At.Length > 0 ? $" ({task.At})" : ""), task.Title, "tasks");
+    }
+};
+tasks.Finished += (file, _) =>
+{
+    var open = file.Tasks.Count(t => t.State == TaskState.New);
+    if (options.TaskDetection.Notify != "off" && open > 0)
+    {
+        trayIcon?.ShowForPage("Tasks from the meeting", $"{open} task(s) detected in {file.Title ?? file.App}, waiting for you.", "tasks");
+    }
+};
+```
+
+- **The task shortcut follows the settings live.** Unlike `Screenshots.*` (restart-only), `UpdateTaskHotkey` runs
+  at start and after every applied reload (`ConfigReloader.Applied`). It registers `TaskDetection.Hotkey`
+  (`Shift+Win+K` by default) only while `TaskDetection.Enabled` is true; when the keys change it disposes the old
+  `GlobalHotkey` and starts a new one; an empty or invalid value registers nothing. The `finally` block disposes the
+  last one.
+- **`MarkTask`** calls `TaskDetector.MarkHere()`. With a meeting followed it shows "Task marked" ("Earshot will read
+  what was said just before 12:34."); with none, the warning balloon "Task not marked" ("No meeting is being followed
+  by task detection right now.").
+- **Balloons per `TaskDetection.Notify`**: `each` (default) shows "Task detected (12:34)" with the task's title as
+  each one is found, and the end-of-meeting count; `quiet` shows only "Tasks from the meeting" when the task list is
+  saved next to the transcript, and only if some are still *New*; `off` shows none. Every task balloon is
+  `ShowForPage(..., "tasks")`: a click opens the app on its Tasks page (see
+  [cli-background-and-tray.md](cli-background-and-tray.md#notify-showwarning-showforpage-and-openballoontarget)).
+  Without a tray (`trayIcon` null) nothing is shown.
+- **`TasksStatus(tasks)`** puts `TaskDetector.Status()` into each snapshot (`status.json` → `Tasks`: counts and
+  paths only). If it throws, the snapshot is written without it and a Debug line says why.
 
 ```csharp
 try
@@ -751,6 +826,7 @@ try
 }
 finally
 {
+    taskHotkey?.Dispose();
     Log.Written -= OnLog;
     StatusFile.Delete();
     stopped.Set();
@@ -799,8 +875,8 @@ before it could delete the file.
 ### RetentionLoopAsync
 
 Runs `RetentionService.Run(options, now)` on a thread-pool thread (`Task.Run`: it touches the disk) when
-`Retention.Days > 0`, then waits one hour. It reads `options.Retention.Days` on each turn, so a live change of the
-setting applies at the next turn. I/O errors are logged as warnings and do not stop the loop. See
+`Retention.Days > 0` or `TaskDetection.KeepDays > 0`, then waits one hour. It reads both settings on each turn, so a
+live change applies at the next turn. I/O errors are logged as warnings and do not stop the loop. See
 [core-retention.md](core-retention.md).
 
 ### UpdateLoopAsync
@@ -851,7 +927,7 @@ while (!cts.IsCancellationRequested)
   nothing transcribed), checked every 10 s.
 - It does not swap the executable here. It records the wish (`RestartRequest.Pending`) and cancels the whole
   recorder **as if the user had stopped it**, so the normal shutdown finalizes everything. `Program.cs` then
-  installs and restarts (see [above](#running-releasing-and-restarting-lines-181204)).
+  installs and restarts (see [above](#running-releasing-and-restarting-lines-189212)).
 - Network and parsing errors are logged and retried at the next interval. `Updates.*` is a restart-only section
   (see [core-configuration.md](core-configuration.md)).
 
@@ -1373,9 +1449,35 @@ Windows allows renaming a running executable.
 | `--dry-run` | Only list what would be deleted | — |
 | `--days <DAYS>` | Override `Retention.Days` for this run | `Days is < 1` → "--days must be at least 1." |
 
-`RetentionService.Run(options, now, dryRun)` returns the transcripts and sessions deleted (or that would be) and
-their size; each path is printed as `would delete` / `deleted`, then a summary. With `Retention.Days = 0` and no
-`--days`, nothing is deleted. This is the command that motivated strict parsing.
+`RetentionService.Run(options, now, dryRun)` returns the transcripts, sessions and task lists deleted (or that
+would be) and their size; each path is printed as `would delete` / `deleted`, then a summary. The summary names
+only what is on: "N transcript(s) and N recording(s) older than D day(s)" when `Retention.Days > 0`, "the tasks of N
+meeting(s) older than K day(s)" when `TaskDetection.KeepDays > 0`, then the MB. `--days` changes only
+`Retention.Days`. With `Retention.Days = 0` (and no `--days`) and `TaskDetection.KeepDays = 0`, nothing is deleted
+("Retention is disabled ..."). This is the command that motivated strict parsing.
+
+## TasksReplaySettings and TasksReplayCommand
+
+`earshot tasks replay <meeting>` tries task detection on a recorded meeting, as if it were happening now. The
+meeting, its transcript and `config.json` are not changed: `TaskDetection.Enabled` is set to true **for this run
+only**, and the tasks go to another folder. The work is done by `TaskReplay.RunAsync`
+([core-task-detection.md](core-task-detection.md#trying-it)).
+
+| Option | Default | Meaning |
+|---|---|---|
+| `<meeting>` | — | A recorded meeting: its folder, or its ID in the recordings folder (`20261209-090057-ms-teams`). |
+| `--speed <N>` | 1 | How many times faster than real time; must be more than 0 and at most 20. |
+| `--minutes <N>` | all | Only the first N minutes (then the final transcript is not read). |
+| `--out <FOLDER>` | `%TEMP%\earshot-replay\<id>-HHmmss` | Where the replay is written. |
+| `--provider <ID>` | `TaskDetection.Provider` | `summaries`, `local`, `anthropic`, `openai` or `google`, for this run. |
+| `--model <ID>` | the configured one | Goes to `TaskDetection.AnthropicModel`, `OpenAIModel` or `GoogleModel` for that provider, else to `Details.Model` (the local model). |
+| `--sensitivity <LEVEL>` | `TaskDetection.Sensitivity` | `strict`, `normal` or `broad`. |
+
+After the overrides the options go through `ConfigValidator.Validate`; any error, an unknown meeting ("No recorded
+meeting at ..."), or an `InvalidOperationException`/`IOException` from the replay prints `✗` and exits 1. At the end
+it prints a table (said at, found after, task, asked by, project, questions), a summary line (tasks, model checks
+and their average time, live passes and Whisper's average time, how long after being said tasks were found), and
+writes `replay.json` (settings used, passes, tasks) in the output folder.
 
 ## SearchSettings and SearchCommand
 
@@ -1437,7 +1539,9 @@ behaviours, chosen by `Console.IsInputRedirected`:
 - **Started by an agent** (stdin is a pipe): it runs `McpServer.RunAsync(input, output, token)` over stdin/stdout
   with UTF-8 without BOM and `NewLine = "\n"`. The comment says it: *stdout carries the protocol only: nothing
   else may be written to it.* The transcripts folder is read through a lambda (`() => store.Load()...`), so a
-  changed setting applies without restarting the server. See [core-output.md](core-output.md).
+  changed setting applies without restarting the server. So is `tasksEnabled: () => store.Load().TaskDetection.Enabled`:
+  the task tools (`live_transcript`, `list_tasks`, `get_task`) are offered only while task detection is on. See
+  [core-output.md](core-output.md) and [core-task-detection.md](core-task-detection.md).
 
 ## VoicesListCommand, VoicesAddSettings, VoicesAddCommand, VoicesRemoveSettings, VoicesRemoveCommand
 
@@ -1506,6 +1610,9 @@ and `--print`; the command reads the SKILL.md embedded in `earshot.exe` and writ
 | Ctrl+C during `recordings export` or `update` | No Ctrl+C scope there; .NET's default applies and the process ends at once. |
 | The recorder is killed | `status.json` stays but becomes stale after 5 s; the dashboard shows "not running"; the mutex is freed by Windows; recordings are recovered at the next start (`RecoverUnfinished`, [core-pipeline.md](core-pipeline.md)). |
 | An update is found while recording | Downloaded at once, installed only when the engine is idle, through a normal stop and a restart. |
+| Task detection is turned on in the app while the recorder runs | `ConfigReloader` applies it; `UpdateTaskHotkey` registers the task shortcut; the detector follows the next live pass. No restart. |
+| Another app already owns the task shortcut | `GlobalHotkey` logs a warning and shows "Shortcut unavailable" (with a tray); detection still runs, only the shortcut is missing. |
+| The task shortcut is pressed with no meeting followed | Warning balloon "Task not marked"; nothing is written. |
 
 ## Settings that affect this module
 
@@ -1514,11 +1621,16 @@ and `--print`; the command reads the SKILL.md embedded in `earshot.exe` and writ
 | `Transcription.Enabled` | true | `run`, `record` (skip model checks when off). |
 | `Updates.AutoCheck`, `Updates.AutoInstall`, `Updates.CheckIntervalHours`, `Updates.Repository`, `Updates.IncludePrereleases` | see [core-configuration.md](core-configuration.md) | `UpdateLoopAsync`, `update`. Restart-only. |
 | `Retention.Days` | 30 | `RetentionLoopAsync` (read each hour), `cleanup`. |
+| `TaskDetection.KeepDays` | 30 | `RetentionLoopAsync`, `cleanup`: task lists older than that, once the meeting has ended. |
+| `TaskDetection.Enabled`, `TaskDetection.Hotkey` | false, `Shift+Win+K` | The task shortcut of `run`, registered or changed live. `tasks replay` turns detection on for its own run. |
+| `TaskDetection.Notify` | `each` | Task balloons: `each`, `quiet` (only the count when the meeting ends) or `off`. Read live. |
+| `TaskDetection.Provider`, `Sensitivity`, the model IDs | see [core-configuration.md](core-configuration.md) | Overridden for one run by `tasks replay --provider/--sensitivity/--model`. |
 | `Output.Notifications` | see core-configuration | Tray balloons, read live through a lambda. |
 | `Screenshots.*` | enabled, `Shift+Win+X` | `run`, `record`. Restart-only. |
 | `Output.TranscriptsDir`, `Output.AudioDir` | see core-configuration | Almost every command; `Output.AudioDir` is restart-only for a running recorder. |
 | `EARSHOT_HOME` (environment) | unset | Moves all data and suffixes kernel object names, so a test or portable copy runs beside the installed one. See [environment variables](../08-concepts/environment-variables.md). |
 | `EARSHOT_CONFIG` (environment) | unset | Points to a specific `config.json`. |
+| `EARSHOT_REPLAY`, `EARSHOT_REPLAY_SPEED`, `EARSHOT_REPLAY_MINUTES` (environment) | unset | With `EARSHOT_HOME` only: `run` records a recorded meeting played again instead of a real call. |
 | `EARSHOT_BACKGROUND`, `EARSHOT_DASHBOARD_HANDOVER` (environment) | set by Earshot itself | Process roles, see above. |
 
 ## Tests

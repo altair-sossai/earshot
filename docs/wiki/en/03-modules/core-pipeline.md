@@ -2,7 +2,7 @@
 
 [← Core: diarization](core-diarization.md) · [Modules](README.md) · [Home](../README.md) · Next: [Core: output →](core-output.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 Folder: [`src/Earshot.Core/Pipeline/`](../../../../src/Earshot.Core/Pipeline/)
 
@@ -14,6 +14,7 @@ Pipeline/
 ├── SessionInfo.cs               ← SessionStatus, SessionInfo ("session.json"), SessionTrack, SessionScreenshot, SessionStore
 ├── SessionTranscriber.cs        ← turns one finished session into a transcript (Whisper, echo filter, diarization, merge, write)
 ├── LiveTranscription.cs         ← transcribes and diarizes a meeting while it is still being recorded, a little behind
+├── MeetingCompanion.cs          ← IMeetingCompanion, LivePace, LiveTranscript: what follows a meeting beside the engine (task detection)
 ├── TranscriptionProgress.cs     ← TranscriptionPhase, TranscriptionProgress, QueueEntry, FailedEntry, InlineProgress<T>
 ├── StatusFile.cs                ← StatusSnapshot / StatusEvent and "status.json", published every second for other processes
 ├── PauseState.cs                ← "pause.json": until when recording is paused (absent = not paused)
@@ -38,6 +39,8 @@ Pieces outside the folder that take part in the same feature:
 | [`Core/Diarization/SpeakerDiarizer.cs`](../../../../src/Earshot.Core/Diarization/SpeakerDiarizer.cs) and friends | `ISpeakerDiarizer.Diarize` / `Prediarize`, voice prints, known voices. See [Core: diarization](core-diarization.md). |
 | [`Core/Output/TranscriptWriter.cs`](../../../../src/Earshot.Core/Output/TranscriptWriter.cs) | Writes the transcript file. See [Core: output](core-output.md). |
 | [`Core/Details/DetailsGenerator.cs`](../../../../src/Earshot.Core/Details/DetailsGenerator.cs) | Writes a meeting's subject, tags, people and summary after its transcript. See [Core: details](core-details.md). |
+| [`Core/TaskDetection/TaskDetector.cs`](../../../../src/Earshot.Core/TaskDetection/TaskDetector.cs) | The `IMeetingCompanion` that `RunCommand` gives the engine (`Companion = tasks`): asks for fast live passes and finds the tasks asked for in the meeting. See [Core: task detection](core-task-detection.md). |
+| [`Core/Audio/ReplayRecording.cs`](../../../../src/Earshot.Core/Audio/ReplayRecording.cs) | In a test copy (`EARSHOT_HOME` and `EARSHOT_REPLAY` set), the microphone source, recorder and title source of a recorded meeting played again. See [Core: audio](core-audio.md). |
 | [`Core/Configuration/LiveConfig.cs`](../../../../src/Earshot.Core/Configuration/LiveConfig.cs) | Swaps option sections while the engine runs (the engine notices a new `Trigger` section). See [Core: configuration](core-configuration.md). |
 | [`Core/SafeFile.cs`](../../../../src/Earshot.Core/SafeFile.cs) | `WriteAllTextAtomic` for `session.json`, `status.json`, `pause.json`. See [Core: shared](core-shared.md). |
 | Tests | [`tests/Earshot.Tests/Pipeline/`](../../../../tests/Earshot.Tests/Pipeline/), helpers [`Support/EngineHarness.cs`](../../../../tests/Earshot.Tests/Support/EngineHarness.cs), [`Support/TestSessions.cs`](../../../../tests/Earshot.Tests/Support/TestSessions.cs), [`Support/Fakes.cs`](../../../../tests/Earshot.Tests/Support/Fakes.cs). |
@@ -75,6 +78,11 @@ Two extras make the end of a meeting fast: while a long meeting is still being r
 caches beside each track. When the meeting ends, the final transcription reuses those caches, so only the
 last minutes go through Whisper.
 
+A *companion* may follow the meeting beside the engine (`IMeetingCompanion`, today only
+[task detection](core-task-detection.md)). It may ask for faster live passes, and it hears when a pass ends,
+when the recording stops and when the transcript is written. The engine never waits for it, and whatever it
+throws is only logged. Without one (or when it answers `null`), the engine works exactly as on its own.
+
 Finally, the engine publishes what it is doing (state, levels, queue, failures, pause) as an immutable
 `EngineStatus`; the host process writes it every second to `status.json`, which the dashboard window, the
 tray and `earshot status` read from other processes.
@@ -107,6 +115,7 @@ flowchart LR
         Worker --> Det["DescribeAsync (details)"]
     end
     Live -.->|"one model at a time"| ST
+    Live -.->|"after each pass (not awaited)"| Comp["Companion (task detection)"]
 ```
 
 ### Engine states
@@ -201,15 +210,24 @@ so each concern reads on its own, without changing behaviour.
 **Who creates it:** `RunCommand.RunEngineAsync`, once per process, after taking the single-instance lock:
 
 ```csharp
+await using var tasks = new TaskDetector(options);
+var replay = ReplayRecording.FromEnvironment();
 var engine = new RecordingEngine(
     options,
-    new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
-    () => new DualTrackRecorder(options.Audio),
+    replay ?? (IMicUsageSource)new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
+    replay is null ? () => new DualTrackRecorder(options.Audio) : replay.CreateRecorder,
     () => new WhisperTranscriber(options.Model, options.Transcription),
     stateDirectory: EarshotPaths.LocalDir,
-    titleSource: new WindowTitleSource(),
-    voices: () => Earshot.Core.Diarization.VoiceLibrary.Load());
+    titleSource: replay ?? (IMeetingTitleSource)new WindowTitleSource(),
+    voices: () => Earshot.Core.Diarization.VoiceLibrary.Load())
+{
+    Companion = tasks,
+};
 ```
+
+`replay` is null except in a test copy that plays a recorded meeting again (`EARSHOT_REPLAY`, see
+[Core: audio](core-audio.md)). `Companion` is the task detector, created even when detection is off: then it
+answers `null` and does nothing (see [The companion](#the-companion-companion-meetingcompanioncs)).
 
 Note the **factories** (`Func<IAudioRecorder>`, `Func<ITranscriber>`): the engine makes a new recorder per
 meeting and a new transcriber per transcription, so each one is disposed (and its native resources freed)
@@ -658,22 +676,32 @@ private void TranscribeWhileRecording()
 {
     lock (_gate)
     {
-        var recorded = _recorder?.Elapsed ?? TimeSpan.Zero;
-        if (!_options.Transcription.Enabled || !_options.Transcription.WhileRecording || _current is null ||
-            _transcribingSession is not null || _waiting.Count > 0 || recorded < LivePassInterval)
+        if (!_options.Transcription.Enabled || _current is null || _transcribingSession is not null || _waiting.Count > 0)
         {
             return;
         }
 
         var session = _current;
+        var pace = CompanionPace(session);
+        var recorded = _recorder?.Elapsed ?? TimeSpan.Zero;
+        if ((pace is null && !_options.Transcription.WhileRecording) || recorded < (pace?.FirstPass ?? LivePassInterval))
+        {
+            return;
+        }
+
         var live = _live ??= new LiveTranscription(
             session,
             _transcriberFactory,
             _transcriber.CreateLiveDiarizer,
-            () => _transcriber.DiarizationPaths(session));
-        if (live.LastPass is not { } last || recorded - last >= LivePassInterval)
+            () => _transcriber.DiarizationPaths(session),
+            Companion is null ? null : kind => kind == Audio.TrackKind.Me ? _options.Output.MeLabel : _options.Output.OthersLabel,
+            Companion is null ? null : OnLivePass);
+        var interval = pace?.Interval ?? LivePassInterval;
+        if (live.LastPass is not { } last || recorded - last >= interval)
         {
-            live.TryStartPass(recorded);
+            // The speakers are told apart at the usual pace whatever the pace of the passes (it runs on the processor).
+            var diarize = live.LastDiarization is not { } told || recorded - told >= LivePassInterval;
+            live.TryStartPass(recorded, pace?.Margin, diarize);
         }
     }
 }
@@ -681,16 +709,45 @@ private void TranscribeWhileRecording()
 
 Conditions to run a pass (commit `8679dc9`, refined by `e3d025d`):
 
-- transcription is on **and** `WhileRecording` is on (record-only mode must never load Whisper);
+- transcription is on (record-only mode must never load Whisper);
 - a meeting is being recorded;
 - **nothing else is being transcribed or waiting**: only one Whisper model is loaded at a time (VRAM is
   limited), and finished meetings have priority;
-- at least `LivePassInterval` (2 min) was recorded: a short meeting is cheaper to transcribe at the end.
+- `WhileRecording` is on, **or** the companion asked for a pace (task detection needs the live passes even
+  when the user turned them off);
+- at least `LivePassInterval` (2 min) was recorded, or the companion's `FirstPass`: a short meeting is cheaper
+  to transcribe at the end.
 
 `_live ??=` creates the `LiveTranscription` lazily, once per meeting (it is reset to null by `StopLive`).
-The first pass runs at once (`LastPass` is null); the next ones every 2 minutes of *recorded* time.
+The first pass runs at once (`LastPass` is null); the next ones every 2 minutes of *recorded* time, or every
+`pace.Interval`. With a pace, each pass leaves out only `pace.Margin` at the end of the tracks instead of 30 s.
+Diarization keeps its own 2-minute rhythm: a pass diarizes only when `LastDiarization` is 2 minutes old.
+With a companion, the live transcription also gets the labels of the two tracks and `OnLivePass` (see below).
 `TryStartPass` returns immediately: the pass runs on the thread pool, so the poll loop never waits for
 Whisper.
+
+### The companion (`Companion`, `MeetingCompanion.cs`)
+
+`public IMeetingCompanion? Companion { get; init; }`, set once by `RunCommand` (the `TaskDetector`).
+[`MeetingCompanion.cs`](../../../../src/Earshot.Core/Pipeline/MeetingCompanion.cs) holds three types:
+
+| Type | What it is |
+|---|---|
+| `IMeetingCompanion` | `Pace(session)`, `OnLivePass(session, transcript)`, `OnRecordingEnded(session, discarded)`, `OnTranscribedAsync(session, transcriptPath, token)`. |
+| `LivePace(Interval, FirstPass, Margin)` | How the companion wants the meeting transcribed while it goes on: a pass every `Interval`, the first once `FirstPass` is recorded, leaving out only `Margin`. Task detection answers `LivePace(15 s, 15 s, 3 s)` by default (`TaskDetection.IntervalSeconds`, `TaskDetection.FastMargin`). |
+| `LiveTranscript(Covered, Segments)` | What a live pass transcribed so far: how far, and the lines of both tracks merged. `LiveTranscript.Empty` before the first pass. |
+
+Each call is wrapped so that the companion can never stop the recording or the transcription:
+
+| Engine moment | Call | On failure |
+|---|---|---|
+| Each poll, in `TranscribeWhileRecording` | `CompanionPace(session)` → `Companion?.Pace(session)` | Logged ("Live transcription pace unavailable"); `null`, so the engine's own pace. |
+| A live pass ended (worker thread) | `LiveTranscription` calls `OnLivePass` → `Companion?.OnLivePass` | Logged by `LiveTranscription.Notify`. |
+| Recording stopped: `Finish` (kept or too short) and `DiscardCurrentSession` | `TellRecordingEnded(session, discarded)` | Logged ("Could not tell that … ended"). |
+| Transcript written, in `WorkerLoopAsync` | `_ = TellTranscribedAsync(companion, session, written, token)`, **not awaited** | Logged ("Could not finish following …"); cancellation ignored. |
+
+The fast pace changes only *when* chunks are transcribed; the final transcript is the same. What the detector
+does with these calls is in [Core: task detection](core-task-detection.md).
 
 ### `StopLive`, `ReleaseLive`, `WaitForLive`
 
@@ -865,16 +922,19 @@ private void Finish(SessionInfo session, bool discardIfShort)
     if (discardIfShort && session.Screenshots.Count == 0 && session.Duration < TimeSpan.FromSeconds(_options.Trigger.MinSessionSeconds))
     {
         Log.Info($"Session {session.Id} lasted {session.Duration.TotalSeconds:0}s (< {_options.Trigger.MinSessionSeconds}s): discarded.");
+        TellRecordingEnded(session, discarded: true);
         SessionStore.Delete(session);
         return;
     }
 
+    TellRecordingEnded(session, discarded: false);
     RequeuePending(session);
 }
 ```
 
 A session shorter than `MinSessionSeconds` (60 s) is deleted, **unless it has screenshots**: the user asked
 for them, so it is a meeting (commit `98a8412`). Everything else is marked `Pending`, saved and queued.
+Either way the companion is told first (`TellRecordingEnded`, see [The companion](#the-companion-companion-meetingcompanioncs)).
 
 ```mermaid
 sequenceDiagram
@@ -927,7 +987,8 @@ public bool DiscardCurrent()
 - `_skipCurrentMeeting = true` blocks `StartSession` until the tracker says the meeting ended or switched;
   otherwise the "start again" case would restart the recording 2 seconds later, since the app still holds
   the microphone. In continuous mode there is no "meeting" to skip, so the next chunk starts at once.
-- `DiscardCurrentSession` detaches, waits for Whisper to let go, deletes the screenshots (they already live
+- `DiscardCurrentSession` detaches, waits for Whisper to let go, tells the companion
+  (`TellRecordingEnded(session, discarded: true)`: task detection forgets the meeting), deletes the screenshots (they already live
   in the transcripts folder) and the empty reserved folder (`DeleteScreenshots`), then the session folder,
   and schedules a second delete after a running diarization window (which would otherwise recreate its cache
   file in the folder).
@@ -1103,6 +1164,11 @@ private async Task WorkerLoopAsync(CancellationToken cancellationToken)
         }
 
         var written = await TranscribeQueuedAsync(session, cancellationToken);
+        if (written is not null && Companion is { } companion)
+        {
+            _ = TellTranscribedAsync(companion, session, written, cancellationToken);
+        }
+
         if (written is not null && _options.Details.Generate && !cancellationToken.IsCancellationRequested)
         {
             await WriteDetailsAsync(written, cancellationToken);
@@ -1111,13 +1177,18 @@ private async Task WorkerLoopAsync(CancellationToken cancellationToken)
 }
 ```
 
+- `TellTranscribedAsync` runs **beside** the queue (`_ =`, never awaited): task detection's final reading of
+  the transcript may call a language model, and the next meeting must not wait for it. It logs a failure and
+  ignores a cancellation.
+
 - `ReadAllAsync(CancellationToken.None)` reads until the channel is **completed and empty**; it is not tied
   to the shutdown token, so the loop ends only after `RunAsync` called `TryComplete()`.
 - After shutdown, the remaining items are drained without work (`continue`): they are `Pending` on disk.
 - One meeting at a time: the next item is read only after `TranscribeQueuedAsync` and the details finished.
   Details run in the same queue "so meetings are handled one at a time" (the comment on `DescribeAsync`;
   commit `db5b6a5`). By construction, the details' language model therefore never runs at the same time as
-  a queued Whisper transcription (a live pass of the meeting being recorded still can).
+  a queued Whisper transcription (a live pass of the meeting being recorded still can). Task detection's model
+  is outside the queue and may run beside both.
 
 #### `TranscribeQueuedAsync`
 
@@ -1281,6 +1352,8 @@ on the second meeting). How the details are made is in [Core: details](core-deta
 | `MicActivityLoopAsync` / `ContinuousLoopAsync` | A thread-pool thread, resumed after each `WaitForNextTickAsync`. Never two ticks at once. |
 | `WorkerLoopAsync` | Another thread-pool flow (`Task.Run`). |
 | `LiveTranscription` passes and diarization | Their own `Task.Run`s. |
+| `Companion.OnLivePass`, `TellTranscribedAsync` | The live pass's thread (the companion starts its own task and returns); a flow beside the worker, never awaited. |
+| `Companion.Pace`, `TellRecordingEnded` | The poll loop (`Pace` under `_gate`, so it must be quick), or whoever discards the meeting. |
 | `Pause`, `DiscardCurrent`, `RetryFailed`, `SaveScreenshot` | Whatever thread calls them: the tray's `Task.Run`, an IPC listener thread, the hotkey thread. |
 | `Status`, `IsBusy` | The status publisher (every second) and the update loop. |
 
@@ -1517,12 +1590,17 @@ tracks that need it, so that at the end only the last minutes are left. Commit `
 added live diarization: after a 75-minute call the transcript was ready 99 s after the end instead of about
 12 minutes.
 
+Two optional constructor parameters exist for a companion: `labelOf` (the label of a track's speech, "Me" or
+"Others") and `passed` (called after each pass with what is transcribed so far). The engine passes them only
+when it has a `Companion`.
+
 State: `_stop` (a `CancellationTokenSource` for the whole live transcription), `_transcriber`, `_diarizer`
 (loaded on first use, kept until `StopAsync`), `_pass`, `_diarizing` (the running tasks), failure counters,
-and the public `LastPass`, `Covered`, `Passes`, `Diarized`.
+and the public `LastPass`, `LastDiarization`, `Covered`, `Passes`, `Diarized`, `Transcript` (a `LiveTranscript`,
+empty before the first pass).
 
 ```csharp
-public bool TryStartPass(TimeSpan recorded)
+public bool TryStartPass(TimeSpan recorded, TimeSpan? margin = null, bool diarize = true)
 {
     if (!_pass.IsCompleted || _stop.IsCancellationRequested || _failures >= MaxFailures)
     {
@@ -1530,7 +1608,13 @@ public bool TryStartPass(TimeSpan recorded)
     }
 
     LastPass = recorded;
-    _pass = Task.Run(PassAsync);
+    if (diarize)
+    {
+        LastDiarization = recorded;
+    }
+
+    var live = margin ?? PcmTrackReader.LiveMargin;
+    _pass = Task.Run(() => PassAsync(live, diarize));
     return true;
 }
 ```
@@ -1538,10 +1622,11 @@ public bool TryStartPass(TimeSpan recorded)
 One pass at a time; never after `StopAsync`; never after 3 failures (`MaxFailures`): what is not transcribed
 live is simply transcribed at the end.
 
-`PassAsync` loads the transcriber once, calls `PretranscribeAsync(path, token)` for each existing track
-(which transcribes complete chunks up to 30 s before the end of what is recorded — `PcmTrackReader.LiveMargin`
-in [`WavFile.cs`](../../../../src/Earshot.Core/Audio/WavFile.cs) — because speech at the very end may go on),
-and records `Covered = MinCovered(covered)`:
+`PassAsync` loads the transcriber once, calls `PretranscribeAsync(path, speaker, margin, token)` for each
+existing track (which transcribes complete chunks up to `margin` before the end of what is recorded — by
+default 30 s, `PcmTrackReader.LiveMargin` in [`WavFile.cs`](../../../../src/Earshot.Core/Audio/WavFile.cs) —
+because speech at the very end may go on). Each call returns a `LiveTrackPass(Covered, Segments)` (see
+[Core: transcription](core-transcription.md)); the pass records `Covered = MinCovered(covered)`:
 
 ```csharp
 internal static TimeSpan MinCovered(IReadOnlyCollection<TimeSpan> tracks)
@@ -1552,8 +1637,12 @@ internal static TimeSpan MinCovered(IReadOnlyCollection<TimeSpan> tracks)
 ```
 
 "The meeting is only done as far as its slowest track" (test `QueueProgressTests.A_live_pass_is_as_far_as_its_slowest_track`).
-Then `StartDiarizing()` launches `Prediarize` on the diarized tracks in its own task, unless one is running
-or it failed 3 times. Diarization runs on the CPU beside Whisper on the GPU.
+With `passed` set, it then builds `Transcript` with `Merge`: the echo of the meeting in the microphone is
+removed (`EchoFilter.Remove`, when `labelOf` is known), and each speaker's lines less than 2 s apart are joined
+in time order (`TranscriptMerger.Merge`, `JoinGap`). `Notify` hands it to `passed`; whatever that throws is
+logged ("whoever follows the meeting must never stop its transcription").
+Then, only when the pass was asked to `diarize`, `StartDiarizing()` launches `Prediarize` on the diarized tracks
+in its own task, unless one is running or it failed 3 times. Diarization runs on the CPU beside Whisper on the GPU.
 
 `StopAsync` cancels `_stop`, awaits the pass, disposes the transcriber (freeing VRAM), and schedules the
 diarizer's disposal (and `_stop`'s) **after** the running window ends: a window cannot be interrupted. It logs
@@ -1644,6 +1733,12 @@ model name, language, transcripts folder, and the last log events (`StatusEvent(
 host keeps the last 8, `RunCommand.EventLines`). Its doc comment states the privacy rule: **metadata only,
 never transcript text**. `From(...)` copies an `EngineStatus`; `RecordingElapsed` is stored as seconds
 (`RecordingSeconds`) to keep the JSON simple.
+
+Its last field, `Tasks` (a `TaskDetectionStatus`, null when task detection is off), is passed to `From` by
+`RunCommand` from `TaskDetector.Status()`: state (`setup`, `ready`, `listening`, `paused`, `error`,
+`finishing`), counts (`Count`, `New`), `Revision`, the task file and `live.md` paths, the model's name, the
+problem if any, and `Paused`. The same rule holds: counts and paths, never what was said. The app re-reads the task file
+when `Revision` changes. See [Core: task detection](core-task-detection.md).
 
 `IsStale(now)` is true when `UpdatedAt` is more than 5 s old (`StaleAfter`): the publisher writes every
 second, so a file older than that means the recorder is gone (crashed, or killed without deleting the
@@ -1790,6 +1885,8 @@ public static bool IsSessionStarting(string message) => message.Contains("Starti
 | An update is available during a meeting | `UpdateLoopAsync` waits until `IsBusy` is false (checked every 10 s). |
 | `status.json` is locked by a reader | The move fails, the publisher ignores it and writes again a second later. |
 | Transcription is off | No Whisper, no live passes; the audio is exported in the session folder; the hook still runs. |
+| Task detection is on during a meeting (model usable, not paused) | The companion's pace: a live pass every 15 s from 15 s on, 3 s margin, even with `WhileRecording` off; diarization still every 2 minutes. The final transcript is the same. |
+| The companion throws | Logged; the engine falls back to its own pace, and the recording and the transcript go on. Test: `A_failing_companion_never_stops_the_recording_or_the_transcript`. |
 
 ## Settings that affect this module
 
@@ -1807,7 +1904,7 @@ All in [`EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotO
 | `Trigger.IgnoredApps` / `OnlyApps` | dictation tools / empty | — | live | Tracker filters. |
 | `Trigger.ChunkMinutes` | `15` | 1–240 | restart | Continuous chunk length. |
 | `Transcription.Enabled` | `true` | — | live | Record-only mode: no Whisper, no live passes, audio exported, hook still runs. |
-| `Transcription.WhileRecording` | `true` | — | live | Live passes on/off. |
+| `Transcription.WhileRecording` | `true` | — | live | Live passes on/off (a companion's pace runs them anyway). |
 | `Transcription.RemoveEcho` | `true` | — | live | Echo filter in `SessionTranscriber`. |
 | `Transcription.Diarization` / `DiarizeMicrophone` | `false` / `false` | — | live | Which tracks are diarized (and the number of progress steps). |
 | `Transcription.VoiceThreshold` | `0.95` | — | live | Known-voice matching. |
@@ -1816,6 +1913,8 @@ All in [`EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotO
 | `Output.OnSessionComplete` | empty | — | live | The hook command. |
 | `Output.MeLabel` / `OthersLabel` / `SpeakerLabelTemplate` | `Me` / `Others` / `Speaker {n}` | template must contain `{n}` | live | Labels before and after diarization. |
 | `Details.Generate` | `false` | — | live | Details after each transcript, in the queue. |
+| `TaskDetection.Enabled` | `false` | — | live | The companion's pace and calls do something (see [Core: task detection](core-task-detection.md)). |
+| `TaskDetection.IntervalSeconds` / `FastMargin` | `15` / `true` | 5–120 / — | live | The `LivePace` asked for: interval and first pass, and a 3 s margin instead of 30 s. |
 
 ## Tests
 
@@ -1832,6 +1931,7 @@ ran. `JumpingTime` is a `TimeProvider` whose `Offset` can jump forward (sleep, p
 | `RecordingEngineRetryTests` | Crash recovery; the crash-loop guard (no Whisper call, `Failed` on disk, in `Status.Failed`, not busy); `RetryFailed` transcribes again with fresh attempts. |
 | `RecordingEnginePauseTests` | Sleep cut and restart; discarding deletes and blocks until the next meeting; pause keeps the earlier part, persists across a restart, resume deletes `pause.json`; a timed pause ends by itself. |
 | `RecordingEngineLiveTranscriptionTests` | Live passes start at 2 minutes, repeat every 2 minutes, the live model is disposed before the final pass; no live pass when turned off, too short, or in record-only mode. |
+| `RecordingEngineCompanionTests` | With a companion's pace, live passes start at its `FirstPass` (not after 2 minutes) and repeat at its interval, even with `WhileRecording` off, and the companion hears each pass, the end of the recording and the transcript; a `null` pace keeps the engine's own; a companion that throws never stops the recording or the transcript. |
 | `RecordingEngineMicrophoneTests` | Records from the meeting app's microphone; follows it to another one without a new session. |
 | `RecordingEngineHandOffTests` | Record-only exports MP3s into the session, deletes the WAVs with `KeepAudio` off and runs the hook without `EARSHOT_TRANSCRIPT`; the hook gets the transcript path; details are written after the transcript and a failing one never stops the queue. |
 | `QueueProgressTests` | `Overall` shares; `MinCovered`; `RecordedLength` is zero while recording; time-left estimate; phases reported in order and never backwards; each track's share; the engine lists the transcribing meeting then the waiting ones; the queue survives the status file; dashboard rendering. |

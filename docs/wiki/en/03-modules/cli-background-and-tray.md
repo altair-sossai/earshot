@@ -2,7 +2,7 @@
 
 [← CLI: Program and commands](cli-program-and-commands.md) · [Modules](README.md) · [Home](../README.md) · Next: [CLI: screenshots →](cli-screenshots.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 Folders: [`src/Earshot.Cli/Background`](../../../../src/Earshot.Cli/Background) and
 [`src/Earshot.Cli/Infrastructure`](../../../../src/Earshot.Cli/Infrastructure)
@@ -19,8 +19,9 @@ src/Earshot.Cli/
     ├── CtrlCCancellation.cs  ← Ctrl+C as a CancellationTokenSource, one per open scope
     ├── Dashboard.cs          ← renders a StatusSnapshot as Spectre panels (state, queue, events)
     ├── DashboardWindow.cs    ← "one Earshot window": claim, give way to the app, reopen after an update
+    ├── GlobalHotkey.cs       ← a global shortcut that runs an action (the task shortcut); see global-hotkeys.md
     ├── RestartRequest.cs     ← "install this update and restart after shutdown"
-    ├── StaMessageLoop.cs     ← a thread with a Windows Forms message loop (tray, screenshot shortcut)
+    ├── StaMessageLoop.cs     ← a thread with a Windows Forms message loop (tray, screenshot and task shortcuts)
     └── Ui.cs                 ← ✓ ✗ • ! messages, valid config, model downloads, progress bars, meters
 ```
 
@@ -34,8 +35,10 @@ Pieces outside these folders that take part:
 | [`Core/Platform/EngineControl.cs`](../../../../src/Earshot.Core/Platform/EngineControl.cs) | The recorder's lock and signals (`IsRunningElsewhere`, `ListenForStop`...). |
 | [`Core/Pipeline/StatusFile.cs`](../../../../src/Earshot.Core/Pipeline/StatusFile.cs) | `StatusSnapshot` and `status.json`, read by the tray and the dashboard. |
 | [`Core/Platform/Shell.cs`](../../../../src/Earshot.Core/Platform/Shell.cs), [`Executables.cs`](../../../../src/Earshot.Core/Platform/Executables.cs) | Open a file/folder; find `earshot-app.exe` next to `earshot.exe`. |
-| [`src/Earshot.App/App.xaml.cs`](../../../../src/Earshot.App/App.xaml.cs) | The app's side of the one-window rule (`FrontWindow.RequestClose`, `TryClaim`). See [app-shell-and-services.md](app-shell-and-services.md). |
+| [`src/Earshot.App/App.xaml.cs`](../../../../src/Earshot.App/App.xaml.cs) | The app's side of the one-window rule (`FrontWindow.RequestClose`, `TryClaim`), and the page asked for by a task balloon (`AppPageRequest.Take`). See [app-shell-and-services.md](app-shell-and-services.md). |
+| [`Core/Platform/AppPageRequest.cs`](../../../../src/Earshot.Core/Platform/AppPageRequest.cs) | `open-page.txt` in the local data folder: the page a balloon click asks the app to show. |
 | `Output.Notifications` | Balloons on or off (read live). |
+| `TaskDetection.Notify` | Which task balloons `RunCommand` asks for (`each`, `quiet`, `off`). |
 | Tests | [`TrayIconTests`](../../../../tests/Earshot.Tests/Cli/TrayIconTests.cs), [`StaMessageLoopTests`](../../../../tests/Earshot.Tests/Cli/StaMessageLoopTests.cs), [`CtrlCCancellationTests`](../../../../tests/Earshot.Tests/Cli/CtrlCCancellationTests.cs), [`DashboardWindowTests`](../../../../tests/Earshot.Tests/Cli/DashboardWindowTests.cs). |
 
 ## What it is for
@@ -190,6 +193,7 @@ delegates, which keeps it free of the engine type.
 | `_transcribingIcons` | `Icon?[ProgressSteps + 1]` = 9 slots, drawn lazily, one per eighth of progress. |
 | `_last` | `TrayMemory`: what the last status said, to detect what is *new*. |
 | `_balloonFile` | The file a click on the current balloon opens (the transcript that is ready). |
+| `_balloonPage` | The app page a click on the current balloon opens (`"tasks"` for a task balloon); wins over `_balloonFile`. |
 | `BalloonMs = 5000` | How long a balloon asks to stay; Windows decides in the end. |
 | `TooltipMax = 120` | Windows refuses a notification icon text of 128 characters or more (`NotifyIcon.Text` throws). |
 | `IconSize = 32` | Badges are drawn on a 32×32 copy of the icon. |
@@ -245,7 +249,7 @@ private void Run()
   is created here, because a window belongs to the thread that created it and only that thread may touch it.
 - `Application.EnableVisualStyles()`: the menu uses the current Windows theme instead of the Windows 95 look.
 - `_loop.CreateInvoker()`: a hidden `Control` whose handle lets *other* threads post work to this one
-  (`ShowWarning` uses it).
+  (`ShowWarning` and `ShowForPage` use it).
 - `System.Windows.Forms.Timer` (not `System.Threading.Timer`): its `Tick` is a `WM_TIMER` message, so `Refresh`
   runs **on this thread**, where touching `_icon` is allowed.
 - `_loop.Run()` blocks, pumping messages, until `Dispose`. After it returns, the icon is hidden and disposed:
@@ -470,13 +474,28 @@ internal static IReadOnlyList<TrayNotice> Notices(TrayMemory previous, StatusSna
 Commit `f1de999` ("CLI: the tray decides its balloons in a pure function") pulled this out of `Refresh` so it can
 be tested without a tray.
 
-### Notify, ShowWarning and OpenBalloonTarget
+### Notify, ShowWarning, ShowForPage and OpenBalloonTarget
 
 | Method | Behaviour |
 |---|---|
-| `Notify(title, text, file, kind)` | Remembers `file` in `_balloonFile` and calls `ShowBalloonTip(5000, ...)`. Tray thread only. |
-| `ShowWarning(title, text)` | **Any thread** (used by the screenshot shortcut). Ignored when notifications are off or the invoker is not ready; otherwise `invoker.BeginInvoke(() => Notify(...))` posts it to the tray thread. Exceptions from a loop that is shutting down are swallowed. |
-| `OpenBalloonTarget()` | On balloon click: opens `_balloonFile` if it still exists (`Shell.Open`, i.e. the default app for `.md`). |
+| `Notify(title, text, file, kind)` | Remembers `file` in `_balloonFile`, clears `_balloonPage`, and calls `ShowBalloonTip(5000, ...)`. Tray thread only. |
+| `ShowWarning(title, text)` | **Any thread** (used by the screenshot and task shortcuts). Ignored when notifications are off or the invoker is not ready; otherwise `invoker.BeginInvoke(() => Notify(...))` posts it to the tray thread. Exceptions from a loop that is shutting down are swallowed. |
+| `ShowForPage(title, text, page)` | **Any thread**, same guards as `ShowWarning`. Posts an `Info` balloon and then sets `_balloonPage = page` (after `Notify`, which cleared it). Used for the task balloons. |
+| `OpenBalloonTarget()` | On balloon click: with a `_balloonPage`, `OpenApp(page)`; else opens `_balloonFile` if it still exists (`Shell.Open`, i.e. the default app for `.md`). |
+| `OpenApp(page)` | `internal static`. `AppPageRequest.Write(page)` writes the page to `open-page.txt`, then `ShowStatus()` opens the app or brings it forward. The app takes the request (`AppPageRequest.Take`) when it starts or comes to the front, and shows that page; a request older than a minute is ignored. Without the app, the dashboard opens and the request ages out. |
+
+The task balloons come from `RunCommand` (see [cli-program-and-commands.md](cli-program-and-commands.md#runengineasync-the-recorder-itself)),
+not from `Notices`: they are events of the task detector, not changes in `status.json`.
+
+| Balloon | When | With `TaskDetection.Notify` |
+|---|---|---|
+| "Task detected (12:34)", text = the task's title | `TaskDetector.Found`: a task was found during the meeting | `each` only |
+| "Tasks from the meeting", "N task(s) detected in ..., waiting for you." | `TaskDetector.Finished`: the list was moved next to the transcript, and N > 0 tasks are still *New* | `each` and `quiet` |
+| "Task marked", "Earshot will read what was said just before 12:34." | The task shortcut, with a meeting followed | any value |
+| "Task not marked" (warning) | The task shortcut, with no meeting followed | any value (`ShowWarning`) |
+
+All of them also need `Output.Notifications` and a tray (`run --background`). A click on any but the last opens the
+app on its Tasks page.
 
 ### ShowStatus, ConfirmDiscard, OpenLastTranscript, OpenTranscripts, Truncate, Dispose
 
@@ -499,10 +518,11 @@ internal enum TrayBadge { None, Recording, Transcribing, Paused }
 
 ## StaMessageLoop
 
-[`StaMessageLoop.cs`](../../../../src/Earshot.Cli/Infrastructure/StaMessageLoop.cs). The tray icon and the
-screenshot shortcut both need what any Windows GUI needs: a thread in the **single-threaded apartment** (STA) that
-runs a **message loop**. Earshot's main thread is busy with async code and is not STA, so each of them gets its own
-thread. Commit `6bd4874` extracted this class from the two copies of the same code they had.
+[`StaMessageLoop.cs`](../../../../src/Earshot.Cli/Infrastructure/StaMessageLoop.cs). The tray icon, the
+screenshot shortcut and the task shortcut (`GlobalHotkey`) all need what any Windows GUI needs: a thread in the
+**single-threaded apartment** (STA) that runs a **message loop**. Earshot's main thread is busy with async code and
+is not STA, so each of them gets its own thread. Commit `6bd4874` extracted this class from the two copies of the
+same code the first two had.
 
 ```csharp
 internal sealed class StaMessageLoop : IDisposable
@@ -1038,7 +1058,8 @@ The key points (see [named kernel objects](../08-concepts/named-kernel-objects.m
 | Situation | What happens |
 |---|---|
 | The shell (Explorer) is not running when the recorder starts | Creating the `NotifyIcon` may fail; it is logged ("Tray icon unavailable.") and recording continues without an icon. |
-| `Output.Notifications` is false | `Refresh` and `ShowWarning` skip balloons; icon and tooltip still update. |
+| `Output.Notifications` is false | `Refresh`, `ShowWarning` and `ShowForPage` skip balloons; icon and tooltip still update. |
+| A task balloon is clicked but the app is not installed | `OpenApp` writes `open-page.txt` and `ShowStatus` opens the console dashboard; the request is ignored after a minute. |
 | `status.json` cannot be read for a second | `_status()` returns null; the tray keeps its last look. |
 | The tooltip would be 130 characters | Cut to 117 + `...` (Windows would throw at 128). |
 | Two dashboards are opened at once | The second's `TryClaim` fails, it signals `Show` and exits; the first comes to the front. |
@@ -1053,6 +1074,7 @@ The key points (see [named kernel objects](../08-concepts/named-kernel-objects.m
 | Key | Default | Effect |
 |---|---|---|
 | `Output.Notifications` | `true` | Tray balloons (live: read through a delegate each second). |
+| `TaskDetection.Notify` | `each` | Task balloons: `each` (one per task and the count at the end), `quiet` (only the count at the end), `off`. Read by `RunCommand` on each event. |
 | `Output.TranscriptsDir` | `Documents\Earshot\Transcripts` | What "Open transcripts folder" and the dashboard show (comes through the status). |
 | `EARSHOT_HOME` | unset | Suffixes `Local\Earshot.Dashboard`, `.Run`, `.Stop`..., so a test or portable copy has its own window role and lock. |
 | `EARSHOT_BACKGROUND` | set by Earshot | Marks the hidden recorder process. |

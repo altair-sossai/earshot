@@ -2,7 +2,7 @@
 
 [← Pontos de atenção](06-security-and-privacy/02-points-of-attention.md) · [Início](README.md) · Próximo: [Conceitos →](08-concepts/README.md)
 
-> Conferida contra o código em 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Conferida contra o código em 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Um roteiro em **8 etapas** para dominar o Earshot, precedido por uma etapa 0 para quem nunca estudou áudio
 digital nem reconhecimento de fala. Cada etapa tem leitura, prática e perguntas (respostas no fim da página).
@@ -151,6 +151,7 @@ Tempo estimado: 20 a 30 horas.
 - [ ] [Modelos de linguagem, locais e por API](02-fundamentals/05-language-models-local-and-api.md)
 - [ ] [Modelos de linguagem grandes](08-concepts/large-language-models.md), [HTTP e servidores de loopback](08-concepts/http-and-loopback-servers.md), [Gerenciador de Credenciais](08-concepts/credential-manager.md)
 - [ ] [Detalhes da reunião](03-modules/core-details.md)
+- [ ] [Detecção de tarefas](03-modules/core-task-detection.md) (recurso opcional, desligado por padrão)
 - [ ] [JSON-RPC e MCP](08-concepts/json-rpc-and-mcp.md) e a seção de MCP de [Saída](03-modules/core-output.md)
 - [ ] [Skill para agentes](03-modules/agent-skill.md)
 
@@ -158,6 +159,11 @@ Tempo estimado: 20 a 30 horas.
 
 - [ ] Converse com o `earshot mcp` à mão: inicie-o com a cópia de estudo e cole uma requisição `initialize` e
   uma requisição `tools/list`, um JSON por linha (a página de conceito de MCP mostra as mensagens).
+- [ ] Com a cópia de estudo, grave um teste curto com `record` (peça algo em voz alta: "acrescente uma coluna na
+  planilha") e rode `dotnet run --project src/Earshot.Cli -- tasks replay <recording id>` (ele precisa do modelo
+  de linguagem local baixado ou de uma chave de provedor salva, e liga a detecção só para essa execução): a
+  reunião é tocada de novo como se fosse ao vivo, e cada tarefa encontrada aparece com quanto tempo depois de ter
+  sido dita. Depois rode `config set TaskDetection.Enabled true` e mande `tools/list` de novo: mais três ferramentas.
 
 **Perguntas**
 
@@ -225,7 +231,7 @@ Tempo estimado: 20 a 30 horas.
    [Arquitetura](01-overview/02-architecture.md).
 2. Por padrão: downloads de modelos (Hugging Face, GitHub) quando você os escolhe, e a verificação de
    atualização no GitHub Releases. Nunca: áudio, transcrições, telemetria. O texto das transcrições só sai se
-   você escolher um provedor de IA para os detalhes das reuniões. Veja
+   você escolher um provedor de IA para os detalhes das reuniões, ou ligar a detecção de tarefas com um provedor. Veja
    [O que o Earshot faz](01-overview/01-what-earshot-does.md).
 3. Durante a gravação: `Output.AudioDir` (`%LOCALAPPDATA%\Earshot\recordings\<id>\me.wav` e `others.wav`),
    escritos diretamente ali. A transcrição vai para `Output.TranscriptsDir`, uma pasta por dia.

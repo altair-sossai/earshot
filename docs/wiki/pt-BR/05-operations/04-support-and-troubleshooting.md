@@ -2,7 +2,7 @@
 
 [← Instalador](03-installer.md) · [Início](../README.md) · Próximo: [Modelo de ameaças →](../06-security-and-privacy/01-threat-model.md)
 
-> Conferida contra o código em 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Conferida contra o código em 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 > 📖 **Do zero:** [Variáveis de ambiente](../08-concepts/environment-variables.md),
 > [Fila produtor-consumidor](../08-concepts/producer-consumer-queue.md) (a fila de transcrição) e
@@ -21,6 +21,7 @@ tabela de solução de problemas do README significa no código, e como coletar 
 | [`Commands/GpuCommands.cs`](../../../../src/Earshot.Cli/Commands/GpuCommands.cs), [`DevicesCommand.cs`](../../../../src/Earshot.Cli/Commands/DevicesCommand.cs) | `earshot gpu`, `earshot devices` |
 | [`Pipeline/SessionTranscriber.cs`](../../../../src/Earshot.Core/Pipeline/SessionTranscriber.cs), [`RecordingEngine.Queue.cs`](../../../../src/Earshot.Core/Pipeline/RecordingEngine.Queue.cs) | Tentativas, falhas, novas tentativas automáticas |
 | [`Background/TrayIcon.cs`](../../../../src/Earshot.Cli/Background/TrayIcon.cs) | O balão "Transcription failed" e o menu *Retry failed transcriptions* |
+| [`TaskDetection/TaskDetector.cs`](../../../../src/Earshot.Core/TaskDetection/TaskDetector.cs), [`Commands/TasksCommands.cs`](../../../../src/Earshot.Cli/Commands/TasksCommands.cs) | As linhas de log e o status da detecção de tarefas; `earshot tasks replay` |
 | `CONTRIBUTING.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/bug_report.md` | O que se pede aos usuários para enviar, e o que nunca enviar |
 
 ---
@@ -66,6 +67,9 @@ A partir do [`EarshotPaths`](../../../../src/Earshot.Core/Configuration/EarshotP
 | Gravações (pastas de sessão) | `%LOCALAPPDATA%\Earshot\recordings` (ou `Output.AudioDir`) | `X\recordings` |
 | Modelos | `%LOCALAPPDATA%\Earshot\models` (ou `Model.Directory`) | `X\models` |
 | Transcrições | `Documents\Earshot\Transcripts` (ou `Output.TranscriptsDir`) | `X\transcripts` |
+| Detecção de tarefas, durante uma reunião | `tasks.json` e `live.md` na pasta de gravação da reunião | o mesmo, em `X\recordings` |
+| Detecção de tarefas, depois | `<nome da transcrição>.tasks.json` ao lado da transcrição | o mesmo, em `X\transcripts` |
+| Página pedida por um balão de tarefa | `open-page.txt` em `%LOCALAPPDATA%\Earshot` (lido uma vez, ignorado depois de um minuto) | `X` |
 
 O `earshot config path` imprime o arquivo de configurações; o `earshot status` imprime a pasta das transcrições.
 
@@ -182,7 +186,11 @@ dito"). Na prática, uma linha de log pode conter:
 - **caminhos de pastas**, que incluem o nome do usuário do Windows;
 - **mensagens de exceção** (uma linha cada);
 - quando os [detalhes das reuniões](../03-modules/core-details.md) estão ligados, a linha `Details of <file> written
-  in <s>s: <subject> · <tags>`, em que o assunto e as tags são gerados **a partir da transcrição**.
+  in <s>s: <subject> · <tags>`, em que o assunto e as tags são gerados **a partir da transcrição**;
+- quando a [detecção de tarefas](../03-modules/core-task-detection.md) está ligada, só ids, horários, contagens e o
+  modelo: uma tarefa encontrada é registrada como `Task <id> found in <session> at 12:34 (40s after it was said, high
+  confidence).`, nunca com o título (o código diz por quê: "the title comes from what was said, and the log never
+  holds that"). Já os arquivos de tarefas (`tasks.json`, `<nome>.tasks.json`) e o `live.md` **contêm** o que foi dito.
 
 Vale conhecer os dois últimos pontos antes de pedir a alguém que compartilhe um log; veja
 [Coletando informações com segurança](#coletando-informações-com-segurança).
@@ -250,7 +258,8 @@ public sealed record StatusSnapshot(
     IReadOnlyList<StatusEvent> Events,
     IReadOnlyList<QueueEntry>? Queue = null,
     IReadOnlyList<FailedEntry>? Failed = null,
-    DateTimeOffset? PausedUntil = null)
+    DateTimeOffset? PausedUntil = null,
+    TaskDetection.TaskDetectionStatus? Tasks = null)
 {
     public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(5);
     // ...
@@ -264,6 +273,10 @@ public sealed record StatusSnapshot(
 - `Events`: as **últimas 8 entradas de log** do processo do gravador (`RunCommand.EventLines = 8`, alimentado pelo
   `Log.Written`). Os stack traces forçados ficam de fora (veja acima).
 - `LastError` e `Failed`: o que o ícone perto do relógio usa para as suas notificações.
+- `Tasks`: null enquanto a detecção de tarefas está desligada. Senão `State` (`setup`, `ready`, `listening`,
+  `paused`, `error`, `finishing`), `Count`, `New`, `Revision`, os caminhos do arquivo de tarefas e do `live.md`,
+  `Model`, `Problem` (por que não pode rodar, ou o erro da última verificação) e `Paused`. Só contagens e caminhos,
+  nunca o que foi dito.
 - `Read` devolve `null` em qualquer erro de IO ou de JSON: "o Earshot não está rodando" é a interpretação segura.
 
 > 🧪 **Experimente.** Com o Earshot rodando, `Get-Content "$env:LOCALAPPDATA\Earshot\status.json" | ConvertFrom-Json |
@@ -431,6 +444,37 @@ Caso contrário, ele pega o mesmo lock que o gravador pegaria e faz o trabalho e
 | `earshot config show` / `config path` | As configurações | Sim |
 | `earshot retry` | As sessões que falharam | **Não**: transcreve ou apaga |
 | `earshot cleanup --dry-run` | O que a retenção apagaria | Sim (sem `--dry-run` ele apaga; desde o `95406e0`, uma opção digitada errado interrompe o comando) |
+| `earshot tasks replay <meeting>` | Uma reunião gravada, as configurações | Sim para a reunião e as configurações: só grava numa pasta nova (`%TEMP%\earshot-replay\...` ou `--out`). Com um provedor, o texto da reunião **é enviado** a ele, como numa reunião real |
+
+### Detecção de tarefas
+
+A detecção de tarefas vem desligada (`TaskDetection.Enabled`); tudo abaixo supõe que ela foi ligada no app (a
+página *Tarefas com IA*). O primeiro lugar a olhar é a linha no topo da página Tarefas do app, montada a partir das
+mesmas verificações que `status.json` → `Tasks`. Veja [Detecção de tarefas](../03-modules/core-task-detection.md)
+para entender como funciona.
+
+| Sintoma | O que está acontecendo no código | O que conferir |
+|---|---|---|
+| "Ligada, mas não pode rodar: falta a chave de API da ..." | `TaskModels.Problem` → `ApiDetails.Problem`: não há chave do provedor no Gerenciador de Credenciais. `Pace` devolve null, então as passadas ao vivo mantêm o ritmo de 2 minutos e nada é verificado; `Tasks.State` é `setup` | Salvar a chave na página *Resumos com IA*; `earshot details key --test` |
+| "... o modelo de linguagem deste computador não foi baixado" | Provedor `local` (ou `summaries` resolvendo para ele) e `DetailsCatalog.Missing` não está vazio | `earshot details download`, ou a página *Resumos com IA* |
+| "... a transcrição está desligada" | A detecção precisa da transcrição ao vivo: `Transcription.Enabled` é false | A página *Transcrição* |
+| O atalho não faz nada | O `GlobalHotkey` só é registrado pelo gravador (`earshot run`) e só enquanto a detecção está ligada. Teclas inválidas: `The task shortcut is invalid (...)`. Ocupado: `The task shortcut <keys> is already used by another app...` e um balão "Shortcut unavailable". Nenhuma reunião acompanhada: balão "Task not marked" | O log no início (`Task shortcut: Shift+Win+K.` quando deu certo); `TaskDetection.Hotkey`; se ele é igual a `Screenshots.Hotkey` (o de captura vence) |
+| Nenhuma tarefa encontrada | A reunião foi acompanhada? Então as verificações rodaram; uma verificação que falha é tentada de novo, e depois de 3 falhas seguidas as verificações pausam por um minuto. Desligar *Detectar tarefas nesta reunião* na página Tarefas pausa a detecção naquela reunião. `Sensitivity = strict` só fica com pedidos explícitos | As linhas de log abaixo; `EARSHOT_LOG_LEVEL=Debug` para uma linha por verificação; `earshot tasks replay <meeting> --sensitivity broad` na mesma gravação, que imprime cada tarefa com o momento em que foi achada |
+| Nenhum balão de tarefa | `TaskDetection.Notify` é `quiet` (só a contagem no fim) ou `off`, ou `Output.Notifications` é false, ou não há ícone perto do relógio (o gravador roda num console) | As configurações; a página Tarefas ainda mostra os cartões |
+| "Could not save the tasks of ..." | `TaskStore.Update` esperou 30 s pelo mutex `Tasks`, ou a pasta não aceita escrita; a mudança fica na memória | Outro processo segurando o arquivo; disco e permissões |
+
+As linhas de log, na ordem em que uma reunião as produz:
+
+| Linha | Nível | Significado |
+|---|---|---|
+| `Task detection follows <session> (<model> via <provider>).` | Info | A primeira passada ao vivo de uma reunião acompanhada. Ausente: a detecção estava desligada, não podia rodar, ou a reunião estava pausada. |
+| `Task check of <session> up to 12:34: N new line(s), N task(s), answered in 2.1s.` | Debug | Uma verificação do modelo. |
+| `Task <id> found in <session> at 12:34 (40s after it was said, high confidence).` | Info | Uma tarefa mantida (`in the final reading` no lugar do atraso quando achada depois da reunião). |
+| `Task marked by the user at 12:34.` | Info | O atalho foi pressionado. |
+| `Task check of <session> failed (N in a row): <message>` | Warning | O erro do modelo (rede, chave recusada, resposta inválida...). Também gravado no `Error` do arquivo, que o app mostra. |
+| `Task detection of <session>: N task(s) in N check(s), saved next to the transcript.` | Info | A leitura final terminou e o arquivo foi movido. |
+| `Could not finish following <session>: ...`, `Could not tell that <session> ended: ...` | Warning | O engine capturou uma exceção do detector; a gravação e a transcrição seguem. |
+| `Live transcription pace unavailable: ...` | Warning | `Pace` lançou uma exceção; o engine mantém o próprio ritmo. |
 
 ---
 
@@ -462,6 +506,8 @@ Uma checklist prática para quem está ajudando:
 6. Nunca peça o `config.json` inteiro: ele pode conter comandos de `OnSessionComplete` ou caminhos. As chaves de API
    não ficam nele (ficam no Gerenciador de Credenciais do Windows; veja
    [Gerenciador de Credenciais](../08-concepts/credential-manager.md)).
+7. Nunca peça `tasks.json`, `<nome>.tasks.json` nem `live.md`: eles contêm citações e a transcrição ao vivo. Para um
+   problema de detecção de tarefas, as linhas de log acima e `status.json` → `Tasks` bastam.
 
 ---
 
@@ -493,6 +539,7 @@ Remove-Item Env:EARSHOT_HOME
 | O `status.json` é de um gravador que travou | Mais velho que 5 s → quem lê diz que não está rodando |
 | `EARSHOT_LOG_LEVEL=verbose` | Não é nome de nível → Info |
 | Quer-se um log de 3 semanas atrás | Já era: logs com mais de 14 dias são apagados a cada inicialização |
+| Quer-se uma lista de tarefas de 2 meses atrás | Apagada depois de `TaskDetection.KeepDays` (30) após o fim da reunião, ou junto com a transcrição |
 
 ---
 

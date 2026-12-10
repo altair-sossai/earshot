@@ -2,7 +2,7 @@
 
 [← Publicación en .NET](06-dotnet-publishing.md) · [Fundamentos](01-digital-audio.md) · [Inicio](../README.md) · Siguiente: [WPF y MVVM →](08-wpf-and-mvvm.md)
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Earshot hace muchas cosas a la vez. Comprueba el micrófono cada 2 segundos. Escribe dos archivos de audio mientras
 llega el sonido. Transcribe una reunión mientras graba la siguiente. Responde a `earshot stop` desde otra ventana.
@@ -201,9 +201,9 @@ de Windows y que cualquier proceso puede encontrar por **nombre**:
 
 | Objeto de kernel | Qué hace | Uso en Earshot |
 |---|---|---|
-| **Mutex** con nombre | Un lock con nombre. Windows lo libera si su dueño muere (el siguiente dueño recibe un aviso de "abandonado"). | `Local\Earshot.Run`: "hay un grabador en ejecución". `Local\Earshot.Dashboard`: "hay una ventana de Earshot abierta". |
+| **Mutex** con nombre | Un lock con nombre. Windows lo libera si su dueño muere (el siguiente dueño recibe un aviso de "abandonado"). | `Local\Earshot.Run`: "hay un grabador en ejecución". `Local\Earshot.Dashboard`: "hay una ventana de Earshot abierta". `Local\Earshot.Tasks`: un solo escritor de un archivo de tareas a la vez (grabador y app). |
 | **Evento** con nombre | Una señal con nombre. `Set()` en un proceso despierta a alguien que espera en otro. | `Local\Earshot.Stop`, `.Retry`, `.Pause`, `.Skip`; `Local\Earshot.Dashboard.Show`, `.Close`. |
-| **Archivo** abierto con `FileShare.None` | Nadie más puede abrirlo mientras lo tienes; Windows lo cierra cuando el proceso muere. | `details.lock`: un solo modelo de lenguaje a la vez en la máquina. |
+| **Archivo** abierto con `FileShare.None` | Nadie más puede abrirlo mientras lo tienes; Windows lo cierra cuando el proceso muere. | `details.lock`: un solo modelo de detalles a la vez en la máquina. |
 | **Job object** | Un grupo de procesos; con "kill on job close" mueren cuando se cierra el último handle del job. | `ChildProcessJob`: `llama-server.exe` muere con Earshot. |
 
 Más en [Objetos del kernel con nombre](../08-concepts/named-kernel-objects.md), [Job objects](../08-concepts/job-objects.md)
@@ -225,6 +225,7 @@ flowchart TB
             LOOP["Bucle del motor: PeriodicTimer 2 s"]
             WORKER["Worker: transcribe la cola"]
             LIVE["Pasada en vivo: Task.Run"]
+            TASKS["Comprobación de tareas: Task.Run (detección de tareas)"]
             STATUS["Escritor del estado: cada 1 s"]
             RELOAD["Recargador de la config: cada 2 s"]
             UPD["Bucle de actualizaciones / bucle de retención"]
@@ -232,6 +233,7 @@ flowchart TB
         end
         TRAY["Thread STA 'Earshot tray'"]
         SHOT["Thread STA 'Earshot screenshots'"]
+        KEY["Thread STA 'Earshot task' (Shift+Win+K)"]
         CAP["Threads de captura WASAPI (micrófono, loopback)"]
         NATIVE["Threads nativos: whisper.cpp, sherpa-onnx"]
     end
@@ -242,11 +244,13 @@ flowchart TB
 | Thread principal | Windows | Ejecuta `Program.cs`, después `RunEngineAsync`, que arranca las tasks y las espera. |
 | Pool: bucle del motor | `engine.RunAsync(cts.Token)` | Un tick cada `Trigger.PollSeconds`; nunca se solapa consigo mismo. |
 | Pool: worker | `Task.Run(() => WorkerLoopAsync(...))` | Toma las reuniones de la cola una a una. |
-| Pool: pasada en vivo | `LiveTranscription.TryStartPass` → `Task.Run(PassAsync)` | Transcribe la reunión que se está grabando cada 2 min. |
+| Pool: pasada en vivo | `LiveTranscription.TryStartPass` → `Task.Run(() => PassAsync(...))` | Transcribe la reunión que se está grabando cada 2 min (cada 15 s con la detección de tareas activada). |
+| Pool: comprobación de tareas | `TaskDetector.OnLivePass` → `Task.Run(() => DetectLiveAsync(meeting))` | Solo con la detección de tareas activada: pregunta al modelo de lenguaje por las líneas recién transcritas, una comprobación a la vez por reunión. |
 | Pool: estado, recarga, actualizaciones, retención | `RunEngineAsync` | Bucles que hacen `await` sobre temporizadores. |
 | Pool: esperas de eventos | `ThreadPool.RegisterWaitForSingleObject` | Llama a `cts.Cancel()`, `engine.RetryFailed()`, `engine.ApplySavedPause()` o `engine.DiscardCurrent()` cuando otro proceso activa un evento. |
 | "Earshot tray" (STA) | `TrayIcon` a través de `StaMessageLoop` | Bucle de mensajes de Windows Forms para el icono, su menú y sus globos. |
 | "Earshot screenshots" (STA) | `ScreenshotHotkey` a través de `StaMessageLoop` | Bucle de mensajes que recibe el mensaje del atajo global. |
+| "Earshot task" (STA) | `GlobalHotkey` a través de `StaMessageLoop`, solo mientras la detección de tareas está activada | Recibe el atajo "aquí hay una tarea" (`TaskDetection.Hotkey`) y llama a `TaskDetector.MarkHere`. |
 | Threads de captura WASAPI | `WasapiCapture` / `WasapiLoopbackCapture` de NAudio | Entregan buffers de audio (`DataAvailable`) cada 100 ms. |
 | Threads nativos de inferencia | whisper.cpp, sherpa-onnx | Calculan en la CPU o la GPU; su número sale de los ajustes y de `SherpaThreads.For`. |
 
@@ -377,7 +381,7 @@ fire-and-forget que lance una excepción la perdería en silencio.
 
 ```csharp
 // LiveTranscription.cs
-public bool TryStartPass(TimeSpan recorded)
+public bool TryStartPass(TimeSpan recorded, TimeSpan? margin = null, bool diarize = true)
 {
     if (!_pass.IsCompleted || _stop.IsCancellationRequested || _failures >= MaxFailures)
     {
@@ -385,7 +389,13 @@ public bool TryStartPass(TimeSpan recorded)
     }
 
     LastPass = recorded;
-    _pass = Task.Run(PassAsync);
+    if (diarize)
+    {
+        LastDiarization = recorded;
+    }
+
+    var live = margin ?? PcmTrackReader.LiveMargin;
+    _pass = Task.Run(() => PassAsync(live, diarize));
     return true;
 }
 ```
@@ -419,6 +429,43 @@ cancelar (es una sola llamada nativa); su modelo se libera más tarde, en un `Co
 ¿Por qué `StopLive` antes de cada transcripción de la cola? `TranscribeQueuedAsync` llama primero a
 `await StopLive()`: "un modelo a la vez". La pasada en vivo se reanuda en un tick posterior, cuando la cola está
 vacía.
+
+### La detección de tareas: junto al motor, nunca esperada
+
+Con la detección de tareas activada, el motor tiene un *compañero* (`RecordingEngine.Companion`, un `TaskDetector`; ver
+[Core: pipeline](../03-modules/core-pipeline.md#el-compañero-companion-meetingcompanioncs) y
+[Core: detección de tareas](../03-modules/core-task-detection.md)). Tres reglas impiden que ralentice o rompa la
+grabación:
+
+- **El motor nunca lo espera.** Al final de una pasada, `LiveTranscription` lo llama en el thread de la pasada, y
+  `OnLivePass` solo arranca una task y retorna. Después de una transcripción, el worker arranca
+  `_ = TellTranscribedAsync(...)` y sigue con la cola (el mismo patrón fire-and-forget que `RetryLaterAsync`: el
+  método captura sus propias excepciones).
+- **Lo que lance solo se registra en el log**: `CompanionPace` vuelve al ritmo propio del motor; `TellRecordingEnded`,
+  `LiveTranscription.Notify` y `TellTranscribedAsync` capturan y registran.
+- **Una comprobación a la vez por reunión.** El detector guarda, por reunión, la comprobación en curso (`Running`) y
+  un indicador `Pending`, bajo su propio `_gate` (un `Lock`):
+
+```csharp
+// TaskDetector.cs, OnLivePass (shortened)
+lock (_gate)
+{
+    meeting.Latest = transcript;
+    if (!meeting.Running.IsCompleted)
+    {
+        meeting.Pending = true;   // the check under way reads the latest lines again when it ends
+        return;
+    }
+
+    meeting.Running = Task.Run(() => DetectLiveAsync(meeting));
+}
+```
+
+`DetectLiveAsync` repite mientras se haya activado `Pending` durante su comprobación, cada vez sobre `meeting.Latest`:
+las pasadas que terminan durante una respuesta lenta no se encolan una a una, solo se lee la transcripción más
+reciente. El final de la reunión también se encadena después de `Running`: `OnRecordingEnded` detiene el modelo con
+`Running.ContinueWith(...)`, y `OnTranscribedAsync` espera a `Running` antes de la lectura final, así que dos
+comprobaciones de una misma reunión nunca se solapan.
 
 #### Por dentro: el presupuesto de CPU mientras se graba
 
@@ -764,6 +811,59 @@ private static async Task<FileStream> TakeTurnAsync(CancellationToken cancellati
 cuando lo cerramos, o cuando Windows lo cierra porque el proceso murió. Quien llama lo mantiene con
 `await using var turn = ...`.
 
+El modelo local de la detección de tareas no toma este lock: arranca su propio llama-server para la reunión que se
+está grabando ([Modelos de lenguaje](05-language-models-local-and-api.md#el-ciclo-de-vida-que-earshot-le-da-a-llama-server)).
+
+### Archivos de tareas: un mutex con nombre compartido por el grabador y la app
+
+El archivo de tareas de una reunión (`tasks.json` en la carpeta de la grabación, después `<transcripción>.tasks.json`)
+tiene dos escritores en dos procesos: el grabador añade tareas y mueve el archivo junto a la transcripción; la app marca
+una tarea como enviada o descartada, o pausa la detección para la reunión. Cada uno lee el archivo, lo cambia y lo
+escribe entero; dos a la vez perderían un cambio. Por eso toda escritura pasa por `TaskStore.Locked`:
+
+```csharp
+// TaskFile.cs
+private static T Locked<T>(Func<T> action)
+{
+    using var mutex = new Mutex(false, EarshotPaths.KernelObjectName("Tasks"));
+    bool owned;
+    try
+    {
+        owned = mutex.WaitOne(TimeSpan.FromSeconds(30));
+    }
+    catch (AbandonedMutexException)
+    {
+        owned = true; // the other process died while writing: the file is whole anyway (written aside first)
+    }
+
+    if (!owned)
+    {
+        // Never write without the lock: the other writer's change would be lost. Callers handle IOException.
+        throw new IOException("The task files are busy: another Earshot process did not let go of them.");
+    }
+
+    try
+    {
+        return action();
+    }
+    finally
+    {
+        mutex.ReleaseMutex();
+    }
+}
+```
+
+- Aquí un mutex con nombre es la herramienta adecuada, a diferencia de `details.lock`: el código de dentro es
+  **síncrono** (leer, cambiar, `SafeFile.WriteAllTextAtomic`), así que el mismo thread lo toma y lo libera.
+- Espera como mucho 30 s, y **nunca escribe sin él**: en su lugar, una `IOException`, que gestionan quienes llaman
+  (el detector la registra en el log y conserva el cambio en memoria).
+- `AbandonedMutexException` significa que el dueño murió teniéndolo; el archivo está entero de todos modos, porque se
+  escribe aparte y después se mueve a su sitio ([Escrituras atómicas de archivos](../08-concepts/atomic-file-writes.md)).
+- `TaskStore.Update`, `UpdateMeeting` (la app, cuando el archivo puede acabar de moverse: lo encuentra por `SessionId`)
+  y `Move` (el grabador, cuando la reunión se transcribe: lee el archivo **en disco** bajo el lock, así que una tarea
+  que la app marcó como enviada un momento antes sigue enviada) lo usan todos.
+- El nombre sale de `EarshotPaths.KernelObjectName`, así que una copia de prueba (`EARSHOT_HOME`) tiene el suyo.
+
 ### Procesos hijos
 
 | Hijo | Iniciado por | ¿Ligado a Earshot? | Cómo termina |
@@ -1004,6 +1104,10 @@ internal static bool Press()
 | Dos procesos de Earshot escriben el log en el mismo momento | `Log.Gate` solo protege los threads de un proceso. Una `IOException` causada por el otro proceso se traga: esa línea se pierde. |
 | El comando del hook nunca termina | `SessionHook` deja de esperar después de 30 min; el comando sigue ejecutándose (no está en el job). |
 | Una recarga de configuración ocurre en mitad de un tick | El tick conserva los objetos de sección que ya leyó; el siguiente tick ve los nuevos. |
+| Una pasada en vivo termina mientras una comprobación de tareas todavía espera al modelo | Se activa `Pending`; cuando la comprobación termina, la siguiente lee la transcripción más reciente. Las pasadas nunca se encolan. |
+| La app marca una tarea como enviada mientras el grabador mueve el archivo junto a la transcripción | Los dos toman `Local\Earshot.Tasks`; `Move` lee el archivo en disco bajo el lock, así que la tarea sigue enviada. |
+| El otro proceso retiene el lock de las tareas más de 30 s | `IOException` ("The task files are busy"); no se escribe nada sin el lock. |
+| El detector de tareas lanza una excepción | En el log; la grabación y la transcripción siguen. |
 
 ## Pruebas
 
@@ -1016,6 +1120,8 @@ internal static bool Press()
 | `FrontWindowTests` (pruebas de la app) | `OpeningAgainBringsTheOpenWindowForward`, `TheAppCanAskTheDashboardToGiveWay`, `WithoutAnOpenWindowNothingIsSignaled`. |
 | `StatusFileTests` | La instantánea hace el viaje de ida y vuelta por el archivo; un archivo ausente o corrupto se lee como null; `Delete` tolera la ausencia; el proceso en segundo plano arranca oculto y marcado. |
 | `KernelObjectNameTests` (en `ConfigurationTests.cs`) | `Installed_copy_keeps_the_historical_names` (`Local\Earshot.Run`), `Each_data_folder_gets_its_own_names`. |
+| `RecordingEngineCompanionTests` | `A_failing_companion_never_stops_the_recording_or_the_transcript`: un compañero que lanza excepciones en todas partes, y la transcripción se escribe igualmente. |
+| `TaskDetectorTests` | `A_task_sent_while_the_meeting_is_transcribed_stays_sent_and_is_found_once_its_file_moved`: un cambio hecho mientras se transcribe la reunión sobrevive a `Move`, y `UpdateMeeting` encuentra el archivo movido. |
 
 Consulta [Pruebas](../04-tests/01-tests.md) para ver cómo funcionan los fakes.
 
@@ -1063,3 +1169,9 @@ Consulta [Pruebas](../04-tests/01-tests.md) para ver cómo funcionan los fakes.
 8. ¿Por qué el manejador de cierre de la consola se bloquea hasta 4 s?
    <details><summary>Respuesta</summary>Windows termina el proceso cuando el manejador vuelve. Bloquearse sobre
    `stopped` da al motor tiempo para finalizar los archivos WAV y guardar la sesión antes de eso.</details>
+
+9. ¿Por qué `TaskStore` puede usar un mutex con nombre, cuando `DetailsGenerator` eligió un archivo de bloqueo para el
+   mismo tipo de trabajo?
+   <details><summary>Respuesta</summary>Un mutex pertenece a un thread. Quien tiene el turno de `TakeTurnAsync` hace
+   `await` mientras lo tiene, así que puede reanudarse en otro thread. `TaskStore.Locked` solo ejecuta código síncrono
+   (leer, cambiar, escribir), así que el thread que esperó al mutex es el que lo libera.</details>

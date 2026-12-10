@@ -2,7 +2,7 @@
 
 [← Home](../README.md) · [Overview](01-what-earshot-does.md) · [Home](../README.md) · Next: [Architecture →](02-architecture.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 This page describes the product **from an engineer's point of view**: the problem it solves, what the code
 promises and what it does not, the programs it is made of, every file it reads or writes, and exactly when it
@@ -44,7 +44,8 @@ No bot, no account, no upload.
    ("Others", `others.wav`) are written as two 16 kHz mono WAV files that share one clock.
    See [Audio](../03-modules/core-audio.md) and [Windows audio and WASAPI](../02-fundamentals/02-windows-audio-and-wasapi.md).
 3. **Transcribes while recording.** Every 2 minutes of a meeting, what was recorded so far is transcribed (a
-   little behind), so that when it ends only the last minutes are left. See [Pipeline](../03-modules/core-pipeline.md).
+   little behind), so that when it ends only the last minutes are left. With task detection on, every 15 s
+   instead (step 9). See [Pipeline](../03-modules/core-pipeline.md).
 4. **Ends the session** after `Trigger.GraceSeconds` (default 20 s) without any relevant app on the
    microphone, so a mute or a device switch does not split one meeting in two.
 5. **Turns audio into text.** Each track goes through voice-activity detection and Whisper; echo and typical
@@ -55,8 +56,12 @@ No bot, no account, no upload.
    screenshots taken during the meeting. See [Output](../03-modules/core-output.md).
 8. **Optionally describes the meeting** (subject, tags, people, summary) with a local language model or an
    AI provider. See [Meeting details](../03-modules/core-details.md).
-9. **Cleans up** transcripts and recordings older than `Retention.Days` (default 30). See
-   [Retention](../03-modules/core-retention.md).
+9. **Optionally points out tasks** while the meeting goes on (`TaskDetection.Enabled`, off by default): a
+   language model reads the lines just transcribed, each task someone asked for becomes a card in the app, and
+   only a click opens it in the Codex or Claude app with the prompt written, **not sent**. See
+   [Task detection](../03-modules/core-task-detection.md).
+10. **Cleans up** transcripts and recordings older than `Retention.Days` (default 30), and task lists older than
+    `TaskDetection.KeepDays` (default 30). See [Retention](../03-modules/core-retention.md).
 
 The full story, step by step and with diagrams, is [The life of a meeting](03-life-of-a-meeting.md).
 
@@ -74,9 +79,10 @@ These are promises the code is built around. Each one names where it is enforced
 | **A crash loop cannot happen** | A session that was `Transcribing` when Earshot died `SessionStore.MaxAttempts` (3) times is marked `Failed` instead of retried at every start (commit `1faac82`). |
 | **A failed transcription keeps its audio** | `Failed` sessions are skipped by retention and listed in the tray, the dashboard, `earshot status`; `earshot retry` transcribes them again (commit `1faac82`). |
 | **Updates never interrupt a meeting** | The update loop waits while `RecordingEngine.IsBusy` (a meeting being recorded, or meetings waiting for / undergoing transcription). |
-| **Logs never contain what was said** | `Log` is documented as "operational metadata only"; `StatusFile` as "metadata only, never transcript text". This is a convention every caller follows, not something the logger can check. |
+| **Logs never contain what was said** | `Log` is documented as "operational metadata only"; `StatusFile` as "metadata only, never transcript text". This is a convention every caller follows, not something the logger can check. The task detection part of `status.json` (`TaskDetectionStatus`) holds counts and paths only, and the detector logs a task by its id, not its title (test `The_log_never_holds_what_was_said`). |
 | **Settings changes apply without restart** (most of them) | `ConfigReloader` watches `config.json` every 2 s; `LiveConfig` swaps the sections of the running options. A few keys wait for a restart (see [Architecture › Live configuration](02-architecture.md#live-configuration)). |
 | **A portable or test copy never disturbs the installed one** | With `EARSHOT_HOME` set, every kernel object name, the startup entry and the API-key vault get a suffix derived from that folder (`EarshotPaths.InstanceName`, commits `a8bd62d`, `ffd3ac5`). |
+| **Task detection never acts by itself, and changes nothing when off** | Off (the default), `TaskDetector.Pace` answers `null` and the engine keeps its own pace; nothing else of it runs. On, a task is only a card: the app opens it in an agent's app on the user's click (`AgentHandoff.Open`), with the prompt written and not sent. The engine never waits for the detector and only logs what it throws (`RecordingEngine.Companion`). |
 | **A helper process never outlives Earshot** | `llama-server.exe` is put in a Windows *job object* with "kill on job close" (`ChildProcessJob`). See [Job objects](../08-concepts/job-objects.md). |
 
 ## What it does not guarantee
@@ -91,7 +97,8 @@ design.
 | **Keeping very short sessions** | A session shorter than `Trigger.MinSessionSeconds` (60 s) is deleted, unless it has screenshots (`RecordingEngine.Finish`). |
 | **Correct spelling of names and jargon** | Whisper guesses; the vocabulary list (`Transcription.Vocabulary`) helps but cannot promise. |
 | **Correct speaker labels** | Diarization is statistical: overlapping speech and similar voices get mixed (README, *Who is speaking?*). Only *Me* vs *Others* is reliable, because those are separate tracks. |
-| **Real-time captions** | Live transcription runs every 2 minutes and leaves the last 30 s alone (`PcmTrackReader.LiveMargin`). The transcript is complete only after the meeting ends. |
+| **Real-time captions** | Live transcription runs every 2 minutes and leaves the last 30 s alone (`PcmTrackReader.LiveMargin`); with task detection on, every 15 s with a 3-s margin (`TaskDetection.IntervalSeconds`, `TaskDetector.FastMargin`). The transcript is complete only after the meeting ends. |
+| **Finding every task, and only real ones** | A language model decides (`TaskDetection.Sensitivity`: `strict`, `normal`, `broad`); the shortcut `Shift+Win+K` asks it to look again at the 90 s before it was pressed. |
 | **The very last seconds before a hard power-off** | The OS kills the process; audio written since the last flush (at most about 5 s) may be lost. The rest is recovered on the next start. |
 | **Protection from malware running as you** | Transcripts are plain files in your profile; the API key is protected by Windows for your logon, which any program running as you can also use (`ApiKeyVault` remarks). |
 | **Anything but Windows 10/11 x64** | `Directory.Build.props` targets `net11.0-windows` and `win-x64`; audio capture is WASAPI, detection reads Windows-only data. |
@@ -110,7 +117,7 @@ The repository builds **three projects** into **two executables**. The details o
 |---|---|---|---|
 | [`src/Earshot.Core`](../../../../src/Earshot.Core) | `Earshot.Core.dll` (inside both executables) | Everything that is not a user interface: detection, audio, transcription, diarization, pipeline, output, details, retention, updates, platform glue. | Nobody: it is a library. |
 | [`src/Earshot.Cli`](../../../../src/Earshot.Cli) | `earshot.exe` | The command line ([Spectre.Console](../02-fundamentals/09-console-apps-with-spectre.md)), **and** the background recorder with its tray icon (`earshot run --background`), **and** the terminal dashboard (`earshot`), **and** the MCP server (`earshot mcp`). | You, Windows at logon, the app, an AI agent. |
-| [`src/Earshot.App`](../../../../src/Earshot.App) | `earshot-app.exe` | A WPF window "over" the recorder: settings, meeting list and search, voices, models, AI summaries. It **never records**. | You (Start menu), the tray menu (*Open Earshot*). |
+| [`src/Earshot.App`](../../../../src/Earshot.App) | `earshot-app.exe` | A WPF window "over" the recorder: settings, meeting list and search, voices, models, AI summaries, the tasks found in meetings. It **never records**. | You (Start menu), the tray menu (*Open Earshot*). |
 
 ```mermaid
 flowchart LR
@@ -155,7 +162,8 @@ points to a specific configuration file.
 |---|---|---|---|---|
 | `config.json` | ConfigDir | `ConfigStore.Save` (CLI `config`, app pages, setup) | everyone; `ConfigReloader` in the recorder every 2 s | All settings (`EarshotOptions`). See [Configuration](../03-modules/core-configuration.md). |
 | `app.json` | LocalDir | the app (`AppPreferences`) | the app | Theme, accent color, interface language. (The README says "next to `config.json`"; the code puts it in LocalDir. Same folder only with `EARSHOT_HOME`.) |
-| `status.json` | LocalDir | the recorder, every second (`StatusFile.Write`) | dashboard, tray, app, `earshot skip`, `earshot mcp` | A `StatusSnapshot`: state, app, levels, queue, failed meetings, pause, last 8 log events. Deleted when the recorder stops. |
+| `status.json` | LocalDir | the recorder, every second (`StatusFile.Write`) | dashboard, tray, app, `earshot skip`, `earshot mcp` | A `StatusSnapshot`: state, app, levels, queue, failed meetings, pause, last 8 log events, and with task detection on its state, counts and file paths (`Tasks`). Deleted when the recorder stops. |
+| `open-page.txt` | LocalDir | the tray, when a task balloon is clicked (`AppPageRequest.Write`) | the app, when it opens or comes to the front (`AppPageRequest.Take`, then deleted) | The page to show (`tasks`). Ignored after a minute. |
 | `pause.json` | LocalDir | `earshot pause`, the app, the tray (`PauseState`) | the recorder | Until when recording is paused. Absent = not paused. Survives restarts. |
 | `voices.json` | LocalDir | `earshot voices add`, the app (`VoiceLibrary`) | the transcriber | Voice prints (numbers), never audio. |
 | `details.lock` | LocalDir | `DetailsGenerator.TakeTurnAsync` | other Earshot processes | An exclusive, delete-on-close file: one local language model at a time on this computer. |
@@ -169,11 +177,14 @@ points to a specific configuration file.
 | `...\me.wav.chunks.json` | session folder | `ChunkCache` | the final transcription | Text already transcribed while recording. |
 | `...\others.wav.diarization.json` | session folder | `DiarizationCache` | the final diarization | Speaker windows already done. |
 | `...\others.wav.voices.json` | session folder | `MeetingVoices` | `earshot voices add --transcript` | Each speaker's voice print. |
+| `...\tasks.json` | session folder | the recorder and the app, through `TaskStore.Update` (named mutex, atomic) | the app's *Tasks* page, `earshot mcp` | Task detection only: the meeting's tasks while it goes on (`TaskFile`). Moved next to the transcript at the end. |
+| `...\live.md` | session folder | `TaskDetector`, after each live pass | `earshot mcp` (`live_transcript`) | Task detection only: what is transcribed so far, as transcript lines. |
 | `...\meeting.mp3` (etc.) | session folder | `SessionTranscriber.SaveRecordingOnly` | your own tools | Only when `Transcription.Enabled = false`. |
 | `<date>\<HHmm-app-title>.md` (or `.txt`) | TranscriptsDir | `TranscriptWriter.Write` | you, the app, search, MCP, retention | The transcript. Carries the marker `generator: Earshot` so retention knows it is Earshot's. |
 | `<name>.mp3`, `<name>.me.mp3`, `<name>.others.mp3` | TranscriptsDir | `MeetingAudioExporter` | you | The meeting's audio next to its transcript. |
 | `<name>\00-12-34.png` | TranscriptsDir | `SessionStore.AddScreenshot` | the transcript links it | Screenshots taken with `Shift+Win+X`. |
 | `<name>.details.json` | TranscriptsDir | `MeetingDetailsFile.Write` | the app, search, MCP | Subject, tags, people, summary. |
+| `<name>.tasks.json` | TranscriptsDir | `TaskStore.Move` (the recorder), then `TaskStore.Update` (the app) | the app, MCP, retention | The tasks found in the meeting and their state (new, sent, dismissed). Deleted with the transcript, or after `TaskDetection.KeepDays`. |
 | `<name>.summary.md` | TranscriptsDir | an AI agent (the [skill](../03-modules/agent-skill.md)) — **never Earshot** | the app, search, MCP, retention | Human summary with YAML front matter. |
 | `earshot.exe.new`, `earshot.exe.old` | install folder | `UpdateService` | the next start (cleanup) | The update being installed / the previous version. |
 | `HKCU\...\CurrentVersion\Run` value `Earshot` | registry | `StartupRegistration` | Windows at logon | `"...\earshot.exe" run --background`. See [Windows registry](../08-concepts/windows-registry.md). |
@@ -202,13 +213,15 @@ Earshot's privacy rests on four decisions, each visible in the code:
    listed in the next section.
 3. **Metadata-only side channels.** The log (`Log`), the status file (`StatusFile`) and the tray balloons carry
    app names, times, paths and error messages, never transcript text. `EngineEvents` centralizes the two log
-   messages other code parses, so they cannot drift.
+   messages other code parses, so they cannot drift. One exception: the *Task detected* balloon shows the
+   task's title, which the language model wrote from what was said.
 4. **Secrets in the OS store.** API keys go to the Windows Credential Manager with `CRED_PERSIST_LOCAL_MACHINE`
    ("never roams"), are typed only in the app (not on the command line, so they stay out of shell history), and
    are sent only to the provider's own host over HTTPS (`ApiDetails` guard).
 
 What is **not** protected by Earshot: transcripts and audio are ordinary files readable by anything running as
-you; sending a transcript to a cloud AI (chat, agent, or `Details.Provider`) is your choice; the
+you; sending a transcript to a cloud AI (chat, agent, `Details.Provider`, or task detection with a provider)
+is your choice, and so is sending a task to the Codex or Claude app; the
 `Output.OnSessionComplete` command is yours. The security side is covered in depth in the
 [threat model](../06-security-and-privacy/01-threat-model.md).
 
@@ -224,7 +237,8 @@ you; sending a transcript to a cloud AI (chat, agent, or `Details.Provider`) is 
 | Update check | `api.github.com/repos/<Updates.Repository>/releases` (`UpdateService.CheckAsync`) | 1 min after start, then every `Updates.CheckIntervalHours` (6 h), if `Updates.AutoCheck` | — |
 | Update download | the release assets (HTTPS only) | When a newer version exists and `Updates.AutoInstall` | SHA-256 from the release's `.sha256` asset, when it is published. |
 | Meeting transcript text + vocabulary | `api.anthropic.com`, `api.openai.com`, `generativelanguage.googleapis.com` (`ApiDetails`) | Only with `Details.Provider` set and a key saved | HTTPS; any other host is refused. |
-| Nothing else | — | — | `llama-server` runs with `--offline` and listens on `127.0.0.1` only. The MCP server talks over stdio. |
+| The lines just transcribed (and the `TaskDetection.ContextMinutes` before them), the meeting's title, the titles of the tasks already found, your projects' names and keywords | The same three hosts (`TaskModels` → `ApiDetails`) | While a meeting is recorded, every `TaskDetection.IntervalSeconds` (15 s), only with `TaskDetection.Enabled` and a provider: `TaskDetection.Provider`, or the default `summaries`, which follows `Details.Provider` | HTTPS; the same host check. With the local model, nothing leaves the computer. |
+| Nothing else | — | — | `llama-server` runs with `--offline` and listens on `127.0.0.1` only. The MCP server talks over stdio. A task sent to an agent is a `codex://` or `claude://` link opened by Windows on your click; what that app does next is its own. |
 
 > ⚠️ **Watch out.** "Verified" above means *integrity of the download*, not *authenticity of the author*: a
 > checksum published next to a file in the same release protects against a broken download, not against a
@@ -249,7 +263,7 @@ you; sending a transcript to a cloud AI (chat, agent, or `Details.Provider`) is 
    <details><summary>Answer</summary>`RecoverUnfinished` finds the session with `Status = Recording` in its `session.json`, sets `EndedAt` to the last write time of its WAV files, and queues it. Before transcribing, `WavFile.RepairHeader` fixes the WAV sizes.</details>
 4. Where is `app.json`, and where does the README say it is?
    <details><summary>Answer</summary>In `EarshotPaths.LocalDir` (`%LOCALAPPDATA%\Earshot`). The README says "next to `config.json`", which is in `%APPDATA%\Earshot`; they coincide only with `EARSHOT_HOME`.</details>
-5. Which outgoing connection can send what was said in a meeting, and what turns it on?
-   <details><summary>Answer</summary>Only the meeting-details request to an AI provider (Anthropic, OpenAI, Google), when `Details.Provider` is not `local` and a key was saved in the app. It sends the transcript text and the vocabulary.</details>
+5. Which outgoing connections can send what was said in a meeting, and what turns them on?
+   <details><summary>Answer</summary>Two requests to an AI provider (Anthropic, OpenAI, Google), each needing a key saved in the app: the meeting details, when `Details.Provider` is not `local` (the transcript text and the vocabulary); and task detection, when `TaskDetection.Enabled` is on and its provider (or, with `summaries`, the details' one) is not `local` (the lines just said, every few seconds, while the meeting is recorded).</details>
 6. Why does `status.json` exist at all, instead of the app asking the recorder directly?
    <details><summary>Answer</summary>The recorder is another process. Writing a small JSON snapshot every second is the simplest inter-process channel that many readers (tray, dashboard, app, MCP, `earshot skip`) can use without any connection or protocol. See [Inter-process communication](../08-concepts/inter-process-communication.md).</details>

@@ -2,7 +2,7 @@
 
 [← Conceptos](README.md) · [Inicio](../README.md)
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 > **En una frase:** un modelo de lenguaje grande (LLM, *large language model*) es una red neuronal que, dado un
 > texto, predice el trozo de texto siguiente más probable (un *token*); repitiendo esa predicción escribe
@@ -16,6 +16,10 @@ quieres algo más corto: "**Progress Tracker offline**, etiquetas *Progress Trac
 decidieron guardar los datos en el navegador". Escribir eso requiere **entender** la conversación: de qué trataba,
 qué nombres son proyectos y cuáles son personas, qué se decidió. Las reglas escritas a mano no pueden hacerlo; un
 modelo de lenguaje sí, en unos pocos segundos.
+
+Un segundo trabajo, opcional, usa los mismos modelos: la [detección de tareas](../03-modules/core-task-detection.md)
+(apagada por defecto) le pregunta a un modelo, mientras se graba la reunión, qué tareas pidió alguien en las líneas
+recién dichas.
 
 ## Analogía
 
@@ -79,6 +83,20 @@ enmascarando cada token que rompería el esquema: *decodificación restringida*)
 { "subject": "…", "tags": ["…"], "people": ["…"], "summary": "…" }
 ```
 
+La detección de tareas pide otra forma (`TaskPrompt.Schema()`), con todos los campos obligatorios y `confidence`
+solo `high` o `medium`:
+
+```json
+{ "tasks": [ { "title": "…", "description": "…", "quote": "…", "requested_by": "…", "time": "…", "project": "…", "questions": ["…"], "confidence": "high" } ] }
+```
+
+El mismo esquema va por los dos caminos: a `llama-server` como formato de respuesta `json_schema`
+(`LlamaServer.CompleteJsonAsync`, como mucho 1.500 tokens de respuesta, un contexto de 8.192 tokens), y a un
+proveedor como salida estructurada (`ApiDetails.AskJsonAsync`, nombre del esquema `meeting_tasks`, como mucho 4.000
+tokens de respuesta). Como con los detalles, la forma no garantiza el contenido: `TaskPrompt.Parse` lee solo entre la
+primera `{` y la última `}` y omite una tarea sin título, y `TaskDetector` omite una cuyo título coincide con una
+tarea ya encontrada (`TaskPrompt.SameTask`).
+
 ### 6. Razonamiento
 
 Algunos modelos primero "piensan" en tokens extra y luego responden. Es mejor en tareas difíciles, más lento y (en
@@ -130,7 +148,7 @@ descartarían.
 | Archivo del modelo | GGUF, 3–6 GB, cuantizado a 4 bits ([Cuantización de modelos](model-quantization.md)) | En los servidores del proveedor |
 | Hardware | Tarjeta gráfica vía Vulkan, o procesador ([Runtimes de GPU](gpu-runtimes-cuda-vulkan.md)) | Ninguno en local |
 | Coste | Gratis | Por millón de tokens |
-| Privacidad | Nada sale del equipo | Se envía el texto de la transcripción |
+| Privacidad | Nada sale del equipo | Se envía el texto de la transcripción (con la detección de tareas, las líneas recién dichas, durante la reunión) |
 
 ## Dónde aparece en Earshot
 
@@ -142,6 +160,7 @@ descartarían.
 | [`DetailsCatalog`](../03-modules/core-details.md#detailscatalog) | Los tres modelos locales (Qwen 3.5 4B, Gemma 4 E4B, Qwen 3.5 9B) fijados por SHA-256. |
 | [`ApiDetails`](../03-modules/core-details.md#apidetails) | Envía los mismos prompts a un proveedor a través de `IChatClient`. |
 | [`ApiCatalog`](../03-modules/core-details.md#apicatalog) | Proveedores, modelos, precios por millón de tokens, coste por hora. |
+| [`TaskPrompt`, `TaskModels`, `TaskDetector`](../03-modules/core-task-detection.md) | Detección de tareas: los prompts y el esquema de una verificación, el modelo local o de API (`TaskDetection.Provider`) y las verificaciones cada pocos segundos durante una reunión. |
 | [Skill `analyze-meeting`](../03-modules/agent-skill.md) | Instrucciones para un agente de IA (otro LLM, ejecutado por el usuario) para que escriba un resumen completo cuyo front matter contiene los mismos cuatro detalles. |
 
 La explicación completa, desde cero hasta el código de Earshot, está en la página de fundamentos

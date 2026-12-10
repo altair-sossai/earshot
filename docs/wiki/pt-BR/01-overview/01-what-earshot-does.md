@@ -2,7 +2,7 @@
 
 [← Início](../README.md) · [Visão geral](01-what-earshot-does.md) · [Início](../README.md) · Próximo: [Arquitetura →](02-architecture.md)
 
-> Conferida contra o código em 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Conferida contra o código em 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Esta página descreve o produto **do ponto de vista de um engenheiro**: o problema que ele resolve, o que o código
 promete e o que não promete, os programas de que ele é feito, cada arquivo que ele lê ou escreve, e exatamente
@@ -46,8 +46,8 @@ Sem bot, sem conta, sem upload.
    16 kHz que compartilham um único relógio.
    Veja [Áudio](../03-modules/core-audio.md) e [Áudio do Windows e WASAPI](../02-fundamentals/02-windows-audio-and-wasapi.md).
 3. **Transcreve enquanto grava.** A cada 2 minutos de reunião, o que foi gravado até ali é transcrito (com um
-   pequeno atraso), para que, quando ela terminar, só faltem os últimos minutos. Veja
-   [Pipeline](../03-modules/core-pipeline.md).
+   pequeno atraso), para que, quando ela terminar, só faltem os últimos minutos. Com a detecção de tarefas
+   ligada, a cada 15 s (passo 9). Veja [Pipeline](../03-modules/core-pipeline.md).
 4. **Encerra a sessão** depois de `Trigger.GraceSeconds` (padrão 20 s) sem nenhum app relevante no microfone,
    para que silenciar o microfone ou trocar de dispositivo não divida uma reunião em duas.
 5. **Transforma áudio em texto.** Cada faixa passa pela detecção de atividade de voz e pelo Whisper; o eco e as
@@ -58,8 +58,12 @@ Sem bot, sem conta, sem upload.
    capturas de tela feitas durante a reunião. Veja [Saída](../03-modules/core-output.md).
 8. **Opcionalmente descreve a reunião** (assunto, tags, pessoas, resumo) com um modelo de linguagem local ou um
    provedor de IA. Veja [Detalhes da reunião](../03-modules/core-details.md).
-9. **Limpa** transcrições e gravações mais antigas que `Retention.Days` (padrão 30). Veja
-   [Retenção](../03-modules/core-retention.md).
+9. **Opcionalmente aponta tarefas** enquanto a reunião acontece (`TaskDetection.Enabled`, desligada por
+   padrão): um modelo de linguagem lê as falas recém-transcritas, cada tarefa que alguém pediu vira um cartão no
+   aplicativo, e só um clique a abre no app do Codex ou do Claude com o prompt escrito, **não enviado**. Veja
+   [Detecção de tarefas](../03-modules/core-task-detection.md).
+10. **Limpa** transcrições e gravações mais antigas que `Retention.Days` (padrão 30), e listas de tarefas mais
+    antigas que `TaskDetection.KeepDays` (padrão 30). Veja [Retenção](../03-modules/core-retention.md).
 
 A história completa, passo a passo e com diagramas, está em [A vida de uma reunião](03-life-of-a-meeting.md).
 
@@ -77,9 +81,10 @@ Estas são promessas em torno das quais o código é construído. Cada uma diz o
 | **Um loop de crashes não pode acontecer** | Uma sessão que estava `Transcribing` quando o Earshot morreu `SessionStore.MaxAttempts` (3) vezes é marcada como `Failed` em vez de ser tentada de novo a cada inicialização (commit `1faac82`). |
 | **Uma transcrição que falhou mantém o seu áudio** | Sessões `Failed` são puladas pela retenção e listadas no ícone perto do relógio, no painel e em `earshot status`; `earshot retry` as transcreve de novo (commit `1faac82`). |
 | **As atualizações nunca interrompem uma reunião** | O loop de atualização espera enquanto `RecordingEngine.IsBusy` (uma reunião sendo gravada, ou reuniões esperando ou passando por transcrição). |
-| **Os logs nunca contêm o que foi dito** | O `Log` é documentado como "operational metadata only" (só metadados operacionais); o `StatusFile` como "metadata only, never transcript text" (só metadados, nunca texto de transcrição). É uma convenção que todo chamador segue, não algo que o logger consiga conferir. |
+| **Os logs nunca contêm o que foi dito** | O `Log` é documentado como "operational metadata only" (só metadados operacionais); o `StatusFile` como "metadata only, never transcript text" (só metadados, nunca texto de transcrição). É uma convenção que todo chamador segue, não algo que o logger consiga conferir. A parte da detecção de tarefas no `status.json` (`TaskDetectionStatus`) tem só contagens e caminhos, e o detector registra uma tarefa pelo seu id, não pelo título (teste `The_log_never_holds_what_was_said`). |
 | **Mudanças de configuração valem sem reiniciar** (a maioria delas) | O `ConfigReloader` vigia o `config.json` a cada 2 s; o `LiveConfig` troca as seções das opções em execução. Algumas chaves esperam um reinício (veja [Arquitetura › Configuração ao vivo](02-architecture.md#configuração-ao-vivo)). |
 | **Uma cópia portátil ou de teste nunca atrapalha a instalada** | Com `EARSHOT_HOME` definido, todo nome de objeto do kernel, a entrada de inicialização e o cofre de chaves de API ganham um sufixo derivado dessa pasta (`EarshotPaths.InstanceName`, commits `a8bd62d`, `ffd3ac5`). |
+| **A detecção de tarefas nunca age sozinha, e desligada não muda nada** | Desligada (o padrão), `TaskDetector.Pace` responde `null` e o motor mantém o seu próprio ritmo; nada mais dela roda. Ligada, uma tarefa é só um cartão: o aplicativo a abre no app de um agente quando o usuário clica (`AgentHandoff.Open`), com o prompt escrito e não enviado. O motor nunca espera pelo detector e só registra no log o que ele lança (`RecordingEngine.Companion`). |
 | **Um processo auxiliar nunca sobrevive ao Earshot** | O `llama-server.exe` é colocado num *job object* do Windows com "kill on job close" (matar ao fechar o job) (`ChildProcessJob`). Veja [Job objects](../08-concepts/job-objects.md). |
 
 ## O que ele não garante
@@ -93,7 +98,8 @@ Conhecer os limites importa tanto quanto conhecer os recursos. Nenhum destes é 
 | **Manter sessões muito curtas** | Uma sessão mais curta que `Trigger.MinSessionSeconds` (60 s) é apagada, a não ser que tenha capturas de tela (`RecordingEngine.Finish`). |
 | **A grafia correta de nomes e jargões** | O Whisper adivinha; a lista de vocabulário (`Transcription.Vocabulary`) ajuda, mas não pode prometer. |
 | **Rótulos corretos de quem falou** | A diarização é estatística: falas sobrepostas e vozes parecidas se misturam (README, *Who is speaking?*). Só *Me* vs *Others* é confiável, porque são faixas separadas. |
-| **Legendas em tempo real** | A transcrição ao vivo roda a cada 2 minutos e deixa os últimos 30 s de lado (`PcmTrackReader.LiveMargin`). A transcrição só fica completa depois que a reunião termina. |
+| **Legendas em tempo real** | A transcrição ao vivo roda a cada 2 minutos e deixa os últimos 30 s de lado (`PcmTrackReader.LiveMargin`); com a detecção de tarefas ligada, a cada 15 s com uma margem de 3 s (`TaskDetection.IntervalSeconds`, `TaskDetector.FastMargin`). A transcrição só fica completa depois que a reunião termina. |
+| **Encontrar toda tarefa, e só as reais** | Quem decide é um modelo de linguagem (`TaskDetection.Sensitivity`: `strict`, `normal`, `broad`); o atalho `Shift+Win+K` pede que ele releia os 90 s antes de ser pressionado. |
 | **Os últimos segundos antes de um desligamento abrupto** | O sistema operacional mata o processo; o áudio escrito desde o último flush (no máximo cerca de 5 s) pode se perder. O resto é recuperado na próxima inicialização. |
 | **Proteção contra malware rodando como você** | As transcrições são arquivos comuns no seu perfil; a chave de API é protegida pelo Windows para o seu logon, que qualquer programa rodando como você também pode usar (observações em `ApiKeyVault`). |
 | **Qualquer coisa além de Windows 10/11 x64** | O `Directory.Build.props` tem como alvo `net11.0-windows` e `win-x64`; a captura de áudio é WASAPI, a detecção lê dados que só existem no Windows. |
@@ -112,7 +118,7 @@ O repositório compila **três projetos** em **dois executáveis**. Os detalhes 
 |---|---|---|---|
 | [`src/Earshot.Core`](../../../../src/Earshot.Core) | `Earshot.Core.dll` (dentro dos dois executáveis) | Tudo o que não é interface do usuário: detecção, áudio, transcrição, diarização, pipeline, saída, detalhes, retenção, atualizações, cola com a plataforma. | Ninguém: é uma biblioteca. |
 | [`src/Earshot.Cli`](../../../../src/Earshot.Cli) | `earshot.exe` | A linha de comando ([Spectre.Console](../02-fundamentals/09-console-apps-with-spectre.md)), **e** o gravador em segundo plano com o seu ícone perto do relógio (`earshot run --background`), **e** o painel no terminal (`earshot`), **e** o servidor MCP (`earshot mcp`). | Você, o Windows no logon, o aplicativo, um agente de IA. |
-| [`src/Earshot.App`](../../../../src/Earshot.App) | `earshot-app.exe` | Uma janela WPF "por cima" do gravador: configurações, lista de reuniões e pesquisa, vozes, modelos, resumos com IA. Ela **nunca grava**. | Você (menu Iniciar), o menu do ícone perto do relógio (*Open Earshot*). |
+| [`src/Earshot.App`](../../../../src/Earshot.App) | `earshot-app.exe` | Uma janela WPF "por cima" do gravador: configurações, lista de reuniões e pesquisa, vozes, modelos, resumos com IA, as tarefas encontradas nas reuniões. Ela **nunca grava**. | Você (menu Iniciar), o menu do ícone perto do relógio (*Open Earshot*). |
 
 ```mermaid
 flowchart LR
@@ -157,7 +163,8 @@ aponta para um arquivo de configuração específico.
 |---|---|---|---|---|
 | `config.json` | ConfigDir | `ConfigStore.Save` (`config` da CLI, páginas do aplicativo, configuração inicial) | todos; `ConfigReloader` no gravador a cada 2 s | Todas as configurações (`EarshotOptions`). Veja [Configuração](../03-modules/core-configuration.md). |
 | `app.json` | LocalDir | o aplicativo (`AppPreferences`) | o aplicativo | Tema, cor de destaque, idioma da interface. (O README diz "next to `config.json`", ao lado do `config.json`; o código o coloca em LocalDir. Mesma pasta só com `EARSHOT_HOME`.) |
-| `status.json` | LocalDir | o gravador, a cada segundo (`StatusFile.Write`) | painel, ícone perto do relógio, aplicativo, `earshot skip`, `earshot mcp` | Um `StatusSnapshot`: estado, app, níveis, fila, reuniões que falharam, pausa, últimos 8 eventos de log. Apagado quando o gravador para. |
+| `status.json` | LocalDir | o gravador, a cada segundo (`StatusFile.Write`) | painel, ícone perto do relógio, aplicativo, `earshot skip`, `earshot mcp` | Um `StatusSnapshot`: estado, app, níveis, fila, reuniões que falharam, pausa, últimos 8 eventos de log e, com a detecção de tarefas ligada, o estado dela, contagens e caminhos de arquivos (`Tasks`). Apagado quando o gravador para. |
+| `open-page.txt` | LocalDir | o ícone perto do relógio, quando um balão de tarefa é clicado (`AppPageRequest.Write`) | o aplicativo, quando abre ou vem para a frente (`AppPageRequest.Take`, e depois apagado) | A página a mostrar (`tasks`). Ignorado depois de um minuto. |
 | `pause.json` | LocalDir | `earshot pause`, o aplicativo, o ícone perto do relógio (`PauseState`) | o gravador | Até quando a gravação está pausada. Ausente = não pausada. Sobrevive a reinícios. |
 | `voices.json` | LocalDir | `earshot voices add`, o aplicativo (`VoiceLibrary`) | o transcritor | Impressões de voz (números), nunca áudio. |
 | `details.lock` | LocalDir | `DetailsGenerator.TakeTurnAsync` | outros processos do Earshot | Um arquivo exclusivo, apagado ao fechar: um modelo de linguagem local por vez neste computador. |
@@ -171,11 +178,14 @@ aponta para um arquivo de configuração específico.
 | `...\me.wav.chunks.json` | pasta da sessão | `ChunkCache` | a transcrição final | Texto já transcrito durante a gravação. |
 | `...\others.wav.diarization.json` | pasta da sessão | `DiarizationCache` | a diarização final | Janelas de quem falou já processadas. |
 | `...\others.wav.voices.json` | pasta da sessão | `MeetingVoices` | `earshot voices add --transcript` | A impressão de voz de cada pessoa que fala. |
+| `...\tasks.json` | pasta da sessão | o gravador e o aplicativo, via `TaskStore.Update` (mutex nomeado, atômico) | a página *Tarefas* do aplicativo, `earshot mcp` | Só com detecção de tarefas: as tarefas da reunião enquanto ela acontece (`TaskFile`). Movido para o lado da transcrição no fim. |
+| `...\live.md` | pasta da sessão | `TaskDetector`, depois de cada passada ao vivo | `earshot mcp` (`live_transcript`) | Só com detecção de tarefas: o que já foi transcrito, como linhas de transcrição. |
 | `...\meeting.mp3` (etc.) | pasta da sessão | `SessionTranscriber.SaveRecordingOnly` | as suas próprias ferramentas | Só quando `Transcription.Enabled = false`. |
 | `<date>\<HHmm-app-title>.md` (ou `.txt`) | TranscriptsDir | `TranscriptWriter.Write` | você, o aplicativo, a pesquisa, o MCP, a retenção | A transcrição. Leva o marcador `generator: Earshot` para a retenção saber que ela é do Earshot. |
 | `<name>.mp3`, `<name>.me.mp3`, `<name>.others.mp3` | TranscriptsDir | `MeetingAudioExporter` | você | O áudio da reunião ao lado da sua transcrição. |
 | `<name>\00-12-34.png` | TranscriptsDir | `SessionStore.AddScreenshot` | a transcrição tem link para ela | Capturas de tela feitas com `Shift+Win+X`. |
 | `<name>.details.json` | TranscriptsDir | `MeetingDetailsFile.Write` | o aplicativo, a pesquisa, o MCP | Assunto, tags, pessoas, resumo. |
+| `<name>.tasks.json` | TranscriptsDir | `TaskStore.Move` (o gravador), depois `TaskStore.Update` (o aplicativo) | o aplicativo, o MCP, a retenção | As tarefas encontradas na reunião e o estado de cada uma (nova, enviada, descartada). Apagado com a transcrição, ou depois de `TaskDetection.KeepDays`. |
 | `<name>.summary.md` | TranscriptsDir | um agente de IA (a [skill](../03-modules/agent-skill.md)) — **nunca o Earshot** | o aplicativo, a pesquisa, o MCP, a retenção | Resumo para humanos com front matter YAML. |
 | `earshot.exe.new`, `earshot.exe.old` | pasta de instalação | `UpdateService` | a próxima inicialização (limpeza) | A atualização sendo instalada / a versão anterior. |
 | Valor `Earshot` em `HKCU\...\CurrentVersion\Run` | registro | `StartupRegistration` | o Windows no logon | `"...\earshot.exe" run --background`. Veja [Registro do Windows](../08-concepts/windows-registry.md). |
@@ -205,15 +215,16 @@ A privacidade do Earshot se apoia em quatro decisões, cada uma visível no cód
 3. **Canais paralelos só com metadados.** O log (`Log`), o arquivo de status (`StatusFile`) e os balões do ícone
    perto do relógio levam nomes de apps, horários, caminhos e mensagens de erro, nunca texto de transcrição. O
    `EngineEvents` centraliza as duas mensagens de log que outro código interpreta, para que elas não se
-   desencontrem.
+   desencontrem. Uma exceção: o balão *Task detected* mostra o título da tarefa, que o modelo de linguagem escreveu
+   a partir do que foi dito.
 4. **Segredos no cofre do sistema operacional.** As chaves de API vão para o Gerenciador de Credenciais do
    Windows com `CRED_PERSIST_LOCAL_MACHINE` ("never roams", nunca acompanha o perfil para outra máquina), são
    digitadas só no aplicativo (não na linha de comando, para ficarem fora do histórico do shell) e são enviadas
    só ao host do próprio provedor, por HTTPS (guarda do `ApiDetails`).
 
 O que **não** é protegido pelo Earshot: as transcrições e o áudio são arquivos comuns, legíveis por qualquer coisa
-que rode como você; mandar uma transcrição para uma IA na nuvem (chat, agente ou `Details.Provider`) é escolha
-sua; o comando `Output.OnSessionComplete` é seu. O lado da segurança é tratado a fundo no
+que rode como você; mandar uma transcrição para uma IA na nuvem (chat, agente, `Details.Provider` ou a detecção de
+tarefas com um provedor) é escolha sua, assim como mandar uma tarefa para o app do Codex ou do Claude; o comando `Output.OnSessionComplete` é seu. O lado da segurança é tratado a fundo no
 [modelo de ameaças](../06-security-and-privacy/01-threat-model.md).
 
 ## O que vai para a internet, e quando
@@ -228,7 +239,8 @@ sua; o comando `Output.OnSessionComplete` é seu. O lado da segurança é tratad
 | Verificação de atualização | `api.github.com/repos/<Updates.Repository>/releases` (`UpdateService.CheckAsync`) | 1 min depois da inicialização, depois a cada `Updates.CheckIntervalHours` (6 h), se `Updates.AutoCheck` | — |
 | Download da atualização | os arquivos da release (só HTTPS) | Quando existe uma versão mais nova e `Updates.AutoInstall` | SHA-256 do arquivo `.sha256` da release, quando ele é publicado. |
 | Texto da transcrição da reunião + vocabulário | `api.anthropic.com`, `api.openai.com`, `generativelanguage.googleapis.com` (`ApiDetails`) | Só com `Details.Provider` definido e uma chave salva | HTTPS; qualquer outro host é recusado. |
-| Nada mais | — | — | O `llama-server` roda com `--offline` e escuta só em `127.0.0.1`. O servidor MCP fala por stdio. |
+| As falas recém-transcritas (e os `TaskDetection.ContextMinutes` antes delas), o título da reunião, os títulos das tarefas já encontradas, os nomes e palavras-chave dos seus projetos | Os mesmos três hosts (`TaskModels` → `ApiDetails`) | Enquanto uma reunião é gravada, a cada `TaskDetection.IntervalSeconds` (15 s), só com `TaskDetection.Enabled` e um provedor: `TaskDetection.Provider`, ou o padrão `summaries`, que segue `Details.Provider` | HTTPS; a mesma verificação de host. Com o modelo local, nada sai do computador. |
+| Nada mais | — | — | O `llama-server` roda com `--offline` e escuta só em `127.0.0.1`. O servidor MCP fala por stdio. Uma tarefa enviada a um agente é um link `codex://` ou `claude://` aberto pelo Windows quando você clica; o que esse app faz depois é com ele. |
 
 > ⚠️ **Atenção.** "Verificado" acima quer dizer *integridade do download*, não *autenticidade do autor*: um
 > checksum publicado ao lado de um arquivo na mesma release protege contra um download quebrado, não contra uma
@@ -253,7 +265,7 @@ sua; o comando `Output.OnSessionComplete` é seu. O lado da segurança é tratad
    <details><summary>Resposta</summary>`RecoverUnfinished` encontra a sessão com `Status = Recording` no seu `session.json`, define `EndedAt` como a hora da última escrita dos seus arquivos WAV e a enfileira. Antes de transcrever, `WavFile.RepairHeader` conserta os tamanhos dos WAV.</details>
 4. Onde fica o `app.json`, e onde o README diz que ele fica?
    <details><summary>Resposta</summary>Em `EarshotPaths.LocalDir` (`%LOCALAPPDATA%\Earshot`). O README diz "next to `config.json`" (ao lado do `config.json`), que fica em `%APPDATA%\Earshot`; os dois só coincidem com `EARSHOT_HOME`.</details>
-5. Qual conexão de saída pode enviar o que foi dito numa reunião, e o que a liga?
-   <details><summary>Resposta</summary>Só a requisição de detalhes da reunião a um provedor de IA (Anthropic, OpenAI, Google), quando `Details.Provider` não é `local` e uma chave foi salva no aplicativo. Ela envia o texto da transcrição e o vocabulário.</details>
+5. Quais conexões de saída podem enviar o que foi dito numa reunião, e o que as liga?
+   <details><summary>Resposta</summary>Duas requisições a um provedor de IA (Anthropic, OpenAI, Google), cada uma precisando de uma chave salva no aplicativo: os detalhes da reunião, quando `Details.Provider` não é `local` (o texto da transcrição e o vocabulário); e a detecção de tarefas, quando `TaskDetection.Enabled` está ligado e o seu provedor (ou, com `summaries`, o dos detalhes) não é `local` (as falas recém-ditas, a cada poucos segundos, enquanto a reunião é gravada).</details>
 6. Por que o `status.json` existe, em vez de o aplicativo perguntar diretamente ao gravador?
    <details><summary>Resposta</summary>O gravador é outro processo. Escrever um pequeno snapshot em JSON a cada segundo é o canal entre processos mais simples que muitos leitores (ícone perto do relógio, painel, aplicativo, MCP, `earshot skip`) podem usar sem nenhuma conexão nem protocolo. Veja [Comunicação entre processos](../08-concepts/inter-process-communication.md).</details>

@@ -2,7 +2,7 @@
 
 [← Output](core-output.md) · [Módulos](README.md) · [Inicio](../README.md) · Siguiente: [Plataforma →](core-platform.md)
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Carpeta: [`src/Earshot.Core/Details/`](../../../../src/Earshot.Core/Details/)
 
@@ -14,7 +14,7 @@ src/Earshot.Core/Details/
 ├── DetailsCatalog.cs     ← los tres modelos de lenguaje locales (GGUF) y el build de llama.cpp, fijados por URL, tamaño y SHA-256
 ├── DetailsSetup.cs       ← descarga el modelo y llama.cpp, comprueba su SHA-256, conserva solo los archivos del servidor
 ├── ApiCatalog.cs         ← los proveedores de IA (Anthropic, OpenAI, Google), sus modelos más conocidos y los precios por millón de tokens
-├── ApiDetails.cs         ← describe una reunión mediante el SDK de un proveedor detrás de IChatClient; lista de hosts permitidos; ocultación de la clave
+├── ApiDetails.cs         ← describe una reunión mediante el SDK de un proveedor detrás de IChatClient (y hace cualquier pregunta JSON: detección de tareas); lista de hosts permitidos; ocultación de la clave
 └── ApiConnection.cs      ← solo para pruebas: de qué almacén leer la clave y a qué servidor falso enviar las solicitudes
 ```
 
@@ -31,6 +31,7 @@ Piezas fuera de la carpeta que participan en la misma funcionalidad:
 | [`Earshot.Cli/Commands/DetailsCommands.cs`](../../../../src/Earshot.Cli/Commands/DetailsCommands.cs) | `earshot details models | download | run | key` ([Comandos de la CLI](cli-program-and-commands.md)). |
 | [`Earshot.App/Services/DetailsService.cs`](../../../../src/Earshot.App/Services/DetailsService.cs) | El ejecutor de lotes de la app (uno a la vez, con progreso y cancelación). |
 | [`Earshot.App/ViewModels/AiViewModel.cs`](../../../../src/Earshot.App/ViewModels/AiViewModel.cs), [`AiSections.cs`](../../../../src/Earshot.App/ViewModels/AiSections.cs) | La página *Resúmenes con IA*: proveedor, clave, modelo, modelos locales, "describir todas" ([Páginas de la aplicación](app-pages.md)). |
+| [`TaskDetection/TaskModel.cs`](../../../../src/Earshot.Core/TaskDetection/TaskModel.cs) | El modelo de la detección de tareas: con un proveedor, un `ApiDetails` creado para el modelo de la detección de tareas (`Create(options, providerId, model)`) al que se pregunta mediante `AskJsonAsync`; en local, un `LlamaServer` del modelo de los detalles. Ver [Detección de tareas](core-task-detection.md). |
 | [`Earshot.Cli/Earshot.Cli.csproj`](../../../../src/Earshot.Cli/Earshot.Cli.csproj) | Conserva enteros (root) los SDK de los proveedores en el trimming y los deja fuera de ReadyToRun ([Publicación .NET](../02-fundamentals/06-dotnet-publishing.md)). |
 | Pruebas | [`tests/Earshot.Tests/Details/`](../../../../tests/Earshot.Tests/Details/) (`DetailsTests.cs`, `ApiDetailsTests.cs`, `ApiSettingsTests.cs`, `LlamaServerTests.cs`, `LocalModelTests.cs`) y [`tests/Earshot.App.Tests/DetailsTests.cs`](../../../../tests/Earshot.App.Tests/DetailsTests.cs). Ver [Pruebas](#pruebas). |
 
@@ -1333,23 +1334,35 @@ por eso la estimación de coste supone 2.000 tokens de salida, no 300.)
 ### `Create` y `Problem`
 
 ```csharp
-internal static ApiDetails Create(EarshotOptions options, ApiConnection connection)
+internal static ApiDetails Create(EarshotOptions options, ApiConnection connection) =>
+    Create(options, options.Details.Provider, options.Details.ApiModel(options.Details.Provider), connection);
+
+/// <summary>A client of providerId's model, with the key saved for it (task detection).</summary>
+public static ApiDetails Create(EarshotOptions options, string providerId, string model, ApiKeyVault? vault = null) =>
+    Create(options, providerId, model, new ApiConnection(vault));
+
+internal static ApiDetails Create(EarshotOptions options, string providerId, string model, ApiConnection connection)
 {
-    var provider = ApiCatalog.Find(options.Details.Provider) ?? throw new InvalidOperationException($"Unknown provider '{options.Details.Provider}'.");
+    var provider = ApiCatalog.Find(providerId) ?? throw new InvalidOperationException($"Unknown provider '{providerId}'.");
     var key = (connection.Vault ?? new ApiKeyVault()).Read(provider.Id)
         ?? throw new InvalidOperationException($"There is no {provider.Name} API key: add it on the AI summaries page of the Earshot app.");
-    return new ApiDetails(options, provider, options.Details.ApiModel(provider.Id), key, connection.TestServer);
+    return new ApiDetails(options, provider, model, key, connection.TestServer);
 }
 ```
 
-- La clave se lee del Administrador de credenciales **una vez por lote**, justo antes de enviar las
-  solicitudes, y vive solo en este objeto.
+- La clave se lee del Administrador de credenciales **una vez por lote** (para la detección de tareas, una vez cada
+  vez que se crea su modelo para una reunión), justo antes de enviar las solicitudes, y vive solo en este objeto.
 - `options.Details.ApiModel(provider.Id)` elige el ajuste correcto: `AnthropicModel`, `OpenAIModel` o
   `GoogleModel`. Cada proveedor recuerda su propio modelo, así que cambiar de proveedor y volver conserva tu
   elección.
-- `Problem` devuelve `null` cuando el proveedor tiene clave, una frase cuando no, y el mensaje de Windows cuando
-  falla el propio Administrador de credenciales (`Win32Exception`), así que los llamadores nunca se caen solo
-  por comprobar si todo está listo.
+- La detección de tareas nombra su propio proveedor y modelo (`TaskDetection.Provider`, `"summaries"` por defecto =
+  el proveedor de los detalles; `TaskDetection.ApiModel(provider)`: `claude-haiku-5-5`, `gpt-6-luna` o
+  `gemini-3.5-flash-lite` por defecto, "uno rápido y barato, ya que se le pregunta cada pocos segundos"). Por eso
+  existe la sobrecarga con `providerId` y `model`; la clave es la misma, guardada en la página Resúmenes con IA.
+- `Problem(options)` comprueba el proveedor de los detalles; `Problem(providerId)`, cualquier proveedor (lo llama
+  `TaskModels.Problem` de la detección de tareas). Los dos devuelven `null` cuando el proveedor tiene clave, una
+  frase cuando no, y el mensaje de Windows cuando falla el propio Administrador de credenciales (`Win32Exception`),
+  así que los llamadores nunca se caen solo por comprobar si todo está listo.
 
 ### `DescribeAsync`
 
@@ -1373,14 +1386,23 @@ que **no** contiene la clave, la ruta de la carpeta temporal ni un `temperature`
 
 ### `AskAsync` — la solicitud mediante `IChatClient`
 
+`AskAsync` (detalles) ahora es una llamada al `AskJsonAsync` general, que la detección de tareas también usa con su
+propio schema (`"meeting_tasks"`) y `TaskPrompt.AnswerTokens` (4.000):
+
 ```csharp
-var schema = JsonSerializer.SerializeToElement(DetailsPrompt.Schema(limits: false));
-var options = new ChatOptions
+internal Task<string> AskAsync(string system, string user, CancellationToken cancellationToken) =>
+    AskJsonAsync(system, user, JsonSerializer.SerializeToElement(DetailsPrompt.Schema(limits: false)),
+        "meeting_details", "Subject, tags, people and summary of a meeting.", AnswerTokens, cancellationToken);
+
+public async Task<string> AskJsonAsync(string system, string user, JsonElement schema, string schemaName, string schemaDescription, int maxTokens, CancellationToken cancellationToken)
 {
-    ModelId = _model,
-    MaxOutputTokens = AnswerTokens,
-    ResponseFormat = ChatResponseFormat.ForJsonSchema(schema, "meeting_details", "Subject, tags, people and summary of a meeting."),
-};
+    var options = new ChatOptions
+    {
+        ModelId = _model,
+        MaxOutputTokens = maxTokens,
+        ResponseFormat = ChatResponseFormat.ForJsonSchema(schema, schemaName, schemaDescription),
+    };
+    // ...
 ```
 
 - `ChatOptions` es neutral respecto al proveedor. El adaptador de cada SDK lo traduce a su propia solicitud:
@@ -1398,7 +1420,7 @@ if (_provider.Id == ApiCatalog.AnthropicId && FallsBack(_model))
     options.RawRepresentationFactory = _ => new AnthropicBeta.Messages.MessageCreateParams
     {
         Model = _model,
-        MaxTokens = AnswerTokens,
+        MaxTokens = maxTokens,
         Messages = [],
         Betas = [AnthropicBeta.AnthropicBeta.ServerSideFallback2026_07_01],
         Fallbacks = new AnthropicBeta.Messages.Default(),
@@ -1440,10 +1462,10 @@ catch (Exception ex) when (IsRequestFailure(ex, cancellationToken))
 
 ```csharp
 if (response.FinishReason == ChatFinishReason.ContentFilter)
-    throw new InvalidDataException($"{_provider.Name} declined to describe this meeting.");
+    throw new InvalidDataException($"{_provider.Name} declined to answer about this meeting.");
 
 if (response.FinishReason == ChatFinishReason.Length && !response.Text.Contains('}', StringComparison.Ordinal))
-    throw new InvalidDataException($"{_model}'s answer was cut off before the details.");
+    throw new InvalidDataException($"{_model}'s answer was cut off.");
 
 return response.Text;
 ```
@@ -1722,8 +1744,8 @@ módulo:
 
 | Quién | Llamada | Cuándo |
 |---|---|---|
-| `ApiDetails.Create` | `Read(provider.Id)` | Inicio de un lote; `null` → "There is no … API key". |
-| `ApiDetails.Problem` | `Has(provider.Id)` | Comprobaciones de si está listo (grabador, app, CLI). `Win32Exception` → su mensaje. |
+| `ApiDetails.Create` | `Read(provider.Id)` | Inicio de un lote, o modelo de la detección de tareas creado para una reunión; `null` → "There is no … API key". |
+| `ApiDetails.Problem` | `Has(provider.Id)` | Comprobaciones de si está listo (grabador, app, CLI, detección de tareas). `Win32Exception` → su mensaje. |
 | App `ApiKeySection.SaveKeyAsync` | `Problem(key)`, luego `Save(provider, key)`, luego `TryHint` | El usuario pegó una clave en la casilla de contraseña. |
 | App `CheckKey`, `RefreshModels` | `Read` | Probar la clave / listar los modelos. |
 | App `RemoveKey` | `Remove` | Después de un diálogo de confirmación. |
@@ -1784,7 +1806,7 @@ sequenceDiagram
 | Se eligió un proveedor pero no hay clave | `Problem` lo dice; el grabador lo registra y lo omite; `details run` termina con 1 antes de enviar nada. **Ningún fallback al modelo local.** |
 | El proveedor rechaza la clave / no tiene crédito / está caído | `Explain` convierte el estado en una frase; esa reunión se queda sin detalles, el lote continúa; el mensaje nunca contiene la clave. |
 | Una variable de entorno apunta un SDK a otro sitio | Las URL base explícitas ganan; y el `Guard` rechaza cualquier solicitud que no vaya a los tres hosts por HTTPS:443. |
-| Un filtro de seguridad rechaza una reunión | Opus/Sonnet 5.5 (y `claude-fable-5*`): otro modelo responde mediante el fallback en el servidor. Si no, `ContentFilter` → "declined to describe this meeting". |
+| Un filtro de seguridad rechaza una reunión | Opus/Sonnet 5.5 (y `claude-fable-5*`): otro modelo responde mediante el fallback en el servidor. Si no, `ContentFilter` → "declined to answer about this meeting". |
 | La respuesta se corta en el límite de salida | Sin `}`: "answer was cut off". Con una `}`: se analiza normalmente si el JSON está completo. |
 | El modelo envuelve el JSON en prosa | `Parse` toma el texto entre la primera `{` y la última `}`. |
 | El modelo pone todo el vocabulario como personas | Solo sobreviven los nombres que se dijeron en la transcripción. |

@@ -2,7 +2,7 @@
 
 [← Core: helpers compartilhados](core-shared.md) · [Módulos](README.md) · [Início](../README.md) · Próximo: [CLI: segundo plano e ícone perto do relógio →](cli-background-and-tray.md)
 
-> Conferida contra o código em 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Conferida contra o código em 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Pasta: [`src/Earshot.Cli`](../../../../src/Earshot.Cli) (o ponto de entrada) e [`src/Earshot.Cli/Commands`](../../../../src/Earshot.Cli/Commands)
 
@@ -31,6 +31,7 @@ src/Earshot.Cli/
     ├── VocabularyCommands.cs  ← "vocabulary list | add | remove": termos que o Whisper precisa escrever exatamente
     ├── GpuCommands.cs         ← "gpu status | install | remove": o runtime CUDA opcional
     ├── DetailsCommands.cs     ← "details models | download | run | key": detalhes da reunião (LLM local ou API)
+    ├── TasksCommands.cs       ← "tasks replay": a detecção de tarefas testada numa reunião gravada, como se fosse ao vivo
     └── SkillCommand.cs        ← "skill install": grava a skill analyze-meeting embutida para agentes de código
 ```
 
@@ -43,6 +44,9 @@ Peças fora da pasta que participam da mesma funcionalidade:
 | [`Infrastructure/AfterUpdate.cs`](../../../../src/Earshot.Cli/Infrastructure/AfterUpdate.cs), [`RestartRequest.cs`](../../../../src/Earshot.Cli/Infrastructure/RestartRequest.cs) | Lidos pelo `Program.cs` em torno de uma autoatualização. |
 | [`Background/BackgroundMode.cs`](../../../../src/Earshot.Cli/Background/BackgroundMode.cs), [`TrayIcon.cs`](../../../../src/Earshot.Cli/Background/TrayIcon.cs) | Usados pelo `RunCommand`. |
 | [`Screenshots/ScreenshotHotkey.cs`](../../../../src/Earshot.Cli/Screenshots/ScreenshotHotkey.cs) | Iniciado por `run` e `record`. Veja [cli-screenshots.md](cli-screenshots.md). |
+| [`Infrastructure/GlobalHotkey.cs`](../../../../src/Earshot.Cli/Infrastructure/GlobalHotkey.cs) | O atalho de tarefa (`TaskDetection.Hotkey`), iniciado pelo `run` só enquanto a detecção de tarefas está ligada. Veja [atalhos globais](../08-concepts/global-hotkeys.md). |
+| [`Core/TaskDetection/TaskDetector.cs`](../../../../src/Earshot.Core/TaskDetection/TaskDetector.cs), [`TaskReplay.cs`](../../../../src/Earshot.Core/TaskDetection/TaskReplay.cs) | O companheiro do engine criado pelo `run`, e a reprodução por trás de `tasks replay`. Veja [core-task-detection.md](core-task-detection.md). |
+| [`Core/Audio/ReplayRecording.cs`](../../../../src/Earshot.Core/Audio/ReplayRecording.cs) | Uma reunião gravada tocada como a reunião sendo gravada, só numa cópia de teste (`EARSHOT_REPLAY`). |
 | [`Core/Platform/EngineControl.cs`](../../../../src/Earshot.Core/Platform/EngineControl.cs) | A trava de gravador único e os sinais de stop/retry/pause/skip. Veja [core-platform.md](core-platform.md). |
 | [`Core/Pipeline/StatusFile.cs`](../../../../src/Earshot.Core/Pipeline/StatusFile.cs) | `status.json`, como outros processos enxergam o gravador. |
 | [`Core/Configuration/ConfigStore.cs`](../../../../src/Earshot.Core/Configuration/ConfigStore.cs), `ConfigValidator`, `ConfigPath`, `LiveConfig` | Configurações lidas e gravadas por quase todos os comandos. Veja [core-configuration.md](core-configuration.md). |
@@ -157,7 +161,7 @@ desconhecida) e devolve o id do processo antigo. O processo novo então espera o
 `earshot.exe.old` que a troca deixou para trás. Num início normal ele ainda tenta apagar sobras
 (`CleanUpOldVersion`), porque uma limpeza anterior pode ter falhado enquanto o arquivo antigo estava em uso.
 
-### A árvore de comandos (linhas 29–179)
+### A árvore de comandos (linhas 29–187)
 
 ```csharp
 var app = new CommandApp();
@@ -190,9 +194,9 @@ app.Configure(config =>
 - `SetDefaultCommand<RunCommand>()`: `earshot` sem argumentos roda `run`. É isso que o atalho do menu Iniciar e um
   clique duplo fazem.
 - `AddCommand<T>("name")` registra um comando folha; `AddBranch("name", ...)`, um grupo (`config`, `voices`,
-  `models`, `recordings`, `startup`, `skill`, `vocabulary`, `gpu`, `details`). Cada ramo tem seu próprio comando
-  padrão, então `earshot config` é o assistente, `earshot voices` lista as vozes, `earshot gpu` mostra o status da
-  GPU e `earshot skill` instala a skill.
+  `models`, `recordings`, `startup`, `skill`, `vocabulary`, `gpu`, `details`, `tasks`). A maioria dos ramos tem seu
+  próprio comando padrão, então `earshot config` é o assistente, `earshot voices` lista as vozes, `earshot gpu`
+  mostra o status da GPU e `earshot skill` instala a skill (`recordings` e `tasks` não têm).
 - `WithDescription` e `WithExample` só alimentam a ajuda gerada (`earshot --help`, `earshot models --help`).
 - `SetApplicationVersion` faz `earshot --version` imprimir `AppInfo.Version`.
 
@@ -217,6 +221,7 @@ A lista completa de comandos, ramos e seus padrões:
 | `vocabulary list / add / remove` | `VocabularyListCommand`, `VocabularyAddCommand`, `VocabularyRemoveCommand` | `vocabulary` → list |
 | `gpu status / install / remove` | `GpuStatusCommand`, `GpuInstallCommand`, `GpuRemoveCommand` | `gpu` → status |
 | `details models / download / run / key` | `DetailsModelsCommand`, `DetailsDownloadCommand`, `DetailsRunCommand`, `DetailsKeyCommand` | `details` → models |
+| `tasks replay` | `TasksReplayCommand` | (sem padrão) |
 | `cleanup` | `CleanupCommand` | |
 | `status` | `StatusCommand` | |
 | `pause`, `resume`, `skip` | `PauseCommand`, `ResumeCommand`, `SkipCommand` | |
@@ -270,7 +275,7 @@ mesmo `✗` que `Ui.Error` imprime em todos os outros lugares, e só falhas reai
 `Wrong_input_is_reported_like_every_other_error` confere os dois casos (`cleanup --days 0` e `transcribe` de um
 arquivo inexistente) e que o antigo prefixo `Error:` sumiu.
 
-### Rodar, liberar e reiniciar (linhas 181–204)
+### Rodar, liberar e reiniciar (linhas 189–212)
 
 ```csharp
 int exitCode;
@@ -321,7 +326,7 @@ que nada precisasse ser feito; **1 quando não é**, ou a entrada estava errada.
 | Situação | Saída |
 |---|---|
 | `stop` / `skip` com o Earshot parado ("nada está sendo gravado" é verdade) | 0 |
-| `resume` sem pausa ativa, `retry` sem reunião com falha, `cleanup` com retenção 0 | 0 |
+| `resume` sem pausa ativa, `retry` sem reunião com falha, `cleanup` com `Retention.Days` e `TaskDetection.KeepDays` ambos 0 | 0 |
 | `run --background` quando um gravador já roda | 0 |
 | Um segundo `earshot` quando uma janela já está aberta (ela vem para a frente) | 0 |
 | Opção desconhecida, `Validate()` que falhou, exceção não tratada | 1 |
@@ -669,14 +674,22 @@ if (options.Transcription.Enabled && !await Ui.EnsureModelsAsync(options, askFir
 }
 
 Log.Written += OnLog;
+
+// Task detection: does nothing unless turned on (TaskDetection.Enabled), and can be turned on and off live.
+await using var tasks = new TaskDetector(options);
+// A test copy may play a recorded meeting again as the meeting being recorded (EARSHOT_REPLAY): never the real install.
+var replay = ReplayRecording.FromEnvironment();
 var engine = new RecordingEngine(
     options,
-    new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
-    () => new DualTrackRecorder(options.Audio),
+    replay ?? (IMicUsageSource)new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
+    replay is null ? () => new DualTrackRecorder(options.Audio) : replay.CreateRecorder,
     () => new WhisperTranscriber(options.Model, options.Transcription),
     stateDirectory: EarshotPaths.LocalDir,
-    titleSource: new WindowTitleSource(),
-    voices: () => Earshot.Core.Diarization.VoiceLibrary.Load());
+    titleSource: replay ?? (IMeetingTitleSource)new WindowTitleSource(),
+    voices: () => Earshot.Core.Diarization.VoiceLibrary.Load())
+{
+    Companion = tasks,
+};
 ```
 
 Esta é a composition root (raiz de composição): o único lugar em que as classes concretas de detecção, gravação,
@@ -685,8 +698,17 @@ transcrição e vozes são escolhidas e entregues ao `RecordingEngine` (veja [co
 O gravador e o transcritor são passados como **fábricas** (`() => new ...`), para que o engine crie um novo a cada
 reunião e o harness de testes possa passar falsos.
 
+- **O detector de tarefas é sempre criado**, mesmo com a detecção de tarefas desligada: ele lê
+  `options.TaskDetection` a cada chamada, então ligá-la no app vale sem reiniciar. Ele vira o `Companion` do
+  engine; o engine nunca espera por ele e registra no log o que ele lançar. O `await using` para o modelo dele quando
+  o gravador termina. Veja [core-task-detection.md](core-task-detection.md).
+- **`ReplayRecording.FromEnvironment()`** devolve null a menos que `EARSHOT_HOME` e `EARSHOT_REPLAY` estejam ambas
+  definidas. Aí o mesmo objeto substitui a detecção do microfone, o gravador e o título da janela, para que uma
+  reunião gravada toque como uma ao vivo (`EARSHOT_REPLAY_SPEED`, `EARSHOT_REPLAY_MINUTES`). A instalação real nunca
+  passa por esse caminho.
+
 ```csharp
-StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now);
+StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now, TasksStatus(tasks));
 
 var reloader = new ConfigReloader(new ConfigStore(), options);
 var reloadTask = reloader.RunAsync(TimeSpan.FromSeconds(2), cts.Token);
@@ -706,7 +728,7 @@ Cinco loops concorrentes, todos encerrados pelo mesmo token:
 | `reloadTask` | 2 s | `ConfigReloader` confere o timestamp do `config.json` e aplica ao vivo uma mudança válida (`vocabulary add`, `config set`, o app). |
 | `engineTask` | — | Detecção → gravação → fila → transcrição. Termina quando cancelada e a gravação atual foi finalizada. |
 | `updateTask` | 1 min, depois `Updates.CheckIntervalHours` | Procura uma release nova, baixa, espera ficar ocioso, pede um reinício. |
-| `retentionTask` | no início, depois a cada 1 h | Apaga dados mais antigos que `Retention.Days`. |
+| `retentionTask` | no início, depois a cada 1 h | Apaga dados mais antigos que `Retention.Days`, e listas de tarefas mais antigas que `TaskDetection.KeepDays`. |
 | `statusTask` | 1 s | Grava o `status.json` até a task do engine terminar. |
 
 E mais três sinais vindos de outros processos: `Retry` (`earshot retry`, o app), `Pause` (`earshot pause/resume`
@@ -730,6 +752,60 @@ using var screenshots = ScreenshotHotkey.Start(options.Screenshots, engine.SaveS
   há ícone, e para lugar nenhum nos outros casos (o contorno piscando e o som ainda avisam). Veja
   [cli-screenshots.md](cli-screenshots.md).
 - `using var` descarta os dois quando o método termina, o que encerra os loops de mensagens deles.
+
+Depois vêm o atalho de tarefa e os balões de tarefa:
+
+```csharp
+GlobalHotkey? taskHotkey = null;
+string? taskKeys = null;
+void UpdateTaskHotkey()
+{
+    var keys = options.TaskDetection.Enabled ? options.TaskDetection.Hotkey : null;
+    if (keys == taskKeys)
+    {
+        return;
+    }
+
+    taskHotkey?.Dispose();
+    taskKeys = keys;
+    taskHotkey = GlobalHotkey.Start(keys, "task", () => MarkTask(tasks, trayIcon), trayIcon is null ? null : trayIcon.ShowWarning);
+}
+
+UpdateTaskHotkey();
+reloader.Applied += _ => UpdateTaskHotkey();
+tasks.Found += (_, task) =>
+{
+    if (options.TaskDetection.Notify == "each")
+    {
+        trayIcon?.ShowForPage("Task detected" + (task.At.Length > 0 ? $" ({task.At})" : ""), task.Title, "tasks");
+    }
+};
+tasks.Finished += (file, _) =>
+{
+    var open = file.Tasks.Count(t => t.State == TaskState.New);
+    if (options.TaskDetection.Notify != "off" && open > 0)
+    {
+        trayIcon?.ShowForPage("Tasks from the meeting", $"{open} task(s) detected in {file.Title ?? file.App}, waiting for you.", "tasks");
+    }
+};
+```
+
+- **O atalho de tarefa acompanha as configurações ao vivo.** Ao contrário de `Screenshots.*` (só após reiniciar),
+  `UpdateTaskHotkey` roda no início e depois de cada recarga aplicada (`ConfigReloader.Applied`). Ele registra
+  `TaskDetection.Hotkey` (`Shift+Win+K` por padrão) só enquanto `TaskDetection.Enabled` é true; quando as teclas
+  mudam, descarta o `GlobalHotkey` antigo e inicia um novo; um valor vazio ou inválido não registra nada. O bloco
+  `finally` descarta o último.
+- **`MarkTask`** chama `TaskDetector.MarkHere()`. Com uma reunião acompanhada, mostra "Task marked" ("Earshot will
+  read what was said just before 12:34."); sem nenhuma, o balão de aviso "Task not marked" ("No meeting is being
+  followed by task detection right now.").
+- **Balões conforme `TaskDetection.Notify`**: `each` (padrão) mostra "Task detected (12:34)" com o título da tarefa a
+  cada uma encontrada, e a contagem no fim da reunião; `quiet` mostra só "Tasks from the meeting" quando a lista de
+  tarefas é salva ao lado da transcrição, e só se alguma ainda estiver *New*; `off` não mostra nenhum. Todo balão de
+  tarefa é `ShowForPage(..., "tasks")`: um clique abre o app na página Tarefas (veja
+  [cli-background-and-tray.md](cli-background-and-tray.md#notify-showwarning-showforpage-e-openballoontarget)).
+  Sem ícone perto do relógio (`trayIcon` null) nada é mostrado.
+- **`TasksStatus(tasks)`** põe `TaskDetector.Status()` em cada snapshot (`status.json` → `Tasks`: só contagens e
+  caminhos). Se ele lançar, o snapshot é gravado sem isso e uma linha de Debug diz por quê.
 
 ```csharp
 try
@@ -755,6 +831,7 @@ try
 }
 finally
 {
+    taskHotkey?.Dispose();
     Log.Written -= OnLog;
     StatusFile.Delete();
     stopped.Set();
@@ -804,8 +881,8 @@ um gravador que foi morto antes de conseguir apagar o arquivo.
 ### RetentionLoopAsync
 
 Roda `RetentionService.Run(options, now)` numa thread do thread pool (`Task.Run`: ele mexe no disco) quando
-`Retention.Days > 0`, depois espera uma hora. Ele lê `options.Retention.Days` a cada volta, então uma mudança ao
-vivo da configuração vale na volta seguinte. Erros de I/O são registrados como avisos e não param o loop. Veja
+`Retention.Days > 0` ou `TaskDetection.KeepDays > 0`, depois espera uma hora. Ele lê as duas configurações a cada
+volta, então uma mudança ao vivo vale na volta seguinte. Erros de I/O são registrados como avisos e não param o loop. Veja
 [core-retention.md](core-retention.md).
 
 ### UpdateLoopAsync
@@ -856,7 +933,7 @@ while (!cts.IsCancellationRequested)
   gravado, nada sendo transcrito), conferido a cada 10 s.
 - Ele não troca o executável aqui. Registra o desejo (`RestartRequest.Pending`) e cancela o gravador inteiro
   **como se o usuário o tivesse parado**, para que o desligamento normal finalize tudo. O `Program.cs` então
-  instala e reinicia (veja [acima](#rodar-liberar-e-reiniciar-linhas-181204)).
+  instala e reinicia (veja [acima](#rodar-liberar-e-reiniciar-linhas-189212)).
 - Erros de rede e de interpretação são registrados e tentados de novo no intervalo seguinte. `Updates.*` é uma
   seção que só vale após reiniciar (veja [core-configuration.md](core-configuration.md)).
 
@@ -1384,9 +1461,36 @@ curto, e o Windows permite renomear um executável em execução.
 | `--dry-run` | Só lista o que seria apagado | — |
 | `--days <DAYS>` | Sobrescreve `Retention.Days` nesta execução | `Days is < 1` → "--days must be at least 1." |
 
-`RetentionService.Run(options, now, dryRun)` devolve as transcrições e sessões apagadas (ou que seriam) e o
-tamanho delas; cada caminho é impresso como `would delete` / `deleted`, depois um resumo. Com `Retention.Days = 0` e
-sem `--days`, nada é apagado. Este é o comando que motivou a interpretação estrita.
+`RetentionService.Run(options, now, dryRun)` devolve as transcrições, sessões e listas de tarefas apagadas (ou que
+seriam) e o tamanho delas; cada caminho é impresso como `would delete` / `deleted`, depois um resumo. O resumo cita
+só o que está ligado: "N transcript(s) and N recording(s) older than D day(s)" quando `Retention.Days > 0`, "the
+tasks of N meeting(s) older than K day(s)" quando `TaskDetection.KeepDays > 0`, depois os MB. `--days` muda só
+`Retention.Days`. Com `Retention.Days = 0` (e sem `--days`) e `TaskDetection.KeepDays = 0`, nada é apagado
+("Retention is disabled ..."). Este é o comando que motivou a interpretação estrita.
+
+## TasksReplaySettings e TasksReplayCommand
+
+`earshot tasks replay <meeting>` testa a detecção de tarefas numa reunião gravada, como se ela estivesse acontecendo
+agora. A reunião, a transcrição dela e o `config.json` não mudam: `TaskDetection.Enabled` vira true **só nesta
+execução**, e as tarefas vão para outra pasta. Quem faz o trabalho é `TaskReplay.RunAsync`
+([core-task-detection.md](core-task-detection.md#experimentando)).
+
+| Opção | Padrão | Significado |
+|---|---|---|
+| `<meeting>` | — | Uma reunião gravada: a pasta dela, ou o ID dela na pasta de gravações (`20261209-090057-ms-teams`). |
+| `--speed <N>` | 1 | Quantas vezes mais rápido que o tempo real; precisa ser maior que 0 e no máximo 20. |
+| `--minutes <N>` | tudo | Só os primeiros N minutos (aí a transcrição final não é lida). |
+| `--out <FOLDER>` | `%TEMP%\earshot-replay\<id>-HHmmss` | Onde a reprodução é gravada. |
+| `--provider <ID>` | `TaskDetection.Provider` | `summaries`, `local`, `anthropic`, `openai` ou `google`, nesta execução. |
+| `--model <ID>` | o configurado | Vai para `TaskDetection.AnthropicModel`, `OpenAIModel` ou `GoogleModel` daquele provedor, senão para `Details.Model` (o modelo local). |
+| `--sensitivity <LEVEL>` | `TaskDetection.Sensitivity` | `strict`, `normal` ou `broad`. |
+
+Depois das sobrescritas, as opções passam por `ConfigValidator.Validate`; qualquer erro, uma reunião desconhecida
+("No recorded meeting at ...") ou uma `InvalidOperationException`/`IOException` da reprodução imprime `✗` e sai com
+1. No fim, imprime uma tabela (dita em, achada depois de, tarefa, pedida por, projeto, perguntas), uma linha de
+resumo (tarefas, consultas ao modelo e o tempo médio delas, passadas ao vivo e o tempo médio do Whisper, quanto
+tempo depois de ditas as tarefas foram achadas) e grava `replay.json` (configurações usadas, passadas, tarefas) na
+pasta de saída.
 
 ## SearchSettings e SearchCommand
 
@@ -1448,7 +1552,10 @@ dois comportamentos, escolhidos por `Console.IsInputRedirected`:
 - **Iniciado por um agente** (o stdin é um pipe): roda `McpServer.RunAsync(input, output, token)` sobre
   stdin/stdout com UTF-8 sem BOM e `NewLine = "\n"`. O comentário diz: *stdout carries the protocol only: nothing
   else may be written to it.* A pasta de transcrições é lida por meio de uma lambda (`() => store.Load()...`), então
-  uma configuração alterada vale sem reiniciar o servidor. Veja [core-output.md](core-output.md).
+  uma configuração alterada vale sem reiniciar o servidor. O mesmo vale para
+  `tasksEnabled: () => store.Load().TaskDetection.Enabled`: as ferramentas de tarefas (`live_transcript`,
+  `list_tasks`, `get_task`) só são oferecidas enquanto a detecção de tarefas está ligada. Veja
+  [core-output.md](core-output.md) e [core-task-detection.md](core-task-detection.md).
 
 ## VoicesListCommand, VoicesAddSettings, VoicesAddCommand, VoicesRemoveSettings, VoicesRemoveCommand
 
@@ -1518,6 +1625,9 @@ Tratado em profundidade em [agent-skill.md](agent-skill.md#como-ela-é-instalada
 | Ctrl+C durante `recordings export` ou `update` | Não há escopo de Ctrl+C ali; vale o padrão do .NET e o processo termina na hora. |
 | O gravador é morto | O `status.json` fica, mas fica desatualizado depois de 5 s; o dashboard mostra "not running"; o Windows libera o mutex; as gravações são recuperadas no próximo início (`RecoverUnfinished`, [core-pipeline.md](core-pipeline.md)). |
 | Uma atualização é encontrada durante a gravação | Baixada na hora, instalada só quando o engine está ocioso, por meio de uma parada normal e um reinício. |
+| A detecção de tarefas é ligada no app enquanto o gravador roda | `ConfigReloader` aplica; `UpdateTaskHotkey` registra o atalho de tarefa; o detector acompanha a próxima passada ao vivo. Sem reiniciar. |
+| Outro app já é dono do atalho de tarefa | `GlobalHotkey` registra um aviso no log e mostra "Shortcut unavailable" (com ícone perto do relógio); a detecção continua, só falta o atalho. |
+| O atalho de tarefa é pressionado sem reunião acompanhada | Balão de aviso "Task not marked"; nada é gravado. |
 
 ## Configurações que afetam este módulo
 
@@ -1526,11 +1636,16 @@ Tratado em profundidade em [agent-skill.md](agent-skill.md#como-ela-é-instalada
 | `Transcription.Enabled` | true | `run`, `record` (pulam as verificações de modelo quando desligada). |
 | `Updates.AutoCheck`, `Updates.AutoInstall`, `Updates.CheckIntervalHours`, `Updates.Repository`, `Updates.IncludePrereleases` | veja [core-configuration.md](core-configuration.md) | `UpdateLoopAsync`, `update`. Só valem após reiniciar. |
 | `Retention.Days` | 30 | `RetentionLoopAsync` (lida a cada hora), `cleanup`. |
+| `TaskDetection.KeepDays` | 30 | `RetentionLoopAsync`, `cleanup`: listas de tarefas mais antigas que isso, depois que a reunião terminou. |
+| `TaskDetection.Enabled`, `TaskDetection.Hotkey` | false, `Shift+Win+K` | O atalho de tarefa do `run`, registrado ou trocado ao vivo. `tasks replay` liga a detecção só na própria execução. |
+| `TaskDetection.Notify` | `each` | Balões de tarefa: `each`, `quiet` (só a contagem quando a reunião termina) ou `off`. Lida ao vivo. |
+| `TaskDetection.Provider`, `Sensitivity`, os IDs de modelo | veja [core-configuration.md](core-configuration.md) | Sobrescritos numa execução por `tasks replay --provider/--sensitivity/--model`. |
 | `Output.Notifications` | veja core-configuration | Balões do ícone perto do relógio, lida ao vivo por meio de uma lambda. |
 | `Screenshots.*` | ligado, `Shift+Win+X` | `run`, `record`. Só valem após reiniciar. |
 | `Output.TranscriptsDir`, `Output.AudioDir` | veja core-configuration | Quase todos os comandos; `Output.AudioDir` só vale após reiniciar para um gravador em execução. |
 | `EARSHOT_HOME` (ambiente) | não definida | Move todos os dados e acrescenta um sufixo aos nomes dos objetos do kernel, para que um teste ou uma cópia portátil rode ao lado da instalada. Veja [variáveis de ambiente](../08-concepts/environment-variables.md). |
 | `EARSHOT_CONFIG` (ambiente) | não definida | Aponta para um `config.json` específico. |
+| `EARSHOT_REPLAY`, `EARSHOT_REPLAY_SPEED`, `EARSHOT_REPLAY_MINUTES` (ambiente) | não definidas | Só com `EARSHOT_HOME`: o `run` grava uma reunião gravada tocada de novo em vez de uma chamada real. |
 | `EARSHOT_BACKGROUND`, `EARSHOT_DASHBOARD_HANDOVER` (ambiente) | definidas pelo próprio Earshot | Papéis dos processos, veja acima. |
 
 ## Testes

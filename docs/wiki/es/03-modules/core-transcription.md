@@ -2,13 +2,13 @@
 
 [← Audio](core-audio.md) · [Módulos](README.md) · [Inicio](../README.md) · Siguiente: [Diarización →](core-diarization.md)
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Carpeta: [`src/Earshot.Core/Transcription`](../../../../src/Earshot.Core/Transcription)
 
 ```
 Transcription/
-├── WhisperTranscriber.cs     ← ITranscriber + WhisperTranscriber: VAD → fragmentos → Whisper → segmentos; elección de runtime y GPU
+├── WhisperTranscriber.cs     ← ITranscriber + LiveTrackPass + WhisperTranscriber: VAD → fragmentos → Whisper → segmentos; elección de runtime y GPU
 ├── SpeechRegions.cs          ← TimeRange + helpers puros que amplían, unen y dividen rangos de voz en fragmentos
 ├── EnergySpeechDetector.cs   ← detector de actividad de voz de respaldo (RMS por trama de 30 ms) cuando falta Silero
 ├── ChunkCache.cs             ← me.wav.chunks.json: ventanas de voz y textos de fragmentos ya calculados
@@ -30,8 +30,8 @@ Transcription/
 | Pieza | Dónde | Papel |
 |---|---|---|
 | `SessionTranscriber` | [`Pipeline/SessionTranscriber.cs`](../../../../src/Earshot.Core/Pipeline/SessionTranscriber.cs) | Crea un `WhisperTranscriber` por cada reunión terminada, transcribe cada pista con `useCache: true` y luego ejecuta `EchoFilter`, la diarización y `TranscriptMerger` ([Pipeline](core-pipeline.md)) |
-| `LiveTranscription` | [`Pipeline/LiveTranscription.cs`](../../../../src/Earshot.Core/Pipeline/LiveTranscription.cs) | Llama a `PretranscribeAsync` sobre cada pista en crecimiento cada 2 minutos de reunión |
-| `RecordingEngine.TranscribeWhileRecording` | [`Pipeline/RecordingEngine.cs`](../../../../src/Earshot.Core/Pipeline/RecordingEngine.cs) | Decide cuándo empieza una pasada en vivo (`LivePassInterval` = 2 min) |
+| `LiveTranscription` | [`Pipeline/LiveTranscription.cs`](../../../../src/Earshot.Core/Pipeline/LiveTranscription.cs) | Llama a `PretranscribeAsync` sobre cada pista en crecimiento cada 2 minutos de reunión (cada 15 s con la detección de tareas activada) |
+| `RecordingEngine.TranscribeWhileRecording` | [`Pipeline/RecordingEngine.cs`](../../../../src/Earshot.Core/Pipeline/RecordingEngine.cs) | Decide cuándo empieza una pasada en vivo (`LivePassInterval` = 2 min, o el ritmo que pide un compañero: [Detección de tareas](core-task-detection.md)) |
 | `PcmTrackReader` | [`Audio/WavFile.cs`](../../../../src/Earshot.Core/Audio/WavFile.cs) | Lee un WAV de 16 kHz mono 16 bits como muestras `float` por tiempo; `LiveMargin` = 30 s ([Audio](core-audio.md)) |
 | `JsonCacheFile`, `CacheKey` | [`JsonCacheFile.cs`](../../../../src/Earshot.Core/JsonCacheFile.cs) | El archivo de caché JSON que hay debajo de `ChunkCache` y el hash de los ajustes ([Helpers compartidos](core-shared.md)) |
 | `HashedDownload` | [`HashedDownload.cs`](../../../../src/Earshot.Core/HashedDownload.cs) | Escribe una descarga en disco por streaming mientras calcula su SHA-256 |
@@ -105,7 +105,7 @@ Después, a nivel de reunión ([Pipeline](core-pipeline.md)): segmentos de ambas
 
 ## `ITranscriber`
 
-Archivo: [`WhisperTranscriber.cs`](../../../../src/Earshot.Core/Transcription/WhisperTranscriber.cs), líneas 9–27.
+Archivo: [`WhisperTranscriber.cs`](../../../../src/Earshot.Core/Transcription/WhisperTranscriber.cs), líneas 9–37.
 
 La abstracción de la que depende el pipeline. Las pruebas la sustituyen por fakes (`ScriptedTranscriber` en
 `tests/Earshot.Tests/Support/Fakes.cs`), de modo que el pipeline se puede probar sin un modelo.
@@ -121,7 +121,12 @@ public interface ITranscriber : IDisposable
         TranscribeTrackAsync(wavPath, speaker, progress, cancellationToken);
 
     Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken cancellationToken) => Task.FromResult(TimeSpan.Zero);
+
+    async Task<LiveTrackPass> PretranscribeAsync(string wavPath, string speaker, TimeSpan margin, CancellationToken cancellationToken) =>
+        new(await PretranscribeAsync(wavPath, cancellationToken), []);
 }
+
+public sealed record LiveTrackPass(TimeSpan Covered, IReadOnlyList<TranscriptSegment> Segments);
 ```
 
 | Miembro | Significado |
@@ -129,7 +134,8 @@ public interface ITranscriber : IDisposable
 | `LoadedRuntime` | Nombre del runtime nativo con el que se cargó whisper.cpp (`"Cuda"`, `"Vulkan"`, `"Cpu"`...), escrito en la cabecera de la transcripción. |
 | `TranscribeTrackAsync(..., cancellationToken)` | Transcribe una pista entera, etiquetando cada segmento con `speaker` ("Me", "Others"). |
 | `TranscribeTrackAsync(..., useCache, ...)` | Lo mismo, reutilizando y rellenando el `ChunkCache` de la pista. El **método de interfaz por defecto** simplemente ignora `useCache`, así que los fakes sencillos solo necesitan implementar la primera sobrecarga. |
-| `PretranscribeAsync` | Transcribe hacia la caché lo que ya está grabado de una pista en crecimiento; devuelve hasta dónde llegó. Por defecto: no hace nada (devuelve cero). |
+| `PretranscribeAsync(wavPath, ct)` | Transcribe hacia la caché lo que ya está grabado de una pista en crecimiento; devuelve hasta dónde llegó. Por defecto: no hace nada (devuelve cero). |
+| `PretranscribeAsync(wavPath, speaker, margin, ct)` | Lo mismo, dejando fuera solo el último `margin` de la pista, y devolviendo además la voz hasta ahora etiquetada `speaker`: un `LiveTrackPass(Covered, Segments)`. `LiveTranscription` llama a esta; la detección de tareas lee los segmentos. Por defecto: la primera sobrecarga, sin segmentos, así que los fakes siguen funcionando. |
 
 > 💡 **Analogía.** Los métodos de interfaz por defecto son como un formulario con algunos campos ya rellenos: una
 > nueva implementación solo rellena los campos que le importan. La analogía deja de funcionar cuando el valor por
@@ -253,18 +259,21 @@ La sobrecarga de dos argumentos sin `useCache` llama a esta con `useCache: false
 ### `PretranscribeAsync` (mientras se graba)
 
 ```csharp
-public async Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken cancellationToken)
+public async Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken cancellationToken) =>
+    (await PretranscribeAsync(wavPath, "", PcmTrackReader.LiveMargin, cancellationToken)).Covered;
+
+public async Task<LiveTrackPass> PretranscribeAsync(string wavPath, string speaker, TimeSpan margin, CancellationToken cancellationToken)
 {
     EnsureLoaded();
     using var reader = PcmTrackReader.OpenWhisperTrack(wavPath);
     var cache = ChunkCache.Load(wavPath, CacheKey());
     try
     {
-        var stable = reader.Duration - PcmTrackReader.LiveMargin;
+        var stable = reader.Duration - margin;
         var regions = DetectSpeech(reader, cache).Where(r => r.End <= stable).ToList();
-        var (_, reused) = await TranscribeRegionsAsync(reader, regions, "", cache, progress: null, cancellationToken);
+        var (segments, reused) = await TranscribeRegionsAsync(reader, regions, speaker, cache, progress: null, cancellationToken);
         // ... Log.Debug of new chunks
-        return stable > TimeSpan.Zero ? stable : TimeSpan.Zero;
+        return new LiveTrackPass(stable > TimeSpan.Zero ? stable : TimeSpan.Zero, segments);
     }
     finally
     {
@@ -275,12 +284,18 @@ public async Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken
 
 - La pista **todavía la está escribiendo** el grabador. `PcmTrackReader` la abre con
   `FileShare.ReadWrite | FileShare.Delete` y solo lee hasta donde cubre la última actualización de la cabecera WAV.
-- `stable = Duration − LiveMargin` (30 s). Los fragmentos que terminan en los últimos 30 segundos se dejan en paz:
-  la persona puede seguir hablando, y más audio podría hacer que el fragmento terminara en otro punto. El comentario
-  de `LiveMargin` dice que es *"longer than the gap, padding and chunk length that decide where a transcription chunk
-  ends"* (1 s + 0.25 s + 28 s < 30 s).
-- El hablante es `""`: la caché guarda texto sin etiquetas de hablante; la pasada final las pone.
-- El resultado (hasta dónde está hecha la pista) alimenta `LiveTranscription.Covered`.
+- `stable = Duration − margin`, por defecto `LiveMargin` (30 s). Los fragmentos que terminan en los últimos 30
+  segundos se dejan en paz: la persona puede seguir hablando, y más audio podría hacer que el fragmento terminara en
+  otro punto. El comentario de `LiveMargin` dice que es *"longer than the gap, padding and chunk length that decide
+  where a transcription chunk ends"* (1 s + 0.25 s + 28 s < 30 s).
+- Con la detección de tareas activada (`TaskDetection.FastMargin`), el margen es de 3 s, así que la voz se transcribe
+  en cuanto terminó con una pausa corta. Un fragmento cortado de otra forma ahí no coincide al final (ver
+  [`ChunkCache`](#chunkcache)) y se vuelve a transcribir: la transcripción final es la misma.
+- La caché guarda texto sin etiquetas de hablante. La sobrecarga de dos argumentos pasa `""`; `LiveTranscription`
+  pasa "Me" / "Others" cuando un compañero lee las líneas. La pasada final las pone en cualquier caso.
+- El resultado: `Covered` (hasta dónde está hecha la pista) alimenta `LiveTranscription.Covered`; `Segments` (todos los
+  segmentos transcritos hasta ahora, reutilizados de la caché o nuevos) alimentan la transcripción en vivo de la
+  detección de tareas.
 
 Medido en el commit `8679dc9`: *"on a copy of a 22-minute meeting, 389 segments were identical, and the final
 pass took 6 s instead of 138 s."*
@@ -1454,6 +1469,7 @@ carga: la única forma de saber, desde otro proceso, dónde ejecutó Whisper el 
 | Whisper escribe una marca de tiempo después del fin del fragmento | Se recorta al fin del fragmento. |
 | El archivo de caché está corrupto | Se trata como vacío con un aviso; se reescribe en el siguiente guardado. |
 | Los ajustes cambian durante una reunión (se añade vocabulario) | La clave de caché de la pasada en vivo ya no coincide; la pasada final rehace esos fragmentos con el nuevo prompt. |
+| La detección de tareas está activada (una pasada en vivo cada 15 s, margen de 3 s) | Más pasadas en vivo, cada una barata (la caché se reutiliza). Un fragmento cortado cerca del final de lo grabado puede diferir del final; no coincide y se vuelve a transcribir, así que la transcripción es la misma. |
 | Apagado durante la transcripción | Cancelación entre fragmentos; `finally` guarda la caché; la sesión vuelve a pendiente y se retoma. |
 | Dos modelos cargándose a la vez | `RuntimeGate` serializa la configuración del runtime y la elección de GPU; ambos acaban en la GPU preferida (commit `dd1a897`). |
 | Una reunión en dos idiomas con `Language = "auto"` | Cada fragmento detecta su propio idioma; la cabecera muestra el idioma con más caracteres. |
@@ -1521,7 +1537,8 @@ En [`tests/Earshot.Tests/Transcription`](../../../../tests/Earshot.Tests/Transcr
 | → `TranscriptLanguageTests` | el configurado gana; auto por caracteres; auto sin detección sigue siendo auto | `Resolve`. |
 
 Además: `tests/Earshot.Tests/Pipeline/RecordingEngineLiveTranscriptionTests.cs` cubre cuándo se ejecutan las pasadas
-en vivo ([Pipeline](core-pipeline.md)). Ninguna prueba carga un modelo Whisper real: las pruebas del pipeline usan fakes,
+en vivo, y `RecordingEngineCompanionTests.cs` el ritmo más rápido que pide la detección de tareas
+([Pipeline](core-pipeline.md)). Ninguna prueba carga un modelo Whisper real: las pruebas del pipeline usan fakes,
 así que la suite se ejecuta sin GPU ni descargas.
 
 ## Autoevaluación

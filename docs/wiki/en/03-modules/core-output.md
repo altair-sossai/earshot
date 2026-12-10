@@ -2,7 +2,7 @@
 
 [← Core: pipeline](core-pipeline.md) · [Modules](README.md) · [Home](../README.md) · Next: [Core: details →](core-details.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 Folder: [`src/Earshot.Core/Output/`](../../../../src/Earshot.Core/Output/)
 
@@ -15,7 +15,7 @@ Output/
 ├── MeetingSummary.cs       ← "<name>.summary.md": the summary an AI agent writes next to a transcript
 ├── MeetingDetails.cs       ← DetailsSource, MeetingDetails, MeetingDetailsFile: subject/tags/people/summary of a meeting
 ├── TranscriptLibrary.cs    ← lists, searches (accent- and case-insensitive) and reads Earshot's transcripts
-└── McpServer.cs            ← a Model Context Protocol server (JSON-RPC over stdio) with four read-only tools
+└── McpServer.cs            ← a Model Context Protocol server (JSON-RPC over stdio) with four read-only tools (seven with task detection on)
 ```
 
 Pieces outside the folder that take part in the same feature:
@@ -28,11 +28,12 @@ Pieces outside the folder that take part in the same feature:
 | [`Core/Audio/MeetingAudioExporter.cs`](../../../../src/Earshot.Core/Audio/MeetingAudioExporter.cs) | Writes `<name>.mp3` / `.me.mp3` / `.others.mp3` beside the transcript (`Export`) and finds them (`FilesOf`). See [Core: audio](core-audio.md). |
 | [`Core/Retention/RetentionService.cs`](../../../../src/Earshot.Core/Retention/RetentionService.cs) | Uses the markers, `TranscriptFiles`, `TranscriptLibrary.IsEarshotTranscript`, `MeetingSummary`, `MeetingDetailsFile`. See [Core: retention](core-retention.md). |
 | [`Core/Details/`](../../../../src/Earshot.Core/Details/) | Writes `.details.json` through `MeetingDetailsFile.Write`; reads meetings through `TranscriptLibrary`. See [Core: details](core-details.md). |
-| [`Cli/Commands/SearchCommands.cs`](../../../../src/Earshot.Cli/Commands/SearchCommands.cs) | `earshot search` (highlighting) and `earshot mcp` (hosts `McpServer` on stdin/stdout). |
+| [`Cli/Commands/SearchCommands.cs`](../../../../src/Earshot.Cli/Commands/SearchCommands.cs) | `earshot search` (highlighting) and `earshot mcp` (hosts `McpServer` on stdin/stdout; tells it whether `TaskDetection.Enabled`). |
+| [`Core/TaskDetection/`](../../../../src/Earshot.Core/TaskDetection/) | `TaskStore` and `AgentHandoff.Describe` behind the task tools `list_tasks` and `get_task`; `live.md`, read by `live_transcript`. See [Task detection](core-task-detection.md). |
 | [`Cli/Commands/RecordingsCommands.cs`](../../../../src/Earshot.Cli/Commands/RecordingsCommands.cs) | `earshot recordings export` (then `LinkAudioFiles`) and `recordings move`. |
 | [`App/ViewModels/MeetingsViewModel.cs`](../../../../src/Earshot.App/ViewModels/MeetingsViewModel.cs), `HomeViewModel.cs`, `VoicesViewModel.cs` | The app's Meetings page and Home list/search through `TranscriptLibrary`. See [App: pages](app-pages.md). |
 | [`skills/analyze-meeting/SKILL.md`](../../../../skills/analyze-meeting/SKILL.md) | The agent skill that writes `<name>.summary.md` with details front matter. See [Agent skill](agent-skill.md). |
-| Tests | [`tests/Earshot.Tests/Output/`](../../../../tests/Earshot.Tests/Output/): `TranscriptWriterTests`, `TranscriptFormatTests`, `TranscriptLibraryTests` + `McpServerTests`, `TranscriptAudioTests`, `TranscriptFilesTests`. |
+| Tests | [`tests/Earshot.Tests/Output/`](../../../../tests/Earshot.Tests/Output/): `TranscriptWriterTests`, `TranscriptFormatTests`, `TranscriptLibraryTests` + `McpServerTests`, `TranscriptAudioTests`, `TranscriptFilesTests`; the task tools in [`tests/Earshot.Tests/TaskDetection/TaskMcpTests.cs`](../../../../tests/Earshot.Tests/TaskDetection/TaskMcpTests.cs). |
 
 ## What it is for
 
@@ -624,7 +625,8 @@ access errors.
 
 [`McpServer.cs`](../../../../src/Earshot.Core/Output/McpServer.cs). "A Model Context Protocol server
 (JSON-RPC over stdio, one message per line) that lets AI agents list, search and read the user's meeting
-transcripts and see whether Earshot is recording. Read-only, local, and limited to the transcripts folder."
+transcripts and see whether Earshot is recording. Read-only, local, and limited to the transcripts folder. With
+task detection on, also the live transcript of the meeting being recorded and the tasks found in meetings."
 Added by commit `3b30f8a`. Read [JSON-RPC and MCP](../08-concepts/json-rpc-and-mcp.md) first.
 
 ### Who runs it
@@ -638,7 +640,8 @@ standard input and output:
 var store = new ConfigStore();
 var server = new McpServer(
     () => store.Load().Output.ExpandedTranscriptsDir,
-    () => StatusFile.Read());
+    () => StatusFile.Read(),
+    tasksEnabled: () => store.Load().TaskDetection.Enabled);
 using var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
 await using var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = false, NewLine = "\n" };
 await server.RunAsync(input, output, cancellationToken);
@@ -651,8 +654,9 @@ await server.RunAsync(input, output, cancellationToken);
 - When stdin is **not** redirected (a person typed `earshot mcp` in a terminal), it prints how to register it
   with Claude Code and in an MCP JSON configuration, with the real executable path, and exits.
 
-The constructor takes `transcriptsDir`, an optional `status` function and an optional `now` function (tests
-fix the time).
+The constructor takes `transcriptsDir`, an optional `status` function, an optional `now` function (tests
+fix the time) and an optional `tasksEnabled` function (`null` = off). Like the folder, `TaskDetection.Enabled` is
+read from the file at each request.
 
 ### `RunAsync`: the transport
 
@@ -717,7 +721,7 @@ public string? Handle(string message)
         {
             "initialize" => Result(id, Initialize(parameters)),
             "ping" => Result(id, new JsonObject()),
-            "tools/list" => Result(id, new JsonObject { ["tools"] = Tools() }),
+            "tools/list" => Result(id, new JsonObject { ["tools"] = Tools(TasksEnabled) }),
             "tools/call" => Result(id, CallTool(parameters)),
             _ => Error(id, -32601, $"Method not found: {method}"),
         };
@@ -745,11 +749,12 @@ shape varies by method.
 ### `Initialize`
 
 Answers with the protocol version (the client's, if it is one of `2024-11-05`, `2025-03-26`, `2025-06-18`;
-otherwise the latest), `capabilities.tools.listChanged = false` (the tool list never changes), `serverInfo`
+otherwise the latest), `capabilities.tools.listChanged = false` (the server never announces a change, although
+the task tools come and go with `TaskDetection.Enabled`), `serverInfo`
 (`earshot`, version) and **`instructions`**: a short text the client gives the model, explaining the three
 tools, the labels (`Me`, `Others`, `Speaker N`, known names) and that "names and numbers can be misheard".
 
-### `Tools`: the four tools
+### `Tools`: the four tools, and three for task detection
 
 | Tool | Arguments | Result (`structuredContent`) |
 |---|---|---|
@@ -757,6 +762,13 @@ tools, the labels (`Me`, `Others`, `Speaker N`, known names) and that "names and
 | `list_meetings` | `since`, `until`, `app`, `limit` (default 20) | `{ meetings: [ meeting ] }` |
 | `read_meeting` | `path` (required) | Two text contents: the whole transcript, then `Summary (<file>):` + the summary. |
 | `recording_status` | — | `{ running, state, recording_app, recording_minutes, paused_until, waiting_for_transcription, transcribing, failed_transcriptions, last_transcript }` |
+| `live_transcript` | `minutes` (default: the whole meeting so far) | Text only: the time-stamped lines of `live.md`. |
+| `list_tasks` | `meeting` (`current`, or a transcript path; default: the latest meetings), `limit` (default 5) | `{ meetings: [ { meeting, start, transcript, live, tasks: [ { id, title, time, requested_by, project, state } ] } ] }` |
+| `get_task` | `id` (required) | Text only: the task (`AgentHandoff.Describe`) and the meeting lines around it. |
+
+The last three are listed, and answered, **only while `tasksEnabled()` is true** (task detection on). Otherwise
+`tools/list` gives the first four and a call to a task tool is an unknown tool (`-32602`; test
+`Lists_the_task_tools_only_while_detection_is_on`). See [The task tools](#the-task-tools) below.
 
 A "meeting" object (`Meeting(m)`) has `path`, `start`, `app`, `title`, `duration_minutes`, `language`,
 `summary_path`, `subject`, `tags`, `people`, `about`. Each tool's `inputSchema` is a JSON Schema with
@@ -778,6 +790,9 @@ private JsonObject CallTool(JsonObject? parameters)
             "list_meetings" => Content(List(args)),
             "read_meeting" => ReadMeeting(args),
             "recording_status" => Content(Status()),
+            "live_transcript" when TasksEnabled => LiveTranscript(args),
+            "list_tasks" when TasksEnabled => Content(ListTasks(args)),
+            "get_task" when TasksEnabled => GetTask(args),
             _ => throw new ArgumentException($"Unknown tool: {name}"),
         };
     }
@@ -815,6 +830,21 @@ Reads the snapshot; if there is none or it is stale (older than 5 s), `{ "runnin
 state, the app and minutes only while `Recording`, the pause end, queue length, whether something is being
 transcribed, the number of failed meetings and the last transcript path. No transcript text, like the status
 file itself.
+
+### The task tools
+
+They read what [task detection](core-task-detection.md) writes. `Running()` is the status snapshot when it is not
+stale; the meeting being recorded is `Running()` with `State == Recording`, whose `Tasks` (a
+`TaskDetectionStatus`) gives the paths of its `tasks.json` and `live.md`.
+
+| Tool | How it answers |
+|---|---|
+| `live_transcript` | Reads `Tasks.LiveTranscript` (the `live.md` in the recording folder). With `minutes`, keeps the heading line and the lines at most that many minutes before the last one (times read by `TranscriptFormat.TryParseLine` and `TranscriptWriter.TryParseTime`). Nothing recorded, or no file: tool error "No meeting is being recorded and transcribed live right now." |
+| `list_tasks` | No `meeting`: `TaskStore.All(transcriptsDir, current)`, the current meeting first, then the `*.tasks.json` newest first, `limit` clamped to **1–50**. `current`: the meeting being recorded, or a tool error. A path: `TaskStore.PathOf` of a transcript `TranscriptLibrary.Read` accepts (inside the folder, with the marker), or a tool error. `live` is `true` until the file's `State` is `Done`; `state` is `new`, `sent` or `dismissed`. |
+| `get_task` | `TaskStore.FindTask` searches the same files, newest first; an unknown id is a tool error ("Use list_tasks for ids."). The text is `AgentHandoff.Describe` (title, meeting, time, who asked, project, folder, state, description, quote, open questions), then "The meeting around it:" and the lines from 2 minutes before the task to 1 minute after. Those lines come from the transcript when it is inside the transcripts folder; otherwise from `live.md`, and **only** for a task of the meeting still going on (`State` not `Done`), never for an older one. |
+
+The task tools go one step past "limited to the transcripts folder": `live.md` and the current `tasks.json` are in
+the recording folder. Their paths come from `status.json`, written by the recorder, never from the agent.
 
 > 🧪 **Try it.** Talk to the server by hand, on an empty data folder (nothing of yours is read):
 > ```powershell
@@ -859,6 +889,9 @@ start, app, title, duration, number of matching lines, path, details, and the be
 | An agent asks for `limit: 10000` | Clamped to 200. |
 | An agent sends an unknown method | `-32601`; unknown tool `-32602`. |
 | Earshot is not running when `recording_status` is called | `running: false` (no status file, or stale). |
+| An agent calls `get_task` while task detection is off | `-32602 Unknown tool: get_task`; the tool is not in `tools/list` either. |
+| An agent calls `live_transcript` between meetings | Tool error: no meeting is being recorded and transcribed live. |
+| `TaskDetection.Enabled` is switched on while an agent is connected | The next `tools/list` has seven tools; the server sends no notification (`listChanged: false`). |
 | The configuration file is edited while an agent is connected | The next request uses the new transcripts folder. |
 
 ## Settings that affect this module
@@ -872,6 +905,7 @@ start, app, title, duration, number of matching lines, path, details, and the be
 | `Output.TranscriptAudio`, `TranscriptAudioFormat` | `["Meeting"]`, `Mp3` | known kinds | The audio files linked from the transcript. |
 | `Audio.KeepAudio` | `true` | — | Whether the `audio:` line points to the session folder. |
 | `Details.FromSummary` | `true` | — | `earshot search` reads the agent's details (`MeetingFilter.AgentDetails`). |
+| `TaskDetection.Enabled` | `false` | — | `earshot mcp` offers `live_transcript`, `list_tasks` and `get_task`. |
 
 All are read at each write or search, so they apply without a restart.
 
@@ -883,6 +917,7 @@ All are read at each write or search, so they apply without a restart.
 | `TranscriptFormatTests` | Every Markdown and text speech line is read back; text screenshots are not speech; a Markdown screenshot gives time and window; the text header gives the meeting; YAML values quoted only when needed and read back (theory); other lines are not speech. |
 | `TranscriptLibraryTests` | Partial headers still list and files without the marker are left out; newest first with header data; search needs every term, ignores accents and reads summaries; reads only transcripts inside the folder; dates and periods (theory); meetings without details come oldest first. |
 | `McpServerTests` | `initialize` negotiates the version, the notification gets no answer, four read-only tools; search/list/read results; tool errors vs protocol errors (`-32601`, `-32602`, `-32700`); `recording_status` (12.6 minutes from 754 s); one answer per line, blank lines and notifications skipped. |
+| `TaskMcpTests` | The task tools appear (and answer) only while detection is on, after the four others; `get_task` gives the task and only the lines around it; `list_tasks` lists its id; `live_transcript` with and without `minutes`; an unknown id is a tool error. |
 | `TranscriptAudioTests` | Audio next to the transcript by default; kinds parsing; mixing; MP3 smaller than WAV; missing tracks skipped; the writer links the audio under the final name; `LinkAudioFiles` links once and keeps line endings; retention deletes audio only with old transcripts; `TryParseTime` (theories); text transcripts link audio too. |
 | `TranscriptFilesTests` | Lists `.md`/`.txt` recursively, summaries left to the caller; only the retention variant skips hidden files. |
 

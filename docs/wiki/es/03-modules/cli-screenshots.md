@@ -2,7 +2,7 @@
 
 [← CLI: segundo plano e icono junto al reloj](cli-background-and-tray.md) · [Módulos](README.md) · [Inicio](../README.md) · Siguiente: [App: shell y servicios →](app-shell-and-services.md)
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Carpeta: [`src/Earshot.Cli/Screenshots`](../../../../src/Earshot.Cli/Screenshots)
 
@@ -21,7 +21,7 @@ Piezas fuera de la carpeta que participan en la misma función:
 
 | Pieza | Papel |
 |---|---|
-| [`Core/Platform/Hotkey.cs`](../../../../src/Earshot.Core/Platform/Hotkey.cs) | Convierte `"Shift+Win+X"` en flags de modificadores y un código de tecla virtual; también lo usa `ConfigValidator`. |
+| [`Core/Platform/Hotkey.cs`](../../../../src/Earshot.Core/Platform/Hotkey.cs) | Convierte `"Shift+Win+X"` en flags de modificadores y un código de tecla virtual; también lo usan `ConfigValidator` y el atajo de tareas ([`GlobalHotkey`](../../../../src/Earshot.Cli/Infrastructure/GlobalHotkey.cs)). |
 | [`Core/Configuration/EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotOptions.cs) (`ScreenshotOptions`) | `Screenshots.Enabled`, `Hotkey`, `Sound`, `Flash`. |
 | [`Core/Pipeline/RecordingEngine.cs`](../../../../src/Earshot.Core/Pipeline/RecordingEngine.cs) `SaveScreenshot` | El destino (sink) que usa `run`: adjunta el PNG a la reunión que se está grabando, o devuelve null. |
 | [`Core/Pipeline/SessionInfo.cs`](../../../../src/Earshot.Core/Pipeline/SessionInfo.cs) `SessionStore.AddScreenshot`, `SessionScreenshot` | Escribe el PNG en la carpeta de transcripciones, con el nombre del instante de la grabación, y lo registra en `session.json`. |
@@ -348,7 +348,10 @@ que sigue a `_loop.Run()` anula el registro del atajo y limpia.
 ## Hotkey (Core)
 
 [`Hotkey.cs`](../../../../src/Earshot.Core/Platform/Hotkey.cs) vive en Core porque `ConfigValidator` también lo
-necesita (un atajo incorrecto es un error de configuración que `earshot config set` rechaza de inmediato).
+necesita (un atajo incorrecto es un error de configuración que `earshot config set` rechaza de inmediato). El mismo
+analizador comprueba `TaskDetection.Hotkey` (`Shift+Win+K` por defecto, cuando no está vacío) y lo usa
+`GlobalHotkey`, el atajo de tareas, que sigue el mismo patrón que `ScreenshotHotkey` con su propio id `0x4554`
+("ET"). Ver [atajos globales](../08-concepts/global-hotkeys.md).
 
 ```csharp
 [Flags]

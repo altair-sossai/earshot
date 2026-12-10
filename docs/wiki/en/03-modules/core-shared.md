@@ -2,7 +2,7 @@
 
 [← Updates](core-updates.md) · [Modules](README.md) · [Home](../README.md) · Next: [Program and commands →](cli-program-and-commands.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 Folder: [`src/Earshot.Core/`](../../../../src/Earshot.Core/) (files at the root of the project) and
 [`src/Earshot.Core/Diagnostics/`](../../../../src/Earshot.Core/Diagnostics/)
@@ -261,7 +261,10 @@ reading a cache). See [Atomic file writes](../08-concepts/atomic-file-writes.md)
 
 Users of `WriteAllTextAtomic`: `ConfigStore.Save` (`config.json`), `JsonCacheFile.Save` (the caches),
 `VoiceLibrary` (known voices), `MeetingDetails` (`.details.json`), `PauseState` (the pause file), the session
-store (each recording's `session.json`) and `StatusFile` (the status the app and the dashboard read).
+store (each recording's `session.json`), `StatusFile` (the status the app and the dashboard read), and task
+detection: `TaskStore` (`tasks.json` and `<name>.tasks.json`, written by the recorder and the app, under a named
+mutex) and `TaskDetector` (the `live.md` the MCP tool `live_transcript` reads). See
+[Task detection](core-task-detection.md).
 
 ## JsonCacheFile, ICacheData and CacheKey
 

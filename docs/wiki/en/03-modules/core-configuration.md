@@ -2,7 +2,7 @@
 
 [← Modules](README.md) · [Modules](README.md) · [Home](../README.md) · Next: [Detection →](core-detection.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 Folder: [`src/Earshot.Core/Configuration/`](../../../../src/Earshot.Core/Configuration/)
 
@@ -10,6 +10,7 @@ Folder: [`src/Earshot.Core/Configuration/`](../../../../src/Earshot.Core/Configu
 Configuration/
 ├── EarshotOptions.cs     ← every setting: 9 option classes, 3 enums, TranscriptAudioKinds
 ├── ConfigStore.cs        ← reads and writes config.json (System.Text.Json, comments allowed, atomic save)
+├── TaskDetectionOptions.cs ← the TaskDetection section: TaskDetectionOptions, TaskProject, TaskTool
 ├── ConfigValidator.cs    ← checks a whole EarshotOptions, one message per problem, in settings order
 ├── ConfigPath.cs         ← "Section.Key" access by reflection: list, get, set from text (earshot config set)
 ├── LiveConfig.cs         ← LiveConfig (what changed, what applies live) + ConfigReloader (watches the file)
@@ -27,7 +28,7 @@ Pieces outside the folder that take part in the same feature:
 | `SettingsService` | [`src/Earshot.App/Services/SettingsService.cs`](../../../../src/Earshot.App/Services/SettingsService.cs) | The app edits the same file; uses `ConfigValidator` and `LiveConfig.Changed` |
 | `RecordingEngine.MicActivityLoopAsync` | [`src/Earshot.Core/Pipeline/RecordingEngine.cs`](../../../../src/Earshot.Core/Pipeline/RecordingEngine.cs) | Notices a swapped `Trigger` section and reconfigures the microphone tracker |
 | `MeetingTitle.Slug` | [`src/Earshot.Core/Detection/MeetingTitle.cs`](../../../../src/Earshot.Core/Detection/MeetingTitle.cs) | Makes the `{title}` token of the file name template |
-| `Hotkey.TryParse` | [`src/Earshot.Core/Platform/Hotkey.cs`](../../../../src/Earshot.Core/Platform/Hotkey.cs) | Used by the validator for `Screenshots.Hotkey` |
+| `Hotkey.TryParse` | [`src/Earshot.Core/Platform/Hotkey.cs`](../../../../src/Earshot.Core/Platform/Hotkey.cs) | Used by the validator for `Screenshots.Hotkey` and `TaskDetection.Hotkey` |
 | Tests | [`tests/Earshot.Tests/Configuration/`](../../../../tests/Earshot.Tests/Configuration/) | `ConfigurationTests.cs`, `LiveConfigTests.cs`, `ConfigExampleTests.cs`, `OutputFoldersTests.cs` |
 
 ## What it is for
@@ -36,7 +37,7 @@ Pieces outside the folder that take part in the same feature:
 > [Atomic file writes](../08-concepts/atomic-file-writes.md) and
 > [Named kernel objects](../08-concepts/named-kernel-objects.md).
 
-Earshot has 67 settings in 9 sections: which Whisper model to use, which apps start a recording, where transcripts go,
+Earshot has 87 settings in 10 sections: which Whisper model to use, which apps start a recording, where transcripts go,
 how often to check for updates, and so on. This module answers four questions:
 
 1. **What are the settings and their defaults?** One C# class per section (`ModelOptions`,
@@ -105,8 +106,12 @@ public sealed class EarshotOptions
     public RetentionOptions Retention { get; set; } = new();
     public ScreenshotOptions Screenshots { get; set; } = new();
     public DetailsOptions Details { get; set; } = new();
+    public TaskDetectionOptions TaskDetection { get; set; } = new();
 }
 ```
+
+`TaskDetectionOptions` is the one section class in a file of its own,
+[`TaskDetectionOptions.cs`](../../../../src/Earshot.Core/Configuration/TaskDetectionOptions.cs).
 
 Three design choices matter for the rest of the module:
 
@@ -131,6 +136,7 @@ Who reads which section (when it next needs it):
 | `Retention` | `RetentionService` (every hour) | [Retention](core-retention.md) |
 | `Screenshots` | `ScreenshotHotkey` (registered once at start) | [CLI screenshots](cli-screenshots.md) |
 | `Details` | `DetailsGenerator`, `ApiDetails` | [Meeting details](core-details.md) |
+| `TaskDetection` | `TaskDetector`, `TaskModels`, `AgentHandoff`, `RetentionService` (`KeepDays`), `RunCommand` (shortcut, tray balloons), `earshot mcp` (`Enabled`, read from the file on each request), the app's *Tasks* and *AI tasks* pages | [Task detection](core-task-detection.md) |
 | `Updates` | `RunCommand.UpdateLoopAsync`, `earshot update`, the app's *Check for updates* | [Updates](core-updates.md) |
 
 ### Every key, its default and its rule
@@ -277,6 +283,40 @@ provider ID to "its" model property (anything else maps to `Model`, the local on
 computed `UsesApi` (`Provider` is not `local`, ignoring case). API keys are **never** in this file: they live in
 the Windows Credential Manager (see [`ApiKeyVault`](core-platform.md#apikeyvault) and
 [Credential Manager](../08-concepts/credential-manager.md)).
+
+#### `TaskDetection` — `TaskDetectionOptions`
+
+Off by default; while `Enabled` is `false` (or `Transcription.Enabled` is), nothing of
+[task detection](core-task-detection.md) runs.
+
+| Key | Type | Default | Meaning | Rule | Live? |
+|---|---|---|---|---|---|
+| `Enabled` | `bool` | `false` | Detect tasks during meetings (needs transcription) | — | yes |
+| `Provider` | `string` | `"summaries"` (`SummariesProvider`) | Who reads the meeting: `summaries` (the `Details` provider and its key), `local`, `anthropic`, `openai` or `google` | `summaries` or known to `ApiCatalog` | yes |
+| `AnthropicModel` | `string` | `"claude-haiku-5-5"` | Model ID for Anthropic (a fast, cheap one: it is asked every few seconds) | `ApiCatalog.IsModelId` | yes |
+| `OpenAIModel` | `string` | `"gpt-6-luna"` | Model ID for OpenAI | same | yes |
+| `GoogleModel` | `string` | `"gemini-3.5-flash-lite"` | Model ID for Google | same | yes |
+| `Sensitivity` | `string` | `"normal"` | `strict` (only explicit requests), `normal` or `broad` (vaguer commitments too) | one of `Sensitivities` (any case) | yes |
+| `Notify` | `string` | `"each"` | Tray balloons: `each` (one per task), `quiet` (how many, when the meeting ends) or `off` | one of `NotifyModes` (any case) | yes |
+| `Target` | `string` | `"codex"` | The main button of each task: `codex`, `claude` or the `Name` of one of `Tools` | one of `Targets`, or a tool's `Name` | yes |
+| `ShowCodex` | `bool` | `true` | Show the "Codex" button on each task | — | yes |
+| `ShowClaude` | `bool` | `true` | Show the "Claude" button on each task | — | yes |
+| `Tools` | `List<TaskTool>` | `[]` | The user's own tools: a `Name` and a `Link` with `{prompt}` (also `{folder}`, `{title}`) | at most 5 (`MaxTools`); `Name` 1–40 characters, not `codex`/`claude`, no two alike; `AgentHandoff.LinkProblem(Link)` is `null` | yes |
+| `ClaudeApp` | `string` | `"code"` | Where the "Claude" button opens: `code` (the Code tab, in the task's folder) or `chat` | one of `ClaudeApps` (any case) | yes |
+| `DefaultFolder` | `string?` | `null` | Folder of a task no project matches; `null` = the agent asks | — | yes |
+| `Projects` | `List<TaskProject>` | `[]` | The user's projects: `Name`, `Path`, `Keywords` | every project has a `Name` and a `Path` | yes |
+| `PromptTemplate` | `string?` | `null` | The prompt for the agent; `null` = the app's, in its language | at most 4000 characters | yes |
+| `Hotkey` | `string` | `"Shift+Win+K"` | Shortcut "there is a task here"; empty = none | parsed by `Hotkey.TryParse` when not blank | yes |
+| `ContextMinutes` | `int` | `2` | Minutes said before the new lines that go along with them | 0–10 | yes |
+| `KeepDays` | `int` | `30` | Delete task lists older than this, even when the transcript stays; 0 = as long as the transcript | 0–3650 | yes |
+| `IntervalSeconds` | `int` | `15` | Seconds between live passes while detection is on (otherwise 2 minutes) | 5–120 | yes |
+| `FastMargin` | `bool` | `true` | Transcribe speech as soon as it ended with a short pause, instead of leaving the last 30 seconds for later | — | yes |
+
+Every key is live: `TaskDetector` reads the section each time it needs it, and `RunCommand` registers the
+shortcut again (or removes it) on `ConfigReloader.Applied`. `Tools` and `Projects` are lists of objects, so
+`earshot config set` cannot set them ("cannot be set from the command line"); the app's *AI tasks* page and a text
+editor can. The class has four helpers: `SendTargets()` (the buttons shown, the main one first), `FindTool(name)`,
+`ResolveProvider(details)` (`summaries` → `Details.Provider`) and `ApiModel(provider)`.
 
 ### The enums and `TranscriptAudioKinds`
 
@@ -439,13 +479,15 @@ public static IReadOnlyList<string> Validate(EarshotOptions options)
     }
 
     ValidateDetails(errors, options.Details);
+    ValidateTaskDetection(errors, options.TaskDetection);
     ValidateUpdates(errors, options.Updates);
     return errors;
 }
 ```
 
 The order is fixed by the test `Every_problem_is_listed_in_the_order_of_the_settings`, which breaks every rule
-at once and compares the full list of 26 messages.
+at once and compares the full list of 26 messages. It leaves `TaskDetection` valid: the task rules are
+tested by `TaskToolsTests.The_settings_check_the_tools`.
 
 `CheckRange` produces the uniform message used by most numeric rules:
 
@@ -473,6 +515,8 @@ The private helpers:
 | `ValidateTrigger` | `PollSeconds` 1–60; `StartSeconds` 0–600; `GraceSeconds` 0–600; `MinSessionSeconds >= 0`; `ChunkMinutes` 1–240 |
 | `ValidateFolders` | `TranscriptsDir`, `AudioDir`, `FileNameTemplate` not blank; the template renders (see below) |
 | `ValidateDetails` | `Model` in `DetailsCatalog`; `Provider` known to `ApiCatalog`; each of the 3 API model IDs passes `ApiCatalog.IsModelId` |
+| `ValidateTaskDetection` | `Provider` is `summaries` or known to `ApiCatalog`; the 3 API model IDs pass `ApiCatalog.IsModelId`; `Sensitivity`, `Notify` and `ClaudeApp` through `CheckChoice` ("unknown value '…'. Valid: …"); `Target` is `codex`, `claude` or a tool's `Name`; `ContextMinutes` 0–10; `KeepDays` 0–3650; `IntervalSeconds` 5–120; `Hotkey` parses (when not blank); `PromptTemplate` at most 4000 characters; every project has a `Name` and a `Path` |
+| `ValidateTaskTools` | at most `MaxTools` (5); each `Name` 1–40 characters and not `codex`/`claude`; each `Link` accepted by `AgentHandoff.LinkProblem` (a link with `{prompt}`, never a path, a program or `file:`); no two names alike (ignoring case) |
 | `ValidateUpdates` | `CheckIntervalHours` 1–720 (`24 * 30`); `Repository` splits into exactly two non-empty parts |
 
 Two rules deserve a closer look.
@@ -518,7 +562,7 @@ if (updates.Repository.Split('/') is not [{ Length: > 0 }, { Length: > 0 }])
 File: [`ConfigPath.cs`](../../../../src/Earshot.Core/Configuration/ConfigPath.cs)
 
 `earshot config set Transcription.Language pt` must turn a dotted text key and a text value into a typed
-property assignment, for 67 settings, without a giant `switch`. `ConfigPath` does it with
+property assignment, for 87 settings, without a giant `switch`. `ConfigPath` does it with
 [reflection](https://learn.microsoft.com/dotnet/fundamentals/reflection/reflection): it walks the properties of
 `EarshotOptions` (sections) and of each section class (keys).
 
@@ -578,7 +622,7 @@ are `ArgumentException`, which `ConfigSetCommand` catches and prints.
 | `float` | invariant number (`0.5`, never `0,5`) | `float.Parse(..., CultureInfo.InvariantCulture)` |
 | enum | name, any case | `Enum.Parse(type, value, ignoreCase: true)` |
 | `List<string>` | comma-separated | trimmed, empty entries dropped |
-| anything else | — | `ArgumentException("... cannot be set from the command line.")` |
+| anything else (`TaskDetection.Tools`, `TaskDetection.Projects`) | — | `ArgumentException("... cannot be set from the command line.")` |
 
 `FormatException`, `OverflowException` and `ArgumentException` from the parsers are wrapped into one
 `ArgumentException` that names the key and the value. `CultureInfo.InvariantCulture` matters on a Portuguese or
@@ -716,7 +760,7 @@ public static IReadOnlyList<string> Changed(EarshotOptions a, EarshotOptions b)
 }
 ```
 
-Instead of comparing 67 properties by hand (and forgetting the 68th), it serializes both objects to a JSON
+Instead of comparing 87 properties by hand (and forgetting the 88th), it serializes both objects to a JSON
 tree (`JsonNode`) with the same options as the file, and compares key by key with `JsonNode.DeepEquals`. Lists
 compare element by element, enums as their names. A new setting is covered automatically. The app's
 `SettingsService` uses the same method to know whether the file on disk differs from what it last saved.
@@ -747,6 +791,7 @@ public static Result Apply(EarshotOptions current, EarshotOptions fresh)
     current.Output = fresh.Output;
     current.Retention = fresh.Retention;
     current.Details = fresh.Details;
+    current.TaskDetection = fresh.TaskDetection;
     return new Result(applied, needRestart);
 }
 ```
@@ -756,7 +801,7 @@ public static Result Apply(EarshotOptions current, EarshotOptions fresh)
    loop does not reconfigure for nothing (test `Apply_with_only_restart_settings_changes_nothing`).
 3. Run every `Keep` action: `fresh` takes back the running values of the restart-only keys. Note that `fresh`
    is **mutated**; the doc comment says so: "its sections become the running ones".
-4. Swap seven sections. `Screenshots` and `Updates` are not in the list: they stay the objects created at start.
+4. Swap eight sections. `Screenshots` and `Updates` are not in the list: they stay the objects created at start.
 5. Return `Result(Applied, NeedRestart)`, a small record.
 
 Why swap *every* live section, even unchanged ones? Simplicity: after the swap, `current` equals the file
@@ -1180,7 +1225,8 @@ The second compares values: `ConfigPath.Get(example, key)` must equal the defaul
 `Dir`. Together they mean: add a setting to the code and forget the example → a test fails.
 
 > ⚠️ **Watch out.** The first test searches for the key *name* (`"Enabled"`), not `Section.Key`. A name used in
-> two sections (`Enabled` is in `Transcription` and `Screenshots`; `Model` and `UseGpu` are in `Model`/`Details`)
+> two sections (`Enabled` is in `Transcription`, `Screenshots` and `TaskDetection`; `Model` and `UseGpu` are in
+> `Model`/`Details`; `Hotkey` in `Screenshots`/`TaskDetection`; the three API model keys in `Details`/`TaskDetection`)
 > is found even if one of the two is missing from the example. The second test would not notice either,
 > because a missing key loads as its default. (Low risk; in the findings.)
 

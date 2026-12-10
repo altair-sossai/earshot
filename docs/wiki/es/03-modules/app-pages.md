@@ -2,7 +2,7 @@
 
 [← Shell y servicios de la app](app-shell-and-services.md) · [Módulos](README.md) · [Inicio](../README.md) · Siguiente: [Skill para agentes →](agent-skill.md)
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Carpetas: [`src/Earshot.App/ViewModels/`](../../../../src/Earshot.App/ViewModels/) y
 [`src/Earshot.App/Views/`](../../../../src/Earshot.App/Views/)
@@ -23,6 +23,8 @@ src/Earshot.App/
 │   ├── VoicesViewModel.cs      ← VoiceItem, VoicesViewModel: voces conocidas, enseñar desde una reunión o un archivo, quitar
 │   ├── AiViewModel.cs          ← LanguageModelItem, ProviderChoice, ApiModelChoice, AiState, KeyCheck, AiViewModel
 │   ├── AiSections.cs           ← AiSection, ApiKeySection, ApiModelPicker, LocalModels, DescribeAllSection, AgentsSection
+│   ├── TasksViewModel.cs       ← TasksState, TaskCard, SendButton, TaskMeeting, TasksStatus, TasksViewModel: las tarjetas de las tareas detectadas
+│   ├── TaskSettingsViewModel.cs ← ProjectRow, ToolRow, TaskSettingsViewModel: la página de ajustes "Tareas con IA"
 │   ├── FilesViewModel.cs       ← carpeta de transcripciones, audio guardado, retención, configuración y logs
 │   ├── PreferencesViewModel.cs ← AccentOption, PreferencesViewModel: idioma, tema, color de énfasis, notificaciones, actualizaciones, hook
 │   └── AboutViewModel.cs       ← versión y enlaces
@@ -34,6 +36,8 @@ src/Earshot.App/
     ├── RecordingView.xaml, TranscriptionView.xaml, ModelsView.xaml, PeopleView.xaml, FilesView.xaml,
     │   PreferencesView.xaml    ← páginas de ajustes: PageHeader + encabezados de sección + SettingsCards de SettingRows
     ├── AiView.xaml(.cs)        ← resúmenes con IA; el code-behind maneja el PasswordBox de la clave de API
+    ├── TasksView.xaml          ← línea de estado, luego un bloque por reunión con sus tarjetas de tarea y botones de envío
+    ├── TaskSettingsView.xaml   ← "Tareas con IA": detección, quién lee, adónde van, otras herramientas, proyectos, prompt, velocidad
     └── AboutView.xaml          ← logo, versión, privacidad, enlaces, créditos
 ```
 
@@ -50,11 +54,12 @@ Todos los `*.xaml.cs` excepto `AiView.xaml.cs` contienen solo `InitializeCompone
 | `VoiceLibrary`, `VoiceTeacher`, `VoiceLesson` | [Diarización del núcleo](core-diarization.md) | Página Personas |
 | `ModelCatalog`, `ModelDownloader`, `CudaRuntime` | [Transcripción del núcleo](core-transcription.md) | Página Modelos |
 | `ApiCatalog`, `ApiDetails`, `DetailsCatalog`, `DetailsSetup`, `DetailsGenerator` | [Detalles del núcleo](core-details.md) | Página Resúmenes con IA |
+| `TaskStore`, `TaskFile`, `DetectedTask`, `AgentHandoff`, `TaskModels`, `TaskDetectionStatus` | [Detección de tareas](core-task-detection.md) | Páginas Tareas y Tareas con IA |
 | `AudioDevices` | [Audio del núcleo](core-audio.md) | Lista de micrófonos |
 | `StartupRegistration`, `Shell`, `ApiKeyVault`, `Executables` | [Plataforma del núcleo](core-platform.md) | Entrada de inicio, abrir archivos, claves de API, ruta del CLI |
 | `EarshotOptions`, `ConfigValidator`, `LiveConfig` | [Configuración del núcleo](core-configuration.md) | Cada ajuste que editan las páginas |
-| Pruebas | `tests/Earshot.App.Tests/` | `ViewsTests`, `StateTests`, `SettingsTests`, `DetailsTests`, `DownloadableModelTests`, `SetupTests`, `LocalizationTests` |
-| Manual de uso | [`docs/manual.es.md`](../../../manual.es.md) | Una sección por página (Inicio, Reuniones, Grabación, Transcripción, Modelos, Personas, Resúmenes con IA, Archivos, Preferencias, Acerca de) |
+| Pruebas | `tests/Earshot.App.Tests/` | `ViewsTests`, `StateTests`, `SettingsTests`, `DetailsTests`, `DownloadableModelTests`, `SetupTests`, `LocalizationTests`, `TasksTests` |
+| Manual de uso | [`docs/manual.es.md`](../../../manual.es.md) | Una sección por página (Inicio, Reuniones, Grabación, Transcripción, Modelos, Personas, Resúmenes con IA, Detección de tareas para Tareas y Tareas con IA, Archivos, Preferencias, Acerca de) |
 
 ## Para qué sirve
 
@@ -64,8 +69,8 @@ Todos los `*.xaml.cs` excepto `AiView.xaml.cs` contienen solo `InitializeCompone
 
 El grabador (`earshot.exe run --background`) no tiene pantalla propia aparte de un icono junto al reloj. Estas
 páginas le dan a quien prefiere los clics a una terminal todo lo que ofrece el CLI: ver qué está pasando, encontrar
-reuniones pasadas, cambiar cualquier ajuste, descargar modelos, enseñar voces, configurar los resúmenes con IA. Cada
-página es un **view-model** (C#, que se puede probar sin pantalla) y una **vista** (XAML con binding a él). Las
+reuniones pasadas, cambiar cualquier ajuste, descargar modelos, enseñar voces, configurar los resúmenes con IA, entregar a un
+agente de IA una tarea encontrada durante una reunión. Cada página es un **view-model** (C#, que se puede probar sin pantalla) y una **vista** (XAML con binding a él). Las
 páginas nunca graban y nunca hablan directamente entre sí: comparten el mismo `SettingsService` (un único
 `config.json`), el mismo `StatusMonitor` (una única lectura de `status.json`) y el mismo `Notifier` (una única línea
 de mensajes).
@@ -85,6 +90,8 @@ flowchart TB
     MVM --> Tra[TranscriptionViewModel]
     MVM --> Mod[ModelsViewModel]
     MVM --> Ai[AiViewModel]
+    MVM --> Tas[TasksViewModel]
+    MVM --> TSe[TaskSettingsViewModel]
     MVM --> Peo[PeopleViewModel]
     MVM --> Fil[FilesViewModel]
     MVM --> Pre[PreferencesViewModel]
@@ -96,6 +103,8 @@ flowchart TB
     DS --- Sec
     Mon -- Updated --> MVM
     Mon -- Updated --> Home
+    Mon -- Updated --> Tas
+    Mon -- Updated --> TSe
 ```
 
 Y esto es lo que ocurre cada 600 ms mientras la ventana está abierta:
@@ -214,11 +223,13 @@ public interface IPageShown
 página" por esta interfaz: `MainViewModel.OnSelectedChanged` simplemente llama a `OnShown()` en las páginas que la
 implementan. La prueba `ThePagesThatShowWhatChangesAreBroughtUpToDateWhenOpened` fija la lista: Inicio, Reuniones,
 Personas, Transcripción, Modelos y Resúmenes con IA la implementan; Grabación, Archivos, Preferencias y Acerca de no
-(solo muestran ajustes, que `Reloaded` ya actualiza).
+(solo muestran ajustes, que `Reloaded` ya actualiza). Tareas y Tareas con IA también la implementan (los archivos de
+tareas y las apps instaladas cambian fuera de los ajustes); la prueba no las incluye.
 
 ### SettingsPage
 
-La clase base de Grabación, Transcripción, Modelos, Personas, Resúmenes con IA, Archivos y Preferencias.
+La clase base de Grabación, Transcripción, Modelos, Personas, Resúmenes con IA, Tareas, Tareas con IA, Archivos y
+Preferencias.
 
 ```csharp
 protected SettingsPage(SettingsService settings, Notifier notifier)
@@ -282,18 +293,20 @@ para que un lector de pantalla diga "Reuniones", no el record (prueba
 
 ### MainViewModel
 
-**Constructor.** Crea un único `DetailsService` (compartido por Reuniones y Resúmenes con IA), luego las diez páginas
+**Constructor.** Crea un único `DetailsService` (compartido por Reuniones y Resúmenes con IA), luego las doce páginas
 y luego `Pages`:
 
 | Clave | Clave del título | Icono | View-model | Sección |
 |---|---|---|---|---|
 | `home` | `nav.home` | `HomeOutline` | `HomeViewModel` | |
 | `meetings` | `nav.meetings` | `History` | `MeetingsViewModel` | |
+| `tasks` | `nav.tasks` | `ClipboardCheckOutline` | `TasksViewModel` (recibe el `StatusMonitor`) | |
 | `recording` | `nav.recording` | `MicrophoneOutline` | `RecordingViewModel` | CONFIGURACIÓN |
 | `transcription` | `nav.transcription` | `TextBoxEditOutline` | `TranscriptionViewModel` | |
 | `models` | `nav.models` | `Chip` | `ModelsViewModel` | |
 | `people` | `nav.people` | `AccountVoice` | `PeopleViewModel` (comparte `Models`) | |
 | `ai` | `nav.ai` | `CreationOutline` | `AiViewModel` | |
+| `tasksettings` | `nav.tasksettings` | `RobotOutline` | `TaskSettingsViewModel` (recibe el `StatusMonitor` y `IDialogs`) | |
 | `files` | `nav.files` | `FolderOutline` | `FilesViewModel` | |
 | `preferences` | `nav.preferences` | `CogOutline` | `PreferencesViewModel` | |
 | `about` | `nav.about` | `InformationOutline` | `AboutViewModel` | |
@@ -332,7 +345,7 @@ Refresh();
 
 | Comando | Qué hace |
 |---|---|
-| `NavigateCommand(key)` | `Navigate` es `public` y también un `[RelayCommand]`: las vistas lo llaman con `CommandParameter="meetings"` a través de `RelativeSource AncestorType=Window`, y `App` lo llama con la página de `EARSHOT_APP_PAGE`. Las claves desconocidas no hacen nada. |
+| `NavigateCommand(key)` | `Navigate` es `public` y también un `[RelayCommand]`: las vistas lo llaman con `CommandParameter="meetings"` a través de `RelativeSource AncestorType=Window`, y `App` lo llama con la página de `EARSHOT_APP_PAGE` o de un globo de la bandeja (`AppPageRequest`, ver [Shell de la app](app-shell-and-services.md#app)). Las claves desconocidas no hacen nada. |
 | `RestartEngineCommand` | Si el grabador está ocupado (`EngineClient.IsBusy`), primero pregunta ("Reiniciar ahora detiene la grabación y retoma la transcripción después"). Luego `Task.Run(Engine.Restart)`; `RestartPending` sigue en true si falló. |
 | `DownloadMissingCommand` | `Models.DownloadMissingAsync()`: el botón Descargar del banner. |
 | `CheckUpdatesCommand` | Ver abajo. |
@@ -389,7 +402,7 @@ Una `MetroWindow` (920×800, mínimo 780×560) cuya barra de título y brillo us
 
 | Región | XAML | Binding a |
 |---|---|---|
-| Plantillas de página | `<DataTemplate DataType="{x:Type vm:HomeViewModel}"><v:HomeView /></DataTemplate>` ×10 | — |
+| Plantillas de página | `<DataTemplate DataType="{x:Type vm:HomeViewModel}"><v:HomeView /></DataTemplate>` ×12 | — |
 | Estilo `E.StateDot` | `Ellipse` con `DataTrigger`s sobre `Kind` | Stopped/Starting/Paused gris, Recording rojo, Working naranja, el resto verde |
 | Barra lateral | `ListBox ItemsSource="{Binding Pages}" SelectedItem="{Binding Selected}"`, `ItemContainerStyle="{StaticResource E.NavItem}"`, `AutomationProperties.Name="{l:T nav.title}"` | El icono y el título toman el `Foreground` del `ListBoxItem` (blanco sobre el relleno de énfasis cuando está seleccionado) |
 | Banners | Tres `E.BannerCard`s | `IsStopped` + `Home.StartCommand`; `ModelsMissing` + `DownloadMissingCommand`; `Notifier.RestartPending` + `RestartEngineCommand` |
@@ -1028,6 +1041,167 @@ private async void SaveKey_Click(object sender, RoutedEventArgs e)
 
 ---
 
+## TasksViewModel y TasksView
+
+Archivos: [`ViewModels/TasksViewModel.cs`](../../../../src/Earshot.App/ViewModels/TasksViewModel.cs),
+[`Views/TasksView.xaml`](../../../../src/Earshot.App/Views/TasksView.xaml). Vista del usuario: manual, *Detección
+de tareas*. De dónde salen las tareas (el detector, `tasks.json`, los enlaces): [Detección de tareas](core-task-detection.md).
+
+"Las tareas encontradas en la reunión que se está grabando y en las recientes, cada una enviada a la app de Codex o
+de Claude (o a una herramienta del usuario) solo cuando el usuario hace clic. Sus ajustes están en su propia página
+("Tareas con IA")." La página no edita ningún ajuste: lee `TaskDetection.*` y escribe solo los archivos de tareas de
+las reuniones.
+
+### Tipos pequeños en TasksViewModel.cs
+
+| Tipo | Qué es |
+|---|---|
+| `TasksState` | `Off`, `NeedsSetup`, `Ready`, `Listening`: la línea de estado de arriba en **las dos** páginas de tareas |
+| `TaskCard(owner, filePath, meeting, task)` | Un `DetectedTask` como tarjeta. `Title` ("Tarea marcada a las 00:12:34" para una marca del atajo todavía sin cita), `Meta` ("00:12:34 · pedida por Ana · Financeiro · encontrada 18 s después"; "encontrada al final" para una tarea de la lectura final; "probable" para `Confidence == "medium"`), `Description`, `Quote` (entre comillas), `Questions` (una línea "• " cada una), `Folder`, `IsNew`, `IsDismissed`, `StateText` ("Enviada a Codex a las 10:32", `Enviada con "ChatGPT" a las …` para una herramienta, "Descartada"). Comandos `CopyPrompt`, `Dismiss`, `Restore`. |
+| `SendButton(Text, Tip, IsMain, Command)` | Un botón de envío: "Codex", "Claude" o el nombre de una herramienta, la sugerencia "Enviar a Codex" y si es el principal (el primero). Una tarjeta crea uno por `SendTargets()` en su constructor. |
+| `TaskMeeting(owner, filePath, file, cards)` | Las tareas de una reunión: `Title` (el título de la ventana, si no la app), `Subtitle` ("Ahora · 3 tareas", "Ahora, detección en pausa · …", o la fecha y hora de inicio; en vivo, el error de la última verificación), `IsLive` (estado distinto de `Done`), `HasNoTasks`, `Following` (two-way; apagarlo llama a `SetPaused`) |
+| `TasksStatus` (internal static) | `Problem(o)`: por qué la detección no puede funcionar — transcripción desactivada, falta la clave de API del proveedor ("guárdala en la página Resúmenes con IA") o el modelo local no está descargado (`DetailsCatalog.Missing`); `null` cuando puede funcionar o está desactivada. `Describe(o, problem, status)`: `Off`; `NeedsSetup` con el problema; `Listening` cuando `status.Tasks.State` es `listening`, `finishing`, `error` o `paused`; si no, `Ready`, con el ID del modelo (`TaskModels.ModelId`). |
+
+### TasksViewModel (la página)
+
+Un `SettingsPage` (por `O` y `Notifier`) y un `IPageShown`.
+
+| Miembro | Significado |
+|---|---|
+| `Meetings`, `HasMeetings` | `ObservableCollection<TaskMeeting>` |
+| `State`, `StateText` (`[ObservableProperty]`) | Salen de `TasksStatus.Describe` |
+| `OpenLink`, `CopyText`, `IsInstalled`, `CanOpenToolOverride` (internal) | Por defecto `AgentHandoff.Open`, `Clipboard.SetText`, `AgentHandoff.IsInstalled` y `AgentHandoff.CanOpen`; las pruebas los reemplazan para que no se abra nada |
+| `SendTargets()`, `DisplayName(target)` (internal) | `TaskDetectionOptions.SendTargets()` (los botones, el principal primero); `AgentHandoff.DisplayName` |
+| `Refresh()` | Vuelve a leer los archivos de tareas (abajo). Se ejecuta en el constructor, en `settings.Reloaded`, al mostrarse y después de cada acción |
+| `Send`, `Copy`, `SetState`, `SetPaused` (internal) | Lo que hacen los botones y el interruptor de la reunión (abajo) |
+
+**Siguiendo al grabador.** El constructor suscribe `OnStatus` a `StatusMonitor.Updated` (cada 600 ms). `OnStatus`
+compara `(status.Tasks.File, status.Tasks.Revision)` con el último par visto. Solo un par nuevo llama a
+`Refresh()`; si no, solo se actualiza la línea de estado. `status.json` nunca trae lo que se dijo, solo rutas,
+cuentas y la revisión.
+
+**`Refresh()`**, en orden:
+
+1. `TaskStore.All(transcriptsDir, status.Tasks.File)` (el archivo en vivo primero), sin repetidos. Se carga cada
+   archivo; se queda si la reunión no está `Done` o empezó en los últimos 7 días (`Recent`), hasta 12
+   (`MaxMeetings`). Una `IOException` o `UnauthorizedAccessException` (un disco que se quitó) conserva lo ya leído.
+2. Primero las reuniones en vivo, luego las más nuevas; una reunión terminada sin tareas queda fuera.
+3. `Shown(...)` serializa a JSON lo que muestran las tarjetas (ruta, título, app, estado, pausa, inicio, error,
+   tareas), los nombres de los botones de envío y el idioma de la app. **Solo cuando esa clave cambia** se vacía
+   `Meetings` y se vuelven a crear todas las tarjetas (en una reunión: las descartadas al final, luego las más
+   recientes primero). Cada verificación de una reunión sube la revisión y reescribe el archivo; rehacerlas cada
+   15 s cerraría una sugerencia y perdería el foco y el botón bajo el mouse (prueba
+   `A_check_that_changes_nothing_shown_keeps_the_cards`).
+4. `TasksStatus.Problem` y `Describe` para la línea de estado.
+
+**`Send(card, target)`**, detrás de cada botón de envío:
+
+1. `AgentHandoff.Prompt(task, meeting, options, language)`, copiado de inmediato (`TryCopy`: un portapapeles
+   ocupado, `ExternalException`, se ignora; el enlace lleva el prompt de todos modos).
+2. Para `codex` y `claude`, `IsInstalled(target)`; para una herramienta, `CanOpenTool(target)`. Si no: "No se
+   encontró en esta computadora lo que abre "X". El prompt se copió", y se detiene.
+3. `AgentHandoff.LinkFor(target, prompt, folder, title, options)`; `null` → un error con `tasks.tools.badlink`.
+4. `OpenLink(link)`; una `Win32Exception` o `InvalidOperationException` → "No se pudo abrir X (…). El prompt se copió."
+5. La tarea pasa a `Sent`, con `SentTo = target` y `SentAt = ahora`, en el archivo.
+6. "Abierto en X con el prompt escrito: revísalo y envíalo allí. También se copió." Para Codex, cuando
+   `AgentHandoff.CodexTrusts(folder)` es false, un aviso de que Codex preguntará si confías en la carpeta. Luego
+   `Refresh()`.
+
+El prompt queda **escrito, no enviado**: el usuario lo lee en la app del agente y lo envía allí.
+
+**`Copy`** copia el prompt ("Prompt copiado."). **`SetState`** (Descartar, Restaurar) pone `TaskState.Dismissed` o
+`New`. **`SetPaused`** (el interruptor de la reunión) pone `TaskFile.Paused`; entonces el detector ni acelera las
+pasadas en vivo ni verifica esa reunión. Todos pasan por `Change(path, meeting, change)` →
+`TaskStore.UpdateMeeting(path, sessionId, transcriptsDir, change)`: el archivo donde la página lo leyó, o junto a
+la transcripción cuando la reunión terminó y el archivo se movió entretanto. `null` → "Las tareas de esta reunión ya
+no están"; una `IOException` o `UnauthorizedAccessException` → su mensaje. Un fallo se dice, nunca se lanza.
+
+### TasksView.xaml
+
+- Encabezado (`nav.tasks`, `tasks.intro`), luego una **tarjeta de estado**: un icono elegido por `DataTrigger`s
+  sobre `State` (menos gris para `Off`, check verde para `Ready`, `EarHearing` rojo para `Listening`, alerta naranja
+  para `NeedsSetup`), `StateText` y un botón **Configurar** que llama al `NavigateCommand` de la ventana con
+  `tasksettings`.
+- "TAREAS ENCONTRADAS", una tarjeta vacía ("Ninguna tarea en los últimos 7 días…") cuando `HasMeetings` es false,
+  y un `ItemsControl` de reuniones. Cada reunión: un punto rojo y el interruptor "Detectar tareas en esta reunión"
+  mientras `IsLive`, título, subtítulo, una tarjeta "Ninguna tarea todavía" y un `ItemsControl` de tarjetas.
+- Una **tarjeta** (`E.CardStyle`, opacidad 0.55 cuando está descartada): icono, título, meta, descripción, la cita
+  en cursiva, un `E.Notice` "El agente preguntará antes:" con las preguntas, la carpeta. Mientras `IsNew`: los
+  `SendButtons` en un `WrapPanel` (cada elemento tiene un `E.AccentButton` con el icono `Send` y un `E.Button` con
+  `SendOutline`; `IsMain` muestra uno de los dos), luego Copiar y Descartar. Si no: un check, `StateText` y los
+  botones de enlace "Copiar prompt" y, si está descartada, Restaurar. Cada botón tiene `AutomationProperties.Name`
+  (los de envío usan `Tip`).
+
+---
+
+## TaskSettingsViewModel y TaskSettingsView
+
+Archivos: [`ViewModels/TaskSettingsViewModel.cs`](../../../../src/Earshot.App/ViewModels/TaskSettingsViewModel.cs),
+[`Views/TaskSettingsView.xaml`](../../../../src/Earshot.App/Views/TaskSettingsView.xaml). Vista del usuario: manual,
+*Detección de tareas* (Ajustes). "Tareas con IA": "los ajustes de la detección de tareas (desactivada por defecto:
+desactivada, Earshot funciona como sin ella). Quién lee la reunión, qué botones muestra cada tarea y dónde la abren,
+y con qué rapidez."
+
+### ProjectRow y ToolRow
+
+| Tipo | Miembros |
+|---|---|
+| `ProjectRow(owner, TaskProject)` | `Name`, `Path`, `Keywords` (se muestran como `"a, b"`, separadas por `,`); cada setter recorta los espacios y llama a `owner.SaveProjects()`. `BrowseCommand` (selector de carpeta mediante `IDialogs`), `RemoveCommand`. |
+| `ToolRow(owner, TaskTool)` | `Name`, `Link` (los setters recortan y llaman a `owner.SaveTools()`); `Problem` (`[ObservableProperty]`, `""` mientras está bien o todavía vacía); `IsComplete`; `RemoveCommand`. |
+
+Las filas editan sus propias copias; la página guarda solo lo que está completo:
+
+- **`SaveProjects()`** guarda los proyectos con nombre y carpeta; una fila nueva espera hasta tener los dos (prueba
+  `A_project_is_saved_once_it_has_a_name_and_a_folder`).
+- **`SaveTools()`** revisa cada fila: sin nombre o con más de 40 caracteres (`tasks.tools.noname`), el nombre de
+  otro botón o de `codex`/`claude` (`TaskDetectionOptions.Targets`, sin distinguir mayúsculas;
+  `tasks.tools.samename`), un enlace que `AgentHandoff.LinkProblem` rechaza (`tasks.tools.badlink`). Solo se guardan
+  las filas sin problema; luego `TargetsChanged()`. Como mucho `TaskDetectionOptions.MaxTools` (5) filas
+  (`CanAddTool`).
+
+### TaskSettingsViewModel
+
+| Propiedad | Ajuste (`TaskDetection.*`) | Control |
+|---|---|---|
+| `Enabled` | `Enabled` | Interruptor |
+| `Sensitivity`, `Notify` | `Sensitivity` (`strict`, `normal`, `broad`), `Notify` (`each`, `quiet`, `off`); etiquetas `tasks.sensitivity.<valor>`, `tasks.notify.<valor>` | Listas desplegables |
+| `Hotkey` | `Hotkey` (recortado) | Cuadro de texto |
+| `KeepDays` | `KeepDays` | Número 0–3650 |
+| `Provider` | `Provider`: `summaries` ("El mismo de Resúmenes con IA"), `local`, o uno por `ApiCatalog.Providers` | Lista desplegable |
+| `Model`, `Models`, `UsesApi` | Con un proveedor (`TaskModels.Provider` resuelve `summaries`): `AnthropicModel`, `OpenAIModel` o `GoogleModel`; `Models` lista sus modelos conocidos, del más barato al más caro. En el equipo el modelo es `Details.Model` y no se elige aquí. | Lista desplegable editable, solo cuando `UsesApi` |
+| `PrivacyText` | Qué sale del equipo: con un proveedor, las líneas recién transcritas cada pocos segundos; en local, nada | Aviso |
+| `ShowCodex`, `ShowClaude` | `ShowCodex`, `ShowClaude`; `CodexText`/`ClaudeText` dicen "Instalado" o "No instalado: el prompt solo se copia" | Interruptores |
+| `ClaudeApp` | `ClaudeApp` (`code`: la pestaña Code en la carpeta; `chat`) | Lista desplegable, desactivada mientras el botón de Claude está oculto |
+| `Target`, `Targets`, `HasTargets`, `TargetText` | `Target`: el botón principal, entre los botones que se muestran (Codex, Claude, luego las herramientas); `TargetText` avisa cuando no se muestra ninguno | Lista desplegable |
+| `DefaultFolder`, `BrowseFolderCommand` | `DefaultFolder` (vacío → `null`) | Cuadro de texto y Examinar |
+| `Tools`, `AddToolCommand` / `Projects`, `AddProjectCommand` | `Tools` / `Projects` | Filas (arriba) |
+| `PromptTemplate`, `ResetPromptCommand` | `PromptTemplate`; `null` muestra `AgentHandoff.DefaultTemplate(idioma)`, y guardar ese texto sin cambios (o el cuadro vacío) vuelve a guardar `null` | Cuadro de texto de varias líneas |
+| `IntervalSeconds`, `FastMargin`, `ContextMinutes` | `IntervalSeconds`, `FastMargin`, `ContextMinutes` | Número 5–120 (de 5 en 5), interruptor, número 0–10 |
+
+**El botón principal sigue a los botones que se muestran.** `TargetsChanged()` se ejecuta después de que cambie
+`ShowCodex`, `ShowClaude` o una herramienta: cuando el primero de `SendTargets()` no es `Target`, lo guarda como
+`Target` ("cuando el principal se oculta, el primero que se muestra ocupa su lugar"); `LoadTargets()` rehace
+`Targets` solo cuando cambiaron valores o etiquetas (prueba `The_buttons_follow_the_settings_and_the_main_one_comes_first`).
+
+La línea de estado es la de la página Tareas (`TasksStatus`): `RefreshState()` recalcula el problema (constructor,
+`Enabled`, `Provider`, recarga, al mostrarse), y `StatusMonitor.Updated` solo la vuelve a describir. En
+`settings.Reloaded` se vuelven a cargar proyectos, herramientas y botones; `OnShown` además vuelve a comprobar qué
+apps están instaladas.
+
+### TaskSettingsView.xaml
+
+Encabezado (`nav.tasksettings`, `tasks.settings.intro`), la misma tarjeta de estado que Tareas (sin el botón
+Configurar), y luego: *Detección* (activar, sensibilidad, notificaciones, atajo, días guardados); *Quién lee la
+reunión* (un `E.Notice` con `PrivacyText`, luego modelo de lenguaje y modelo); *Adónde van las tareas* (botón de
+Codex, botón de Claude, Claude abre, botón principal, carpeta predeterminada); *Otras herramientas* y *Proyectos* (un
+encabezado con `HelpButton` y un enlace "Agregar", luego una tarjeta vacía o una tarjeta de filas con el truco del
+divisor en la primera fila; el `Problem` de una herramienta aparece en rojo debajo de ella con el estilo local
+`ProblemText`, colapsado mientras está vacío); *Prompt enviado al agente* ("Restaurar el predeterminado", un cuadro
+de varias líneas de 170 px); *Velocidad*. Los cuadros de texto de las filas y el prompt usan
+`UpdateSourceTrigger=LostFocus`: un valor se guarda al salir del campo, no con cada tecla.
+
+---
+
 ## FilesViewModel y FilesView
 
 Archivos: [`ViewModels/FilesViewModel.cs`](../../../../src/Earshot.App/ViewModels/FilesViewModel.cs),
@@ -1126,6 +1300,9 @@ La vista: una tarjeta con logo, "Earshot" + versión (dos `Run`s), lema y nota d
 | Ajustes en cada página | `config.json` se vuelve a leer en cada selección de página si cambió (`ReloadIfChanged`), luego `Reloaded` |
 | Modelos, CUDA, modelos de personas | Cuando se muestra Modelos/Resúmenes con IA, después de las descargas, al recargar los ajustes |
 | Voces y reuniones de las que se puede aprender | Cuando se muestra Personas, después de aprender o quitar |
+| Tarjetas de tareas | En un sondeo en el que cambió el archivo o la revisión de `status.Tasks`, al mostrarse Tareas, al recargar los ajustes, después de cada botón; las tarjetas se rehacen solo cuando cambió lo que muestran |
+| Línea de estado de tareas (las dos páginas) | Cada 600 ms a partir de `status.Tasks`; lo que bloquea la detección (`TasksStatus.Problem`) al actualizar, al mostrarse y al recargar |
+| Codex / Claude instalados | Al mostrarse Tareas con IA |
 | Versión de la aplicación frente a versión del grabador | En cada sondeo, con acción una vez por cada nueva versión del grabador |
 
 ## ¿Y si...?
@@ -1144,6 +1321,11 @@ La vista: una tarjeta con logo, "Earshot" + versión (dos `Run`s), lema y nota d
 | No se puede leer el Administrador de credenciales | `ReadKey` muestra "details.key.error" y devuelve `null`; no se envía ninguna petición. |
 | El usuario cambia el idioma de la interfaz | La ventana se cierra y un proceso nuevo se abre en Preferencias en el nuevo idioma. |
 | Se instala una actualización mientras se graba una reunión | El grabador no se reinicia ("se reinicia … cuando termine la reunión actual"); la ventana se vuelve a abrir como la nueva aplicación. |
+| Se envía una tarea a una app que no está instalada | El prompt se copia, el aviso dice qué no se encontró, y la tarea sigue nueva (`Without_the_app_only_the_prompt_is_copied`). |
+| Se envía una tarea a Codex en una carpeta en la que todavía no confía | El aviso añade que Codex preguntará si confías en la carpeta (responde que sí para conservar el prompt). |
+| Se hace clic en una tarjeta justo cuando termina su reunión | `TaskStore.UpdateMeeting` encuentra el archivo junto a la transcripción por su sesión; si ya no está, "Las tareas de esta reunión ya no están". |
+| Una reunión se verifica otra vez y nada cambió en sus tarjetas | La revisión cambia, los archivos se leen, pero las tarjetas no se rehacen: las sugerencias y el foco se mantienen. |
+| Todos los botones de envío están ocultos | Las tarjetas muestran solo Copiar y Descartar; Tareas con IA dice "No aparece ningún botón de envío" bajo Botón principal. |
 
 ## Ajustes que afectan a este módulo
 
@@ -1157,6 +1339,8 @@ están en [Configuración del núcleo](core-configuration.md). Mapa de página �
 | Modelos | `Model.Name`, `Model.Path` (se borra), `Model.UseGpu` |
 | Personas | `Transcription.Diarization`, `.Speakers`, `.DiarizationThreshold`, `.DiarizeMicrophone`, `.VoiceThreshold`, `Output.MeLabel`, `.OthersLabel`, `.SpeakerLabelTemplate` |
 | Resúmenes con IA | `Details.Generate`, `.ShowInList`, `.Provider`, `.Model`, `.UseGpu`, `.FromSummary`, el modelo de API de cada proveedor |
+| Tareas | Ninguna (lee `TaskDetection.*` y `Output.TranscriptsDir`; escribe los archivos de tareas) |
+| Tareas con IA | `TaskDetection.Enabled`, `.Sensitivity`, `.Notify`, `.Hotkey`, `.KeepDays`, `.Provider`, `.AnthropicModel`, `.OpenAIModel`, `.GoogleModel`, `.ShowCodex`, `.ShowClaude`, `.ClaudeApp`, `.Target`, `.DefaultFolder`, `.Tools`, `.Projects`, `.PromptTemplate`, `.IntervalSeconds`, `.FastMargin`, `.ContextMinutes` |
 | Archivos | `Output.TranscriptsDir`, `Output.TranscriptAudio`, `Audio.KeepAudio`, `Retention.Days`, `.DeleteAudio`, `.DeleteTranscripts` |
 | Preferencias | `Output.Notifications`, `Updates.AutoCheck`*, `Updates.AutoInstall`*, `Output.OnSessionComplete` (+ `app.json`) |
 | Primera ejecución | `Transcription.Language`, `Model.Name`, `Model.Path`, `Output.TranscriptsDir`, `Transcription.Diarization`, las tres etiquetas |
@@ -1178,6 +1362,10 @@ Todas en [`tests/Earshot.App.Tests/`](../../../../tests/Earshot.App.Tests/).
 | `DetailsTests` | `WithDetails`; títulos y fuentes de `MeetingItem`; comillas en la búsqueda por etiqueta; los interruptores de la página de IA guardan y hay que descargar un modelo; el flujo completo proveedor/clave/modelo con una bóveda privada y `TestKey`/`ListModels` falsos |
 | `DownloadableModelTests` | Reglas de `CanDownload`/`CanUse` y notificaciones; los comandos llaman al dueño; `RunDownloadAsync` con éxito, los cuatro fallos esperados y los errores inesperados relanzados |
 | `SetupTests` | `UseLabelsFor` para pt, es, otros idiomas y etiquetas ya cambiadas |
+| `TasksTests` | Tarjetas de una reunión reciente y la línea de estado en el idioma de la app; una verificación que no cambia nada de lo que se ve conserva las tarjetas; enviar abre `codex://` o `claude://code/new?` con el prompt, lo copia y marca la tarea como enviada; los botones siguen los ajustes, el principal primero; una herramienta del usuario se vuelve botón solo con un enlace válido; sin la app solo se copia el prompt; Descartar y Restaurar se guardan; desactivada lo dice, y activarla se guarda; un proyecto se guarda cuando tiene nombre y carpeta |
+
+Las dos vistas de tareas no están en `Every_page_loads`; las presenta (con la comprobación de errores de binding)
+`The_main_window_shows_every_page_and_says_its_title`, que selecciona cada página de la barra lateral.
 
 `ViewsTests` se ejecuta en un único hilo STA con su propia `Application` (`Support/WpfApp.cs`): "un proceso solo puede
 tener una", así que todas las pruebas de vistas se ejecutan en ella, una a la vez. Las vistas se muestran en
@@ -1223,3 +1411,9 @@ tener una", así que todas las pruebas de vistas se ejecutan en ella, una a la v
    <details><summary>Respuesta</summary>`Refresh` se ejecuta en cada sondeo. Sin él, una diferencia de versión se
    registraría en el log y se compararía con el sello del archivo cada 600 ms; con él, la comparación se ejecuta una
    vez por cada nueva versión del grabador.</details>
+8. Durante una reunión el detector reescribe `tasks.json` en cada verificación. ¿Por qué el mouse no pierde el botón
+   sobre el que está?
+   <details><summary>Respuesta</summary>`TasksViewModel` vuelve a leer los archivos cuando cambia
+   `status.Tasks.Revision`, pero rehace las tarjetas solo cuando cambió la clave `Shown` (lo que muestran las
+   tarjetas, los nombres de los botones, el idioma). Una verificación que no encontró nada nuevo deja en su sitio los
+   mismos objetos `TaskCard`, así que las sugerencias, el foco y el hover se mantienen.</details>

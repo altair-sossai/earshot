@@ -2,7 +2,7 @@
 
 [← Conceitos](README.md) · [Início](../README.md)
 
-> Conferida contra o código em 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Conferida contra o código em 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 > **Em uma frase:** localização é fazer um programa falar o idioma do usuário (os seus textos) e seguir as
 > convenções do usuário (como datas, horas e números são escritos); no .NET a segunda parte é uma *cultura*, e a
@@ -67,7 +67,7 @@ O `App.OnStartup` define `Loc.Language = Loc.Resolve(_preferences.Language)` uma
 ### Encontrando um texto: uma tabela, três colunas
 
 Cada texto é uma chave ("página.coisa") com uma tupla de três strings
-([`Localization/Strings.cs`](../../../../src/Earshot.App/Localization/Strings.cs), cerca de 400 chaves):
+([`Localization/Strings.cs`](../../../../src/Earshot.App/Localization/Strings.cs), cerca de 520 chaves):
 
 ```csharp
 ["nav.home"] = ("Home", "Início", "Inicio"),
@@ -138,6 +138,16 @@ public override string Description => Loc.Optional("model." + Info.Name) ?? Info
 
 É por isso que as linhas `model.*` têm a célula do inglês **vazia**: o inglês vem do catálogo.
 
+### Textos que saem da janela: o prompt da tarefa
+
+Uma tarefa detectada é enviada ao app do Codex ou do Claude como um prompt. O texto padrão dele não está na
+`Strings.Table`, e sim no Core, em três idiomas: `AgentHandoff.DefaultTemplate(language)` com `"en"`, `"pt"` ou `"es"`
+([`TaskDetection/AgentHandoff.cs`](../../../../src/Earshot.Core/TaskDetection/AgentHandoff.cs)). As duas páginas de
+tarefas passam `Loc.Code(Loc.Language)`, então o prompt segue o idioma **do app**, como o resto da janela. Um modelo
+de prompt escrito pelo usuário (`TaskDetection.PromptTemplate`) é usado como está. A tarefa em si (título, descrição,
+perguntas) é escrita pelo modelo de linguagem no idioma **da reunião**: `TaskPrompt.System` recebe
+`Transcription.Language`, ou pede "the language the meeting is spoken in" quando ele é `auto`.
+
 ### Os testes mantêm os três idiomas em sincronia
 
 [`LocalizationTests`](../../../../tests/Earshot.App.Tests/LocalizationTests.cs):
@@ -152,8 +162,9 @@ public override string Description => Loc.Optional("model." + Info.Name) ?? Info
 | `ModelDescriptionsFallBackToTheCatalogInEnglish` | O fallback do `Loc.Optional` |
 
 > ⚠️ **Atenção.** A varredura de chaves só encontra chaves **literais**. Chaves montadas em tempo de execução
-> (`"model." + name`, `"prefs.accent." + ...`) não são conferidas por `EveryKeyUsedByTheAppIsTranslated`; uma que
-> faltasse mostraria a chave crua na tela. Hoje todas existem.
+> (`"model." + name`, `"prefs.accent." + ...`, `"tasks.sensitivity." + ...`, `"tasks.notify." + ...`) não são
+> conferidas por `EveryKeyUsedByTheAppIsTranslated`; uma que faltasse mostraria a chave crua na tela. Hoje todas
+> existem.
 
 > ⚠️ **Atenção.** Nem tudo o que aparece na janela vem da tabela. Os erros de validação do Core
 > (`ConfigValidator`) são frases em inglês, mostradas depois de um prefixo traduzido ("settings.invalid"); a CLI é
@@ -170,6 +181,7 @@ public override string Description => Loc.Optional("model." + Info.Name) ?? Info
 | [`ViewModels/PreferencesViewModel.cs`](../../../../src/Earshot.App/ViewModels/PreferencesViewModel.cs) | A lista de idiomas, cada um no próprio nome; `ReopenRequested` |
 | [`ViewModels/SetupViewModel.cs`](../../../../src/Earshot.App/ViewModels/SetupViewModel.cs) | Sugere o idioma das reuniões e os rótulos da transcrição (Eu/Yo) a partir do idioma do app |
 | [`ViewModels/VoicesViewModel.cs`](../../../../src/Earshot.App/ViewModels/VoicesViewModel.cs) | Traduz os códigos `VoiceProblem` do Core em vez de mostrar o texto em inglês da CLI |
+| [`ViewModels/TasksViewModel.cs`](../../../../src/Earshot.App/ViewModels/TasksViewModel.cs), [`TaskSettingsViewModel.cs`](../../../../src/Earshot.App/ViewModels/TaskSettingsViewModel.cs) | Pedem ao Core o prompt do agente no idioma do app (`Loc.Code(Loc.Language)`) |
 | [`Controls/SettingRow.cs`](../../../../src/Earshot.App/Controls/SettingRow.cs) | O nome acessível segue o rótulo (traduzido) |
 
 Página do módulo: [Shell e serviços do app](../03-modules/app-shell-and-services.md). Visão do usuário: a tabela de

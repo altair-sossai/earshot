@@ -2,13 +2,13 @@
 
 [← Core: platform](core-platform.md) · [Modules](README.md) · [Home](../README.md) · Next: [Core: updates →](core-updates.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 Folder: [`src/Earshot.Core/Retention/`](../../../../src/Earshot.Core/Retention/)
 
 ```
 Retention/
-└── RetentionService.cs   ← RetentionResult; deletes Earshot's old transcripts (and what belongs to them) and old finished recordings
+└── RetentionService.cs   ← RetentionResult; deletes Earshot's old transcripts (and what belongs to them), old finished recordings and old task lists
 ```
 
 Pieces outside the folder that take part in the same feature:
@@ -20,6 +20,7 @@ Pieces outside the folder that take part in the same feature:
 | [`Cli/Commands/RetryCommand.cs`](../../../../src/Earshot.Cli/Commands/RetryCommand.cs) | `earshot retry --discard`: the only way failed recordings are deleted. |
 | [`Core/Configuration/EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotOptions.cs) | `RetentionOptions`: `Days`, `DeleteTranscripts`, `DeleteAudio`. |
 | [`Core/Output/TranscriptLibrary.cs`](../../../../src/Earshot.Core/Output/TranscriptLibrary.cs), `TranscriptFiles.cs`, `TranscriptWriter.cs`, `MeetingSummary.cs`, `MeetingDetails.cs` | The marker rule, the file listing, the screenshots folder, the companion files. See [Core: output](core-output.md). |
+| [`Core/TaskDetection/TaskFile.cs`](../../../../src/Earshot.Core/TaskDetection/TaskFile.cs) | `TaskStore.All` (every `*.tasks.json` under the transcripts folder), `TaskStore.Load`, `TaskStore.PathOf`; `TaskDetectionOptions.KeepDays`. See [Task detection](core-task-detection.md). |
 | [`Core/Audio/MeetingAudioExporter.cs`](../../../../src/Earshot.Core/Audio/MeetingAudioExporter.cs) | `FilesOf(transcript)`: the audio saved next to a transcript. |
 | [`Core/Pipeline/SessionInfo.cs`](../../../../src/Earshot.Core/Pipeline/SessionInfo.cs) | `SessionStore.All()` and `SessionStatus`. See [Core: pipeline](core-pipeline.md). |
 | [`Core/SafeFile.cs`](../../../../src/Earshot.Core/SafeFile.cs) | `SafeFile.Try`: a delete that fails (locked, protected, gone) returns false instead of throwing. |
@@ -42,16 +43,20 @@ about **what it must never delete**:
 - a recording that has not been transcribed yet (`Pending`, `Recording`, `Transcribing`);
 - a recording whose transcription **failed** (its audio is all there is: commit `1faac82` changed this after
   a failed meeting's audio was deleted 30 days later with no transcript);
-- a screenshot folder that also holds a file of the user's.
+- a screenshot folder that also holds a file of the user's;
+- the task list of a meeting that has not ended (its `State` is not `Done`).
 
 ```mermaid
 flowchart TD
-    Run["RetentionService.Run(options, now, dryRun)"] --> D{"Days > 0?"}
-    D -- no --> Nothing["return empty result"]
+    Run["RetentionService.Run(options, now, dryRun)"] --> K{"TaskDetection.KeepDays > 0?"}
+    K -- yes --> TL["DeleteOldTaskLists: *.tasks.json, State == Done, started < now - KeepDays"]
+    TL --> D{"Days > 0?"}
+    K -- no --> D
+    D -- no --> Nothing["return (task lists only)"]
     D -- yes --> Cut["cutoff = now - Days"]
     Cut --> T{"DeleteTranscripts?"}
     T -- yes --> OT["OldTranscripts: .md/.txt, last write < cutoff, IsEarshotTranscript"]
-    OT --> Each["delete transcript + screenshots + audio + summary + details"]
+    OT --> Each["delete transcript + screenshots + audio + summary + details + tasks"]
     Each --> Empty["RemoveEmptyDirectories (not in dry run)"]
     Cut --> A{"DeleteAudio?"}
     A -- yes --> OS["SessionStore.All(): Status == Done and ended < cutoff"]
@@ -63,14 +68,18 @@ flowchart TD
 ## `RetentionResult` (record)
 
 ```csharp
-public sealed record RetentionResult(IReadOnlyList<string> Transcripts, IReadOnlyList<string> Sessions, long Bytes)
+public sealed record RetentionResult(IReadOnlyList<string> Transcripts, IReadOnlyList<string> Sessions, long Bytes, IReadOnlyList<string>? Tasks = null)
 {
-    public int Count => Transcripts.Count + Sessions.Count;
+    public IReadOnlyList<string> TaskLists => Tasks ?? [];
+
+    public int Count => Transcripts.Count + Sessions.Count + TaskLists.Count;
 }
 ```
 
 The transcripts and session folders deleted (or that *would* be, in a dry run), and the bytes freed. `Bytes`
-includes the companions (screenshots, audio, summary, details) of each transcript.
+includes the companions (screenshots, audio, summary, details, tasks) of each transcript. `TaskLists` holds the
+task lists deleted **on their own** (older than `TaskDetection.KeepDays`); the task list of a deleted transcript
+goes with it and is not listed there. `Tasks` is optional so the older three-argument form still compiles.
 
 ## `RetentionService` (static partial class)
 
@@ -87,14 +96,32 @@ meeting list's marker rule (`4b647a6`).
 public static RetentionResult Run(EarshotOptions options, DateTimeOffset now, bool dryRun = false)
 {
     var retention = options.Retention;
+    var deleter = new Deleter(dryRun);
+    var tasks = new List<string>();
+    long bytes = 0;
+    if (options.TaskDetection.KeepDays > 0)
+    {
+        try
+        {
+            bytes += DeleteOldTaskLists(options.Output.ExpandedTranscriptsDir, now - TimeSpan.FromDays(options.TaskDetection.KeepDays), deleter, tasks);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The task lists are a side matter: the transcripts and recordings below are still cleaned up.
+            Log.Warning($"Retention: could not go through the task lists: {ex.Message}");
+        }
+        if (!dryRun && tasks.Count > 0)
+        {
+            Log.Info($"Retention: deleted the tasks of {tasks.Count} meeting(s) older than {options.TaskDetection.KeepDays} day(s).");
+        }
+    }
+
     if (retention.Days <= 0)
     {
-        return new RetentionResult([], [], 0);
+        return new RetentionResult([], [], bytes, tasks);
     }
 
     var cutoff = now - TimeSpan.FromDays(retention.Days);
-    var deleter = new Deleter(dryRun);
-    long bytes = 0;
     var transcripts = new List<string>();
     var sessions = new List<string>();
     if (retention.DeleteTranscripts)
@@ -116,13 +143,16 @@ public static RetentionResult Run(EarshotOptions options, DateTimeOffset now, bo
         }
     }
 
-    return new RetentionResult(transcripts, sessions, bytes);
+    return new RetentionResult(transcripts, sessions, bytes, tasks);
 }
 ```
 
+0. **Task lists first**, with their own period (`TaskDetection.KeepDays`, 0 = off) and their own cutoff. The
+   `try`/`catch` makes them a side matter: an `IOException` or `UnauthorizedAccessException` while going through
+   them is a warning, and the transcripts and recordings are still cleaned up. Their log line is separate.
 1. `var retention = options.Retention` — the section is read **once**: if the configuration is reloaded
    during the run (`LiveConfig` swaps sections), the run stays consistent.
-2. `Days <= 0` means "keep forever" (validation allows 0–3650).
+2. `Days <= 0` means "keep forever" (validation allows 0–3650): only the task lists (if any) are returned.
 3. `cutoff = now - Days`. `now` is a parameter, not `DateTimeOffset.Now` inside, so tests pass a fixed date
    (`2026-12-20 12:00 UTC` in `RetentionTests`).
 4. One `Deleter` for the whole run: it is the only thing that knows whether this is a dry run.
@@ -143,7 +173,7 @@ private static long DeleteOldTranscripts(string root, DateTimeOffset cutoff, Del
         if (deleter.Delete(file))
         {
             deleted.Add(file.FullName);
-            bytes += size + DeleteScreenshots(file.FullName, deleter) + DeleteAudioFiles(file.FullName, deleter) + deleter.DeleteIfExists(MeetingSummary.PathOf(file.FullName)) + deleter.DeleteIfExists(MeetingDetailsFile.PathOf(file.FullName));
+            bytes += size + DeleteScreenshots(file.FullName, deleter) + DeleteAudioFiles(file.FullName, deleter) + deleter.DeleteIfExists(MeetingSummary.PathOf(file.FullName)) + deleter.DeleteIfExists(MeetingDetailsFile.PathOf(file.FullName)) + deleter.DeleteIfExists(TaskDetection.TaskStore.PathOf(file.FullName));
         }
     }
 
@@ -158,7 +188,7 @@ private static long DeleteOldTranscripts(string root, DateTimeOffset cutoff, Del
 
 - The size is read **before** the delete (after it, `FileInfo.Length` would throw).
 - The companions are deleted **only if the transcript itself was deleted**: a transcript that is locked (open
-  in an editor) keeps its screenshots, audio, summary and details, and is tried again next hour.
+  in an editor) keeps its screenshots, audio, summary, details and tasks, and is tried again next hour.
 - What belongs to `2026-12-05\1400-teams.md`:
 
 | Companion | Path | Rule |
@@ -167,6 +197,7 @@ private static long DeleteOldTranscripts(string root, DateTimeOffset cutoff, Del
 | Audio | `1400-teams.mp3`, `.me.mp3`, `.others.mp3` (or `.wav`) | `MeetingAudioExporter.FilesOf`. |
 | Summary | `1400-teams.summary.md` | `MeetingSummary.PathOf`. |
 | Details | `1400-teams.details.json` | `MeetingDetailsFile.PathOf`. |
+| Tasks | `1400-teams.tasks.json` | `TaskStore.PathOf` ([task detection](core-task-detection.md)). |
 
 - After the loop, `RemoveEmptyDirectories` removes the date folders (and any other folders) left empty,
   deepest first (`OrderByDescending(d => d.Length)`: a longer path is never a parent of a shorter one, so
@@ -219,6 +250,48 @@ public static bool IsEarshotTranscript(string path)
      whose first line is Earshot's header and whose last lines carry `Generated by Earshot`. So "notes that only
      mention the marker are not transcripts" (test of that name, with three tricky notes).
   3. Any read or parse error → "not ours" → kept. **When in doubt, keep.**
+
+### `DeleteOldTaskLists`
+
+```csharp
+private static long DeleteOldTaskLists(string root, DateTimeOffset cutoff, Deleter deleter, List<string> deleted)
+{
+    long bytes = 0;
+    foreach (var path in TaskDetection.TaskStore.All(root))
+    {
+        var file = new FileInfo(path);
+        if (!file.Exists || TaskDetection.TaskStore.Load(path) is not { } list || list.State != TaskDetection.TaskFileState.Done)
+        {
+            continue;
+        }
+
+        var started = list.StartedAt != default ? list.StartedAt : new DateTimeOffset(file.LastWriteTimeUtc);
+        if (started >= cutoff)
+        {
+            continue;
+        }
+
+        var size = file.Length;
+        if (deleter.Delete(file))
+        {
+            deleted.Add(path);
+            bytes += size;
+        }
+    }
+
+    return bytes;
+}
+```
+
+- `TaskStore.All(root)` lists every `*.tasks.json` under the transcripts folder, newest first. It enumerates with
+  `IgnoreInaccessible = true`, so a folder it cannot read (`System Volume Information` when the transcripts folder
+  is a drive's root) is skipped instead of throwing. A missing folder gives an empty list.
+- Only a file `TaskStore.Load` can read as a task list is touched; anything else with that suffix is left alone.
+- Only a meeting that has **ended** (`State == Done`, the file moved next to its transcript): a meeting still
+  recorded or transcribed keeps its list.
+- The age is the meeting's **start** (`StartedAt`), or the file's last write time when it has none.
+- Only the task list goes: the transcript stays (test
+  `Task_lists_go_after_their_own_days_even_when_the_transcripts_stay`).
 
 ### `DeleteScreenshots`
 
@@ -327,7 +400,7 @@ private static async Task RetentionLoopAsync(EarshotOptions options, Cancellatio
         {
             try
             {
-                if (options.Retention.Days > 0)
+                if (options.Retention.Days > 0 || options.TaskDetection.KeepDays > 0)
                 {
                     await Task.Run(() => RetentionService.Run(options, DateTimeOffset.Now), cancellationToken);
                 }
@@ -348,7 +421,8 @@ private static async Task RetentionLoopAsync(EarshotOptions options, Cancellatio
 
 In [`RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunCommand.cs): **at start-up, then every hour**,
 on a thread-pool thread (`Task.Run`, so a large folder never delays the recorder's other loops). `options` is
-the live, reloadable object, so a new `Retention.Days` applies from the next hourly run. An I/O failure is a
+the live, reloadable object, so a new `Retention.Days` or `TaskDetection.KeepDays` applies from the next hourly
+run. An I/O failure is a
 warning, and the loop goes on. The app and `earshot cleanup` do not need the recorder to be running.
 
 `earshot cleanup` ([`CleanupCommand.cs`](../../../../src/Earshot.Cli/Commands/CleanupCommand.cs)):
@@ -356,10 +430,11 @@ warning, and the loop goes on. The app and `earshot cleanup` do not need the rec
 | Option | Effect |
 |---|---|
 | `--dry-run` | Lists "would delete" lines and the total, deletes nothing. |
-| `--days N` | Overrides `Retention.Days` for this run only (must be at least 1; the file is not changed). |
+| `--days N` | Overrides `Retention.Days` for this run only (must be at least 1; the file is not changed). `TaskDetection.KeepDays` is not overridden. |
 
-It prints each path and a summary in MB (`Bytes / (1024 × 1024)`). With `Days = 0` (and no `--days`) it says
-retention is disabled and exits.
+It prints each path (transcripts, recordings, then task lists) and a summary in MB (`Bytes / (1024 × 1024)`); the
+summary names only the kinds that are on. With `Days = 0` (and no `--days`) **and** `TaskDetection.KeepDays = 0`
+it says retention is disabled and exits.
 
 > 🧪 **Try it.** See what retention would delete, without deleting anything:
 > ```powershell
@@ -379,7 +454,8 @@ retention is disabled and exits.
 | Recordings `Recording`, `Pending`, `Transcribing` | Not transcribed yet. |
 | Recordings `Failed` | Their audio is all there is: retry or `earshot retry --discard`. |
 | Anything locked or protected | `SafeFile.Try`: retried next hour. |
-| Everything, when `Days = 0` | "Keep forever". |
+| The task list of a meeting not ended yet (`State` not `Done`) | Still written by the recorder and the app. |
+| Everything, when `Days = 0` and `TaskDetection.KeepDays = 0` | "Keep forever". |
 
 ## What if...?
 
@@ -390,7 +466,9 @@ retention is disabled and exits.
 | `recordings export` adds audio links to an old transcript | Same as an edit: the transcript's age restarts. |
 | `Audio.KeepAudio = false` | Session folders are deleted right after transcription; retention has little left to do there. |
 | A meeting failed 40 days ago | Its recording is still there; the tray keeps offering a retry. |
-| The configuration changes `Days` to 0 while running | The next hourly run does nothing (the loop checks `Days > 0` each time). |
+| The configuration changes `Days` to 0 while running | The next hourly run deletes only old task lists, or nothing when `TaskDetection.KeepDays` is 0 too (the loop checks both each time). |
+| `Days = 0` and `TaskDetection.KeepDays = 30` | Transcripts are kept forever; their `.tasks.json` go after 30 days. |
+| The transcripts folder is a drive's root (`System Volume Information` cannot be read) | `TaskStore.All` skips the folder (`IgnoreInaccessible`); any other `IOException` or `UnauthorizedAccessException` while going through the task lists is a warning, and the rest of the cleanup still runs. |
 | The transcripts folder does not exist | Nothing to do (`Directory.Exists` check). |
 | A dry run | Same lists and byte count as the real run; no folders removed, logs not pruned. |
 
@@ -401,6 +479,7 @@ retention is disabled and exits.
 | `Retention.Days` | `30` | 0 (keep forever) to 3650 | Live (next hourly run). |
 | `Retention.DeleteTranscripts` | `true` | — | Live. |
 | `Retention.DeleteAudio` | `true` | — | Live. |
+| `TaskDetection.KeepDays` | `30` | 0 (as long as the transcript) to 3650 | Live (next hourly run). |
 | `Output.TranscriptsDir`, `Output.AudioDir` | see [Core: configuration](core-configuration.md) | — | Folders searched (`AudioDir` changes need a restart of the recorder anyway). |
 
 Default 30 days since commit `8c72795` (it was 7): "the transcripts, screenshots and recordings stay 30
@@ -421,6 +500,7 @@ days". Test: `Audio_and_transcripts_are_kept_for_30_days_by_default`.
 | `Dry_run_reports_without_deleting` | The file is listed and still there. |
 | `Zero_days_keeps_everything_and_switches_can_disable_each_kind` | `Days = 0`, and `DeleteTranscripts = false`. |
 | `The_summary_an_agent_wrote_goes_with_its_transcript_and_is_never_one_itself` | A summary with a copied marker is not a transcript; it goes with its old transcript; a recent one stays. |
+| `Task_lists_go_after_their_own_days_even_when_the_transcripts_stay` | With `Days = 0` and `KeepDays = 30`: the 40-day-old list goes (dry run lists the same), its transcript stays; a recent list and a 60-day-old `Live` one stay; `KeepDays = 0` deletes nothing; the default is 30. |
 | `Audio_and_transcripts_are_kept_for_30_days_by_default` | The defaults. |
 
 Also: `TranscriptAudioTests.Retention_deletes_the_audio_next_to_old_transcripts_only` and
@@ -452,4 +532,4 @@ Also: `TranscriptAudioTests.Retention_deletes_the_audio_next_to_old_transcripts_
 
 6. When does the recorder run retention?
    <details><summary>Answer</summary>At start-up and then every hour, on a thread-pool thread, while
-   <code>Retention.Days &gt; 0</code>.</details>
+   <code>Retention.Days &gt; 0</code> or <code>TaskDetection.KeepDays &gt; 0</code>.</details>

@@ -2,7 +2,7 @@
 
 [← Points of attention](06-security-and-privacy/02-points-of-attention.md) · [Home](README.md) · Next: [Concepts →](08-concepts/README.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 A route in **8 stages** to master Earshot, preceded by a stage 0 for anyone who has never studied digital audio
 or speech recognition. Each stage has reading, practice and questions (answers at the end of the page).
@@ -147,6 +147,7 @@ Estimated time: 20 to 30 hours.
 - [ ] [Language models, local and API](02-fundamentals/05-language-models-local-and-api.md)
 - [ ] [Large language models](08-concepts/large-language-models.md), [HTTP and loopback servers](08-concepts/http-and-loopback-servers.md), [Credential Manager](08-concepts/credential-manager.md)
 - [ ] [Meeting details](03-modules/core-details.md)
+- [ ] [Task detection](03-modules/core-task-detection.md) (optional feature, off by default)
 - [ ] [JSON-RPC and MCP](08-concepts/json-rpc-and-mcp.md) and the MCP section of [Output](03-modules/core-output.md)
 - [ ] [Agent skill](03-modules/agent-skill.md)
 
@@ -154,6 +155,11 @@ Estimated time: 20 to 30 hours.
 
 - [ ] Talk to `earshot mcp` by hand: start it with the study copy and paste an `initialize` request and a
   `tools/list` request, one JSON per line (the MCP concept page shows the messages).
+- [ ] With the study copy, record a short test with `record` (ask for something out loud: "add a column to the
+  sheet") and run `dotnet run --project src/Earshot.Cli -- tasks replay <recording id>` (it needs the local
+  language model downloaded or a provider key saved, and turns detection on for that run only): the meeting is
+  played again as if live, and each task found is shown with how long after it was said. Then
+  `config set TaskDetection.Enabled true` and run `tools/list` again: three more tools.
 
 **Questions**
 
@@ -218,7 +224,8 @@ Estimated time: 20 to 30 hours.
    a second recorder cannot take it and exits. See [Architecture](01-overview/02-architecture.md).
 2. By default: model downloads (Hugging Face, GitHub) when you choose them, and the update check against
    GitHub Releases. Never: audio, transcripts, telemetry. Transcript text goes out only if you choose an AI
-   provider for meeting details. See [What Earshot does](01-overview/01-what-earshot-does.md).
+   provider for meeting details, or turn task detection on with a provider. See
+   [What Earshot does](01-overview/01-what-earshot-does.md).
 3. While recording: `Output.AudioDir` (`%LOCALAPPDATA%\Earshot\recordings\<id>\me.wav` and `others.wav`),
    written straight there. The transcript goes to `Output.TranscriptsDir`, one folder per day.
 

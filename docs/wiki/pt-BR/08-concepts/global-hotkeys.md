@@ -2,7 +2,7 @@
 
 [← Conceitos](README.md) · [Início](../README.md)
 
-> Conferida contra o código em 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Conferida contra o código em 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 > **Em uma frase:** uma *tecla de atalho global* (global hotkey) é uma combinação de teclas que um programa pede ao
 > Windows para reservar para ele, para que o programa seja avisado quando o usuário a pressionar, mesmo enquanto
@@ -13,7 +13,7 @@
 Normalmente, as teclas pressionadas vão para a janela que tem o **foco do teclado**. Durante uma reunião, essa
 janela é o Teams, um navegador ou uma apresentação de slides, nunca o Earshot (que pode nem ter uma janela
 visível). Mesmo assim, o usuário quer que uma combinação de teclas, pressionada em qualquer lugar, tire uma captura
-de tela e a anexe à reunião.
+de tela e a anexe à reunião, e, com a detecção de tarefas ligada, que outra diga "tem uma tarefa aqui".
 
 Há dois jeitos de ver as teclas pressionadas em outros apps:
 
@@ -22,7 +22,7 @@ Há dois jeitos de ver as teclas pressionadas em outros apps:
 | **Hook de teclado de baixo nível** (`SetWindowsHookEx(WH_KEYBOARD_LL)`) | O Windows chama você a **cada** tecla pressionada em qualquer app. | Você vê tudo o que o usuário digita (um mau cheiro de privacidade e segurança), deixa a digitação lenta se você for lento, e os antivírus desconfiam disso. |
 | **Hotkey registrada** (`RegisterHotKey`) | Você nomeia **uma** combinação; o Windows só lhe manda uma mensagem quando ela é pressionada. | Só um app pode ser dono de uma combinação; você precisa escolher teclas que ninguém mais use. |
 
-O Earshot usa o segundo: ele fica sabendo de exatamente uma combinação e de mais nada.
+O Earshot usa o segundo: ele fica sabendo exatamente das combinações que registrou e de mais nada.
 
 ## Analogia
 
@@ -85,6 +85,16 @@ RegisterHotKey(hwnd, 0x4553, 0x400C, 0x58)
 ```
 
 `0x4553` é o id do Earshot: os bytes ASCII de "ES".
+
+O atalho de tarefa, `Shift+Win+K` por padrão (`TaskDetection.Hotkey`), funciona do mesmo jeito, numa thread e numa
+janela próprias, com outro id:
+
+```
+modifiers = Shift (0x4) | Win (0x8)          = 0x000C
+flags     = 0x000C | MOD_NOREPEAT (0x4000)   = 0x400C
+vk        = 'K'                              = 0x4B
+RegisterHotKey(hwnd, 0x4554, 0x400C, 0x4B)   // 0x4554 = "ET"
+```
 
 ```mermaid
 sequenceDiagram
@@ -157,6 +167,15 @@ Repare na ordem: registrar, rodar o laço (que bloqueia até o desligamento), ca
 acontecem na mesma thread, porque a hotkey pertence à thread dona da janela. Uma falha não interrompe a gravação:
 as capturas de tela são uma conveniência.
 
+[`GlobalHotkey`](../../../../src/Earshot.Cli/Infrastructure/GlobalHotkey.cs) é o mesmo código tornado genérico: um
+nome (`"task"`) e uma `Action` no lugar da lógica de captura. `GlobalHotkey.Start(keys, name, pressed, notify)`
+devolve null para teclas vazias, e para teclas que `Hotkey.TryParse` recusa (aviso "The task shortcut is invalid
+(...)"). Quando `RegisterHotKey` falha, ele registra no log e mostra "Shortcut unavailable" com "The task shortcut
+Shift+Win+K is already used by another app. Choose another one in the Earshot app."; quando dá certo, o log diz
+"Task shortcut: Shift+Win+K.". Uma exceção lançada pela ação é capturada e registrada ("The task shortcut
+failed."), então o laço continua rodando. A ação é `TaskDetector.MarkHere()`: um cartão provisório na hora, e a
+próxima verificação relê os últimos 90 segundos (veja [core-task-detection.md](../03-modules/core-task-detection.md)).
+
 ### Escolhendo combinações seguras
 
 Uma hotkey global rouba as teclas de todos os outros apps. Por isso o parser do Earshot recusa uma letra sozinha:
@@ -178,10 +197,16 @@ uma antes.
 | [`Hotkey`](../03-modules/cli-screenshots.md#hotkey-core) (Core) | Interpreta um texto como `Shift+Win+X` em modificadores (com os valores `MOD_*`) e um código de tecla virtual; imprime de volta numa ordem fixa. |
 | [`ScreenshotHotkey`](../03-modules/cli-screenshots.md#screenshothotkey) | É dona da thread, da janela só de mensagens, de `RegisterHotKey`/`UnregisterHotKey` e de `OnHotkey`. |
 | [`StaMessageLoop`](../03-modules/cli-background-and-tray.md#stamessageloop) | O laço de mensagens que entrega o `WM_HOTKEY`. |
-| `ConfigValidator` ([core-configuration.md](../03-modules/core-configuration.md)) | Recusa um `Screenshots.Hotkey` inválido quando as capturas de tela estão habilitadas. |
-| `TrayIcon` ([cli-background-and-tray.md](../03-modules/cli-background-and-tray.md#trayicon)) | Mostra o balão "Screenshot shortcut unavailable" por meio do callback `notify`. |
+| [`GlobalHotkey`](../../../../src/Earshot.Cli/Infrastructure/GlobalHotkey.cs) | O atalho de tarefa: a mesma thread, janela e registro, rodando qualquer `Action`. Iniciado pelo `RunCommand` só enquanto `TaskDetection.Enabled`. |
+| `ConfigValidator` ([core-configuration.md](../03-modules/core-configuration.md)) | Recusa um `Screenshots.Hotkey` inválido quando as capturas de tela estão habilitadas, e um `TaskDetection.Hotkey` inválido quando não está vazio. |
+| `TrayIcon` ([cli-background-and-tray.md](../03-modules/cli-background-and-tray.md#trayicon)) | Mostra os balões "Screenshot shortcut unavailable" e "Shortcut unavailable" por meio do callback `notify`. |
 
-As configurações `Screenshots.*` são lidas no início, então uma nova hotkey exige reiniciar o gravador.
+As configurações `Screenshots.*` são lidas no início, então uma nova hotkey de captura exige reiniciar o gravador. O
+atalho de tarefa acompanha as configurações ao vivo: `RunCommand.UpdateTaskHotkey` roda depois de cada recarga
+aplicada da configuração e registra `TaskDetection.Hotkey` de novo quando as teclas ou `TaskDetection.Enabled`
+mudaram (veja [cli-program-and-commands.md](../03-modules/cli-program-and-commands.md#runengineasync-o-próprio-gravador)).
+Nada confere se os dois atalhos são diferentes: se forem iguais, o de captura é registrado primeiro e o de tarefa
+recebe "already used by another app".
 
 ## 🧪 Experimente
 
@@ -238,3 +263,5 @@ Rode duas cópias ao mesmo tempo: a segunda imprime "Taken". É exatamente o cas
    <details><summary>Resposta</summary>F13–F24 não são digitadas no uso normal (a maioria dos teclados não as tem), então pegá-las sozinhas não rouba nada. A F5 é usada por navegadores e muitos apps.</details>
 5. O que aconteceria se a thread que chamou `RegisterHotKey` não rodasse um laço de mensagens?
    <details><summary>Resposta</summary>O <code>WM_HOTKEY</code> ficaria na fila dela sem ser lido, então nada aconteceria quando o usuário pressionasse as teclas.</details>
+6. Por que um novo `TaskDetection.Hotkey` vale sem reiniciar e um novo `Screenshots.Hotkey` não?
+   <details><summary>Resposta</summary>O <code>RunCommand</code> escuta <code>ConfigReloader.Applied</code> e, quando as teclas de tarefa mudaram, descarta o <code>GlobalHotkey</code> antigo (que cancela o registro na própria thread) e inicia um novo. <code>Screenshots.*</code> só vale após reiniciar, então o <code>ScreenshotHotkey</code> é iniciado uma vez só.</details>

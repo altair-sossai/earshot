@@ -2,7 +2,7 @@
 
 [← Architecture](02-architecture.md) · [Overview](01-what-earshot-does.md) · [Home](../README.md) · Next: [Glossary →](04-glossary.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 This page follows **one meeting** through the code, from the moment you log on to the moment its transcript is
 deleted 30 days later. Each step says which class does the work, shows the important lines, and links to the
@@ -36,6 +36,7 @@ crashes, pause, skip, stop, sleep, device changes and meetings back to back.
 | `TranscriptWriter`, `MeetingAudioExporter` | Core/Output, Core/Audio | The `.md` file and its `.mp3`. |
 | `SessionHook` | Core/Pipeline | Runs `Output.OnSessionComplete`. |
 | `DetailsGenerator` | Core/Details | Subject, tags, people, summary. |
+| `TaskDetector` | Core/TaskDetection | Optional (off by default): follows the meeting beside the engine, asks for faster live passes, finds the tasks someone asked for. |
 | `RetentionService` | Core/Retention | Deletes old data. |
 
 The whole journey at a glance:
@@ -45,8 +46,9 @@ flowchart LR
     A[Logon] --> B["earshot run --background"]
     B --> C["Listening<br/>poll every 2 s"]
     C -->|"app opens the mic"| D["Recording<br/>me.wav + others.wav"]
-    D -->|"every 2 min"| L["Live pass<br/>(chunks + diarization)"]
+    D -->|"every 2 min<br/>(15 s with task detection)"| L["Live pass<br/>(chunks + diarization)"]
     L --> D
+    L -.->|"task detection on"| TK["Task check<br/>tasks.json"]
     D -->|"mic free for 20 s"| E["Session ends"]
     E -->|"&lt; 60 s, no screenshots"| X[Deleted]
     E --> Q["Queue<br/>(Pending)"]
@@ -57,6 +59,7 @@ flowchart LR
     W --> I["Details (optional)"]
     W --> N["Tray: Transcript ready"]
     W --> Z["Retention: deleted<br/>after 30 days"]
+    W -.-> TM["tasks.json moved<br/>next to the .md"]
 ```
 
 ---
@@ -105,11 +108,15 @@ In order (all in [`RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunComma
 6. `Ui.EnsureModelsAsync`: download the Whisper model, the VAD model and (if diarization is on) the
    diarization models when missing.
 7. Subscribe to `Log.Written` to keep the last 8 log lines for the status.
-8. Build the `RecordingEngine` (see [Architecture › Static helpers vs. instances](02-architecture.md#static-helpers-vs-instances)).
+8. Create the `TaskDetector` (it does nothing while `TaskDetection.Enabled` is off) and build the
+   `RecordingEngine` with it as `Companion` (see [Architecture › Static helpers vs. instances](02-architecture.md#static-helpers-vs-instances)).
+   In a test copy, `EARSHOT_REPLAY` replaces the microphone source and the recorder with `ReplayRecording`.
 9. Start five concurrent tasks: `ConfigReloader.RunAsync` (every 2 s), `engine.RunAsync`, `UpdateLoopAsync`,
    `RetentionLoopAsync`, `PublishStatusAsync` (every 1 s).
 10. Listen for the Retry, Pause and Skip events.
-11. Create the `TrayIcon` (its own STA thread) and the `ScreenshotHotkey` (another STA thread).
+11. Create the `TrayIcon` (its own STA thread) and the `ScreenshotHotkey` (another STA thread). With task
+    detection on, the task shortcut too (`GlobalHotkey`, a third STA thread, registered again when the settings
+    change), and the tray balloons for the tasks found (`TaskDetector.Found` and `Finished`).
 12. `await` the five tasks. When they end, the `finally` deletes `status.json`.
 
 ### What `RecordingEngine.RunAsync` does first
@@ -328,28 +335,39 @@ with a screenshot is never discarded as too short. See [CLI: screenshots](../03-
 Every tick also calls `TranscribeWhileRecording()`:
 
 ```csharp
-var recorded = _recorder?.Elapsed ?? TimeSpan.Zero;
-if (!_options.Transcription.Enabled || !_options.Transcription.WhileRecording || _current is null ||
-    _transcribingSession is not null || _waiting.Count > 0 || recorded < LivePassInterval)
+if (!_options.Transcription.Enabled || _current is null || _transcribingSession is not null || _waiting.Count > 0)
 {
     return;
 }
 
 var session = _current;
-var live = _live ??= new LiveTranscription(session, _transcriberFactory, _transcriber.CreateLiveDiarizer, () => _transcriber.DiarizationPaths(session));
-if (live.LastPass is not { } last || recorded - last >= LivePassInterval)
+var pace = CompanionPace(session);
+var recorded = _recorder?.Elapsed ?? TimeSpan.Zero;
+if ((pace is null && !_options.Transcription.WhileRecording) || recorded < (pace?.FirstPass ?? LivePassInterval))
 {
-    live.TryStartPass(recorded);
+    return;
+}
+
+var live = _live ??= new LiveTranscription(/* the session, the transcriber and diarizer factories,
+                                              and, with a companion, the track labels and OnLivePass */);
+var interval = pace?.Interval ?? LivePassInterval;
+if (live.LastPass is not { } last || recorded - last >= interval)
+{
+    // The speakers are told apart at the usual pace whatever the pace of the passes (it runs on the processor).
+    var diarize = live.LastDiarization is not { } told || recorded - told >= LivePassInterval;
+    live.TryStartPass(recorded, pace?.Margin, diarize);
 }
 ```
 
 Every `LivePassInterval` (2 min) of recording, and only while **no other meeting is being transcribed** (one
-Whisper model at a time), a pass starts on a pool thread:
+Whisper model at a time), a pass starts on a pool thread. The companion (task detection, [below](#task-detection-optional))
+may ask for another pace; without one, or when it answers `null`, nothing changes:
 
 1. `PretranscribeAsync` on each track: voice activity detection, then Whisper on every speech chunk that
    **ends at least 30 s before the end** of the file (`PcmTrackReader.LiveMargin`, the part where a sentence may
-   still be going on). The text of each chunk is saved in `me.wav.chunks.json` / `others.wav.chunks.json`
-   (`ChunkCache`), keyed by its exact start and end and by the settings.
+   still be going on; the companion's margin instead, when it set one). The text of each chunk is saved in
+   `me.wav.chunks.json` / `others.wav.chunks.json` (`ChunkCache`), keyed by its exact start and end and by the
+   settings.
 2. Then, beside it and on a few CPU threads (`SherpaThreads.For(background: true)`), `Prediarize` diarizes the
    complete 10-minute windows of the tracks that tell speakers apart, into `others.wav.diarization.json`.
 
@@ -358,6 +376,26 @@ minutes need Whisper. The commit that introduced it (`8679dc9`) measured "the fi
 138 s" on a 22-minute meeting, with identical text; windowed diarization (`5ca507b`) brought a 75-minute call
 from about 12 minutes to "99 s after it ended". A pass that fails 3 times stops trying: "Nothing is lost: what
 is not transcribed now is transcribed when the meeting ends."
+
+### Task detection (optional)
+
+With `TaskDetection.Enabled` on (and a model that can run: a key saved, or the local model downloaded),
+`TaskDetector.Pace` answers `LivePace(15 s, first pass at 15 s, margin 3 s)` (`IntervalSeconds`,
+`TaskDetector.FastMargin`). The engine then passes every 15 s from the first 15 s of the meeting, even with
+`Transcription.WhileRecording` off; diarization keeps its 2-minute pace. Each pass:
+
+1. transcribes the new chunks as above and returns their lines (`PretranscribeAsync(wavPath, speaker, margin, ct)`
+   → `LiveTrackPass`);
+2. builds a `LiveTranscript`: both tracks, echo removed (`EchoFilter.Remove`), lines of one speaker joined
+   (`TranscriptMerger.Merge`, 2 s), in time order;
+3. hands it to `TaskDetector.OnLivePass`, which writes `live.md` in the recording folder and starts a check, or
+   marks one pending if a check is still running.
+
+A check sends the language model the lines not read yet and the `ContextMinutes` (2) before them; each task found
+is added to `tasks.json` in the recording folder (the app's *Tasks* page shows it as a card) and raises `Found`,
+which shows the balloon *Task detected*. `Shift+Win+K` (`MarkHere`) adds a placeholder card at once, and the next check
+reads the last 90 s again. The fast pace only changes **when** chunks are transcribed: the final transcript is the
+same. See [Task detection](../03-modules/core-task-detection.md).
 
 ---
 
@@ -396,6 +434,9 @@ private void EndSession(bool discardIfShort)
 - `Finish` either **deletes** the session (shorter than `MinSessionSeconds` = 60 s and no screenshots: a
   microphone test, a voice message) or calls `RequeuePending`, which saves `Status = Pending` and puts the
   session in the queue.
+- Either way the companion is told first (`OnRecordingEnded(session, discarded)`): with task detection, the task
+  file becomes *Finishing* and the model is stopped (a local server would hold graphics memory while the meeting
+  is transcribed); a discarded meeting is forgotten.
 
 ---
 
@@ -421,6 +462,11 @@ private async Task WorkerLoopAsync(CancellationToken cancellationToken)
         }
 
         var written = await TranscribeQueuedAsync(session, cancellationToken);
+        if (written is not null && Companion is { } companion)
+        {
+            _ = TellTranscribedAsync(companion, session, written, cancellationToken);
+        }
+
         if (written is not null && _options.Details.Generate && !cancellationToken.IsCancellationRequested)
         {
             await WriteDetailsAsync(written, cancellationToken);
@@ -430,7 +476,9 @@ private async Task WorkerLoopAsync(CancellationToken cancellationToken)
 ```
 
 One consumer means **meetings are transcribed one at a time**, oldest first, and the meeting's details are
-written in the same line, before the next meeting. `ReadAllAsync(CancellationToken.None)` keeps reading until
+written in the same line, before the next meeting. The companion is told **beside** the queue
+(`TellTranscribedAsync`, not awaited; a failure is only logged), so task detection never delays the next meeting.
+`ReadAllAsync(CancellationToken.None)` keeps reading until
 the writer is **completed** (at shutdown), not until a token fires, so the loop drains instead of stopping
 mid-item. See [Producer-consumer queue](../08-concepts/producer-consumer-queue.md).
 
@@ -585,6 +633,14 @@ JSON details, writes `<name>.details.json` and kills the server. With an AI prov
 text to its API. A failure is a warning in the log; the queue goes on. See
 [Meeting details](../03-modules/core-details.md) and [Language models](../02-fundamentals/05-language-models-local-and-api.md).
 
+### Tasks (optional)
+
+With task detection on, `TaskDetector.OnTranscribedAsync` waits for the last live check, reads the lines of the
+transcript the live passes had not reached (one more check, with the model started again), and moves the file
+next to the transcript as `<name>.tasks.json` with `TaskStore.Move`: under the task files' lock and from the file on
+disk, so a task the app marked sent meanwhile stays sent. Then `Finished` shows the balloon *Tasks from the
+meeting* when some are still new (unless `TaskDetection.Notify = off`).
+
 ### The user is told
 
 Nothing in the engine "notifies". It only changes its state; the **status publisher** writes `status.json`
@@ -601,6 +657,11 @@ time (`TrayIcon.Notices`):
 The icon gets a red dot while recording, a grey pause badge while paused, and an orange badge that fills up
 with the queue's progress while transcribing (`TrayIcon.Describe`). Balloons respect `Output.Notifications`.
 
+Task detection is the exception: it runs in the recorder's own process, so its balloons (*Task detected*, *Tasks
+from the meeting*, *Task marked*) come straight from `TaskDetector` (its `Found` and `Finished` events, and the
+shortcut's `MarkHere`) through `TrayIcon.ShowForPage`, and a click opens the app on its *Tasks* page
+(`AppPageRequest`).
+
 ---
 
 ## 11. Thirty days later: retention
@@ -611,7 +672,10 @@ with the queue's progress while transcribing (`TrayIcon.Describe`). Balloons res
 - transcripts written by Earshot (it checks the `generator: Earshot` marker inside the file) older than 30 days,
   with their screenshots folder, audio files, `.summary.md` and `.details.json`;
 - session folders older than 30 days that are **done**. Sessions not yet transcribed, including `Failed` ones,
-  are never deleted ("their audio is all there is", commit `1faac82`).
+  are never deleted ("their audio is all there is", commit `1faac82`);
+- with `TaskDetection.KeepDays = 30`, the task lists (`<name>.tasks.json`) of ended meetings that started more than
+  30 days ago, even when their transcript stays (`DeleteOldTaskLists`); a transcript deleted takes its task list
+  along.
 
 See [Retention](../03-modules/core-retention.md).
 
@@ -627,6 +691,7 @@ An *illustrative* 45-minute Teams call, with default settings, on a computer wit
 | 14:00:00 | Tick: tracker → `Started`; folder `20261205-140000-ms-teams`, `session.json` (Recording) | `RecordingEngine`, `SessionStore` |
 | 14:00:01 | Tray balloon *Recording started* | `TrayIcon` |
 | 14:00:10 | Window title read: "Sprint Review" | `MeetingTitleSampler` |
+| 14:00:15, 14:00:30... | (only with task detection on) A live pass every 15 s, up to 3 s behind; the new lines go to the model; a task found becomes a card and a balloon | `LiveTranscription`, `TaskDetector` |
 | 14:02:00 | First live pass: chunks up to 14:01:30 | `LiveTranscription` |
 | 14:04:00, 14:06:00... | Further passes; at 14:10:00+ the first 10-minute window is diarized | `LiveTranscription` |
 | 14:45:00 | You hang up; Teams releases the microphone | — |
@@ -634,6 +699,7 @@ An *illustrative* 45-minute Teams call, with default settings, on a computer wit
 | 14:45:20 | Worker: `Transcribing`; only the last minutes go to Whisper | `SessionTranscriber` |
 | 14:46:30 | Diarization of the last window; names; merge; write `.md` + `.mp3`; `Done` | `SessionTranscriber`, `TranscriptWriter` |
 | 14:46:31 | Hook started; tray balloon *Transcript ready* | `SessionHook`, `TrayIcon` |
+| 14:46:31 | (task detection on) Last check on the final transcript; `tasks.json` moved next to it | `TaskDetector` |
 | 14:46:40 | `.details.json` written (if on) | `DetailsGenerator` |
 | +30 days | Retention deletes it all | `RetentionService` |
 
@@ -671,6 +737,10 @@ A failure that is **not** a crash (an exception) follows `RecordFailure`: with a
 back to `Pending` and is re-queued after 30 s (`RetryLaterAsync`); out of attempts it joins the failed list and
 `LastError` explains how to retry.
 
+A meeting followed by task detection leaves `tasks.json` in its folder. If Earshot restarted in between, the new
+`TaskDetector` does not know the meeting; when its transcript is written, `OnTranscribedAsync` goes on from that
+file (how far it was read, `ReadSeconds`) unless the user had paused detection for it.
+
 ### Pause
 
 *Pause recording for 1 hour* (tray), `earshot pause --minutes 30`, or the app:
@@ -688,7 +758,8 @@ back to `Pending` and is re-queued after 30 s (`RetryLaterAsync`); out of attemp
 
 - `_skipCurrentMeeting = true`, so the loop will **not** start a new session for the same meeting while the app
   still holds the microphone;
-- `DiscardCurrentSession` stops the recorder, waits for the live pass to let go of the files, deletes the
+- `DiscardCurrentSession` stops the recorder, waits for the live pass to let go of the files, tells the
+  companion (task detection forgets the meeting; its `tasks.json` goes with the folder), deletes the
   screenshots and the session folder. A diarization window still running deletes the folder again when it
   ends, so nothing is left behind.
 
@@ -777,7 +848,7 @@ thread pool with `Task.Run`. See [Concurrency and processes](../02-fundamentals/
 With `Transcription.Enabled = false` ("record only"), `SessionTranscriber` saves the configured audio files in
 the session folder (`meeting.mp3`, `meeting.me.mp3`...), deletes the WAVs if `Audio.KeepAudio` is off, marks
 the session `Done`, and the hook runs with no `EARSHOT_TRANSCRIPT` (commit `8873025`). Live transcription does
-not run either.
+not run either, and neither does task detection (it needs transcription: its status says "transcription is off").
 
 ### Continuous mode
 
@@ -813,3 +884,5 @@ exit, removes the `.old` file, and starts recording. See [Updates](../03-modules
    <details><summary>Answer</summary>Only one Whisper model is loaded at a time (memory and GPU). The live pass resumes on a later tick, once nothing is being transcribed or waiting.</details>
 8. You leave a Google Meet call and, 5 seconds later, join a Teams call. How many transcripts?
    <details><summary>Answer</summary>Two. Chrome stopped being seen while Teams holds the mic; after `GraceSeconds` (20 s) the tracker returns `Switched`. (If it were the same app straight into another call, it would be one.)</details>
+9. With task detection on, live passes run every 15 s with a 3-s margin. Is the final transcript different?
+   <details><summary>Answer</summary>No. `ChunkCache` keys each chunk by its exact start and end: a chunk cut differently while the meeting went on is simply transcribed again at the end. Only **when** chunks are transcribed changes; diarization keeps its 2-minute pace.</details>

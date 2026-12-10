@@ -2,7 +2,7 @@
 
 [← Installer](03-installer.md) · [Home](../README.md) · Next: [Threat model →](../06-security-and-privacy/01-threat-model.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 > 📖 **From scratch:** [Environment variables](../08-concepts/environment-variables.md),
 > [Producer-consumer queue](../08-concepts/producer-consumer-queue.md) (the transcription queue) and
@@ -21,6 +21,7 @@ troubleshooting table means in the code, and how to collect information **withou
 | [`Commands/GpuCommands.cs`](../../../../src/Earshot.Cli/Commands/GpuCommands.cs), [`DevicesCommand.cs`](../../../../src/Earshot.Cli/Commands/DevicesCommand.cs) | `earshot gpu`, `earshot devices` |
 | [`Pipeline/SessionTranscriber.cs`](../../../../src/Earshot.Core/Pipeline/SessionTranscriber.cs), [`RecordingEngine.Queue.cs`](../../../../src/Earshot.Core/Pipeline/RecordingEngine.Queue.cs) | Attempts, failures, automatic retries |
 | [`Background/TrayIcon.cs`](../../../../src/Earshot.Cli/Background/TrayIcon.cs) | "Transcription failed" balloon, *Retry failed transcriptions* menu |
+| [`TaskDetection/TaskDetector.cs`](../../../../src/Earshot.Core/TaskDetection/TaskDetector.cs), [`Commands/TasksCommands.cs`](../../../../src/Earshot.Cli/Commands/TasksCommands.cs) | Task detection's log lines and status; `earshot tasks replay` |
 | `CONTRIBUTING.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/bug_report.md` | What users are asked to send, and what never to send |
 
 ---
@@ -65,6 +66,9 @@ From [`EarshotPaths`](../../../../src/Earshot.Core/Configuration/EarshotPaths.cs
 | Recordings (session folders) | `%LOCALAPPDATA%\Earshot\recordings` (or `Output.AudioDir`) | `X\recordings` |
 | Models | `%LOCALAPPDATA%\Earshot\models` (or `Model.Directory`) | `X\models` |
 | Transcripts | `Documents\Earshot\Transcripts` (or `Output.TranscriptsDir`) | `X\transcripts` |
+| Task detection, during a meeting | `tasks.json` and `live.md` in the meeting's recording folder | same, under `X\recordings` |
+| Task detection, afterwards | `<transcript name>.tasks.json` next to the transcript | same, under `X\transcripts` |
+| Page asked for by a task balloon | `open-page.txt` in `%LOCALAPPDATA%\Earshot` (read once, ignored after a minute) | `X` |
 
 `earshot config path` prints the settings file; `earshot status` prints the transcripts folder.
 
@@ -181,7 +185,11 @@ said"). In practice a log line may contain:
 - **folder paths**, which include the Windows user name;
 - **exception messages** (one line each);
 - when [meeting details](../03-modules/core-details.md) are on, the line `Details of <file> written in <s>s:
-  <subject> · <tags>`, where subject and tags are generated **from the transcript**.
+  <subject> · <tags>`, where subject and tags are generated **from the transcript**;
+- when [task detection](../03-modules/core-task-detection.md) is on, only ids, times, counts and the model: a task
+  found is logged as `Task <id> found in <session> at 12:34 (40s after it was said, high confidence).`, never with
+  its title (the code says why: "the title comes from what was said, and the log never holds that"). The task
+  files themselves (`tasks.json`, `<name>.tasks.json`) and `live.md` **do** hold what was said.
 
 The last two points are worth knowing before asking anyone to share a log; see
 [Collecting information safely](#collecting-information-safely).
@@ -249,7 +257,8 @@ public sealed record StatusSnapshot(
     IReadOnlyList<StatusEvent> Events,
     IReadOnlyList<QueueEntry>? Queue = null,
     IReadOnlyList<FailedEntry>? Failed = null,
-    DateTimeOffset? PausedUntil = null)
+    DateTimeOffset? PausedUntil = null,
+    TaskDetection.TaskDetectionStatus? Tasks = null)
 {
     public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(5);
     // ...
@@ -263,6 +272,9 @@ public sealed record StatusSnapshot(
 - `Events`: the **last 8 log entries** of the recorder process (`RunCommand.EventLines = 8`, fed by
   `Log.Written`). Forced stack traces are excluded (see above).
 - `LastError` and `Failed`: what the tray uses for its notifications.
+- `Tasks`: null while task detection is off. Otherwise `State` (`setup`, `ready`, `listening`, `paused`, `error`,
+  `finishing`), `Count`, `New`, `Revision`, the task file and `live.md` paths, `Model`, `Problem` (why it cannot run,
+  or the last check's error) and `Paused`. Counts and paths only, never what was said.
 - `Read` returns `null` on any IO or JSON error: "Earshot is not running" is the safe interpretation.
 
 > 🧪 **Try it.** While Earshot runs, `Get-Content "$env:LOCALAPPDATA\Earshot\status.json" | ConvertFrom-Json |
@@ -431,6 +443,36 @@ it takes the same lock the recorder would take and does the work itself.
 | `earshot config show` / `config path` | The settings | Yes |
 | `earshot retry` | Failed sessions | **No**: transcribes or deletes |
 | `earshot cleanup --dry-run` | What retention would delete | Yes (without `--dry-run` it deletes; since `95406e0` a mistyped option stops the command) |
+| `earshot tasks replay <meeting>` | A recorded meeting, the settings | Yes for the meeting and the settings: it writes only to a new folder (`%TEMP%\earshot-replay\...` or `--out`). With a provider, the meeting's text **is sent** to it, as during a real meeting |
+
+### Task detection
+
+Task detection is off by default (`TaskDetection.Enabled`); everything below assumes it was turned on in the app
+(the *AI tasks* page). The first place to look is the line at the top of the app's Tasks page, built from the same
+checks as `status.json` → `Tasks`. See [Task detection](../03-modules/core-task-detection.md) for how it works.
+
+| Symptom | What is happening in the code | What to check |
+|---|---|---|
+| "On, but it cannot run: there is no ... API key" | `TaskModels.Problem` → `ApiDetails.Problem`: no key for the provider in the Credential Manager. `Pace` returns null, so live passes keep the 2-minute pace and nothing is checked; `Tasks.State` is `setup` | Save the key on the *AI summaries* page; `earshot details key --test` |
+| "... the language model of this computer is not downloaded" | Provider `local` (or `summaries` resolving to it) and `DetailsCatalog.Missing` is not empty | `earshot details download`, or the *AI summaries* page |
+| "... transcription is off" | Detection needs live transcription: `Transcription.Enabled` is false | The *Transcription* page |
+| The shortcut does nothing | `GlobalHotkey` is registered only by the recorder (`earshot run`) and only while detection is on. Invalid keys: `The task shortcut is invalid (...)`. Taken: `The task shortcut <keys> is already used by another app...` and a "Shortcut unavailable" balloon. No meeting followed: "Task not marked" balloon | The log at start (`Task shortcut: Shift+Win+K.` when it worked); `TaskDetection.Hotkey`; whether it equals `Screenshots.Hotkey` (the screenshot one wins) |
+| No tasks found | Was the meeting followed at all? Then checks ran; a failing check is retried, and after 3 failures in a row checks pause for a minute. Turning off *Detect tasks in this meeting* on the Tasks page pauses it for that meeting. `Sensitivity = strict` keeps only explicit requests | The log lines below; `EARSHOT_LOG_LEVEL=Debug` for one line per check; `earshot tasks replay <meeting> --sensitivity broad` on the same recording, which prints every task with when it was found |
+| No task balloons | `TaskDetection.Notify` is `quiet` (only the count at the end) or `off`, or `Output.Notifications` is false, or no tray (the recorder runs in a console) | The settings; the Tasks page still shows the cards |
+| "Could not save the tasks of ..." | `TaskStore.Update` waited 30 s for the `Tasks` mutex, or the folder is not writable; the change is kept in memory | Another process holding the file; disk and permissions |
+
+The log lines, in the order a meeting produces them:
+
+| Line | Level | Meaning |
+|---|---|---|
+| `Task detection follows <session> (<model> via <provider>).` | Info | The first live pass of a followed meeting. Missing: detection was off, could not run, or the meeting was paused. |
+| `Task check of <session> up to 12:34: N new line(s), N task(s), answered in 2.1s.` | Debug | One check of the model. |
+| `Task <id> found in <session> at 12:34 (40s after it was said, high confidence).` | Info | A task kept (`in the final reading` instead of a delay when found after the meeting). |
+| `Task marked by the user at 12:34.` | Info | The shortcut was pressed. |
+| `Task check of <session> failed (N in a row): <message>` | Warning | The model's error (network, key refused, invalid answer...). Also written to the file's `Error`, shown by the app. |
+| `Task detection of <session>: N task(s) in N check(s), saved next to the transcript.` | Info | The final reading is done and the file was moved. |
+| `Could not finish following <session>: ...`, `Could not tell that <session> ended: ...` | Warning | The engine caught an exception from the detector; recording and transcription go on. |
+| `Live transcription pace unavailable: ...` | Warning | `Pace` threw; the engine keeps its own pace. |
 
 ---
 
@@ -458,6 +500,8 @@ A practical checklist for the helper:
 5. To reproduce, use `earshot transcribe` on an audio file **you** recorded, or the tests' synthetic audio.
 6. Never ask for `config.json` whole: it may contain `OnSessionComplete` commands or paths. API keys are not
    in it (they are in the Windows Credential Manager; see [Credential Manager](../08-concepts/credential-manager.md)).
+7. Never ask for `tasks.json`, `<name>.tasks.json` or `live.md`: they hold quotes and the live transcript. For a
+   task detection problem, the log lines above and `status.json` → `Tasks` are enough.
 
 ---
 
@@ -489,6 +533,7 @@ Remove-Item Env:EARSHOT_HOME
 | `status.json` is from a crashed recorder | Older than 5 s → readers say not running |
 | `EARSHOT_LOG_LEVEL=verbose` | Not a level name → Info |
 | A log is wanted from 3 weeks ago | Gone: logs older than 14 days are pruned at each start |
+| A task list is wanted from 2 months ago | Deleted after `TaskDetection.KeepDays` (30) once the meeting ended, or with its transcript |
 
 ---
 

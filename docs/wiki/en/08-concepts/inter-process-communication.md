@@ -2,7 +2,7 @@
 
 [← Concepts](README.md) · [Home](../README.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 > **In one sentence:** inter-process communication (IPC) is any way for separate programs to exchange data or
 > signals — files, named kernel objects, pipes, sockets, command-line arguments, environment variables, exit codes.
@@ -42,9 +42,9 @@ No single mechanism is best for all of them. Earshot picks the simplest one for 
 | Exit code | One integer | Child → parent, at the end | Process end | `earshot stop` (0/1), the app's `RunCli`, the hook's code in the log. |
 | Command-line arguments | Strings | Parent → child, at start | Start only | `run --background`, `--after-update <pid>`. |
 | Environment variables | name=value strings | Parent → child, at start | Start only | `EARSHOT_BACKGROUND=1`, inherited `EARSHOT_HOME`, the hook's `EARSHOT_*` variables. |
-| Named mutex | "exists / is owned" | Anyone ↔ anyone | While a handle is open | "A recorder is running", "a window is open". |
+| Named mutex | "exists / is owned" | Anyone ↔ anyone | While a handle is open | "A recorder is running", "a window is open", "I am writing a task file". |
 | Named event | "something happened" | Anyone → the waiter | While a handle is open | Stop, Retry, Pause, Skip, Show, Close. |
-| File | Any data | Anyone ↔ anyone | Until deleted | `status.json`, `pause.json`, `config.json`, `session.json`, `details.lock`. |
+| File | Any data | Anyone ↔ anyone | Until deleted | `status.json`, `pause.json`, `config.json`, `session.json`, `details.lock`, `tasks.json`, `live.md`, `open-page.txt`. |
 | Standard input/output (pipe) | A byte stream | Two-way between parent and child | Process life | `earshot mcp`: JSON-RPC lines. |
 | Loopback HTTP (TCP on `127.0.0.1`) | Requests and responses | Two-way | Server life | Talking to `llama-server.exe`. |
 
@@ -120,7 +120,12 @@ Three details make this safe:
    gone" — it crashed before it could delete the file.
 
 Who reads it: the terminal dashboard (every 500 ms), the app's `StatusMonitor` (every 600 ms), the tray icon, the
-MCP tool `recording_status`, and `earshot skip` (to check a meeting is being recorded and name it before deleting it).
+MCP tools `recording_status`, `live_transcript`, `list_tasks` and `get_task`, and `earshot skip` (to check a meeting
+is being recorded and name it before deleting it).
+
+With task detection on, the snapshot also has `Tasks` (`TaskDetectionStatus`): a state, counts, the task file's
+`Revision`, and the paths of `tasks.json` and `live.md`. **Never what was said**: the snapshot only points to the
+files. The app's *Tasks* page reads the task file again when the path or the revision changed.
 
 ### Pattern 3: a watched settings file (`config.json`)
 
@@ -185,6 +190,47 @@ info.Environment[Variable] = "1"; // EARSHOT_BACKGROUND
 - The app's `EngineClient.RunCli` runs `earshot.exe` with arguments (for example `update`) and reads only the exit
   code: `process.HasExited && process.ExitCode == 0`.
 
+### Pattern 8: one file, two writers, a named mutex (`tasks.json`)
+
+During a meeting, the recorder adds the tasks the model finds to `tasks.json` in the recording folder; at the same
+time the user may mark one sent or dismissed in the app. Both processes write the same file. A snapshot file
+(pattern 2) is not enough: if each one read, changed and wrote it freely, one change could undo the other. So every
+write goes through `TaskStore`, which takes the named mutex `Local\Earshot.Tasks` around "read, change, write":
+
+```mermaid
+sequenceDiagram
+    participant R as "Recorder (TaskDetector)"
+    participant M as "mutex Local\Earshot.Tasks"
+    participant F as "tasks.json"
+    participant A as "App (TasksViewModel)"
+    R->>M: WaitOne (up to 30 s)
+    A->>M: WaitOne: waits
+    R->>F: Load, add the task, write atomically (Revision + 1)
+    R->>M: ReleaseMutex
+    M-->>A: owned
+    A->>F: Load (with the new task), mark one sent, write (Revision + 1)
+    A->>M: ReleaseMutex
+```
+
+- The mutex is owned only for one write, on one thread, with no `await` inside: the constraint that rules out a
+  mutex in pattern 4 does not apply.
+- No mutex in 30 s → `IOException`, nothing written. Writing without it would lose the other side's change.
+- When the meeting ends, the recorder moves the file next to the transcript (`TaskStore.Move`) under the same mutex,
+  reading the file on disk, so a task the app marked sent a moment before stays sent. If the app's file has just
+  moved, `TaskStore.UpdateMeeting` finds it by the meeting's `SessionId`.
+- The readers are told through pattern 2: `status.json` carries the file's `Revision`.
+
+See [Named kernel objects](named-kernel-objects.md) and [Task detection](../03-modules/core-task-detection.md).
+
+### Pattern 9: a one-shot request file (`open-page.txt`)
+
+A tray balloon of a task found during a meeting opens the app on its *Tasks* page. The app may be closed or already
+open, so the recorder cannot pass it an argument. `AppPageRequest.Write("tasks")` writes the page key to
+`open-page.txt` in the local data folder, then the tray opens the app. The app calls `AppPageRequest.Take()` when its
+window is created and each time it is brought to the front: the file is read **once** (then deleted), and ignored
+when it is older than a minute. It is pattern 1 with the event replaced by "the app comes to the front"
+([`FrontWindow`](../03-modules/core-platform.md#frontwindow)). See [AppPageRequest](../03-modules/core-platform.md#apppagerequest).
+
 ### Choosing a mechanism: Earshot's rules of thumb
 
 ```mermaid
@@ -210,8 +256,10 @@ flowchart TD
 | [`ConfigReloader`, `LiveConfig`](../03-modules/core-configuration.md) | Watched file | Applies settings changed by other programs. |
 | [`SessionStore`](../03-modules/core-pipeline.md) | Files (`session.json`) | Session state read by `earshot status`, `retry`, retention. |
 | [`DetailsGenerator`](../03-modules/core-details.md) | Lock file | One language model at a time on the machine. |
+| [`TaskStore`](../03-modules/core-task-detection.md) | File + named mutex | `tasks.json` written by the recorder and the app, one at a time. |
+| [`AppPageRequest`](../03-modules/core-platform.md#apppagerequest) | One-shot file | The tray asks the app to show a page. |
 | [`LlamaServer`](../03-modules/core-details.md) | Loopback HTTP | Requests to the local language model. |
-| [`McpServer`](../03-modules/core-output.md) | stdin/stdout JSON-RPC | Lets AI agents search and read meetings. |
+| [`McpServer`](../03-modules/core-output.md) | stdin/stdout JSON-RPC | Lets AI agents search and read meetings (and, with task detection on, the live transcript and the tasks). |
 | [`BackgroundMode`](../03-modules/cli-background-and-tray.md) | Arguments + environment | Starts the hidden recorder. |
 | [`SessionHook`](../03-modules/core-pipeline.md) | Environment + exit code | Hands a finished meeting to the user's command. |
 | [`EngineClient`](../03-modules/app-shell-and-services.md) | All of the above | The app's single door to the recorder. |
@@ -303,3 +351,9 @@ else
 6. Why does `earshot mcp` use stdin/stdout rather than a port?
    <details><summary>Answer</summary>The agent starts it as a child, so a pipe already exists between them. It is
    private to the two processes, needs no port and no key, and ends when the agent closes it.</details>
+
+7. The recorder and the app both write `tasks.json`. Why is a named mutex fine here, when `details.lock` had to be a
+   file?
+   <details><summary>Answer</summary><code>TaskStore</code> owns the mutex only for one synchronous "read, change,
+   write" on one thread, so the same thread releases it. <code>DetailsGenerator</code> holds its lock across
+   <code>await</code>s, where the code may resume on another thread.</details>

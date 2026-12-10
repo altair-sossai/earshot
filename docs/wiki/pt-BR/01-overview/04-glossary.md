@@ -2,7 +2,7 @@
 
 [← A vida de uma reunião](03-life-of-a-meeting.md) · [Visão geral](01-what-earshot-does.md) · [Início](../README.md) · Próximo: [Áudio digital →](../02-fundamentals/01-digital-audio.md)
 
-> Conferida contra o código em 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Conferida contra o código em 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Cada termo usado nesta wiki, com uma definição de uma linha e onde ler mais. Os números nas definições são os
 padrões encontrados no código. Os termos estão agrupados por assunto e ordenados alfabeticamente dentro de cada
@@ -30,6 +30,7 @@ pesquisa do navegador (`Ctrl+F`) para encontrar um.
 | **Chunk** (pedaço, contínuo) | Um pedaço de uma gravação no modo `Continuous`, com `Trigger.ChunkMinutes` (15) de duração. | [A vida de uma reunião › Modo contínuo](03-life-of-a-meeting.md#modo-contínuo) |
 | **Chunk** (pedaço de fala) | Um trecho de fala de no máximo 28 s, encontrado pelo VAD e enviado ao Whisper de uma vez; o texto dele fica em cache em `*.chunks.json`. | [Transcrição](../03-modules/core-transcription.md) |
 | **Chunk cache** (cache de pedaços) | `ChunkCache`, `me.wav.chunks.json`: o texto de cada pedaço de fala já transcrito, reaproveitado só quando início, fim e configurações batem exatamente. | [Transcrição](../03-modules/core-transcription.md) |
+| **Companion** (companheiro da reunião) | Um `IMeetingCompanion` definido como `RecordingEngine.Companion`: acompanha cada reunião ao lado do motor (define o ritmo ao vivo, recebe cada passada ao vivo, o fim, a transcrição); o motor nunca espera por ele e só registra no log o que ele lança. A detecção de tarefas é o único que existe. | [Detecção de tarefas](../03-modules/core-task-detection.md) |
 | **Continuous mode** (modo contínuo) | `Trigger.Mode = Continuous`: grava o tempo todo, em pedaços, sem detecção. | [Pipeline](../03-modules/core-pipeline.md) |
 | **Controller** (controlador) | Qualquer processo que manda um sinal ao gravador (`earshot stop/pause/skip/retry`, o aplicativo, o ícone perto do relógio). | [Arquitetura › Um gravador](02-architecture.md#um-gravador-muitos-controladores) |
 | **Crash-loop guard** (proteção contra loop de crashes) | A regra que marca uma sessão como *Failed* depois que o Earshot morreu 3 vezes enquanto a transcrevia, em vez de tentá-la de novo a cada inicialização. | [A vida de uma reunião › Recuperação de crashes](03-life-of-a-meeting.md#recuperação-de-crashes) |
@@ -40,6 +41,7 @@ pesquisa do navegador (`Ctrl+F`) para encontrar um.
 | **Engine** (motor) | `RecordingEngine`, o loop sempre ligado dentro do gravador: detecção, sessões, fila. | [Pipeline](../03-modules/core-pipeline.md) |
 | **Engine state** (estado do motor) | `Starting`, `Listening`, `Recording`, `Paused`, `Stopped` (`EngineState`). | [Pipeline](../03-modules/core-pipeline.md) |
 | **Failed** (falhou) | Status da sessão depois que todas as tentativas falharam; o áudio dela é mantido até `earshot retry` ou `--discard`. | [Pipeline](../03-modules/core-pipeline.md) |
+| **Fast margin** (margem rápida) | `TaskDetection.FastMargin` (ligada): com a detecção de tarefas, as passadas ao vivo deixam de lado só os últimos 3 s das faixas (`TaskDetector.FastMargin`) em vez de 30 s. | [Detecção de tarefas](../03-modules/core-task-detection.md) |
 | **Front window** (janela da frente) | O papel de "janela única do Earshot", compartilhado pelo aplicativo e pelo painel (`FrontWindow`, mutex `Local\Earshot.Dashboard`). | [Arquitetura › Uma janela por vez](02-architecture.md#uma-janela-por-vez-frontwindow) |
 | **Grace** (tolerância) | `Trigger.GraceSeconds` (20): quanto tempo o microfone precisa ficar livre antes de uma sessão terminar, para que silenciar o microfone ou trocar de dispositivo não divida uma reunião. | [Detecção](../03-modules/core-detection.md) |
 | **Hook** | `Output.OnSessionComplete`: um comando executado pelo `cmd.exe` depois de cada reunião, com variáveis de ambiente `EARSHOT_*`. | [A vida de uma reunião › O hook](03-life-of-a-meeting.md#o-hook-onsessioncomplete) |
@@ -49,8 +51,11 @@ pesquisa do navegador (`Ctrl+F`) para encontrar um.
 | **Label** (rótulo) | O nome de quem fala numa linha da transcrição: `Me`, `Others`, `Speaker N`, ou um nome conhecido (`Output.MeLabel`, `OthersLabel`, `SpeakerLabelTemplate`). | [Saída](../03-modules/core-output.md) |
 | **Launcher** (lançador) | O `earshot.exe run --background` de vida curta iniciado no logon, que só inicia o gravador invisível e sai. | [A vida de uma reunião › Logon](03-life-of-a-meeting.md#1-logon-o-gravador-começa) |
 | **Listening** (aguardando) | Estado do motor enquanto espera um app usar o microfone. | [Pipeline](../03-modules/core-pipeline.md) |
-| **Live margin** (margem ao vivo) | Os últimos 30 s de uma faixa ainda sendo gravada, deixados de lado pela transcrição e pela diarização ao vivo (`PcmTrackReader.LiveMargin`). | [Transcrição](../03-modules/core-transcription.md) |
-| **Live pass / live transcription** (passada ao vivo / transcrição ao vivo) | A cada 2 min de reunião (`LivePassInterval`), transcrever e diarizar o que foi gravado até ali (`LiveTranscription`). | [A vida de uma reunião › Transcrição ao vivo](03-life-of-a-meeting.md#transcrição-ao-vivo) |
+| **Live margin** (margem ao vivo) | Os últimos 30 s de uma faixa ainda sendo gravada, deixados de lado pela transcrição e pela diarização ao vivo (`PcmTrackReader.LiveMargin`); 3 s com a margem rápida da detecção de tarefas. | [Transcrição](../03-modules/core-transcription.md) |
+| **Live pace** (ritmo ao vivo) | `LivePace(Interval, FirstPass, Margin)`: com que frequência um companheiro quer a reunião transcrita enquanto é gravada; a detecção de tarefas pede 15 s, 15 s, 3 s. `null` mantém o ritmo do próprio motor. | [A vida de uma reunião › Detecção de tarefas](03-life-of-a-meeting.md#detecção-de-tarefas-opcional) |
+| **Live pass / live transcription** (passada ao vivo / transcrição ao vivo) | A cada 2 min de reunião (`LivePassInterval`), transcrever e diarizar o que foi gravado até ali (`LiveTranscription`); a cada 15 s com a detecção de tarefas ligada (a diarização continua a cada 2 min). | [A vida de uma reunião › Transcrição ao vivo](03-life-of-a-meeting.md#transcrição-ao-vivo) |
+| **Live transcript** (transcrição ao vivo parcial) | O que uma passada ao vivo já transcreveu, as duas faixas juntas (`LiveTranscript`); a detecção de tarefas a escreve como `live.md` na pasta da gravação, para a ferramenta MCP `live_transcript`. | [Detecção de tarefas](../03-modules/core-task-detection.md) |
+| **Marked task** (tarefa marcada) | Um cartão acrescentado pelo atalho `Shift+Win+K` (`TaskDetection.Hotkey`, `TaskDetector.MarkHere`): "há uma tarefa aqui"; a verificação seguinte relê os 90 s antes dele (`DetectedTask.Marked`). | [Detecção de tarefas](../03-modules/core-task-detection.md) |
 | **Me / Others** | As duas faixas e os seus rótulos padrão: o seu microfone e o som do computador. | [Áudio](../03-modules/core-audio.md) |
 | **Meeting title** (título da reunião) | O nome da reunião lido dos títulos das janelas do app de reunião (`MeetingTitle`, `MeetingTitleSampler`). | [Detecção](../03-modules/core-detection.md) |
 | **MicActivity mode** (modo MicActivity) | `Trigger.Mode = MicActivity` (padrão): uma sessão começa quando um app relevante captura de um microfone. | [Detecção](../03-modules/core-detection.md) |
@@ -64,7 +69,8 @@ pesquisa do navegador (`Ctrl+F`) para encontrar um.
 | **Recording** (gravando) | Estado do motor, e status da sessão, enquanto o áudio está sendo capturado. | [Pipeline](../03-modules/core-pipeline.md) |
 | **Restart budget** (orçamento de reinícios) | `RestartBudget`: uma captura perdida pode reiniciar 20 vezes seguidas; um minuto de captura estável zera a contagem. | [Áudio](../03-modules/core-audio.md) |
 | **Restart-only setting** (configuração que exige reinício) | Uma configuração sobre a qual os loops em execução são construídos (`Trigger.Mode`, `PollSeconds`, `ChunkMinutes`, `Output.AudioDir`, `Screenshots.*`, `Updates.*`); aplicada na próxima inicialização. | [Configuração](../03-modules/core-configuration.md) |
-| **Retention** (retenção) | Apagar transcrições e gravações mais antigas que `Retention.Days` (30), de hora em hora; nunca sessões não transcritas. | [Retenção](../03-modules/core-retention.md) |
+| **Retention** (retenção) | Apagar transcrições e gravações mais antigas que `Retention.Days` (30), de hora em hora; nunca sessões não transcritas. As listas de tarefas também vão embora depois de `TaskDetection.KeepDays` (30). | [Retenção](../03-modules/core-retention.md) |
+| **Send target** (destino de envio) | Um botão de cada cartão de tarefa: `codex`, `claude` ou o nome de uma ferramenta do usuário (`TaskDetection.Tools`); `TaskDetectionOptions.SendTargets()` os lista, o principal (`Target`) primeiro. Um clique o abre com o prompt escrito, nunca enviado. | [Detecção de tarefas](../03-modules/core-task-detection.md) |
 | **Session** (sessão) | Uma gravação: uma pasta em `Output.AudioDir` com o `session.json` e as suas faixas (`SessionInfo`). | [Pipeline](../03-modules/core-pipeline.md) |
 | **Session id** (id da sessão) | `yyyyMMdd-HHmmss-<app>` (mais `-2`, `-3`... em caso de conflito): o nome da pasta da sessão. | [Pipeline](../03-modules/core-pipeline.md) |
 | **Shared clock** (relógio compartilhado) | O único `Stopwatch` que as duas faixas seguem, para que o mesmo horário seja o mesmo instante em `me.wav`, `others.wav` e na transcrição. | [Áudio](../03-modules/core-audio.md) |
@@ -75,6 +81,9 @@ pesquisa do navegador (`Ctrl+F`) para encontrar um.
 | **Status snapshot** | `StatusSnapshot`: o que o gravador está fazendo, escrito no `status.json` a cada segundo; só metadados. | [Pipeline](../03-modules/core-pipeline.md) |
 | **Summary** (resumo, `.summary.md`) | O resumo legível que um agente de IA escreve ao lado de uma transcrição; o Earshot nunca o escreve, mas lê o front matter dele. | [Saída](../03-modules/core-output.md) |
 | **Switched** (trocou) | Evento do rastreador: o app que iniciou a sessão soltou o microfone enquanto outro app o segura: encerra esta reunião, inicia uma nova. | [Detecção](../03-modules/core-detection.md) |
+| **Task** (tarefa detectada) | Algo que alguém pediu ou assumiu numa reunião, encontrado pelo modelo de linguagem (`DetectedTask`): título, descrição, citação, quem pediu, hora, pasta do projeto, perguntas; estado `New`, `Sent` ou `Dismissed`. | [Detecção de tarefas](../03-modules/core-task-detection.md) |
+| **Task detection** (detecção de tarefas) | Recurso opcional, desligado por padrão (`TaskDetection.Enabled`): enquanto uma reunião é gravada, um modelo de linguagem lê as falas recém-ditas e transforma tarefas em cartões; o usuário entrega uma ao app do Codex ou do Claude com um clique. | [Detecção de tarefas](../03-modules/core-task-detection.md) |
+| **Task file** (lista de tarefas) | O `TaskFile` de uma reunião: `tasks.json` na pasta da gravação enquanto ela acontece, depois `<name>.tasks.json` ao lado da transcrição; alterado só por meio do `TaskStore` (mutex nomeado `Local\Earshot.Tasks`, escritas atômicas). | [Detecção de tarefas](../03-modules/core-task-detection.md) |
 | **Tick** | Uma iteração do loop do motor (a cada `Trigger.PollSeconds`, 2 s; a cada 1 s no modo contínuo). | [Pipeline](../03-modules/core-pipeline.md) |
 | **Track** (faixa) | Um arquivo de áudio de uma sessão: `me.wav` (Me) ou `others.wav` (Others) (`SessionTrack`, `TrackKind`). | [Áudio](../03-modules/core-audio.md) |
 | **Transcribing** (transcrevendo) | Status da sessão enquanto a transcrição dela roda; o `TranscribingSession` do motor enquanto isso acontece. | [Pipeline](../03-modules/core-pipeline.md) |
@@ -117,7 +126,7 @@ pesquisa do navegador (`Ctrl+F`) para encontrar um.
 
 | Termo | Definição | Leia mais |
 |---|---|---|
-| **AI provider** (provedor de IA) | Anthropic, OpenAI ou Google, cuja API pode escrever os detalhes das reuniões com a sua própria chave (`Details.Provider`). | [Modelos de linguagem](../02-fundamentals/05-language-models-local-and-api.md) |
+| **AI provider** (provedor de IA) | Anthropic, OpenAI ou Google, cuja API pode escrever os detalhes das reuniões (`Details.Provider`) e detectar tarefas (`TaskDetection.Provider`) com a sua própria chave. | [Modelos de linguagem](../02-fundamentals/05-language-models-local-and-api.md) |
 | **API key** (chave de API) | O segredo que autoriza as requisições a um provedor; guardado no Gerenciador de Credenciais do Windows. | [Gerenciador de Credenciais](../08-concepts/credential-manager.md) |
 | **Beam search** | Decodificação que mantém vários textos candidatos; `Transcription.BeamSize` 1 = gulosa (o padrão, mais rápida, não pior nos testes). | [Reconhecimento de fala com o Whisper](../02-fundamentals/03-speech-recognition-with-whisper.md) |
 | **Clustering** (agrupamento) | Agrupar impressões de voz de modo que cada grupo seja uma pessoa que fala. | [Clustering](../08-concepts/clustering.md) |
@@ -140,7 +149,7 @@ pesquisa do navegador (`Ctrl+F`) para encontrar um.
 | **Language model (LLM)** (modelo de linguagem) | Um modelo que continua um texto; escreve os detalhes das reuniões. | [Modelos de linguagem grandes](../08-concepts/large-language-models.md) |
 | **llama.cpp / llama-server** | O motor de LLM local e o seu servidor HTTP, rodado como processo filho para os detalhes das reuniões. | [Detalhes da reunião](../03-modules/core-details.md) |
 | **Log-mel spectrogram** (espectrograma log-mel) | A imagem do som (frequência ao longo do tempo, na escala mel) que o Whisper realmente lê. | [Espectrograma e escala mel](../08-concepts/spectrogram-and-mel.md) |
-| **MCP** | Model Context Protocol: JSON-RPC por stdio que permite a agentes de IA chamar `search_meetings`, `list_meetings`, `read_meeting`, `recording_status` (`earshot mcp`). | [JSON-RPC e MCP](../08-concepts/json-rpc-and-mcp.md) |
+| **MCP** | Model Context Protocol: JSON-RPC por stdio que permite a agentes de IA chamar `search_meetings`, `list_meetings`, `read_meeting`, `recording_status` (`earshot mcp`), e com a detecção de tarefas ligada `live_transcript`, `list_tasks`, `get_task`. | [JSON-RPC e MCP](../08-concepts/json-rpc-and-mcp.md) |
 | **Model catalog** (catálogo de modelos) | Os modelos Whisper que o Earshot conhece (`ModelCatalog`); padrão `large-v3-q5_0`. | [Transcrição](../03-modules/core-transcription.md) |
 | **ONNX** | Um formato portátil de arquivo de rede neural; os modelos de diarização são `.onnx`, rodados pelo sherpa-onnx. | [Inferência de redes neurais](../08-concepts/neural-network-inference.md) |
 | **pyannote segmentation** (segmentação pyannote) | O modelo neural que encontra onde a pessoa que fala muda (`pyannote-segmentation-3-0.onnx`). | [Diarização de falantes](../02-fundamentals/04-speaker-diarization.md) |
@@ -172,7 +181,7 @@ pesquisa do navegador (`Ctrl+F`) para encontrar um.
 | **Console control handler** (handler de controle do console) | Um callback que o Windows chama em Ctrl+C, no fechamento da janela, no logoff e no desligamento (`SetConsoleCtrlHandler`, `ConsoleWindow.OnClose`). | [Console e terminal](../08-concepts/console-and-terminal.md) |
 | **CREATE_NO_WINDOW** | Flag de criação de processo (`ProcessStartInfo.CreateNoWindow`) que inicia um programa de console sem janela de console. | [Processo e thread](../08-concepts/process-and-thread.md) |
 | **Credential Manager** (Gerenciador de Credenciais) | O cofre de segredos do Windows, criptografado com o seu logon (DPAPI); guarda as chaves de API. | [Gerenciador de Credenciais](../08-concepts/credential-manager.md) |
-| **Environment variable** (variável de ambiente) | Um par nome=valor que um processo herda; `EARSHOT_HOME`, `EARSHOT_CONFIG`, `EARSHOT_BACKGROUND`, `EARSHOT_LOG_LEVEL`, `EARSHOT_LANG`, `EARSHOT_CLI`. | [Variáveis de ambiente](../08-concepts/environment-variables.md) |
+| **Environment variable** (variável de ambiente) | Um par nome=valor que um processo herda; `EARSHOT_HOME`, `EARSHOT_CONFIG`, `EARSHOT_BACKGROUND`, `EARSHOT_LOG_LEVEL`, `EARSHOT_LANG`, `EARSHOT_CLI`, `EARSHOT_REPLAY` (só numa cópia de teste). | [Variáveis de ambiente](../08-concepts/environment-variables.md) |
 | **Handle** | A referência de um processo a um objeto do kernel; o objeto vive enquanto houver algum handle aberto para ele. | [Objetos nomeados do kernel](../08-concepts/named-kernel-objects.md) |
 | **IPC** | Inter-process communication (comunicação entre processos): como processos separados trocam sinais e dados. | [Comunicação entre processos](../08-concepts/inter-process-communication.md) |
 | **Job object** | Um grupo de processos do Windows com limites; "kill on job close" faz os filhos morrerem junto com o Earshot (`ChildProcessJob`). | [Job objects](../08-concepts/job-objects.md) |
@@ -199,7 +208,7 @@ pesquisa do navegador (`Ctrl+F`) para encontrar um.
 | **Accent color** (cor de destaque) | A cor de realce do aplicativo; ajustada para manter o texto legível (WCAG AA). | [Contraste de cores (WCAG)](../08-concepts/color-contrast-wcag.md) |
 | **Data binding** | Ligar um controle WPF a uma propriedade do view-model para que um atualize o outro. | [Data binding](../08-concepts/data-binding.md) |
 | **Dispatcher** | O objeto do WPF que roda código na thread da interface (`DispatcherTimer`, `BeginInvoke`). | [WPF e MVVM](../02-fundamentals/08-wpf-and-mvvm.md) |
-| **Global hotkey** (atalho de teclado global) | Um atalho que funciona em qualquer app (`RegisterHotKey`): `Shift+Win+X` para capturas de tela. | [Teclas de atalho globais](../08-concepts/global-hotkeys.md) |
+| **Global hotkey** (atalho de teclado global) | Um atalho que funciona em qualquer app (`RegisterHotKey`): `Shift+Win+X` para capturas de tela, `Shift+Win+K` para marcar uma tarefa (só enquanto a detecção de tarefas está ligada). | [Teclas de atalho globais](../08-concepts/global-hotkeys.md) |
 | **Localization** (localização) | Mostrar os textos no idioma do usuário (inglês, português, espanhol: `Loc`). | [Localização e culturas](../08-concepts/localization-and-cultures.md) |
 | **MahApps.Metro** | A biblioteca WPF que dá ao aplicativo o estilo de janela e os controles. | [App: shell e serviços](../03-modules/app-shell-and-services.md) |
 | **Message loop** (loop de mensagens) | O loop que recebe as mensagens de janela de uma thread de interface (`Application.Run`). | [Laço de mensagens e STA](../08-concepts/message-loop-and-sta.md) |

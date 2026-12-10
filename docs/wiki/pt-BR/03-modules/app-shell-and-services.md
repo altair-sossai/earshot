@@ -2,7 +2,7 @@
 
 [← Capturas de tela](cli-screenshots.md) · [Módulos](README.md) · [Início](../README.md) · Próximo: [Páginas do app →](app-pages.md)
 
-> Conferida contra o código em 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Conferida contra o código em 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Pasta: [`src/Earshot.App/`](../../../../src/Earshot.App/) (tudo exceto `ViewModels/` e `Views/`, que estão em
 [Páginas do app](app-pages.md))
@@ -10,7 +10,7 @@ Pasta: [`src/Earshot.App/`](../../../../src/Earshot.App/) (tudo exceto `ViewMode
 ```
 src/Earshot.App/
 ├── App.xaml                  ← o Application: modo de encerramento e os cinco resource dictionaries mesclados
-├── App.xaml.cs               ← inicialização: regra de uma janela só, configurações, primeira execução ou janela principal, reabrir após atualização/troca de idioma
+├── App.xaml.cs               ← inicialização: regra de uma janela só, configurações, primeira execução ou janela principal, abrir numa página pedida, reabrir após atualização/troca de idioma
 ├── app.manifest              ← asInvoker, Windows 10/11, consciência de DPI por monitor (PerMonitorV2)
 ├── Earshot.App.csproj        ← WinExe + WPF, publicação single-file (sem trimming), MahApps, IconPacks, CommunityToolkit.Mvvm
 ├── Controls/
@@ -20,7 +20,7 @@ src/Earshot.App/
 │   └── SettingRow.cs         ← SettingRow (uma configuração: nome, "?", descrição, controle; um grupo nomeado de UI Automation), PageHeader, SettingsCard
 ├── Localization/
 │   ├── Loc.cs                ← AppLanguage, LanguageChoice, Loc (escolha de idioma, T/F/Optional, cultura), TExtension ({l:T key})
-│   └── Strings.cs            ← os 408 textos, cada um em inglês, português (Brasil) e espanhol
+│   └── Strings.cs            ← os 523 textos, cada um em inglês, português (Brasil) e espanhol
 ├── Services/
 │   ├── AppPreferences.cs     ← ThemeChoice, AccentChoice, AppPreferences (app.json: tema, cor de destaque, idioma)
 │   ├── AppUpdater.cs         ← "Procurar atualizações": consulta o GitHub, roda "earshot update", detecta que o app no disco é mais novo
@@ -41,6 +41,7 @@ src/Earshot.App/
 | Peça | Onde | Papel aqui |
 |---|---|---|
 | `FrontWindow` | [Core platform](core-platform.md) (`Platform/FrontWindow.cs`) | O mutex de "uma janela do Earshot" e seus eventos de mostrar/fechar, compartilhados com o dashboard da CLI |
+| `AppPageRequest` | [Core platform](core-platform.md) (`Platform/AppPageRequest.cs`) | A página que o ícone perto do relógio pede ao app para mostrar (`open-page.txt` em `EarshotPaths.LocalDir`, ignorado depois de um minuto), lida uma vez na inicialização ou quando a janela vem para a frente |
 | `EngineControl` | [Core platform](core-platform.md) | A trava do gravador e seus eventos nomeados (stop, pause, skip, retry) que o `EngineClient` sinaliza |
 | `Executables` | [Core platform](core-platform.md) | Encontra o `earshot.exe` ao lado do app (`FindCli`, `EARSHOT_CLI`) e o nome instalado de um arquivo `.old` atualizado |
 | `StartupRegistration`, `Shell`, `ApiKeyVault` | [Core platform](core-platform.md) | Iniciar com o Windows, abrir arquivos/pastas, chaves de API no Gerenciador de Credenciais |
@@ -49,7 +50,8 @@ src/Earshot.App/
 | `UpdateService` | [Core updates](core-updates.md) | `CheckAsync` para "Procurar atualizações"; `CleanUpOldVersion` na inicialização |
 | `ModelRequirements`, `ModelDownloader`, `ModelCatalog`, `DetailsSetup`, `DetailsGenerator` | [Core transcription](core-transcription.md), [Core details](core-details.md) | O que falta, e os downloads |
 | `Log`, `AppInfo` | [Core shared](core-shared.md) | Log; a versão do app |
-| `DashboardWindow`, `TrayIcon.ShowStatus` | [CLI: segundo plano e ícone perto do relógio](cli-background-and-tray.md) | O outro lado da regra de uma janela só; o "Open Earshot" do ícone perto do relógio abre o app |
+| `DashboardWindow`, `TrayIcon.ShowStatus`, `TrayIcon.ShowForPage` | [CLI: segundo plano e ícone perto do relógio](cli-background-and-tray.md) | O outro lado da regra de uma janela só; o "Open Earshot" do ícone perto do relógio abre o app; um balão de tarefa o abre em Tarefas |
+| `TaskStore`, `AgentHandoff`, `TaskDetectionOptions` | [Detecção de tarefas](core-task-detection.md) | O que as páginas Tarefas e Tarefas com IA leem, gravam e abrem |
 | Testes | `tests/Earshot.App.Tests/` | `ThemeTests`, `LocalizationTests`, `SettingsTests`, `EngineClientTests`, `FrontWindowTests`, `ExecutablesTests`, `ViewsTests` (veja [Testes](#testes)) |
 | Guia do usuário | [`docs/manual.pt-BR.md`](../../../manual.pt-BR.md) | O que o usuário vê: primeira execução, *ajuda em cada opção*, Preferências |
 | README | [O app e a linha de comando](../../../../README.pt-BR.md) | As cinco regras (um gravador, uma janela, as mesmas configurações, atualizados juntos, idioma e aparência) |
@@ -127,7 +129,7 @@ então o `Styles.xaml` do Earshot). O porquê de cada escolha está explicado em
 | Membro | Significado |
 |---|---|
 | `HandoverVariable = "EARSHOT_APP_HANDOVER"` | Definida como `1` no ambiente de um novo processo do app iniciado para substituir este (depois de uma atualização ou de uma troca de idioma) |
-| `PageVariable = "EARSHOT_APP_PAGE"` | A chave da página em que a janela substituta abre (por exemplo `preferences`) |
+| `PageVariable = "EARSHOT_APP_PAGE"` | A chave da página em que a janela substituta abre (por exemplo `preferences`); sem ela, a página pedida pelo ícone perto do relógio (`AppPageRequest.Take()`) |
 | `_preferences` | `AppPreferences.Load()` — o `app.json`, lido quando o objeto `App` é criado |
 | `_main` | A `MainWindow`, depois de mostrada |
 | `_reopening` | Proteção para que uma janela substituta seja iniciada só uma vez |
@@ -216,9 +218,9 @@ protected override void OnStartup(StartupEventArgs e)
 |---|---|
 | `TryLoadSettings(settings)` | `settings.Load()`; diante de `InvalidOperationException` (como o `ConfigStore` informa JSON inválido) mostra `app.badconfig` com Sim/Não; Sim abre o arquivo com `Shell.Open`. Devolve false. |
 | `ShowSetup(settings, engine)` | Cria o `SetupViewModel` e a `SetupWindow` e a torna a `MainWindow`. No `Completed`, mostra a janela principal e **só então** fecha a janela de configuração. No `Closed`, se não existe janela principal (o usuário fechou a configuração), sai com 0. |
-| `ShowMain(settings, engine)` | Cria o `Notifier`, o `StatusMonitor(engine)`, o `MainViewModel`; liga `RestartAppRequested` (atualização) e `Preferences.ReopenRequested` (idioma) ao `Reopen`; navega para `EARSHOT_APP_PAGE` e limpa essa variável; mostra a janela; fechá-la encerra o app. |
+| `ShowMain(settings, engine)` | Cria o `Notifier`, o `StatusMonitor(engine)`, o `MainViewModel`; liga `RestartAppRequested` (atualização) e `Preferences.ReopenRequested` (idioma) ao `Reopen`; navega para `EARSHOT_APP_PAGE`, ou então para a página pedida pelo ícone perto do relógio (`AppPageRequest.Take()`), e limpa essa variável; mostra a janela; fechá-la encerra o app. |
 | `ClaimWindow()` | Veja abaixo. |
-| `BringToFront()` | Restaura uma janela minimizada, `Show()`, `Activate()`, depois `Topmost = true; Topmost = false;` — um truque comum para forçar a janela acima das outras quando as regras de foco do Windows só fariam piscar o botão na barra de tarefas. |
+| `BringToFront()` | Primeiro, se o ícone perto do relógio pediu uma página (`AppPageRequest.Take()`, por exemplo `tasks` de um balão de tarefa), navega para ela. Depois restaura uma janela minimizada, `Show()`, `Activate()`, depois `Topmost = true; Topmost = false;` — um truque comum para forçar a janela acima das outras quando as regras de foco do Windows só fariam piscar o botão na barra de tarefas. |
 | `Reopen(reason, page)` | Veja abaixo. |
 | `ExitApp(code)` | `FrontWindow.Release()` e depois `Shutdown(code)`. |
 | `OnUnhandledException` | `Log.Error`, uma caixa de mensagem com a mensagem da exceção, `e.Handled = true`. |
@@ -367,7 +369,8 @@ tooltip com o nome da configuração em negrito e o texto de ajuda dela. Pode se
 de tela recebem o mesmo texto.
 
 **Quem a usa.** O template do `SettingRow` (`InfoIcon`, ligado ao `Label` e ao `Info` da linha), a caixa de busca
-da página Reuniões e o cabeçalho "Quem escreve" da página de IA.
+da página Reuniões, o cabeçalho "Quem escreve" da página de IA e os cabeçalhos *Outras ferramentas*, *Projetos* e
+*Prompt enviado ao agente* da página Tarefas com IA.
 
 **Dependency properties.** `Title` (o nome da configuração) e `Text` (a ajuda). As duas têm `OnTextChanged`, que
 chama `Build()`.
@@ -454,7 +457,7 @@ conteúdo é um controle (e não uma string) não tem nome automático, então t
 ### SettingRow
 
 Arquivo: [`Controls/SettingRow.cs`](../../../../src/Earshot.App/Controls/SettingRow.cs). A acessibilidade dele foi
-refeita pelo commit mais recente, `f83b4a4` ("screen readers hear each setting's name: a setting row is a group
+refeita pelo commit `f83b4a4` ("screen readers hear each setting's name: a setting row is a group
 named after it, with what it does as help, and its control without text of its own takes the same name").
 
 **O que é.** Um `ContentControl` para uma linha de um cartão de configurações. Propriedades:
@@ -590,7 +593,8 @@ public static AppLanguage Resolve(LanguageChoice choice) =>
 
 `FromCode` apara e passa para minúsculas (`" en "`, `"PT"` funcionam) e devolve `null` para qualquer outra coisa.
 `Code` devolve o código de duas letras (`"pt"`), usado pela janela de configuração inicial para sugerir o idioma das
-reuniões.
+reuniões e pelas duas páginas de tarefas para escrever o prompt do agente no idioma do app
+(`AgentHandoff.DefaultTemplate`, `AgentHandoff.Prompt`).
 
 **`T` — um texto:**
 
@@ -642,22 +646,23 @@ public static readonly IReadOnlyDictionary<string, (string En, string Pt, string
     // ...
 ```
 
-408 entradas em seções (navegação, comuns, estados, uma por página, configuração inicial). As chaves são
-`pagina.coisa`; uma chave `.info` (são 67) é a ajuda por trás de um "?". As três traduções ficam **na mesma linha**,
+523 entradas em seções (navegação, comuns, estados, uma por página, configuração inicial, detecção de tarefas). As
+chaves são `pagina.coisa`; uma chave `.info` (são 85) é a ajuda por trás de um "?". As três traduções ficam **na mesma linha**,
 então mudar uma aparece, na revisão, como uma mudança nas três.
 
 | Prefixo | Entradas | Prefixo | Entradas |
 |---|---|---|---|
+| `tasks.*` (as duas páginas de tarefas) | 113 | | |
 | `people.*` | 58 | `about.*` | 15 |
 | `details.*` | 53 | `setup.*` | 13 |
-| `recording.*`, `prefs.*` | 31 cada | `nav.*` | 12 |
+| `recording.*`, `prefs.*` | 31 cada | `nav.*` | 14 |
 | `files.*` | 27 | `state.*`, `model.*` | 11 cada |
 | `meetings.*`, `home.*`, `ai.*` | 23 cada | `common.*` | 7 |
 | `transcription.*` | 22 | `update.*`, `footer.*`, `banner.*`, `restart.*`, `phase.*`, `app.*`, `settings.*`, `language.*` | 24 juntos |
 | `models.*` | 20 | | |
 
 Algumas chaves são montadas em tempo de execução: `"prefs.accent." + accent`, `"details.tier." + tier`,
-`"model." + name`, `"details.model." + name`. O teste de localização encontra as chaves com uma regex sobre os
+`"model." + name`, `"details.model." + name`, `"tasks.sensitivity." + value`, `"tasks.notify." + value`. O teste de localização encontra as chaves com uma regex sobre os
 literais `Loc.T("...")`/`Loc.F("...")` e `{l:T ...}`, então essas chaves compostas não são cobertas por ele (veja
 [E se...?](#e-se)).
 
@@ -914,8 +919,9 @@ flowchart TB
 
 O evento `Reloaded` é como o app inteiro se mantém consistente: o `SettingsPage` o assina com
 `OnPropertyChanged(string.Empty)` (todo binding relê), o `TranscriptionViewModel` recarrega a lista de vocabulário,
-o `HomeViewModel` recarrega as reuniões recentes, o `AiViewModel` recarrega suas seções, o `MainViewModel` atualiza
-os modelos.
+o `HomeViewModel` recarrega as reuniões recentes, o `AiViewModel` recarrega suas seções, o `TasksViewModel` lê de
+novo os arquivos de tarefas, o `TaskSettingsViewModel` recarrega projetos, ferramentas e botões de envio, o
+`MainViewModel` atualiza os modelos.
 
 ### ThemeService
 
@@ -1101,6 +1107,7 @@ todas as páginas:
 | O Windows passa para o modo escuro | Se o tema ou a cor de destaque seguem o Windows, `UserPreferenceChanged` → `Apply` na thread de interface; todo pincel `DynamicResource` se atualiza no lugar. |
 | O Windows oferece uma cor de destaque muito clara ou muito escura | `AccentBrushes` a escurece ou clareia até chegar a 4.5:1; `AnyAccentStaysReadable` testa branco, preto, amarelo, azul-marinho e outras. |
 | O `app.json` está danificado | Padrões (seguir o Windows), sem mostrar erro. |
+| Um balão de tarefa perto do relógio é clicado | O ícone grava `tasks` com `AppPageRequest.Write` e abre o app. Uma janela nova navega para ela no `ShowMain`; uma já aberta, no `BringToFront`. O `Take()` apaga o arquivo, e um pedido com mais de um minuto é ignorado. |
 | Falta uma chave de tradução | A própria chave é mostrada; `EveryKeyUsedByTheAppIsTranslated` falha na CI para chaves literais. As chaves compostas em tempo de execução (`prefs.accent.*`, `details.tier.*`) não são cobertas por esse teste. |
 | Uma exceção escapa de um comando | `OnUnhandledException` a registra no log e mostra a mensagem; a janela continua aberta. |
 

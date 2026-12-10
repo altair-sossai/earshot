@@ -2,7 +2,7 @@
 
 [← Detalles de las reuniones](core-details.md) · [Módulos](README.md) · [Inicio](../README.md) · Siguiente: [Retención →](core-retention.md)
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Carpeta: [`src/Earshot.Core/Platform/`](../../../../src/Earshot.Core/Platform/)
 
@@ -14,6 +14,7 @@ Platform/
 ├── ApiKeyVault.cs          ← las claves de API de los proveedores de IA en el Administrador de credenciales de Windows (funciones Cred* de advapi32)
 ├── ChildProcessJob.cs      ← un job object de Windows que mata los procesos auxiliares cuando Earshot termina
 ├── Hotkey.cs               ← enum HotkeyModifiers + record Hotkey: convierte "Shift+Win+X" en un código de tecla virtual
+├── AppPageRequest.cs       ← pide a la app que muestre una página ("tasks"): open-page.txt, leído una vez, ignorado pasado un minuto
 ├── Executables.cs          ← nombres de earshot.exe / earshot-app.exe; encuentra uno junto al otro; nombres ".old"
 └── Shell.cs                ← abre archivos, carpetas y enlaces como lo hace el Explorador
 ```
@@ -29,6 +30,9 @@ Piezas fuera de la carpeta que participan en las mismas funcionalidades:
 | `App.ClaimWindow` | [`src/Earshot.App/App.xaml.cs`](../../../../src/Earshot.App/App.xaml.cs) | El uso de `FrontWindow` por parte de la app |
 | `StartupCommands` | [`src/Earshot.Cli/Commands/StartupCommands.cs`](../../../../src/Earshot.Cli/Commands/StartupCommands.cs) | `earshot startup enable / disable / status` |
 | `ScreenshotHotkey` | [`src/Earshot.Cli/Screenshots/ScreenshotHotkey.cs`](../../../../src/Earshot.Cli/Screenshots/ScreenshotHotkey.cs) | Registra el `Hotkey` analizado con `RegisterHotKey` |
+| `GlobalHotkey` | [`src/Earshot.Cli/Infrastructure/GlobalHotkey.cs`](../../../../src/Earshot.Cli/Infrastructure/GlobalHotkey.cs) | Registra `TaskDetection.Hotkey` ("aquí hay una tarea") de la misma forma, solo mientras la detección de tareas está activada |
+| `TaskStore` | [`src/Earshot.Core/TaskDetection/TaskFile.cs`](../../../../src/Earshot.Core/TaskDetection/TaskFile.cs) | El mutex con nombre `KernelObjectName("Tasks")`: un solo escritor de archivos de tareas a la vez (ver [más abajo](#el-mutex-tasks)) |
+| `TrayIcon.ShowForPage`, `App.BringToFront` | [`src/Earshot.Cli/Background/TrayIcon.cs`](../../../../src/Earshot.Cli/Background/TrayIcon.cs), [`src/Earshot.App/App.xaml.cs`](../../../../src/Earshot.App/App.xaml.cs) | Escriben y recogen un `AppPageRequest` |
 | `LlamaServer` | [`src/Earshot.Core/Details/LlamaServer.cs`](../../../../src/Earshot.Core/Details/LlamaServer.cs) | Mete `llama-server.exe` en el `ChildProcessJob` |
 | `ApiDetails`, `AiViewModel`, `DetailsKeyCommand` | Core / App / CLI | Leen, guardan y quitan las claves de API mediante `ApiKeyVault` |
 | Pruebas | `tests/Earshot.Tests/Platform/`, `tests/Earshot.App.Tests/` | `StartupRegistrationTests`, `ShellTests`, `FrontWindowTests`, `ExecutablesTests`, `ApiSettingsTests`, `HotkeyTests` |
@@ -869,7 +873,8 @@ Archivo: [`Hotkey.cs`](../../../../src/Earshot.Core/Platform/Hotkey.cs)
 de modificadores y un código de tecla virtual. `Hotkey.TryParse` convierte uno en lo otro, y da un error legible
 cuando la entrada es incorrecta. El registro en sí (`RegisterHotKey`, el bucle de mensajes) está en la CLI: ver
 [Capturas de pantalla](cli-screenshots.md) y [Atajos de teclado globales](../08-concepts/global-hotkeys.md). Se agregó en
-el commit `6799fa8` ("Capture the foreground window during a meeting with a global shortcut").
+el commit `6799fa8` ("Capture the foreground window during a meeting with a global shortcut"). `TaskDetection.Hotkey`
+(`"Shift+Win+K"`) pasa por el mismo analizador; lo registra el `GlobalHotkey` de la CLI.
 
 ```csharp
 [Flags]
@@ -975,6 +980,41 @@ para que coincidieran con los códigos ASCII de `0`–`9` y `A`–`Z`, así que 
 `ToString()` reconstruye un texto canónico en un orden fijo (`Ctrl`, `Alt`, `Shift`, `Win`, tecla):
 `"win + shift + x"` → `"Shift+Win+X"`, `"Alt+PrtSc"` → `"Alt+PrintScreen"`. La app muestra esta forma.
 
+## El mutex `Tasks`
+
+Hay otro objeto con nombre del kernel fuera de esta carpeta: `TaskStore` (en
+[`TaskDetection/TaskFile.cs`](../../../../src/Earshot.Core/TaskDetection/TaskFile.cs)) abre el mutex
+`EarshotPaths.KernelObjectName("Tasks")` alrededor de cada escritura de un archivo de tareas (`Update`,
+`UpdateMeeting`, `Move`). El grabador y la app escriben `tasks.json`, así que cada uno lee, cambia y escribe el
+archivo mientras es dueño del mutex. Espera hasta 30 segundos; si no lo consigue, lanza una `IOException` ("The task
+files are busy") y no escribe nada. Una `AbandonedMutexException` (el otro proceso murió mientras escribía) cuenta
+como propiedad: el archivo está entero de todos modos, porque se escribe aparte primero. A diferencia del cerrojo de
+`EngineControl`, este mutex solo tiene dueño durante una escritura, en el hilo que llama. Ver
+[Detección de tareas](core-task-detection.md#archivos-y-procesos).
+
+## AppPageRequest
+
+Archivo: [`AppPageRequest.cs`](../../../../src/Earshot.Core/Platform/AppPageRequest.cs)
+
+> "Asks the Earshot app to show one of its pages (e.g. "tasks", from a tray balloon): the page is written to a
+> small file the app reads when it opens or is brought to the front. A request older than a minute is ignored."
+> (comentario de la clase)
+
+El globo de la bandeja de una tarea encontrada durante una reunión abre la app en su página *Tareas*. El grabador y
+la app son dos procesos, y la app puede estar ya abierta, así que el grabador no puede pasarle un argumento. En su
+lugar escribe la clave de la página en un archivo:
+
+| Miembro | Qué hace |
+|---|---|
+| `FilePath` | `EarshotPaths.LocalDir\open-page.txt` (así una copia con `EARSHOT_HOME` tiene el suyo) |
+| `Write(page)` | Crea la carpeta y escribe la clave. Una `IOException` o `UnauthorizedAccessException` se ignora: la app se abre igual, en su última página. |
+| `Take()` | La página pedida, una sola vez: lee el archivo solo si se escribió hace menos de un minuto (`MaxAge`), lo borra en cualquier caso y devuelve el texto recortado o `null`. Los errores de E/S dan `null`. |
+
+`TrayIcon.OpenApp(page)` llama a `Write` y luego abre la app (`Shell.Open`), que o bien la inicia o, mediante
+[`FrontWindow`](#frontwindow), trae al frente la ventana abierta. La app llama a `Take()` en dos sitios: `ShowMain`
+(cuando no hay `EARSHOT_APP_PAGE`) y `BringToFront`, y luego `Navigate(page)`. El límite de un minuto evita que una
+petición antigua lleve al usuario a otra página mucho después.
+
 ## Executables
 
 Archivo: [`Executables.cs`](../../../../src/Earshot.Core/Platform/Executables.cs)
@@ -1049,7 +1089,10 @@ transcript" nunca debe tumbar el icono junto al reloj (prueba `Opening_what_is_n
 
 > ⚠️ **Cuidado.** `Open` pasa `target` al shell tal cual. Todos los llamadores pasan una ruta que construyó
 > Earshot o una URL fija (las páginas de claves de los proveedores, los enlaces de la página Acerca de). Pasar
-> texto de una transcripción le permitiría iniciar cualquier programa; ningún llamador lo hace.
+> texto de una transcripción le permitiría iniciar cualquier programa; ningún llamador lo hace. La detección de
+> tareas abre sus enlaces con `AgentHandoff.Open`, no con `Shell`: el prompt va siempre codificado dentro de un
+> enlace `codex://`, `claude://` o del usuario que `AgentHandoff.LinkProblem` aceptó (ver
+> [Detección de tareas](core-task-detection.md#entregar-una-tarea)).
 
 ## ¿Y si...?
 
@@ -1065,6 +1108,8 @@ transcript" nunca debe tumbar el icono junto al reloj (prueba `Opening_what_is_n
 | La ventana anterior falló | `WaitOne` lanza `AbandonedMutexException`; se captura y la nueva ventana toma el rol. |
 | El Administrador de credenciales no está disponible (directiva, problema del perfil itinerante) | `Read`/`Save`/`Remove` lanzan `Win32Exception` con un mensaje; `TryHint` muestra "no key". |
 | `llama-server.exe` está en marcha y matan a Earshot | Se cierra el último handle del job; Windows termina `llama-server.exe`. |
+| El grabador y la app escriben `tasks.json` en el mismo instante | Uno espera el mutex `Tasks` (hasta 30 s); el cambio del otro nunca se pierde. |
+| El usuario hace clic en el globo de una tarea en la bandeja | `AppPageRequest.Write("tasks")`; luego la app se abre (o pasa al frente) y `Take()` la lleva a la página *Tareas*. |
 | `Screenshots.Hotkey` es `"F5"` | `TryParse` falla ("add at least one modifier"); `ConfigValidator` lo informa cuando `Screenshots.Enabled`. |
 | El usuario mueve la carpeta de instalación | El valor Run sigue apuntando a la ruta antigua; `IsEnabled` sigue diciendo `true`; no arranca nada al iniciar sesión hasta que se vuelva a activar. |
 
@@ -1073,8 +1118,9 @@ transcript" nunca debe tumbar el icono junto al reloj (prueba `Opening_what_is_n
 | Ajuste / variable | Lo usa | Efecto |
 |---|---|---|
 | `Screenshots.Hotkey` | `Hotkey.TryParse` (mediante el validador y `ScreenshotHotkey`) | El atajo; solo se aplica al reiniciar |
+| `TaskDetection.Hotkey` | `Hotkey.TryParse` (mediante el validador y `GlobalHotkey`) | El atajo "aquí hay una tarea"; se aplica en vivo, registrado solo mientras `TaskDetection.Enabled` |
 | `Details.Provider` | los llamadores de `ApiKeyVault` | De qué proveedor se lee la clave |
-| `EARSHOT_HOME` | `EarshotPaths` → `EngineControl`, `FrontWindow`, `ApiKeyVault`, `StartupRegistration` | Nombres por copia |
+| `EARSHOT_HOME` | `EarshotPaths` → `EngineControl`, `FrontWindow`, `ApiKeyVault`, `StartupRegistration`, `TaskStore`, `AppPageRequest` | Nombres por copia (y la carpeta de `open-page.txt`) |
 | `EARSHOT_STARTUP_NAME` | `StartupRegistration` | Reemplaza el nombre del valor Run (pruebas) |
 | `EARSHOT_CLI` | `Executables.FindCli` | Dónde encuentra la app `earshot.exe` |
 

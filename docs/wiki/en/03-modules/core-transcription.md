@@ -2,13 +2,13 @@
 
 [← Audio](core-audio.md) · [Modules](README.md) · [Home](../README.md) · Next: [Diarization →](core-diarization.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 Folder: [`src/Earshot.Core/Transcription`](../../../../src/Earshot.Core/Transcription)
 
 ```
 Transcription/
-├── WhisperTranscriber.cs     ← ITranscriber + WhisperTranscriber: VAD → chunks → Whisper → segments; runtime and GPU choice
+├── WhisperTranscriber.cs     ← ITranscriber + LiveTrackPass + WhisperTranscriber: VAD → chunks → Whisper → segments; runtime and GPU choice
 ├── SpeechRegions.cs          ← TimeRange + pure helpers that pad, merge and split speech ranges into chunks
 ├── EnergySpeechDetector.cs   ← fallback voice-activity detector (RMS per 30 ms frame) when Silero is missing
 ├── ChunkCache.cs             ← me.wav.chunks.json: speech windows and chunk texts already worked out
@@ -30,8 +30,8 @@ Transcription/
 | Piece | Where | Role |
 |---|---|---|
 | `SessionTranscriber` | [`Pipeline/SessionTranscriber.cs`](../../../../src/Earshot.Core/Pipeline/SessionTranscriber.cs) | Creates a `WhisperTranscriber` per finished meeting, transcribes each track with `useCache: true`, then runs `EchoFilter`, diarization and `TranscriptMerger` ([Pipeline](core-pipeline.md)) |
-| `LiveTranscription` | [`Pipeline/LiveTranscription.cs`](../../../../src/Earshot.Core/Pipeline/LiveTranscription.cs) | Calls `PretranscribeAsync` on each growing track every 2 minutes of a meeting |
-| `RecordingEngine.TranscribeWhileRecording` | [`Pipeline/RecordingEngine.cs`](../../../../src/Earshot.Core/Pipeline/RecordingEngine.cs) | Decides when a live pass starts (`LivePassInterval` = 2 min) |
+| `LiveTranscription` | [`Pipeline/LiveTranscription.cs`](../../../../src/Earshot.Core/Pipeline/LiveTranscription.cs) | Calls `PretranscribeAsync` on each growing track every 2 minutes of a meeting (every 15 s with task detection on) |
+| `RecordingEngine.TranscribeWhileRecording` | [`Pipeline/RecordingEngine.cs`](../../../../src/Earshot.Core/Pipeline/RecordingEngine.cs) | Decides when a live pass starts (`LivePassInterval` = 2 min, or the pace a companion asks for: [Task detection](core-task-detection.md)) |
 | `PcmTrackReader` | [`Audio/WavFile.cs`](../../../../src/Earshot.Core/Audio/WavFile.cs) | Reads a 16 kHz mono 16-bit WAV as `float` samples by time; `LiveMargin` = 30 s ([Audio](core-audio.md)) |
 | `JsonCacheFile`, `CacheKey` | [`JsonCacheFile.cs`](../../../../src/Earshot.Core/JsonCacheFile.cs) | The JSON cache file under `ChunkCache` and the settings hash ([Shared helpers](core-shared.md)) |
 | `HashedDownload` | [`HashedDownload.cs`](../../../../src/Earshot.Core/HashedDownload.cs) | Streams a download to disk while computing its SHA-256 |
@@ -105,7 +105,7 @@ Then, at the meeting level ([Pipeline](core-pipeline.md)): both tracks' segments
 
 ## `ITranscriber`
 
-File: [`WhisperTranscriber.cs`](../../../../src/Earshot.Core/Transcription/WhisperTranscriber.cs), lines 9–27.
+File: [`WhisperTranscriber.cs`](../../../../src/Earshot.Core/Transcription/WhisperTranscriber.cs), lines 9–37.
 
 The abstraction the pipeline depends on. Tests replace it with fakes (`ScriptedTranscriber` in
 `tests/Earshot.Tests/Support/Fakes.cs`), so the pipeline can be tested without a model.
@@ -121,7 +121,12 @@ public interface ITranscriber : IDisposable
         TranscribeTrackAsync(wavPath, speaker, progress, cancellationToken);
 
     Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken cancellationToken) => Task.FromResult(TimeSpan.Zero);
+
+    async Task<LiveTrackPass> PretranscribeAsync(string wavPath, string speaker, TimeSpan margin, CancellationToken cancellationToken) =>
+        new(await PretranscribeAsync(wavPath, cancellationToken), []);
 }
+
+public sealed record LiveTrackPass(TimeSpan Covered, IReadOnlyList<TranscriptSegment> Segments);
 ```
 
 | Member | Meaning |
@@ -129,7 +134,8 @@ public interface ITranscriber : IDisposable
 | `LoadedRuntime` | Name of the native runtime whisper.cpp was loaded with (`"Cuda"`, `"Vulkan"`, `"Cpu"`...), written into the transcript header. |
 | `TranscribeTrackAsync(..., cancellationToken)` | Transcribes a whole track, labelling every segment with `speaker` ("Me", "Others"). |
 | `TranscribeTrackAsync(..., useCache, ...)` | Same, reusing and filling the track's `ChunkCache`. The **default interface method** just ignores `useCache`, so simple fakes need only implement the first overload. |
-| `PretranscribeAsync` | Transcribes what is already recorded of a growing track into the cache; returns how far it got. Default: does nothing (returns zero). |
+| `PretranscribeAsync(wavPath, ct)` | Transcribes what is already recorded of a growing track into the cache; returns how far it got. Default: does nothing (returns zero). |
+| `PretranscribeAsync(wavPath, speaker, margin, ct)` | Same, leaving out only the last `margin` of the track, and also returning the speech so far labelled `speaker`: a `LiveTrackPass(Covered, Segments)`. `LiveTranscription` calls this one; task detection reads the segments. Default: the first overload, with no segments, so the fakes keep working. |
 
 > 💡 **Analogy.** Default interface methods are like a form with some fields pre-filled: a new implementation
 > only fills the fields it cares about. The analogy stops working when the default is *wrong* for an
@@ -254,18 +260,21 @@ The two-argument overload without `useCache` calls this one with `useCache: fals
 ### `PretranscribeAsync` (while recording)
 
 ```csharp
-public async Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken cancellationToken)
+public async Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken cancellationToken) =>
+    (await PretranscribeAsync(wavPath, "", PcmTrackReader.LiveMargin, cancellationToken)).Covered;
+
+public async Task<LiveTrackPass> PretranscribeAsync(string wavPath, string speaker, TimeSpan margin, CancellationToken cancellationToken)
 {
     EnsureLoaded();
     using var reader = PcmTrackReader.OpenWhisperTrack(wavPath);
     var cache = ChunkCache.Load(wavPath, CacheKey());
     try
     {
-        var stable = reader.Duration - PcmTrackReader.LiveMargin;
+        var stable = reader.Duration - margin;
         var regions = DetectSpeech(reader, cache).Where(r => r.End <= stable).ToList();
-        var (_, reused) = await TranscribeRegionsAsync(reader, regions, "", cache, progress: null, cancellationToken);
+        var (segments, reused) = await TranscribeRegionsAsync(reader, regions, speaker, cache, progress: null, cancellationToken);
         // ... Log.Debug of new chunks
-        return stable > TimeSpan.Zero ? stable : TimeSpan.Zero;
+        return new LiveTrackPass(stable > TimeSpan.Zero ? stable : TimeSpan.Zero, segments);
     }
     finally
     {
@@ -276,12 +285,17 @@ public async Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken
 
 - The track is **still being written** by the recorder. `PcmTrackReader` opens it with
   `FileShare.ReadWrite | FileShare.Delete` and reads only up to what the last WAV header update covers.
-- `stable = Duration − LiveMargin` (30 s). Chunks that end in the last 30 seconds are left alone: the person
-  may still be talking, and more audio could make the chunk end elsewhere. The comment on `LiveMargin` says it
-  is *"longer than the gap, padding and chunk length that decide where a transcription chunk ends"* (1 s +
-  0.25 s + 28 s < 30 s).
-- The speaker is `""`: the cache stores text without speaker labels; the final pass labels them.
-- The result (how far the track is done) feeds `LiveTranscription.Covered`.
+- `stable = Duration − margin`, by default `LiveMargin` (30 s). Chunks that end in the last 30 seconds are
+  left alone: the person may still be talking, and more audio could make the chunk end elsewhere. The comment
+  on `LiveMargin` says it is *"longer than the gap, padding and chunk length that decide where a transcription
+  chunk ends"* (1 s + 0.25 s + 28 s < 30 s).
+- With task detection on (`TaskDetection.FastMargin`), the margin is 3 s, so speech is transcribed as soon as
+  it ended with a short pause. A chunk cut differently there does not match at the end (see
+  [`ChunkCache`](#chunkcache)) and is transcribed again: the final transcript is the same.
+- The cache stores text without speaker labels. The two-argument overload passes `""`; `LiveTranscription`
+  passes "Me" / "Others" when a companion reads the lines. The final pass labels them in any case.
+- The result: `Covered` (how far the track is done) feeds `LiveTranscription.Covered`; `Segments` (every
+  segment transcribed so far, reused from the cache or new) feed task detection's live transcript.
 
 Measured in commit `8679dc9`: *"on a copy of a 22-minute meeting, 389 segments were identical, and the final
 pass took 6 s instead of 138 s."*
@@ -1454,6 +1468,7 @@ know, from another process, where the background recorder ran Whisper.
 | Whisper writes a timestamp past the chunk end | Clamped to the chunk end. |
 | The cache file is corrupt | Treated as empty with a warning; rewritten on next save. |
 | Settings changed during a meeting (vocabulary added) | The live pass's cache key no longer matches; the final pass redoes those chunks with the new prompt. |
+| Task detection is on (a live pass every 15 s, 3 s margin) | More live passes, each one cheap (the cache is reused). A chunk cut near the end of what was recorded may differ from the final one; it does not match and is transcribed again, so the transcript is the same. |
 | Shutdown during transcription | Cancellation between chunks; `finally` saves the cache; the session goes back to pending and resumes. |
 | Two models loading at the same time | `RuntimeGate` serializes runtime config and GPU choice; both end on the preferred GPU (commit `dd1a897`). |
 | A meeting in two languages with `Language = "auto"` | Each chunk detects its own language; the header shows the language with the most characters. |
@@ -1520,7 +1535,8 @@ In [`tests/Earshot.Tests/Transcription`](../../../../tests/Earshot.Tests/Transcr
 | → `ModelCatalogTests` | lookup by name/file; explicit path wins; URLs on the official repo | `ModelCatalog`. |
 | → `TranscriptLanguageTests` | configured wins; auto by characters; auto without detection stays auto | `Resolve`. |
 
-Also: `tests/Earshot.Tests/Pipeline/RecordingEngineLiveTranscriptionTests.cs` covers when the live passes run
+Also: `tests/Earshot.Tests/Pipeline/RecordingEngineLiveTranscriptionTests.cs` covers when the live passes run,
+and `RecordingEngineCompanionTests.cs` the faster pace task detection asks for
 ([Pipeline](core-pipeline.md)). No test loads a real Whisper model: the pipeline tests use fakes, so the suite
 runs without GPU or downloads.
 

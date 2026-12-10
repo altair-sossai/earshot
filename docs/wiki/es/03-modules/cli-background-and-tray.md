@@ -2,7 +2,7 @@
 
 [← CLI: Program y comandos](cli-program-and-commands.md) · [Módulos](README.md) · [Inicio](../README.md) · Siguiente: [CLI: capturas de pantalla →](cli-screenshots.md)
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Carpetas: [`src/Earshot.Cli/Background`](../../../../src/Earshot.Cli/Background) y
 [`src/Earshot.Cli/Infrastructure`](../../../../src/Earshot.Cli/Infrastructure)
@@ -19,8 +19,9 @@ src/Earshot.Cli/
     ├── CtrlCCancellation.cs  ← Ctrl+C como un CancellationTokenSource, uno por ámbito abierto
     ├── Dashboard.cs          ← dibuja un StatusSnapshot como paneles de Spectre (estado, cola, eventos)
     ├── DashboardWindow.cs    ← "una sola ventana de Earshot": reclamar, ceder el paso a la app, reabrir tras una actualización
+    ├── GlobalHotkey.cs       ← un atajo global que ejecuta una acción (el atajo de tareas); ver global-hotkeys.md
     ├── RestartRequest.cs     ← "instala esta actualización y reinicia después del cierre"
-    ├── StaMessageLoop.cs     ← un thread con un bucle de mensajes de Windows Forms (icono junto al reloj, atajo de capturas)
+    ├── StaMessageLoop.cs     ← un thread con un bucle de mensajes de Windows Forms (icono junto al reloj, atajos de capturas y de tareas)
     └── Ui.cs                 ← mensajes ✓ ✗ • !, configuración válida, descargas de modelos, barras de progreso, medidores
 ```
 
@@ -34,8 +35,10 @@ Piezas fuera de estas carpetas que participan:
 | [`Core/Platform/EngineControl.cs`](../../../../src/Earshot.Core/Platform/EngineControl.cs) | El lock y las señales del grabador (`IsRunningElsewhere`, `ListenForStop`...). |
 | [`Core/Pipeline/StatusFile.cs`](../../../../src/Earshot.Core/Pipeline/StatusFile.cs) | `StatusSnapshot` y `status.json`, que leen el icono junto al reloj y el panel. |
 | [`Core/Platform/Shell.cs`](../../../../src/Earshot.Core/Platform/Shell.cs), [`Executables.cs`](../../../../src/Earshot.Core/Platform/Executables.cs) | Abrir un archivo/carpeta; encontrar `earshot-app.exe` junto a `earshot.exe`. |
-| [`src/Earshot.App/App.xaml.cs`](../../../../src/Earshot.App/App.xaml.cs) | La parte de la app en la regla de una sola ventana (`FrontWindow.RequestClose`, `TryClaim`). Ver [app-shell-and-services.md](app-shell-and-services.md). |
+| [`src/Earshot.App/App.xaml.cs`](../../../../src/Earshot.App/App.xaml.cs) | La parte de la app en la regla de una sola ventana (`FrontWindow.RequestClose`, `TryClaim`), y la página que pide un globo de tarea (`AppPageRequest.Take`). Ver [app-shell-and-services.md](app-shell-and-services.md). |
+| [`Core/Platform/AppPageRequest.cs`](../../../../src/Earshot.Core/Platform/AppPageRequest.cs) | `open-page.txt` en la carpeta de datos local: la página que un clic en un globo le pide a la app que muestre. |
 | `Output.Notifications` | Globos activados o desactivados (se lee en vivo). |
+| `TaskDetection.Notify` | Qué globos de tareas pide `RunCommand` (`each`, `quiet`, `off`). |
 | Pruebas | [`TrayIconTests`](../../../../tests/Earshot.Tests/Cli/TrayIconTests.cs), [`StaMessageLoopTests`](../../../../tests/Earshot.Tests/Cli/StaMessageLoopTests.cs), [`CtrlCCancellationTests`](../../../../tests/Earshot.Tests/Cli/CtrlCCancellationTests.cs), [`DashboardWindowTests`](../../../../tests/Earshot.Tests/Cli/DashboardWindowTests.cs). |
 
 ## Para qué sirve
@@ -190,6 +193,7 @@ llega como delegados, lo que lo mantiene libre del tipo del motor.
 | `_transcribingIcons` | `Icon?[ProgressSteps + 1]` = 9 posiciones, dibujadas bajo demanda, una por cada octavo de progreso. |
 | `_last` | `TrayMemory`: lo que decía el último estado, para detectar qué es *nuevo*. |
 | `_balloonFile` | El archivo que abre un clic en el globo actual (la transcripción que está lista). |
+| `_balloonPage` | La página de la app que abre un clic en el globo actual (`"tasks"` para un globo de tarea); tiene prioridad sobre `_balloonFile`. |
 | `BalloonMs = 5000` | Cuánto tiempo pide un globo quedarse; al final decide Windows. |
 | `TooltipMax = 120` | Windows rechaza un texto de icono de notificación de 128 caracteres o más (`NotifyIcon.Text` lanza una excepción). |
 | `IconSize = 32` | Las insignias se dibujan sobre una copia de 32×32 del icono. |
@@ -245,7 +249,7 @@ private void Run()
   temporizador) se crean aquí, porque una ventana pertenece al thread que la creó y solo ese thread puede tocarla.
 - `Application.EnableVisualStyles()`: el menú usa el tema actual de Windows en lugar del aspecto de Windows 95.
 - `_loop.CreateInvoker()`: un `Control` oculto cuyo handle permite que *otros* threads publiquen trabajo en este
-  (`ShowWarning` lo usa).
+  (`ShowWarning` y `ShowForPage` lo usan).
 - `System.Windows.Forms.Timer` (no `System.Threading.Timer`): su `Tick` es un mensaje `WM_TIMER`, así que `Refresh`
   se ejecuta **en este thread**, donde se permite tocar `_icon`.
 - `_loop.Run()` se bloquea, procesando mensajes, hasta el `Dispose`. Cuando retorna, el icono se oculta y se libera:
@@ -472,13 +476,28 @@ internal static IReadOnlyList<TrayNotice> Notices(TrayMemory previous, StatusSna
 El commit `f1de999` ("CLI: the tray decides its balloons in a pure function") sacó esto de `Refresh` para poder
 probarlo sin icono.
 
-### Notify, ShowWarning y OpenBalloonTarget
+### Notify, ShowWarning, ShowForPage y OpenBalloonTarget
 
 | Método | Comportamiento |
 |---|---|
-| `Notify(title, text, file, kind)` | Recuerda `file` en `_balloonFile` y llama a `ShowBalloonTip(5000, ...)`. Solo en el thread del icono. |
-| `ShowWarning(title, text)` | **Desde cualquier thread** (lo usa el atajo de capturas). Se ignora cuando las notificaciones están desactivadas o el invoker no está listo; si no, `invoker.BeginInvoke(() => Notify(...))` lo publica en el thread del icono. Las excepciones de un bucle que se está cerrando se descartan. |
-| `OpenBalloonTarget()` | Al hacer clic en el globo: abre `_balloonFile` si todavía existe (`Shell.Open`, es decir, la app predeterminada para `.md`). |
+| `Notify(title, text, file, kind)` | Recuerda `file` en `_balloonFile`, borra `_balloonPage` y llama a `ShowBalloonTip(5000, ...)`. Solo en el thread del icono. |
+| `ShowWarning(title, text)` | **Desde cualquier thread** (lo usan los atajos de capturas y de tareas). Se ignora cuando las notificaciones están desactivadas o el invoker no está listo; si no, `invoker.BeginInvoke(() => Notify(...))` lo publica en el thread del icono. Las excepciones de un bucle que se está cerrando se descartan. |
+| `ShowForPage(title, text, page)` | **Desde cualquier thread**, con las mismas protecciones que `ShowWarning`. Publica un globo `Info` y después fija `_balloonPage = page` (tras `Notify`, que lo había borrado). Lo usan los globos de tareas. |
+| `OpenBalloonTarget()` | Al hacer clic en el globo: con un `_balloonPage`, `OpenApp(page)`; si no, abre `_balloonFile` si todavía existe (`Shell.Open`, es decir, la app predeterminada para `.md`). |
+| `OpenApp(page)` | `internal static`. `AppPageRequest.Write(page)` escribe la página en `open-page.txt`, y luego `ShowStatus()` abre la app o la trae al frente. La app toma la petición (`AppPageRequest.Take`) cuando arranca o pasa al frente, y muestra esa página; una petición de más de un minuto se ignora. Sin la app, se abre el panel y la petición caduca. |
+
+Los globos de tareas vienen de `RunCommand` (ver [cli-program-and-commands.md](cli-program-and-commands.md#runengineasync-el-grabador-en-sí)),
+no de `Notices`: son eventos del detector de tareas, no cambios en `status.json`.
+
+| Globo | Cuándo | Con `TaskDetection.Notify` |
+|---|---|---|
+| "Task detected (12:34)", texto = el título de la tarea | `TaskDetector.Found`: se encontró una tarea durante la reunión | solo `each` |
+| "Tasks from the meeting", "N task(s) detected in ..., waiting for you." | `TaskDetector.Finished`: la lista se movió junto a la transcripción, y N > 0 tareas siguen *New* | `each` y `quiet` |
+| "Task marked", "Earshot will read what was said just before 12:34." | El atajo de tareas, con una reunión seguida | cualquier valor |
+| "Task not marked" (advertencia) | El atajo de tareas, sin ninguna reunión seguida | cualquier valor (`ShowWarning`) |
+
+Todos necesitan además `Output.Notifications` y un icono junto al reloj (`run --background`). Un clic en cualquiera,
+salvo el último, abre la app en su página Tareas.
 
 ### ShowStatus, ConfirmDiscard, OpenLastTranscript, OpenTranscripts, Truncate, Dispose
 
@@ -501,11 +520,11 @@ internal enum TrayBadge { None, Recording, Transcribing, Paused }
 
 ## StaMessageLoop
 
-[`StaMessageLoop.cs`](../../../../src/Earshot.Cli/Infrastructure/StaMessageLoop.cs). El icono junto al reloj y el
-atajo de capturas necesitan los dos lo que necesita cualquier interfaz gráfica de Windows: un thread en el
-**single-threaded apartment** (STA) que ejecute un **bucle de mensajes**. El thread principal de Earshot está ocupado
-con código async y no es STA, así que cada uno recibe su propio thread. El commit `6bd4874` extrajo esta clase de las
-dos copias del mismo código que tenían.
+[`StaMessageLoop.cs`](../../../../src/Earshot.Cli/Infrastructure/StaMessageLoop.cs). El icono junto al reloj, el
+atajo de capturas y el atajo de tareas (`GlobalHotkey`) necesitan todos lo que necesita cualquier interfaz gráfica de
+Windows: un thread en el **single-threaded apartment** (STA) que ejecute un **bucle de mensajes**. El thread principal
+de Earshot está ocupado con código async y no es STA, así que cada uno recibe su propio thread. El commit `6bd4874`
+extrajo esta clase de las dos copias del mismo código que tenían los dos primeros.
 
 ```csharp
 internal sealed class StaMessageLoop : IDisposable
@@ -1050,7 +1069,8 @@ Los puntos clave (ver [Objetos del kernel con nombre](../08-concepts/named-kerne
 | Situación | Qué pasa |
 |---|---|
 | El shell (Explorer) no está en marcha cuando arranca el grabador | Crear el `NotifyIcon` puede fallar; se registra en el log ("Tray icon unavailable.") y la grabación continúa sin icono. |
-| `Output.Notifications` es false | `Refresh` y `ShowWarning` se saltan los globos; el icono y el tooltip se siguen actualizando. |
+| `Output.Notifications` es false | `Refresh`, `ShowWarning` y `ShowForPage` se saltan los globos; el icono y el tooltip se siguen actualizando. |
+| Se hace clic en un globo de tarea pero la app no está instalada | `OpenApp` escribe `open-page.txt` y `ShowStatus` abre el panel en la consola; la petición se ignora pasado un minuto. |
 | `status.json` no se puede leer durante un segundo | `_status()` devuelve null; el icono mantiene su último aspecto. |
 | El tooltip tendría 130 caracteres | Se corta a 117 + `...` (Windows lanzaría una excepción a partir de 128). |
 | Se abren dos paneles a la vez | El `TryClaim` del segundo falla, este activa `Show` y sale; el primero pasa al frente. |
@@ -1065,6 +1085,7 @@ Los puntos clave (ver [Objetos del kernel con nombre](../08-concepts/named-kerne
 | Clave | Por defecto | Efecto |
 |---|---|---|
 | `Output.Notifications` | `true` | Globos junto al reloj (en vivo: se lee a través de un delegado cada segundo). |
+| `TaskDetection.Notify` | `each` | Globos de tareas: `each` (uno por tarea y el recuento al final), `quiet` (solo el recuento al final), `off`. `RunCommand` lo lee en cada evento. |
 | `Output.TranscriptsDir` | `Documents\Earshot\Transcripts` | Lo que muestran "Open transcripts folder" y el panel (llega a través del estado). |
 | `EARSHOT_HOME` | sin definir | Añade un sufijo a `Local\Earshot.Dashboard`, `.Run`, `.Stop`..., para que una copia de prueba o portátil tenga su propio papel de ventana y su propio lock. |
 | `EARSHOT_BACKGROUND` | la define Earshot | Marca el proceso del grabador oculto. |

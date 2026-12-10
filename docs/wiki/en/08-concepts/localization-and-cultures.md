@@ -2,7 +2,7 @@
 
 [← Concepts](README.md) · [Home](../README.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 > **In one sentence:** localization is making a program speak the user's language (its texts) and follow the
 > user's conventions (how dates, times and numbers are written); in .NET the second part is a *culture*, and
@@ -67,7 +67,7 @@ public static AppLanguage Resolve(LanguageChoice choice) =>
 ### Finding a text: one table, three columns
 
 Every text is a key ("page.thing") with a tuple of three strings
-([`Localization/Strings.cs`](../../../../src/Earshot.App/Localization/Strings.cs), about 400 keys):
+([`Localization/Strings.cs`](../../../../src/Earshot.App/Localization/Strings.cs), about 520 keys):
 
 ```csharp
 ["nav.home"] = ("Home", "Início", "Inicio"),
@@ -137,6 +137,16 @@ public override string Description => Loc.Optional("model." + Info.Name) ?? Info
 
 That is why the `model.*` rows have an **empty** English cell: English comes from the catalog.
 
+### Texts that leave the window: the task prompt
+
+A detected task is sent to the Codex or Claude app as a prompt. Its default text is not in `Strings.Table` but in
+Core, in three languages: `AgentHandoff.DefaultTemplate(language)` with `"en"`, `"pt"` or `"es"`
+([`TaskDetection/AgentHandoff.cs`](../../../../src/Earshot.Core/TaskDetection/AgentHandoff.cs)). The two task pages
+pass `Loc.Code(Loc.Language)`, so the prompt follows the **app's** language, like the rest of the window. A template
+the user wrote (`TaskDetection.PromptTemplate`) is used as it is. The task itself (title, description, questions) is
+written by the language model in the **meeting's** language: `TaskPrompt.System` receives `Transcription.Language`,
+or asks for "the language the meeting is spoken in" when it is `auto`.
+
 ### Tests keep the three languages in step
 
 [`LocalizationTests`](../../../../tests/Earshot.App.Tests/LocalizationTests.cs):
@@ -151,7 +161,7 @@ That is why the `model.*` rows have an **empty** English cell: English comes fro
 | `ModelDescriptionsFallBackToTheCatalogInEnglish` | `Loc.Optional` fallback |
 
 > ⚠️ **Watch out.** The key scan only finds **literal** keys. Keys built at run time (`"model." + name`,
-> `"prefs.accent." + ...`) are not checked by `EveryKeyUsedByTheAppIsTranslated`; a missing one would show the raw
+> `"prefs.accent." + ...`, `"tasks.sensitivity." + ...`, `"tasks.notify." + ...`) are not checked by `EveryKeyUsedByTheAppIsTranslated`; a missing one would show the raw
 > key on screen. Today they all exist.
 
 > ⚠️ **Watch out.** Not everything shown in the window comes from the table. Validation errors from Core
@@ -169,6 +179,7 @@ That is why the `model.*` rows have an **empty** English cell: English comes fro
 | [`ViewModels/PreferencesViewModel.cs`](../../../../src/Earshot.App/ViewModels/PreferencesViewModel.cs) | The language list, each language in its own name; `ReopenRequested` |
 | [`ViewModels/SetupViewModel.cs`](../../../../src/Earshot.App/ViewModels/SetupViewModel.cs) | Suggests the meeting language and the transcript labels (Eu/Yo) from the app's language |
 | [`ViewModels/VoicesViewModel.cs`](../../../../src/Earshot.App/ViewModels/VoicesViewModel.cs) | Translates Core's `VoiceProblem` codes instead of showing the CLI's English text |
+| [`ViewModels/TasksViewModel.cs`](../../../../src/Earshot.App/ViewModels/TasksViewModel.cs), [`TaskSettingsViewModel.cs`](../../../../src/Earshot.App/ViewModels/TaskSettingsViewModel.cs) | Ask Core for the agent's prompt in the app's language (`Loc.Code(Loc.Language)`) |
 | [`Controls/SettingRow.cs`](../../../../src/Earshot.App/Controls/SettingRow.cs) | The accessible name follows the (translated) label |
 
 Module page: [App shell and services](../03-modules/app-shell-and-services.md). User view: the manual's table of

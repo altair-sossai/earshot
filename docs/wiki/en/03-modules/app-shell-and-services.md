@@ -2,7 +2,7 @@
 
 [← Screenshots](cli-screenshots.md) · [Modules](README.md) · [Home](../README.md) · Next: [App pages →](app-pages.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 Folder: [`src/Earshot.App/`](../../../../src/Earshot.App/) (everything except `ViewModels/` and `Views/`, which
 are on [App pages](app-pages.md))
@@ -10,7 +10,7 @@ are on [App pages](app-pages.md))
 ```
 src/Earshot.App/
 ├── App.xaml                  ← the Application: shutdown mode and the five merged resource dictionaries
-├── App.xaml.cs               ← startup: one-window rule, settings, first run or main window, reopen after update/language change
+├── App.xaml.cs               ← startup: one-window rule, settings, first run or main window, open on a page asked for, reopen after update/language change
 ├── app.manifest              ← asInvoker, Windows 10/11, per-monitor DPI awareness (PerMonitorV2)
 ├── Earshot.App.csproj        ← WinExe + WPF, single-file publish (not trimmed), MahApps, IconPacks, CommunityToolkit.Mvvm
 ├── Controls/
@@ -20,7 +20,7 @@ src/Earshot.App/
 │   └── SettingRow.cs         ← SettingRow (one setting: name, "?", description, control; a named UI Automation group), PageHeader, SettingsCard
 ├── Localization/
 │   ├── Loc.cs                ← AppLanguage, LanguageChoice, Loc (language choice, T/F/Optional, culture), TExtension ({l:T key})
-│   └── Strings.cs            ← the 408 texts, each in English, Portuguese (Brazil) and Spanish
+│   └── Strings.cs            ← the 523 texts, each in English, Portuguese (Brazil) and Spanish
 ├── Services/
 │   ├── AppPreferences.cs     ← ThemeChoice, AccentChoice, AppPreferences (app.json: theme, accent, language)
 │   ├── AppUpdater.cs         ← "Check for updates": ask GitHub, run "earshot update", detect that the app on disk is newer
@@ -41,6 +41,7 @@ src/Earshot.App/
 | Piece | Where | Role here |
 |---|---|---|
 | `FrontWindow` | [Core platform](core-platform.md) (`Platform/FrontWindow.cs`) | The "one Earshot window" mutex and its show/close events, shared with the CLI dashboard |
+| `AppPageRequest` | [Core platform](core-platform.md) (`Platform/AppPageRequest.cs`) | The page the tray asks the app to show (`open-page.txt` in `EarshotPaths.LocalDir`, ignored after a minute), taken once at startup or when the window is brought to the front |
 | `EngineControl` | [Core platform](core-platform.md) | The recorder's lock and its named events (stop, pause, skip, retry) that `EngineClient` signals |
 | `Executables` | [Core platform](core-platform.md) | Finds `earshot.exe` next to the app (`FindCli`, `EARSHOT_CLI`) and the installed name of an updated `.old` file |
 | `StartupRegistration`, `Shell`, `ApiKeyVault` | [Core platform](core-platform.md) | Start-with-Windows, opening files/folders, API keys in the Credential Manager |
@@ -49,7 +50,8 @@ src/Earshot.App/
 | `UpdateService` | [Core updates](core-updates.md) | `CheckAsync` for "Check for updates"; `CleanUpOldVersion` at startup |
 | `ModelRequirements`, `ModelDownloader`, `ModelCatalog`, `DetailsSetup`, `DetailsGenerator` | [Core transcription](core-transcription.md), [Core details](core-details.md) | What is missing, and the downloads |
 | `Log`, `AppInfo` | [Core shared](core-shared.md) | Logging; the app's version |
-| `DashboardWindow`, `TrayIcon.ShowStatus` | [CLI background and tray](cli-background-and-tray.md) | The other side of the one-window rule; the tray's "Open Earshot" opens the app |
+| `DashboardWindow`, `TrayIcon.ShowStatus`, `TrayIcon.ShowForPage` | [CLI background and tray](cli-background-and-tray.md) | The other side of the one-window rule; the tray's "Open Earshot" opens the app; a task balloon opens it on Tasks |
+| `TaskStore`, `AgentHandoff`, `TaskDetectionOptions` | [Core task detection](core-task-detection.md) | What the Tasks and AI tasks pages read, write and open |
 | Tests | `tests/Earshot.App.Tests/` | `ThemeTests`, `LocalizationTests`, `SettingsTests`, `EngineClientTests`, `FrontWindowTests`, `ExecutablesTests`, `ViewsTests` (see [Tests](#tests)) |
 | User guide | [`docs/manual.md`](../../../manual.md) | What the user sees: first run, *Help on every option*, Preferences |
 | README | [The app and the command line](../../../../README.md) | The five rules (one recorder, one window, same settings, updated together, language and look) |
@@ -125,7 +127,7 @@ dictionaries (Earshot's dark palette first, MahApps' controls, fonts and `Dark.B
 | Member | Meaning |
 |---|---|
 | `HandoverVariable = "EARSHOT_APP_HANDOVER"` | Set to `1` in the environment of a new app process started to replace this one (after an update or a language change) |
-| `PageVariable = "EARSHOT_APP_PAGE"` | The key of the page the replacing window opens on (e.g. `preferences`) |
+| `PageVariable = "EARSHOT_APP_PAGE"` | The key of the page the replacing window opens on (e.g. `preferences`); without it, the page the tray asked for (`AppPageRequest.Take()`) |
 | `_preferences` | `AppPreferences.Load()` — `app.json`, read when the `App` object is created |
 | `_main` | The `MainWindow`, once shown |
 | `_reopening` | Guard so a replacement window is started only once |
@@ -214,9 +216,9 @@ protected override void OnStartup(StartupEventArgs e)
 |---|---|
 | `TryLoadSettings(settings)` | `settings.Load()`; on `InvalidOperationException` (how `ConfigStore` reports invalid JSON) shows `app.badconfig` with Yes/No; Yes opens the file with `Shell.Open`. Returns false. |
 | `ShowSetup(settings, engine)` | Creates `SetupViewModel` and `SetupWindow`, makes it `MainWindow`. On `Completed` it shows the main window **then** closes the setup window. On `Closed`, if no main window exists (the user closed setup), exits with 0. |
-| `ShowMain(settings, engine)` | Creates `Notifier`, `StatusMonitor(engine)`, the `MainViewModel`; wires `RestartAppRequested` (update) and `Preferences.ReopenRequested` (language) to `Reopen`; navigates to `EARSHOT_APP_PAGE` and clears that variable; shows the window; closing it exits the app. |
+| `ShowMain(settings, engine)` | Creates `Notifier`, `StatusMonitor(engine)`, the `MainViewModel`; wires `RestartAppRequested` (update) and `Preferences.ReopenRequested` (language) to `Reopen`; navigates to `EARSHOT_APP_PAGE`, or else to the page the tray asked for (`AppPageRequest.Take()`), and clears that variable; shows the window; closing it exits the app. |
 | `ClaimWindow()` | See below. |
-| `BringToFront()` | Restores a minimized window, `Show()`, `Activate()`, then `Topmost = true; Topmost = false;` — a common trick to force the window above others when Windows' focus rules would only flash the taskbar button. |
+| `BringToFront()` | First, if the tray asked for a page (`AppPageRequest.Take()`, e.g. `tasks` from a task balloon), navigates to it. Then restores a minimized window, `Show()`, `Activate()`, then `Topmost = true; Topmost = false;` — a common trick to force the window above others when Windows' focus rules would only flash the taskbar button. |
 | `Reopen(reason, page)` | See below. |
 | `ExitApp(code)` | `FrontWindow.Release()` then `Shutdown(code)`. |
 | `OnUnhandledException` | `Log.Error`, a message box with the exception's message, `e.Handled = true`. |
@@ -361,7 +363,8 @@ setting's name in bold and its help text. It can be opened by **resting the mous
 Enter/Space**, and closed by moving away, moving focus or **Esc**. Screen readers get the same text.
 
 **Who uses it.** The `SettingRow` template (`InfoIcon`, bound to the row's `Label` and `Info`), the Meetings
-search box, and the "Who writes them" header of the AI page.
+search box, the "Who writes them" header of the AI page, and the *Other tools*, *Projects* and *Prompt sent to the
+agent* headers of the AI tasks page.
 
 **Dependency properties.** `Title` (the setting's name) and `Text` (the help). Both have `OnTextChanged`, which
 calls `Build()`.
@@ -447,7 +450,7 @@ content is a control (not a string) has no automatic name, so every such button 
 ### SettingRow
 
 File: [`Controls/SettingRow.cs`](../../../../src/Earshot.App/Controls/SettingRow.cs). Its accessibility was
-reworked by the latest commit, `f83b4a4` ("screen readers hear each setting's name: a setting row is a group
+reworked by commit `f83b4a4` ("screen readers hear each setting's name: a setting row is a group
 named after it, with what it does as help, and its control without text of its own takes the same name").
 
 **What it is.** A `ContentControl` for one line of a settings card. Properties:
@@ -581,7 +584,8 @@ public static AppLanguage Resolve(LanguageChoice choice) =>
 4. Otherwise English (a German Windows gets English: test `WindowsInAnotherLanguageMeansEnglish`).
 
 `FromCode` trims and lower-cases (`" en "`, `"PT"` work) and returns `null` for anything else. `Code` gives
-the two-letter code back (`"pt"`), used by the setup window to suggest the meetings' language.
+the two-letter code back (`"pt"`), used by the setup window to suggest the meetings' language and by the two task
+pages to write the agent's prompt in the app's language (`AgentHandoff.DefaultTemplate`, `AgentHandoff.Prompt`).
 
 **`T` — a text:**
 
@@ -633,22 +637,23 @@ public static readonly IReadOnlyDictionary<string, (string En, string Pt, string
     // ...
 ```
 
-408 entries in sections (navigation, common, states, one per page, setup). Keys are `page.thing`; a `.info` key
-(67 of them) is the help behind a "?". The three translations sit **on the same line**, so a change to one is
+523 entries in sections (navigation, common, states, one per page, setup, task detection). Keys are `page.thing`;
+a `.info` key (85 of them) is the help behind a "?". The three translations sit **on the same line**, so a change to one is
 visibly a change to all three in review.
 
 | Prefix | Entries | Prefix | Entries |
 |---|---|---|---|
+| `tasks.*` (both task pages) | 113 | | |
 | `people.*` | 58 | `about.*` | 15 |
 | `details.*` | 53 | `setup.*` | 13 |
-| `recording.*`, `prefs.*` | 31 each | `nav.*` | 12 |
+| `recording.*`, `prefs.*` | 31 each | `nav.*` | 14 |
 | `files.*` | 27 | `state.*`, `model.*` | 11 each |
 | `meetings.*`, `home.*`, `ai.*` | 23 each | `common.*` | 7 |
 | `transcription.*` | 22 | `update.*`, `footer.*`, `banner.*`, `restart.*`, `phase.*`, `app.*`, `settings.*`, `language.*` | 24 together |
 | `models.*` | 20 | | |
 
 Some keys are built at run time: `"prefs.accent." + accent`, `"details.tier." + tier`, `"model." + name`,
-`"details.model." + name`. The localization test finds keys with a regex over literal `Loc.T("...")`/`Loc.F("...")`
+`"details.model." + name`, `"tasks.sensitivity." + value`, `"tasks.notify." + value`. The localization test finds keys with a regex over literal `Loc.T("...")`/`Loc.F("...")`
 and `{l:T ...}`, so these composed keys are not covered by it (see
 [What if...?](#what-if)).
 
@@ -902,7 +907,8 @@ flowchart TB
 
 The `Reloaded` event is how the whole app stays consistent: `SettingsPage` subscribes with
 `OnPropertyChanged(string.Empty)` (every binding re-reads), `TranscriptionViewModel` reloads its vocabulary list,
-`HomeViewModel` reloads recent meetings, `AiViewModel` reloads its sections, `MainViewModel` refreshes the models.
+`HomeViewModel` reloads recent meetings, `AiViewModel` reloads its sections, `TasksViewModel` reads the task files
+again, `TaskSettingsViewModel` reloads its projects, tools and send buttons, `MainViewModel` refreshes the models.
 
 ### ThemeService
 
@@ -1084,6 +1090,7 @@ every page:
 | Windows switches to dark mode | If theme or accent follow Windows, `UserPreferenceChanged` → `Apply` on the UI thread; every `DynamicResource` brush updates in place. |
 | Windows offers a very pale or very dark accent | `AccentBrushes` darkens or lightens it until 4.5:1 is reached; `AnyAccentStaysReadable` tests white, black, yellow, navy and others. |
 | `app.json` is damaged | Defaults (follow Windows), no error shown. |
+| A task balloon by the clock is clicked | The tray writes `tasks` with `AppPageRequest.Write` and opens the app. A new window navigates to it in `ShowMain`; an open one in `BringToFront`. `Take()` deletes the file, and a request older than a minute is ignored. |
 | A translation key is missing | The key itself is shown; `EveryKeyUsedByTheAppIsTranslated` fails in CI for literal keys. Keys composed at run time (`prefs.accent.*`, `details.tier.*`) are not covered by that test. |
 | An exception escapes a command | `OnUnhandledException` logs it and shows its message; the window stays open. |
 

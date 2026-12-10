@@ -2,7 +2,7 @@
 
 [← Actualizaciones](core-updates.md) · [Módulos](README.md) · [Inicio](../README.md) · Siguiente: [Programa y comandos →](cli-program-and-commands.md)
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Carpeta: [`src/Earshot.Core/`](../../../../src/Earshot.Core/) (archivos en la raíz del proyecto) y
 [`src/Earshot.Core/Diagnostics/`](../../../../src/Earshot.Core/Diagnostics/)
@@ -261,7 +261,10 @@ leyendo una caché). Consulta [Escrituras atómicas de archivos](../08-concepts/
 
 Usuarios de `WriteAllTextAtomic`: `ConfigStore.Save` (`config.json`), `JsonCacheFile.Save` (las cachés),
 `VoiceLibrary` (voces conocidas), `MeetingDetails` (`.details.json`), `PauseState` (el archivo de pausa), el almacén de
-sesiones (el `session.json` de cada grabación) y `StatusFile` (el estado que leen la app y el panel).
+sesiones (el `session.json` de cada grabación), `StatusFile` (el estado que leen la app y el panel) y la detección
+de tareas: `TaskStore` (`tasks.json` y `<nombre>.tasks.json`, que escriben el grabador y la app, bajo un mutex con
+nombre) y `TaskDetector` (el `live.md` que lee la herramienta MCP `live_transcript`). Consulta
+[Detección de tareas](core-task-detection.md).
 
 ## JsonCacheFile, ICacheData y CacheKey
 

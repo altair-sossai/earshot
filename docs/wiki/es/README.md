@@ -14,7 +14,7 @@ Cada clase se explica, cada decisión se justifica y cada tecnología enlaza a s
 > **Alcance:** esta wiki explica el **código y la ingeniería**. Para aprender a *usar* Earshot, lee la
 > [guía del usuario](../../manual.es.md) y el [README](../../../README.md).
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 ---
 
@@ -40,7 +40,7 @@ Para estudiar a fondo, sigue el **[Plan de estudio](07-study-plan.md)**.
 | **Entender el producto** (lo que garantiza y lo que no) | [Qué hace Earshot](01-overview/01-what-earshot-does.md) → [La vida de una reunión](01-overview/03-life-of-a-meeting.md) → [Modelo de amenazas](06-security-and-privacy/01-threat-model.md) |
 | **Cambiar el código** | [Arquitectura](01-overview/02-architecture.md) → [Índice de módulos](03-modules/README.md) → [Pruebas](04-tests/01-tests.md) → el módulo que vayas a cambiar |
 | **Entender cómo el sonido se convierte en transcripción** | [Audio digital](02-fundamentals/01-digital-audio.md) → [Audio de Windows y WASAPI](02-fundamentals/02-windows-audio-and-wasapi.md) → [Audio](03-modules/core-audio.md) → [Reconocimiento de voz con Whisper](02-fundamentals/03-speech-recognition-with-whisper.md) → [Transcripción](03-modules/core-transcription.md) → [Diarización de hablantes](02-fundamentals/04-speaker-diarization.md) → [Diarización](03-modules/core-diarization.md) → [Salida](03-modules/core-output.md) |
-| **Entender las partes de IA** (resúmenes, agentes) | [Modelos de lenguaje](02-fundamentals/05-language-models-local-and-api.md) → [Detalles de la reunión](03-modules/core-details.md) → [Salida › servidor MCP](03-modules/core-output.md) → [Skill para agentes](03-modules/agent-skill.md) |
+| **Entender las partes de IA** (resúmenes, tareas, agentes) | [Modelos de lenguaje](02-fundamentals/05-language-models-local-and-api.md) → [Detalles de la reunión](03-modules/core-details.md) → [Detección de tareas](03-modules/core-task-detection.md) → [Salida › servidor MCP](03-modules/core-output.md) → [Skill para agentes](03-modules/agent-skill.md) |
 | **Entender las ventanas** (icono junto al reloj, panel, app) | [Apps de consola con Spectre](02-fundamentals/09-console-apps-with-spectre.md) → [CLI: Program y comandos](03-modules/cli-program-and-commands.md) → [CLI: segundo plano e icono junto al reloj](03-modules/cli-background-and-tray.md) → [WPF y MVVM](02-fundamentals/08-wpf-and-mvvm.md) → [App: shell y servicios](03-modules/app-shell-and-services.md) → [App: páginas](03-modules/app-pages.md) |
 | **Entender cómo se construye y se distribuye una release** | [Publicación en .NET](02-fundamentals/06-dotnet-publishing.md) → [Compilar y publicar](05-operations/01-build-and-publish.md) → [CI y release](05-operations/02-ci-and-release.md) → [Instalador](05-operations/03-installer.md) → [Actualizaciones](03-modules/core-updates.md) |
 
@@ -64,6 +64,7 @@ flowchart LR
         M6[Detalles]
         M7[CLI]
         M8[App]
+        M9[Detección de tareas]
     end
     F1 --> M2
     F2 --> M1
@@ -75,6 +76,8 @@ flowchart LR
     M3 --> M5
     M4 --> M5
     F5 --> M6
+    F5 --> M9
+    M9 -.->|acompañante| M5
     F9 --> M7
     F8 --> M8
 ```
@@ -127,9 +130,10 @@ su bloqueo y su `earshot stop`, y no molesta al Earshot instalado.
 | [Audio](03-modules/core-audio.md) | Dos pistas alineadas (micrófono y loopback), escritura de WAV, exportación a MP3 |
 | [Transcripción](03-modules/core-transcription.md) | Whisper, runtimes y GPU, modelos, VAD, filtros de eco y de alucinaciones, vocabulario |
 | [Diarización](03-modules/core-diarization.md) | Distinguir a las personas que hablan, ventanas, voces conocidas |
-| [Pipeline](03-modules/core-pipeline.md) | `RecordingEngine`: sesiones, cola, transcripción en vivo, pausa, estado, hook |
+| [Pipeline](03-modules/core-pipeline.md) | `RecordingEngine`: sesiones, cola, transcripción en vivo, pausa, estado, hook, el acompañante que sigue una reunión |
 | [Salida](03-modules/core-output.md) | El archivo de transcripción, la biblioteca y la búsqueda, el servidor MCP |
 | [Detalles de la reunión](03-modules/core-details.md) | Asunto, etiquetas, personas y resumen, con un modelo local o con la API de un proveedor |
+| [Detección de tareas](03-modules/core-task-detection.md) | Opcional, apagada por defecto: mientras se graba una reunión, las tareas que alguien pidió se vuelven tarjetas; un clic abre una en la app de Codex o de Claude, con el prompt escrito y sin enviar |
 | [Plataforma](03-modules/core-platform.md) | Piezas de Win32: bloqueo y señales, atajos de teclado, ventanas, inicio con Windows, almacén de credenciales, procesos hijos |
 | [Retención](03-modules/core-retention.md) | Borrar reuniones antiguas de forma segura |
 | [Actualizaciones](03-modules/core-updates.md) | Autoactualización desde GitHub Releases |
@@ -177,7 +181,7 @@ proyecto y dónde aparece en Earshot.
 | Detalles de la reunión | llama.cpp (`llama-server`) con Qwen 3.5 / Gemma 4, o Anthropic, OpenAI, Google a través de `Microsoft.Extensions.AI` |
 | Audio | NAudio (captura y loopback con WASAPI), dos pistas WAV mono de 16 kHz por reunión |
 | Carpetas de datos | `%APPDATA%\Earshot\config.json`; `%LOCALAPPDATA%\Earshot` (logs, grabaciones, modelos, voces); transcripciones en `Documents\Earshot\Transcripts`; todo en una sola carpeta con `EARSHOT_HOME` |
-| Pruebas | xUnit, `tests/Earshot.Tests` y `tests/Earshot.App.Tests` (467 `[Fact]`/`[Theory]` el 05/12/2026) |
+| Pruebas | xUnit, `tests/Earshot.Tests` y `tests/Earshot.App.Tests` (506 `[Fact]`/`[Theory]` el 10/12/2026) |
 | CI/CD | GitHub Actions: `ci.yml` en cada push y PR; `auto-release.yml` crea el tag de la siguiente versión de parche cuando la CI pasa en `main`; `release.yml` publica los ejecutables, el instalador y sus SHA-256 |
 | Distribución | GitHub Releases: `earshot-setup.exe`, `earshot-win-x64.exe`, `earshot-app-win-x64.exe` (+ `.sha256`) |
 | Licencia | MIT-0 |

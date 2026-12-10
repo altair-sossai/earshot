@@ -2,7 +2,7 @@
 
 [← Concepts](README.md) · [Home](../README.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 > **In one sentence:** JSON-RPC is a tiny convention for calling a function in another program by sending it a
 > JSON message, and the Model Context Protocol (MCP) builds on it so that AI agents can discover and call tools
@@ -75,7 +75,7 @@ sequenceDiagram
     A->>E: {"method":"notifications/initialized"}\n
     Note over E: notification: no answer
     A->>E: {"id":2,"method":"tools/list"}\n
-    E-->>A: {"id":2,"result":{"tools":[...4 tools...]}}\n
+    E-->>A: {"id":2,"result":{"tools":[...4 tools, 7 with task detection on...]}}\n
     A->>E: {"id":3,"method":"tools/call","params":{"name":"search_meetings","arguments":{"query":"deploy"}}}\n
     E-->>A: {"id":3,"result":{"content":[...],"structuredContent":{...},"isError":false}}\n
     A->>E: close stdin
@@ -104,7 +104,9 @@ tools server:
    version when it knows it, otherwise answers its latest.
 2. **`notifications/initialized`** (notification). The client is ready.
 3. **`tools/list`** (request). The server returns its tools: `name`, `title`, `description` (read by the
-   model to decide when to use it), `inputSchema` (a JSON Schema of the arguments) and `annotations`.
+   model to decide when to use it), `inputSchema` (a JSON Schema of the arguments) and `annotations`. Earshot's
+   list depends on a setting: with `TaskDetection.Enabled` it adds three task tools (below). It still declares
+   `listChanged: false`, so it never sends a notification when that changes; the next `tools/list` shows it.
 4. **`tools/call`** (request). `params.name` and `params.arguments`. The result has `content` (a list of
    blocks, here text), optionally `structuredContent` (the same data as a JSON object, added in the
    2025-06-18 revision) and `isError`.
@@ -170,13 +172,30 @@ Answer (one line on stdout; shown indented here, values *illustrative*):
 
 The `text` block repeats the data as a string for clients that ignore `structuredContent`.
 
+### The task tools
+
+With [task detection](../03-modules/core-task-detection.md) on, `earshot mcp` offers three more tools. An agent the
+user handed a task to (the prompt carries the task's id) can read the rest itself:
+
+| Tool | Arguments | Gives |
+|---|---|---|
+| `live_transcript` | `minutes` (optional) | What has been said so far in the meeting being recorded, a few seconds behind (`live.md`). |
+| `list_tasks` | `meeting` (`current` or a transcript path), `limit` (default 5) | The tasks found, newest meeting first: id, title, time, who asked, project, state (`new`, `sent`, `dismissed`). |
+| `get_task` | `id` (required) | One task: what to do, what was said, who asked, what is still unclear, and the meeting lines around it. |
+
+While task detection is off they are not listed, and calling one is a protocol error (`-32602`, unknown tool), not
+a tool error: for the client, they do not exist. Details in [Output → the task tools](../03-modules/core-output.md#the-task-tools).
+
 ### Safety properties of Earshot's server
 
-- **Read-only**: four tools, all marked `readOnlyHint: true` and `openWorldHint: false` (they change nothing and
+- **Read-only**: four tools (seven with task detection on), all marked `readOnlyHint: true` and `openWorldHint: false` (they change nothing and
   reach nothing outside the machine).
 - **Confined**: `read_meeting` resolves the path (`GetFullPath`), checks it is inside the transcripts folder,
-  and that the file is an Earshot transcript. Test: asking for `C:\Windows\win.ini` is a tool error.
-- **Bounded**: `limit` is clamped to 1–200.
+  and that the file is an Earshot transcript. Test: asking for `C:\Windows\win.ini` is a tool error. The task
+  tools also read `live.md` and the current `tasks.json` in the recording folder, but those paths come from
+  `status.json` (written by the recorder), never from the agent; `get_task` quotes the live transcript only for a
+  task of the meeting still going on.
+- **Bounded**: `limit` is clamped to 1–200 (1–50 for `list_tasks`).
 - **Local**: stdio only. The agent sees what it asks for; what the agent does with it (for example sending it to
   its model provider) is the agent's business, as the README says.
 
@@ -187,8 +206,10 @@ The `text` block repeats the data as a string for clients that ignore `structure
 | [`McpServer`](../03-modules/core-output.md#mcpserver) | Parses JSON-RPC lines with `JsonNode`, dispatches `initialize`, `ping`, `tools/list`, `tools/call`, builds results and errors. |
 | [`McpCommand`](../../../../src/Earshot.Cli/Commands/SearchCommands.cs) | `earshot mcp`: wires stdin/stdout (UTF-8 without BOM, `\n`); prints setup help when started by hand. |
 | [`TranscriptLibrary`](../03-modules/core-output.md#transcriptlibrary-static-partial-class) | Does the actual searching, listing and reading. |
-| [`StatusFile`](../03-modules/core-pipeline.md#statusevent-statussnapshot-statusfile) | Source of `recording_status`. |
+| [`StatusFile`](../03-modules/core-pipeline.md#statusevent-statussnapshot-statusfile) | Source of `recording_status`; its `Tasks` gives the task tools the paths of `live.md` and `tasks.json`. |
+| [`TaskStore`, `AgentHandoff`](../03-modules/core-task-detection.md) | Find and describe the tasks for `list_tasks` and `get_task`. |
 | [`McpServerTests`](../../../../tests/Earshot.Tests/Output/TranscriptLibraryTests.cs) | Drive the server with literal JSON strings, one per line. |
+| [`TaskMcpTests`](../../../../tests/Earshot.Tests/TaskDetection/TaskMcpTests.cs) | The task tools only while detection is on; `get_task`, `list_tasks`, `live_transcript`. |
 | The app's AI summaries page | Copies the `claude mcp add ...` command for the user (see [App: pages](../03-modules/app-pages.md)). |
 
 ## 🧪 Try it
@@ -246,3 +267,7 @@ notification gets nothing.
 5. Who can call Earshot's MCP server?
    <details><summary>Answer</summary>Only the process that started <code>earshot mcp</code> and holds its
    stdin/stdout pipes. There is no network listener.</details>
+
+6. An agent calls `get_task` while task detection is off. Does the model get a tool error it can read?
+   <details><summary>Answer</summary>No. The tool is not listed and the call is a JSON-RPC error
+   <code>-32602</code> (unknown tool), as for any tool the server does not have.</details>

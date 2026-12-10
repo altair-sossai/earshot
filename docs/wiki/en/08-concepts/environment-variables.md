@@ -2,7 +2,7 @@
 
 [← Concepts](README.md) · [Home](../README.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 > **In one sentence:** environment variables are named text values (`NAME=value`) that every process carries;
 > a child process receives a copy of its parent's when it starts, which makes them a simple way to configure a
@@ -99,6 +99,9 @@ and for any user.
 | `EARSHOT_LANG` | the app's `Loc` | `en`, `pt` or `es`: forces the app's language (tests) | [App shell and services](../03-modules/app-shell-and-services.md) |
 | `EARSHOT_CLI` | `Executables.FindCli` | Points the app at a specific `earshot.exe` (development builds, tests) | [Platform](../03-modules/core-platform.md#executables) |
 | `EARSHOT_STARTUP_NAME` | `StartupRegistration` | Renames the HKCU Run value (tests) | [Platform](../03-modules/core-platform.md#startupregistration) |
+| `EARSHOT_REPLAY` | `ReplayRecording.FromEnvironment` (from `RunCommand`) | A recorded meeting's folder (with its `session.json`) plays again as the meeting being recorded: a fake app, `meeting-replay`, holds the microphone from 3 s after start until the meeting has played, and the "recorder" writes its tracks little by little (every 500 ms). The real engine, live transcription, task detection, tray and app run on it. **Ignored unless `EARSHOT_HOME` is set too**, so it never touches the real install. A folder with no recorded meeting throws `InvalidOperationException` ("No recorded meeting in …"). | [Task detection](../03-modules/core-task-detection.md#trying-it) |
+| `EARSHOT_REPLAY_SPEED` | same | How much faster than real time the replay plays: an invariant number above 0 and at most 20; anything else is 1 | same |
+| `EARSHOT_REPLAY_MINUTES` | same | Play only the first N minutes (a whole number above 0); otherwise the whole meeting (the length of its first track) | same |
 
 A detail worth noticing in `EarshotPaths`:
 
@@ -117,7 +120,7 @@ process starts.
 |---|---|---|---|
 | `EARSHOT_BACKGROUND=1` | `BackgroundMode.CreateStartInfo` (CLI), `EngineClient.Start` (app), `Program.cs` after an update | `BackgroundMode.IsBackgroundProcess` | "You are the invisible recorder with the tray icon" |
 | `EARSHOT_DASHBOARD_HANDOVER=1` | the terminal dashboard, in its own process before reopening as a new version | `RunCommand` | Wait up to 10 s for the window role (the old dashboard is closing) |
-| `EARSHOT_APP_HANDOVER=1`, `EARSHOT_APP_PAGE` | `App.Reopen` | `App.ClaimWindow`, `App.ShowMain` | Same for the app window; which page to show first |
+| `EARSHOT_APP_HANDOVER=1`, `EARSHOT_APP_PAGE` | `App.Reopen` | `App.ClaimWindow`, `App.ShowMain` | Same for the app window; which page to show first. Without it, `ShowMain` takes the page the tray asked for (`AppPageRequest.Take()`, a file, not a variable: see [Platform](../03-modules/core-platform.md#apppagerequest)) |
 | `LLAMA_API_KEY` | `LlamaServer` | `llama-server.exe` | The one-time key of the local language model server: "not on the command line, where other programs could read it" |
 | `EARSHOT_SESSION_ID`, `EARSHOT_SESSION_DIR`, `EARSHOT_TRANSCRIPT`, `EARSHOT_APP`, `EARSHOT_STARTED_AT`, `EARSHOT_ENDED_AT` | `SessionHook.CreateStartInfo` | the user's `Output.OnSessionComplete` command | The finished meeting's details, "so paths never need quoting" |
 
@@ -245,3 +248,7 @@ Remove-Item Env:EARSHOT_HOME, Env:EARSHOT_LOG_LEVEL
    <details><summary>Answer</summary>Command lines are visible to other programs (Task Manager, process
    listings). The environment is less exposed, and the key is random, per run, for a server listening on
    127.0.0.1 only.</details>
+7. Why does `EARSHOT_REPLAY` do nothing when `EARSHOT_HOME` is not set?
+   <details><summary>Answer</summary><code>ReplayRecording.FromEnvironment</code> checks both. A replay replaces
+   the real microphone source, recorder and window titles; requiring a test copy (its own data folder, lock and
+   signals) means a leftover variable can never make the installed Earshot "record" an old meeting.</details>

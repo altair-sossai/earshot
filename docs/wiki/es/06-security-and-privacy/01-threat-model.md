@@ -2,7 +2,7 @@
 
 [← Soporte y resolución de problemas](../05-operations/04-support-and-troubleshooting.md) · [Inicio](../README.md) · Siguiente: [Puntos de atención →](02-points-of-attention.md)
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 > 📖 **Desde cero:** [Hash criptográfico](../08-concepts/cryptographic-hash.md),
 > [Firma de código](../08-concepts/code-signing.md), [Administrador de credenciales](../08-concepts/credential-manager.md),
@@ -50,9 +50,10 @@ amenazas trata sobre todo de dos cosas:
 | **Transcripciones** (Markdown) y **resúmenes** | `Documents\Earshot\Transcripts` por defecto (u `Output.TranscriptsDir`) | La conversación en texto que se puede buscar |
 | **Capturas de pantalla** tomadas durante las reuniones | Carpeta de la sesión, luego junto a la transcripción | Pueden mostrar pantallas compartidas, documentos, caras |
 | **Detalles de la reunión** (asunto, etiquetas, personas, resumen) | Junto a la transcripción | Derivados del contenido |
+| **Listas de tareas** (`tasks.json`, luego `<name>.tasks.json`) y la **transcripción en vivo** (`live.md`) | La carpeta de la grabación mientras la reunión sigue; después, la lista de tareas junto a la transcripción | Citas de lo que se dijo, quién lo pidió, carpetas de proyectos; `live.md` es la reunión hasta ese momento |
 | **Huellas de voz** (`voices.json`) | Carpeta local de datos | Datos casi biométricos: embeddings que identifican la voz de una persona |
 | **Claves de API de los proveedores de IA** | Administrador de credenciales de Windows, destino `Earshot/<provider>` | Dinero y acceso a la cuenta de IA del usuario |
-| **Ajustes** (`config.json`) | `%APPDATA%\Earshot` | Contiene `OnSessionComplete` (un comando que se ejecuta) y `Updates.Repository` (de dónde viene el código) |
+| **Ajustes** (`config.json`) | `%APPDATA%\Earshot` | Contiene `OnSessionComplete` (un comando que se ejecuta), `Updates.Repository` (de dónde viene el código) y `TaskDetection.Tools` (enlaces que el shell abre con un clic) |
 | **Los ejecutables** | `%LOCALAPPDATA%\Programs\Earshot` | Se ejecutan con los permisos del usuario y tienen el micrófono |
 | **Runtimes nativos y modelos** | Carpeta de modelos; carpetas de CUDA y de llama.cpp | Código nativo (DLLs, `llama-server.exe`) y archivos que interpreta código nativo |
 | **Logs y `status.json`** | Carpeta local de datos | Deben contener solo metadatos |
@@ -69,17 +70,19 @@ flowchart LR
         CM[("Administrador de credenciales")]
         L["llama-server.exe<br/>127.0.0.1, clave de un solo uso"]
         A["Agente de IA / cliente MCP<br/>(elección del usuario)"]
+        AG["App de Codex / Claude<br/>(elección del usuario)"]
         O["Otros programas del mismo usuario"]
         E --- F
         E --- CM
         E --> L
         A -->|"stdio: earshot mcp"| E
+        E -->|"un clic: enlace codex:// claude://<br/>(prompt escrito, sin enviar)"| AG
         O -.->|"mismos permisos"| F
     end
     E -->|"HTTPS"| GH["GitHub<br/>API de releases + archivos"]
     E -->|"HTTPS"| HF["Hugging Face<br/>modelos"]
     E -->|"HTTPS, solo con earshot gpu install"| NV["NuGet + NVIDIA"]
-    E -->|"HTTPS, solo si se elige un proveedor"| AI["Anthropic / OpenAI / Google"]
+    E -->|"HTTPS, solo si se elige un proveedor<br/>(detalles; detección de tareas: cada pocos segundos)"| AI["Anthropic / OpenAI / Google"]
     OU["Otros usuarios de Windows"] -.->|"bloqueados por las ACL del perfil"| F
 ```
 
@@ -91,8 +94,9 @@ flowchart LR
 | Administradores / malware con permisos de administrador | — | Fuera de alcance: pueden leerlo todo |
 | La red (Wi-Fi, proxies) | No | Ve las conexiones; HTTPS protege el contenido y la identidad del servidor |
 | GitHub, Hugging Face, NuGet, NVIDIA | En parte: entregan código y modelos | Una cuenta o un archivo comprometido allí es un ataque a la cadena de suministro |
-| El proveedor de IA que eligió el usuario | Se le confía el texto de las transcripciones por decisión del usuario | Recibe las transcripciones y el vocabulario |
-| El agente de IA conectado por MCP | De confianza por decisión del usuario | Puede buscar y leer todas las transcripciones |
+| El proveedor de IA que eligió el usuario | Se le confía el texto de las transcripciones por decisión del usuario | Recibe las transcripciones y el vocabulario; con la detección de tareas, las líneas recién dichas, mientras la reunión sigue |
+| El agente de IA conectado por MCP | De confianza por decisión del usuario | Puede buscar y leer todas las transcripciones; con la detección de tareas activada, también la transcripción en vivo y las tareas |
+| La app de Codex o de Claude, o una herramienta del usuario (`TaskDetection.Tools`) | De confianza por decisión del usuario, un clic cada vez | Recibe el prompt de una tarea (título, descripción, cita, quién lo pidió, carpeta) en el enlace que la abre; el usuario lo lee y lo envía allí |
 | Los demás participantes de la reunión | — | Sus voces se graban; el consentimiento es responsabilidad del usuario (README) |
 
 ---
@@ -111,7 +115,8 @@ Todo el código de red se encontró buscando `https://`, `HttpClient` y `GetAsyn
 | 6 | `api.nuget.org` (paquete CUDA de whisper.net) y `developer.download.nvidia.com` (runtime de CUDA, cuBLAS) | Solo `earshot gpu install` | — | **DLLs nativas** (~600 MB) | HTTPS; **SHA-256 y tamaño fijados** por paquete ([`CudaRuntime`](../../../../src/Earshot.Core/Transcription/CudaRuntime.cs)) | — |
 | 7 | `github.com/ggml-org/llama.cpp/releases/download/b13004/...` y modelos GGUF de Hugging Face | Solo cuando el usuario descarga el modelo de lenguaje local para los detalles de la reunión | — | `llama-server.exe` + DLLs, un modelo GGUF | HTTPS; **SHA-256 y tamaño fijados** ([`DetailsCatalog`](../../../../src/Earshot.Core/Details/DetailsCatalog.cs), comprobados en [`DetailsSetup`](../../../../src/Earshot.Core/Details/DetailsSetup.cs)) | — |
 | 8 | `api.anthropic.com`, `api.openai.com`, `generativelanguage.googleapis.com` | Solo cuando el usuario eligió un proveedor y guardó una clave | **Texto de la transcripción, vocabulario**, la clave de API | Detalles generados | HTTPS + lista de hosts permitidos + puerto predeterminado impuestos por el handler `Guard`; clave ocultada en los mensajes de error | Las redirecciones las sigue el handler interno, por debajo del Guard (ver Por dentro) |
-| 9 | `127.0.0.1:<random port>` (llama-server) | Mientras se escriben los detalles con el modelo local | Texto de la transcripción | Detalles generados | Solo loopback, clave de un solo uso, `--offline` | Puerto elegido con "enlazar al 0 y luego cerrar" (ver Por dentro) |
+| 9 | `127.0.0.1:<random port>` (llama-server) | Mientras se escriben los detalles con el modelo local, o se detectan tareas con él (`TaskModels`, detenido cuando termina la reunión) | Texto de la transcripción | Detalles generados, tareas | Solo loopback, clave de un solo uso, `--offline` | Puerto elegido con "enlazar al 0 y luego cerrar" (ver Por dentro) |
+| 10 | Los mismos tres hosts de proveedores, a través del mismo cliente `ApiDetails` (`TaskModels.CreateAsync`) | Solo con `TaskDetection.Enabled` y un proveedor: cada `TaskDetection.IntervalSeconds` (15 s) mientras se graba una reunión, y una vez sobre su transcripción final | **Las líneas recién transcritas** y los `ContextMinutes` (2) anteriores, el título de la reunión, los títulos de las tareas ya encontradas, los nombres y palabras clave de los proyectos del usuario, la clave de API | Tareas (JSON según `TaskPrompt.Schema()`) | El mismo Guard, HTTPS y ocultación de la clave que en la fila 8 | Con el valor por defecto `TaskDetection.Provider = "summaries"`, el proveedor es el elegido para los resúmenes con IA: elegir allí un proveedor también envía texto de la reunión en vivo en cuanto se activa la detección |
 
 Lo que **no** existe en el código: telemetría, informes de fallos, analítica, cuentas, comprobación de licencias,
 configuración remota. Ningún camino del código envía audio a ningún sitio.
@@ -235,6 +240,47 @@ local podría tomar ese puerto y hacerse pasar por el servidor; Earshot le envia
 clave protege al servidor, no al cliente). Esto requiere código malicioso que ya se esté ejecutando como el
 usuario, lo cual está fuera de alcance (ver más abajo).
 
+### Por dentro: entregar una tarea a un agente
+
+Una tarea sale de Earshot solo cuando el usuario hace clic en *Enviar* en su tarjeta ([`AgentHandoff`](../../../../src/Earshot.Core/TaskDetection/AgentHandoff.cs)).
+La app copia el prompt y abre un enlace con el shell (`Process.Start` con `UseShellExecute`):
+`codex://new?prompt=…&path=…`, `claude://code/new?…` o `claude://claude.ai/new?q=…`, cada valor codificado con
+`Uri.EscapeDataString`. La app del agente se abre con el prompt **escrito y sin enviar**: el usuario lo lee y lo
+envía allí. Una herramienta propia del usuario es un nombre y un enlace con `{prompt}`; antes de usarse, y cuando se
+validan los ajustes, el enlace debe pasar `LinkProblem`:
+
+```csharp
+public static string? LinkProblem(string? link)
+{
+    if (string.IsNullOrWhiteSpace(link))
+    {
+        return "is empty";
+    }
+
+    if (link.Length > 2000)
+    {
+        return "is longer than 2000 characters";
+    }
+
+    if (!link.Contains("{prompt}", StringComparison.Ordinal))
+    {
+        return "must contain {prompt}";
+    }
+
+    if (Scheme(link) is not { } scheme)
+    {
+        return "must start with a scheme such as https: or myapp:";
+    }
+
+    return scheme is "file" ? "cannot open a file" : null;
+}
+```
+
+El esquema debe tener dos letras o más (`^([A-Za-z][A-Za-z0-9+.-]+):`), así que `C:\Windows\notepad.exe {prompt}` (una
+letra de unidad) y `notepad.exe {prompt}` (sin esquema) se rechazan igual que `file:`: el shell los ejecutaría como
+programas. Lo que no rechaza: cualquier otro esquema que un programa haya registrado en el equipo. Por eso, el enlace
+de una herramienta es como `OnSessionComplete`: quien puede escribir `config.json` elige lo que abre un clic.
+
 ### Por dentro: MCP, dejar que un agente lea las reuniones
 
 `earshot mcp` ([`McpServer`](../../../../src/Earshot.Core/Output/McpServer.cs)) habla JSON-RPC por
@@ -245,8 +291,14 @@ usuario, lo cual está fuera de alcance (ver más abajo).
 private static JsonObject ReadOnly() => new() { ["readOnlyHint"] = true, ["openWorldHint"] = false };
 ```
 
-(indicaciones al cliente de que las herramientas no cambian nada y no tocan el mundo exterior). `read_meeting` pasa
-por [`TranscriptLibrary.Read`](../../../../src/Earshot.Core/Output/TranscriptLibrary.cs):
+(indicaciones al cliente de que las herramientas no cambian nada y no tocan el mundo exterior). Con la detección de
+tareas activada (`tasksEnabled`, leído de `config.json` en cada llamada) aparecen tres herramientas más, también de
+solo lectura: `live_transcript` lee el `live.md` que indica `status.json` (`Tasks.LiveTranscript`), solo mientras el
+grabador está al día y grabando; `list_tasks` y `get_task` leen los archivos de tareas. `get_task` cita las líneas
+alrededor de una tarea a partir de su transcripción solo cuando esa transcripción está dentro de la carpeta de
+transcripciones, y a partir de la transcripción en vivo solo para una tarea de la reunión que sigue en curso (commit
+`94c0968`). La ruta en vivo en sí se toma de `status.json` tal cual.
+`read_meeting` pasa por [`TranscriptLibrary.Read`](../../../../src/Earshot.Core/Output/TranscriptLibrary.cs):
 
 ```csharp
 var root = System.IO.Path.GetFullPath(transcriptsDir);
@@ -276,7 +328,8 @@ at a time").
 | **Programas del mismo usuario** | Pueden leer cualquier archivo, leer la clave de API a través de la API del Administrador de credenciales, editar `config.json`, señalizar los eventos con nombre de Earshot (`Local\Earshot.*`: detener, saltar —que borra la reunión actual—, reintentar, pausar) o quedarse con su lock. Windows no ofrece ninguna frontera aquí; fuera de alcance |
 | **`Output.OnSessionComplete`** | Ejecuta `cmd.exe /d /s /c "<command>"` oculto, con las rutas de la reunión en variables de entorno, durante hasta 30 min ([`SessionHook`](../../../../src/Earshot.Core/Pipeline/SessionHook.cs)). Es una función, no un fallo, pero significa que `config.json` es código: quien pueda escribirlo puede ejecutar comandos al final de cada reunión |
 | **`Updates.Repository`** | Lo mismo: un ajuste que decide de dónde viene el próximo ejecutable |
-| **Logs y `status.json`** | Contienen metadatos por diseño. Sí contienen nombres de aplicaciones, nombres de archivo (con los títulos de las reuniones por defecto), rutas (con el nombre del usuario), mensajes de excepción y, con los detalles de la reunión activados, el asunto y las etiquetas generados ([Soporte](../05-operations/04-support-and-troubleshooting.md)) |
+| **Logs y `status.json`** | Contienen metadatos por diseño. Sí contienen nombres de aplicaciones, nombres de archivo (con los títulos de las reuniones por defecto), rutas (con el nombre del usuario), mensajes de excepción y, con los detalles de la reunión activados, el asunto y las etiquetas generados ([Soporte](../05-operations/04-support-and-troubleshooting.md)). La parte de tareas de `status.json` (`TaskDetectionStatus`) son solo conteos y rutas; el detector registra una tarea por su id |
+| **Listas de tareas, `live.md`, globos, portapapeles** | Los archivos de tareas y `live.md` son archivos normales, como las transcripciones (`live.md` se reescribe en cada pasada en vivo, en la carpeta de la grabación). El globo *Task detected* muestra el título de la tarea. Cada *Enviar* o *Copiar* pone el prompt (con su cita) en el portapapeles, donde el historial del portapapeles de Windows puede conservarlo |
 | **Extracción del single-file** | El paquete autocontenido extrae algunas DLLs nativas a una carpeta temporal por usuario en el primer arranque ([Publicación en .NET](../02-fundamentals/06-dotnet-publishing.md)); un programa del mismo usuario podría plantar DLLs allí. Alcance del mismo usuario |
 | **Archivos temporales del instalador** | `path.ps1` se extrae a la carpeta privada de plugins de NSIS y se ejecuta con `-ExecutionPolicy Bypass`; alcance del mismo usuario |
 | **Borrado de datos** | La retención nunca borra reuniones fallidas; el desinstalador nunca borra transcripciones; `cleanup` tiene un `--dry-run` y se detiene ante una opción mal escrita (commit `95406e0`) |
@@ -304,7 +357,8 @@ at a time").
 |---|---|---|
 | Red | Sin telemetría; todas las conexiones por HTTPS; hosts de IA en lista de permitidos; llama.cpp offline y en loopback | Descargas de Whisper, diarización y VAD sin hash fijado |
 | Integridad del código | Hashes fijados para CUDA y llama.cpp; checksum de la actualización obligatorio cuando se publica | Instalación automática por defecto; checksum de la misma release; sin verificación de firma; firma no activa |
-| Datos locales | Todo bajo el perfil del usuario; logs con metadatos por diseño; comprobación estricta de rutas en MCP | Sin ACL explícitas; Documentos puede sincronizarse con la nube; los logs llevan títulos y asuntos generados |
+| Datos locales | Todo bajo el perfil del usuario; logs con metadatos por diseño; comprobación estricta de rutas en MCP | Sin ACL explícitas; Documentos puede sincronizarse con la nube; los logs llevan títulos y asuntos generados; títulos de tareas en los globos |
+| Detección de tareas | Apagada por defecto; posible con el modelo local; nada se envía a un agente sin un clic; enlaces de herramientas comprobados | Con un proveedor, el texto de la reunión sale cada pocos segundos; se acepta cualquier esquema registrado en el enlace de una herramienta |
 | Secretos | Claves de API en el Administrador de credenciales, persistencia local a la máquina, errores ocultando la clave | Clave guardada como string de .NET; comportamiento de las redirecciones por debajo del Guard |
 
 ---
@@ -324,7 +378,9 @@ at a time").
 6. ¿Qué impide que un cliente MCP lea `C:\Windows\win.ini` a través de `read_meeting`?
    <details><summary>Respuesta</summary><code>TranscriptLibrary.Read</code> normaliza la ruta y exige que empiece por la carpeta de transcripciones más un separador, que no sea un resumen y que se pueda interpretar como una transcripción de Earshot.</details>
 7. ¿Por qué los programas del mismo usuario están "fuera de alcance", y qué ajustes de Earshot hacen que esa frontera importe?
-   <details><summary>Respuesta</summary>Windows les da los mismos permisos que a Earshot, así que ninguna medida a nivel de aplicación los detiene. <code>OnSessionComplete</code> y <code>Updates.Repository</code> convierten el acceso de escritura a <code>config.json</code> en ejecución de código.</details>
+   <details><summary>Respuesta</summary>Windows les da los mismos permisos que a Earshot, así que ninguna medida a nivel de aplicación los detiene. <code>OnSessionComplete</code> y <code>Updates.Repository</code> convierten el acceso de escritura a <code>config.json</code> en ejecución de código (y <code>TaskDetection.Tools</code>, en lo que abre un clic).</details>
+8. ¿Por qué `LinkProblem` rechaza `C:\Windows\notepad.exe {prompt}` aunque sea una ruta válida?
+   <details><summary>Respuesta</summary>El enlace se abre con el shell, que ejecutaría una ruta o un programa. Solo se aceptan enlaces con un esquema de dos letras o más (no una letra de unidad), distinto de <code>file:</code>, y con <code>{prompt}</code>.</details>
 
 📚 Para profundizar:
 [Modelado de amenazas de OWASP](https://owasp.org/www-community/Threat_Modeling) ·

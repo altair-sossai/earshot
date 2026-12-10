@@ -2,7 +2,7 @@
 
 [← Conceitos](README.md) · [Início](../README.md)
 
-> Conferida contra o código em 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Conferida contra o código em 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 > **Em uma frase:** JSON-RPC é uma convenção minúscula para chamar uma função em outro programa enviando a ele uma
 > mensagem JSON, e o Model Context Protocol (MCP) se apoia nela para que agentes de IA possam descobrir e chamar
@@ -75,7 +75,7 @@ sequenceDiagram
     A->>E: {"method":"notifications/initialized"}\n
     Note over E: notificação: sem resposta
     A->>E: {"id":2,"method":"tools/list"}\n
-    E-->>A: {"id":2,"result":{"tools":[...4 ferramentas...]}}\n
+    E-->>A: {"id":2,"result":{"tools":[...4 ferramentas, 7 com a detecção de tarefas ligada...]}}\n
     A->>E: {"id":3,"method":"tools/call","params":{"name":"search_meetings","arguments":{"query":"deploy"}}}\n
     E-->>A: {"id":3,"result":{"content":[...],"structuredContent":{...},"isError":false}}\n
     A->>E: fecha o stdin
@@ -103,7 +103,10 @@ servidor de ferramentas:
    cliente quando a conhece, senão responde com a mais recente que tem.
 2. **`notifications/initialized`** (notificação). O cliente está pronto.
 3. **`tools/list`** (pedido). O servidor devolve as suas ferramentas: `name`, `title`, `description` (lida pelo
-   modelo para decidir quando usá-la), `inputSchema` (um JSON Schema dos argumentos) e `annotations`.
+   modelo para decidir quando usá-la), `inputSchema` (um JSON Schema dos argumentos) e `annotations`. A lista do
+   Earshot depende de uma configuração: com `TaskDetection.Enabled`, ela ganha três ferramentas de tarefas (abaixo).
+   Ele continua declarando `listChanged: false`, então nunca manda notificação quando isso muda; o próximo
+   `tools/list` já mostra.
 4. **`tools/call`** (pedido). `params.name` e `params.arguments`. O resultado tem `content` (uma lista de blocos,
    aqui texto), opcionalmente `structuredContent` (os mesmos dados como objeto JSON, acrescentado na revisão
    2025-06-18) e `isError`.
@@ -169,14 +172,31 @@ Resposta (uma linha no stdout; mostrada indentada aqui, valores *ilustrativos*):
 
 O bloco `text` repete os dados como string para os clientes que ignoram o `structuredContent`.
 
+### As ferramentas de tarefas
+
+Com a [detecção de tarefas](../03-modules/core-task-detection.md) ligada, o `earshot mcp` oferece mais três
+ferramentas. Um agente a quem o usuário entregou uma tarefa (o prompt traz o id dela) pode ler o resto sozinho:
+
+| Ferramenta | Argumentos | Dá |
+|---|---|---|
+| `live_transcript` | `minutes` (opcional) | O que foi dito até agora na reunião sendo gravada, alguns segundos atrás (`live.md`). |
+| `list_tasks` | `meeting` (`current` ou o caminho de uma transcrição), `limit` (padrão 5) | As tarefas encontradas, da reunião mais nova para a mais antiga: id, título, horário, quem pediu, projeto, estado (`new`, `sent`, `dismissed`). |
+| `get_task` | `id` (obrigatório) | Uma tarefa: o que fazer, o que foi dito, quem pediu, o que ainda não está claro, e as linhas da reunião em volta dela. |
+
+Com a detecção de tarefas desligada, elas não são listadas, e chamar uma delas é um erro de protocolo (`-32602`,
+ferramenta desconhecida), não um erro de ferramenta: para o cliente, elas não existem. Detalhes em
+[Output → as ferramentas de tarefas](../03-modules/core-output.md#as-ferramentas-de-tarefas).
+
 ### Propriedades de segurança do servidor do Earshot
 
-- **Somente leitura**: quatro ferramentas, todas marcadas com `readOnlyHint: true` e `openWorldHint: false` (elas
+- **Somente leitura**: quatro ferramentas (sete com a detecção de tarefas ligada), todas marcadas com `readOnlyHint: true` e `openWorldHint: false` (elas
   não mudam nada e não alcançam nada fora da máquina).
 - **Confinado**: o `read_meeting` resolve o caminho (`GetFullPath`), confere que ele está dentro da pasta de
   transcrições e que o arquivo é uma transcrição do Earshot. Teste: pedir `C:\Windows\win.ini` dá erro de
-  ferramenta.
-- **Limitado**: `limit` é restringido a 1–200.
+  ferramenta. As ferramentas de tarefas também leem o `live.md` e o `tasks.json` atual na pasta da gravação, mas
+  esses caminhos vêm do `status.json` (escrito pelo gravador), nunca do agente; o `get_task` cita a transcrição ao
+  vivo só para uma tarefa da reunião ainda em andamento.
+- **Limitado**: `limit` é restringido a 1–200 (1–50 no `list_tasks`).
 - **Local**: só stdio. O agente vê o que pede; o que o agente faz com isso (por exemplo, enviar ao seu provedor de
   modelo) é problema do agente, como diz o README.
 
@@ -187,8 +207,10 @@ O bloco `text` repete os dados como string para os clientes que ignoram o `struc
 | [`McpServer`](../03-modules/core-output.md#mcpserver) | Analisa as linhas JSON-RPC com `JsonNode`, despacha `initialize`, `ping`, `tools/list`, `tools/call`, monta resultados e erros. |
 | [`McpCommand`](../../../../src/Earshot.Cli/Commands/SearchCommands.cs) | `earshot mcp`: liga o stdin/stdout (UTF-8 sem BOM, `\n`); imprime uma ajuda de configuração quando iniciado à mão. |
 | [`TranscriptLibrary`](../03-modules/core-output.md#transcriptlibrary-classe-static-partial) | Faz de fato a busca, a listagem e a leitura. |
-| [`StatusFile`](../03-modules/core-pipeline.md#statusevent-statussnapshot-statusfile) | Fonte do `recording_status`. |
+| [`StatusFile`](../03-modules/core-pipeline.md#statusevent-statussnapshot-statusfile) | Fonte do `recording_status`; o `Tasks` dele dá às ferramentas de tarefas os caminhos do `live.md` e do `tasks.json`. |
+| [`TaskStore`, `AgentHandoff`](../03-modules/core-task-detection.md) | Encontram e descrevem as tarefas para `list_tasks` e `get_task`. |
 | [`McpServerTests`](../../../../tests/Earshot.Tests/Output/TranscriptLibraryTests.cs) | Conduzem o servidor com strings JSON literais, uma por linha. |
+| [`TaskMcpTests`](../../../../tests/Earshot.Tests/TaskDetection/TaskMcpTests.cs) | As ferramentas de tarefas só com a detecção ligada; `get_task`, `list_tasks`, `live_transcript`. |
 | A página "Resumos com IA" do app | Copia o comando `claude mcp add ...` para o usuário (veja [App: páginas](../03-modules/app-pages.md)). |
 
 ## 🧪 Experimente
@@ -245,3 +267,8 @@ notificação não recebe nada.
 5. Quem pode chamar o servidor MCP do Earshot?
    <details><summary>Resposta</summary>Só o processo que iniciou o <code>earshot mcp</code> e segura os pipes de
    stdin/stdout dele. Não há nenhum listener de rede.</details>
+
+6. Um agente chama `get_task` com a detecção de tarefas desligada. O modelo recebe um erro de ferramenta que ele
+   possa ler?
+   <details><summary>Resposta</summary>Não. A ferramenta não é listada e a chamada é um erro JSON-RPC
+   <code>-32602</code> (ferramenta desconhecida), como para qualquer ferramenta que o servidor não tem.</details>

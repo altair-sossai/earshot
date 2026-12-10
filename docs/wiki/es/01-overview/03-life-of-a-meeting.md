@@ -2,7 +2,7 @@
 
 [← Arquitectura](02-architecture.md) · [Visión general](01-what-earshot-does.md) · [Inicio](../README.md) · Siguiente: [Glosario →](04-glossary.md)
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Esta página sigue **una reunión** a través del código, desde el momento en que inicias sesión hasta el momento
 en que su transcripción se borra 30 días después. Cada paso dice qué clase hace el trabajo, muestra las líneas
@@ -37,6 +37,7 @@ reuniones seguidas.
 | `TranscriptWriter`, `MeetingAudioExporter` | Core/Output, Core/Audio | El archivo `.md` y su `.mp3`. |
 | `SessionHook` | Core/Pipeline | Ejecuta `Output.OnSessionComplete`. |
 | `DetailsGenerator` | Core/Details | Asunto, etiquetas, personas, resumen. |
+| `TaskDetector` | Core/TaskDetection | Opcional (apagado por defecto): sigue la reunión al lado del motor, pide pasadas en vivo más rápidas, encuentra las tareas que alguien pidió. |
 | `RetentionService` | Core/Retention | Borra los datos antiguos. |
 
 Todo el recorrido de un vistazo:
@@ -46,8 +47,9 @@ flowchart LR
     A[Inicio de sesión] --> B["earshot run --background"]
     B --> C["Escuchando<br/>sondeo cada 2 s"]
     C -->|"una app abre el micrófono"| D["Grabando<br/>me.wav + others.wav"]
-    D -->|"cada 2 min"| L["Pasada en vivo<br/>(fragmentos + diarización)"]
+    D -->|"cada 2 min<br/>(15 s con detección de tareas)"| L["Pasada en vivo<br/>(fragmentos + diarización)"]
     L --> D
+    L -.->|"detección de tareas activada"| TK["Comprobación de tareas<br/>tasks.json"]
     D -->|"micrófono libre 20 s"| E["Termina la sesión"]
     E -->|"&lt; 60 s, sin capturas"| X[Borrada]
     E --> Q["Cola<br/>(Pending)"]
@@ -58,6 +60,7 @@ flowchart LR
     W --> I["Detalles (opcional)"]
     W --> N["Icono del reloj: Transcript ready"]
     W --> Z["Retención: se borra<br/>a los 30 días"]
+    W -.-> TM["tasks.json se mueve<br/>junto al .md"]
 ```
 
 ---
@@ -107,11 +110,16 @@ En orden (todo en [`RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunComm
 6. `Ui.EnsureModelsAsync`: descarga el modelo de Whisper, el modelo VAD y (si la diarización está activada) los
    modelos de diarización cuando faltan.
 7. Se suscribe a `Log.Written` para guardar las últimas 8 líneas del log para el estado.
-8. Construye el `RecordingEngine` (mira [Arquitectura › Helpers estáticos frente a instancias](02-architecture.md#helpers-estáticos-frente-a-instancias)).
+8. Crea el `TaskDetector` (no hace nada mientras `TaskDetection.Enabled` está desactivado) y construye el
+   `RecordingEngine` con él como `Companion` (mira [Arquitectura › Helpers estáticos frente a instancias](02-architecture.md#helpers-estáticos-frente-a-instancias)).
+   En una copia de prueba, `EARSHOT_REPLAY` sustituye la fuente del micrófono y el grabador por `ReplayRecording`.
 9. Inicia cinco tareas concurrentes: `ConfigReloader.RunAsync` (cada 2 s), `engine.RunAsync`, `UpdateLoopAsync`,
    `RetentionLoopAsync`, `PublishStatusAsync` (cada 1 s).
 10. Escucha los eventos Retry, Pause y Skip.
-11. Crea el `TrayIcon` (su propio thread STA) y el `ScreenshotHotkey` (otro thread STA).
+11. Crea el `TrayIcon` (su propio thread STA) y el `ScreenshotHotkey` (otro thread STA). Con la detección de
+    tareas activada, también el atajo de tareas (`GlobalHotkey`, un tercer thread STA, registrado de nuevo cuando
+    cambian los ajustes) y los globos del icono junto al reloj para las tareas encontradas (`TaskDetector.Found` y
+    `Finished`).
 12. Hace `await` de las cinco tareas. Cuando terminan, el `finally` borra `status.json`.
 
 ### Qué hace primero `RecordingEngine.RunAsync`
@@ -335,27 +343,38 @@ reunión con una captura de pantalla nunca se descarta por demasiado corta. Mira
 Cada tic también llama a `TranscribeWhileRecording()`:
 
 ```csharp
-var recorded = _recorder?.Elapsed ?? TimeSpan.Zero;
-if (!_options.Transcription.Enabled || !_options.Transcription.WhileRecording || _current is null ||
-    _transcribingSession is not null || _waiting.Count > 0 || recorded < LivePassInterval)
+if (!_options.Transcription.Enabled || _current is null || _transcribingSession is not null || _waiting.Count > 0)
 {
     return;
 }
 
 var session = _current;
-var live = _live ??= new LiveTranscription(session, _transcriberFactory, _transcriber.CreateLiveDiarizer, () => _transcriber.DiarizationPaths(session));
-if (live.LastPass is not { } last || recorded - last >= LivePassInterval)
+var pace = CompanionPace(session);
+var recorded = _recorder?.Elapsed ?? TimeSpan.Zero;
+if ((pace is null && !_options.Transcription.WhileRecording) || recorded < (pace?.FirstPass ?? LivePassInterval))
 {
-    live.TryStartPass(recorded);
+    return;
+}
+
+var live = _live ??= new LiveTranscription(/* the session, the transcriber and diarizer factories,
+                                              and, with a companion, the track labels and OnLivePass */);
+var interval = pace?.Interval ?? LivePassInterval;
+if (live.LastPass is not { } last || recorded - last >= interval)
+{
+    // The speakers are told apart at the usual pace whatever the pace of the passes (it runs on the processor).
+    var diarize = live.LastDiarization is not { } told || recorded - told >= LivePassInterval;
+    live.TryStartPass(recorded, pace?.Margin, diarize);
 }
 ```
 
 Cada `LivePassInterval` (2 min) de grabación, y solo mientras **no se esté transcribiendo otra reunión** (un modelo
-de Whisper a la vez), empieza una pasada en un thread del pool:
+de Whisper a la vez), empieza una pasada en un thread del pool. El acompañante (la detección de tareas,
+[más abajo](#detección-de-tareas-opcional)) puede pedir otro ritmo; sin él, o cuando responde `null`, no cambia
+nada:
 
 1. `PretranscribeAsync` en cada pista: detección de actividad de voz, y luego Whisper en cada fragmento de voz que
    **termine al menos 30 s antes del final** del archivo (`PcmTrackReader.LiveMargin`, la parte donde una frase
-   puede seguir en curso). El texto de cada fragmento se guarda en `me.wav.chunks.json` / `others.wav.chunks.json`
+   puede seguir en curso; en su lugar, el margen del acompañante, cuando fijó uno). El texto de cada fragmento se guarda en `me.wav.chunks.json` / `others.wav.chunks.json`
    (`ChunkCache`), con su inicio y su fin exactos y los ajustes como clave.
 2. Después, en paralelo y en unos pocos threads de CPU (`SherpaThreads.For(background: true)`), `Prediarize`
    diariza las ventanas completas de 10 minutos de las pistas que distinguen hablantes, en
@@ -366,6 +385,28 @@ solo los últimos minutos necesitan Whisper. El commit que lo introdujo (`8679dc
 instead of 138 s" en una reunión de 22 minutos, con un texto idéntico; la diarización por ventanas (`5ca507b`)
 llevó una llamada de 75 minutos de unos 12 minutos a "99 s after it ended". Una pasada que falla 3 veces deja de
 intentarlo: "Nothing is lost: what is not transcribed now is transcribed when the meeting ends."
+
+### Detección de tareas (opcional)
+
+Con `TaskDetection.Enabled` activado (y un modelo que pueda ejecutarse: una clave guardada, o el modelo local
+descargado), `TaskDetector.Pace` responde `LivePace(15 s, primera pasada a los 15 s, margen 3 s)`
+(`IntervalSeconds`, `TaskDetector.FastMargin`). El motor pasa entonces cada 15 s desde los primeros 15 s de la
+reunión, incluso con `Transcription.WhileRecording` desactivado; la diarización mantiene su ritmo de 2 minutos.
+Cada pasada:
+
+1. transcribe los fragmentos nuevos como arriba y devuelve sus líneas (`PretranscribeAsync(wavPath, speaker, margin, ct)`
+   → `LiveTrackPass`);
+2. construye un `LiveTranscript`: las dos pistas, sin el eco (`EchoFilter.Remove`), las líneas de un mismo hablante
+   unidas (`TranscriptMerger.Merge`, 2 s), en orden de tiempo;
+3. se lo entrega a `TaskDetector.OnLivePass`, que escribe `live.md` en la carpeta de la grabación e inicia una
+   comprobación, o deja una pendiente si todavía hay otra en curso.
+
+Una comprobación envía al modelo de lenguaje las líneas aún no leídas y los `ContextMinutes` (2) anteriores; cada
+tarea encontrada se añade a `tasks.json` en la carpeta de la grabación (la página *Tareas* de la app la muestra como
+una tarjeta) y lanza `Found`, que muestra el globo *Task detected*. `Shift+Win+K` (`MarkHere`) añade al instante una
+tarjeta provisional, y la siguiente comprobación vuelve a leer los últimos 90 s. El ritmo rápido solo cambia
+**cuándo** se transcriben los fragmentos: la transcripción final es la misma. Mira
+[Detección de tareas](../03-modules/core-task-detection.md).
 
 ---
 
@@ -404,6 +445,9 @@ private void EndSession(bool discardIfShort)
 - `Finish` o bien **borra** la sesión (más corta que `MinSessionSeconds` = 60 s y sin capturas de pantalla: una
   prueba de micrófono, un mensaje de voz) o bien llama a `RequeuePending`, que guarda `Status = Pending` y pone la
   sesión en la cola.
+- En ambos casos se avisa antes al acompañante (`OnRecordingEnded(session, discarded)`): con la detección de
+  tareas, el archivo de tareas pasa a *Finishing* y el modelo se detiene (un servidor local retendría memoria
+  gráfica mientras se transcribe la reunión); una reunión descartada se olvida.
 
 ---
 
@@ -429,6 +473,11 @@ private async Task WorkerLoopAsync(CancellationToken cancellationToken)
         }
 
         var written = await TranscribeQueuedAsync(session, cancellationToken);
+        if (written is not null && Companion is { } companion)
+        {
+            _ = TellTranscribedAsync(companion, session, written, cancellationToken);
+        }
+
         if (written is not null && _options.Details.Generate && !cancellationToken.IsCancellationRequested)
         {
             await WriteDetailsAsync(written, cancellationToken);
@@ -438,7 +487,9 @@ private async Task WorkerLoopAsync(CancellationToken cancellationToken)
 ```
 
 Un solo consumidor significa que **las reuniones se transcriben de una en una**, de la más antigua a la más nueva,
-y los detalles de la reunión se escriben en la misma línea de trabajo, antes de la siguiente reunión.
+y los detalles de la reunión se escriben en la misma línea de trabajo, antes de la siguiente reunión. Al
+acompañante se le avisa **al lado** de la cola (`TellTranscribedAsync`, sin `await`; un fallo solo se registra en el
+log), así que la detección de tareas nunca retrasa la siguiente reunión.
 `ReadAllAsync(CancellationToken.None)` sigue leyendo hasta que el escritor se **completa** (al apagar), no hasta
 que salta un token, así que el bucle vacía la cola en lugar de detenerse a mitad de un elemento. Mira
 [Cola productor-consumidor](../08-concepts/producer-consumer-queue.md).
@@ -594,6 +645,15 @@ JSON, escribe `<name>.details.json` y mata el servidor. Con un proveedor de IA e
 su API. Un fallo es una advertencia en el log; la cola sigue. Mira
 [Detalles de la reunión](../03-modules/core-details.md) y [Modelos de lenguaje](../02-fundamentals/05-language-models-local-and-api.md).
 
+### Tareas (opcional)
+
+Con la detección de tareas activada, `TaskDetector.OnTranscribedAsync` espera a la última comprobación en vivo, lee
+las líneas de la transcripción a las que las pasadas en vivo no habían llegado (una comprobación más, con el modelo
+arrancado de nuevo) y mueve el archivo junto a la transcripción como `<name>.tasks.json` con `TaskStore.Move`: bajo
+el lock de los archivos de tareas y a partir del archivo en disco, así que una tarea que la app marcó como enviada
+mientras tanto sigue enviada. Después, `Finished` muestra el globo *Tasks from the meeting* cuando todavía quedan
+tareas nuevas (salvo con `TaskDetection.Notify = off`).
+
 ### Se avisa al usuario
 
 Nada en el motor "notifica". Solo cambia su estado; el **publicador del estado** escribe `status.json` cada
@@ -611,6 +671,11 @@ El icono recibe un punto rojo mientras graba, una insignia gris de pausa mientra
 naranja que se va llenando con el progreso de la cola mientras transcribe (`TrayIcon.Describe`). Los globos
 respetan `Output.Notifications`.
 
+La detección de tareas es la excepción: se ejecuta en el propio proceso del grabador, así que sus globos (*Task
+detected*, *Tasks from the meeting*, *Task marked*) vienen directamente de `TaskDetector` (sus eventos `Found` y
+`Finished`, y `MarkHere` del atajo) a través de `TrayIcon.ShowForPage`, y un clic abre la app en su página *Tareas*
+(`AppPageRequest`).
+
 ---
 
 ## 11. Treinta días después: la retención
@@ -621,7 +686,10 @@ pool, `Task.Run`). Con `Retention.Days = 30` borra:
 - las transcripciones escritas por Earshot (comprueba la marca `generator: Earshot` dentro del archivo) de más de
   30 días, con su carpeta de capturas de pantalla, sus archivos de audio, `.summary.md` y `.details.json`;
 - las carpetas de sesión de más de 30 días que están **terminadas**. Las sesiones que aún no se han transcrito,
-  incluidas las `Failed`, nunca se borran ("their audio is all there is", commit `1faac82`).
+  incluidas las `Failed`, nunca se borran ("their audio is all there is", commit `1faac82`);
+- con `TaskDetection.KeepDays = 30`, las listas de tareas (`<name>.tasks.json`) de reuniones terminadas que
+  empezaron hace más de 30 días, aunque su transcripción se quede (`DeleteOldTaskLists`); una transcripción que se
+  borra se lleva su lista de tareas.
 
 Mira [Retención](../03-modules/core-retention.md).
 
@@ -637,6 +705,7 @@ Una llamada de Teams *ilustrativa* de 45 minutos, con los ajustes por defecto, e
 | 14:00:00 | Tic: tracker → `Started`; carpeta `20261205-140000-ms-teams`, `session.json` (Recording) | `RecordingEngine`, `SessionStore` |
 | 14:00:01 | Globo del icono junto al reloj *Recording started* | `TrayIcon` |
 | 14:00:10 | Se lee el título de la ventana: "Sprint Review" | `MeetingTitleSampler` |
+| 14:00:15, 14:00:30... | (solo con la detección de tareas activada) Una pasada en vivo cada 15 s, hasta 3 s por detrás; las líneas nuevas van al modelo; una tarea encontrada se vuelve una tarjeta y un globo | `LiveTranscription`, `TaskDetector` |
 | 14:02:00 | Primera pasada en vivo: fragmentos hasta las 14:01:30 | `LiveTranscription` |
 | 14:04:00, 14:06:00... | Más pasadas; a partir de las 14:10:00 se diariza la primera ventana de 10 minutos | `LiveTranscription` |
 | 14:45:00 | Cuelgas; Teams suelta el micrófono | — |
@@ -644,6 +713,7 @@ Una llamada de Teams *ilustrativa* de 45 minutos, con los ajustes por defecto, e
 | 14:45:20 | Worker: `Transcribing`; solo los últimos minutos van a Whisper | `SessionTranscriber` |
 | 14:46:30 | Diarización de la última ventana; nombres; combinación; se escriben `.md` + `.mp3`; `Done` | `SessionTranscriber`, `TranscriptWriter` |
 | 14:46:31 | Se inicia el hook; globo del icono junto al reloj *Transcript ready* | `SessionHook`, `TrayIcon` |
+| 14:46:31 | (detección de tareas activada) Última comprobación sobre la transcripción final; `tasks.json` se mueve junto a ella | `TaskDetector` |
 | 14:46:40 | Se escribe `.details.json` (si está activado) | `DetailsGenerator` |
 | +30 días | La retención lo borra todo | `RetentionService` |
 
@@ -682,6 +752,11 @@ Un fallo que **no** es una caída (una excepción) sigue `RecordFailure`: si que
 `Pending` y se pone de nuevo en cola tras 30 s (`RetryLaterAsync`); sin intentos, se une a la lista de fallidas y
 `LastError` explica cómo reintentar.
 
+Una reunión seguida por la detección de tareas deja `tasks.json` en su carpeta. Si Earshot se reinició entretanto,
+el nuevo `TaskDetector` no conoce la reunión; cuando se escribe su transcripción, `OnTranscribedAsync` sigue a
+partir de ese archivo (hasta dónde se leyó, `ReadSeconds`), salvo que el usuario hubiera pausado la detección para
+ella.
+
 ### Pausa
 
 *Pause recording for 1 hour* (menú del icono junto al reloj), `earshot pause --minutes 30`, o la app:
@@ -700,7 +775,8 @@ Un fallo que **no** es una caída (una excepción) sigue `RecordFailure`: si que
 
 - `_skipCurrentMeeting = true`, para que el bucle **no** inicie una sesión nueva para la misma reunión mientras la
   app siga reteniendo el micrófono;
-- `DiscardCurrentSession` detiene el grabador, espera a que la pasada en vivo suelte los archivos, borra las
+- `DiscardCurrentSession` detiene el grabador, espera a que la pasada en vivo suelte los archivos, avisa al
+  acompañante (la detección de tareas olvida la reunión; su `tasks.json` se va con la carpeta), borra las
   capturas de pantalla y la carpeta de la sesión. Una ventana de diarización que todavía se esté ejecutando vuelve a
   borrar la carpeta cuando termina, para que no quede nada.
 
@@ -790,7 +866,8 @@ pasa al thread pool con `Task.Run`. Mira [Concurrencia y procesos](../02-fundame
 Con `Transcription.Enabled = false` ("solo grabar"), `SessionTranscriber` guarda los archivos de audio configurados
 en la carpeta de la sesión (`meeting.mp3`, `meeting.me.mp3`...), borra los WAV si `Audio.KeepAudio` está
 desactivado, marca la sesión como `Done`, y el hook se ejecuta sin `EARSHOT_TRANSCRIPT` (commit `8873025`). La
-transcripción en vivo tampoco se ejecuta.
+transcripción en vivo tampoco se ejecuta, ni la detección de tareas (necesita la transcripción: su estado dice
+"transcription is off").
 
 ### Modo continuo
 
@@ -826,3 +903,5 @@ termine, elimina el archivo `.old` y empieza a grabar. Mira [Actualizaciones](..
    <details><summary>Respuesta</summary>Solo se carga un modelo de Whisper a la vez (memoria y GPU). La pasada en vivo se retoma en un tic posterior, cuando no hay nada transcribiéndose ni esperando.</details>
 8. Sales de una llamada de Google Meet y, 5 segundos después, entras en una llamada de Teams. ¿Cuántas transcripciones?
    <details><summary>Respuesta</summary>Dos. Chrome dejó de verse mientras Teams retiene el micrófono; tras `GraceSeconds` (20 s) el tracker devuelve `Switched`. (Si fuera la misma app pasando directamente a otra llamada, sería una sola.)</details>
+9. Con la detección de tareas activada, las pasadas en vivo se ejecutan cada 15 s con un margen de 3 s. ¿Cambia la transcripción final?
+   <details><summary>Respuesta</summary>No. `ChunkCache` usa como clave de cada fragmento su inicio y su fin exactos: un fragmento cortado de otra forma mientras la reunión seguía simplemente se vuelve a transcribir al final. Solo cambia **cuándo** se transcriben los fragmentos; la diarización mantiene su ritmo de 2 minutos.</details>

@@ -2,7 +2,7 @@
 
 [← Concorrência e processos](07-concurrency-and-processes.md) · [Início](../README.md) · Próximo: [Apps de console com Spectre →](09-console-apps-with-spectre.md)
 
-> Conferida contra o código em 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Conferida contra o código em 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 O Earshot tem dois programas. O `earshot.exe` é um programa de console (veja [Apps de console com
 Spectre](09-console-apps-with-spectre.md)). O `earshot-app.exe` é uma **janela de desktop** feita com **WPF**, o
@@ -774,7 +774,7 @@ configurações.
 - **Ele nunca grava.** A gravação é sempre `earshot.exe run --background`; o app lê o `status.json` e envia sinais por
   eventos nomeados ([Casca do app → EngineClient](../03-modules/app-shell-and-services.md#engineclient)).
 - **Ele não usa um framework de navegação nem um contêiner de DI.** O `App.ShowMain` monta os serviços e o
-  `MainViewModel` à mão; o `MainViewModel` monta o view-model de cada página. Com dez páginas, um `new` explícito é
+  `MainViewModel` à mão; o `MainViewModel` monta o view-model de cada página. Com doze páginas, um `new` explícito é
   mais fácil de ler que um contêiner.
 - **Ele não localiza com arquivos `.resx`.** Todos os textos estão num dicionário C# (`Strings.Table`) com inglês,
   português e espanhol lado a lado, que um teste confere em busca de chaves e placeholders faltando

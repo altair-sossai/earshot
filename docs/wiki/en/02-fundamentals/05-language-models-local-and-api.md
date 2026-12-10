@@ -2,7 +2,7 @@
 
 [← Speaker diarization](04-speaker-diarization.md) · [Fundamentals](../README.md#2-fundamentals) · [Home](../README.md) · Next: [.NET publishing →](06-dotnet-publishing.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 > 📖 **From scratch:** [Large language models](../08-concepts/large-language-models.md),
 > [Neural network inference](../08-concepts/neural-network-inference.md),
@@ -11,9 +11,11 @@
 > [HTTP and loopback servers](../08-concepts/http-and-loopback-servers.md),
 > [Credential Manager](../08-concepts/credential-manager.md).
 
-Earshot uses a language model for one job: after a meeting is transcribed, write its **details** — a subject,
-a few tags, the people who took part and a one-or-two-sentence summary — so the meeting can be found weeks
-later. The user picks **who** writes them:
+Earshot uses a language model for two jobs. The first: after a meeting is transcribed, write its **details** —
+a subject, a few tags, the people who took part and a one-or-two-sentence summary — so the meeting can be found
+weeks later. The second, off by default: **task detection**, which reads the meeting *while it goes on* and
+points out the tasks someone asked for ([Task detection](../03-modules/core-task-detection.md), and
+[part 4](#a-second-use-task-detection) below). The user picks **who** writes the details:
 
 - a **local** model (a 3–6 GB file) run by **llama.cpp** on this computer — free, private, needs disk and
   ideally a graphics card; or
@@ -143,7 +145,7 @@ reasoning models reject or ignore sampling parameters.
 |---|---|---|
 | end of turn / `stop` | The model finished. | Parse the answer. |
 | `length` / `max_tokens` | Hit the output cap. | If there is no `}`, "answer was cut off"; else try to parse. |
-| `content_filter` / `refusal` | A safety system declined. | "declined to describe this meeting" (unless a fallback answered — see part 3). |
+| `content_filter` / `refusal` | A safety system declined. | "declined to answer about this meeting" (unless a fallback answered — see part 3). |
 
 ### Structured output: JSON mode and JSON schema
 
@@ -184,6 +186,12 @@ Earshot's schema (rendered from [`DetailsPrompt.Schema`](../../../../src/Earshot
 The providers get the same schema **without** the `maxItems` limits: Earshot's comment says their APIs "accept
 only part of JSON Schema". The lists are capped by code when read anyway.
 
+Task detection asks for another schema ([`TaskPrompt.Schema`](../../../../src/Earshot.Core/TaskDetection/TaskPrompt.cs)):
+an object with one array, `tasks`, whose items have `title`, `description`, `quote`, `requested_by`, `time`,
+`project`, `questions` (a list) and `confidence` (`"high"` or `"medium"`), all required. Most checks find
+nothing, so the usual answer is `{"tasks": []}`. `TaskPrompt.Parse` is just as defensive: it takes the text
+between the first `{` and the last `}`, skips items without a title, and reads a missing field as empty.
+
 ### Thinking (reasoning)
 
 Some models can **reason** before answering: they first write intermediate text ("thinking" tokens), then the
@@ -195,6 +203,9 @@ output.
   request.
 - **API:** left to the model. Earshot gives it `MaxOutputTokens = 16,000` ("room for the answer and the
   model's reasoning") and estimates 2,000 output tokens per hour of meeting in the price.
+- **Task detection:** the same rules with smaller budgets: 1,500 answer tokens locally (reasoning off), and
+  `TaskPrompt.AnswerTokens` = 4,000 with a provider ("a few tasks of a few lines each, and the model's reasoning,
+  when it reasons").
 
 ### What models get wrong
 
@@ -356,6 +367,13 @@ Started **once per batch**, stopped **right after**: the memory and the graphics
 as the details are written, so the next meeting's recording and transcription (which also use the GPU) are
 not slowed down.
 
+Task detection with the local model gives llama-server another life
+([`TaskModel.cs`](../../../../src/Earshot.Core/TaskDetection/TaskModel.cs)): the same details model, started
+with a smaller context (8,192 tokens, "a few minutes of meeting and the instructions") at the first check of a
+meeting, **kept running while the meeting is recorded** (a question every few seconds), stopped when the
+recording ends (it would hold graphics memory while the meeting is transcribed), and started again for the
+final reading. It does not take `details.lock`.
+
 ---
 
 ## Part 3 — Provider APIs
@@ -508,15 +526,15 @@ said, so an occasional **false positive** is possible. Earshot handles it in two
 options.RawRepresentationFactory = _ => new AnthropicBeta.Messages.MessageCreateParams
 {
     Model = _model,
-    MaxTokens = AnswerTokens,
+    MaxTokens = maxTokens,
     Messages = [],
     Betas = [AnthropicBeta.AnthropicBeta.ServerSideFallback2026_07_01],
     Fallbacks = new AnthropicBeta.Messages.Default(),
 };
 ```
 
-- Otherwise, `FinishReason == ContentFilter` becomes "<provider> declined to describe this meeting", and that
-  meeting gets no details.
+- Otherwise, `FinishReason == ContentFilter` becomes "<provider> declined to answer about this meeting", and that
+  meeting gets no details (for task detection: that check fails, and the next one tries again).
 
 **There is never a fallback to the local model.** If the provider fails, the meeting simply has no details and
 the log has a warning.
@@ -565,11 +583,32 @@ And they compete with a third author: an **AI agent** that ran the `analyze-meet
 YAML front matter at the top of the summary; those win and the generated ones only fill their gaps
 ([Agent skill](../03-modules/agent-skill.md), [Output](../03-modules/core-output.md)).
 
+### A second use: task detection
+
+With `TaskDetection.Enabled`, the same two engines answer a different kind of question: **frequent, short and
+structured**. Instead of one long request after the meeting, a check runs after each live pass, while the
+meeting goes on ([Task detection](../03-modules/core-task-detection.md)).
+
+| | Details | Task detection |
+|---|---|---|
+| When | Once, after the transcript | After each live pass, every 15 s (`TaskDetection.IntervalSeconds`), then once more on the final transcript |
+| What is read | The whole meeting | The NEW lines since the last check, the 2 minutes before them (`ContextMinutes`), the titles of the tasks already found |
+| Who | `Details.Provider` | `TaskDetection.Provider`: `"summaries"` (the details' provider and key, the default), `"local"`, or a provider |
+| Model | `Details.AnthropicModel` / … | `TaskDetection.AnthropicModel` (`claude-haiku-5-5`), `OpenAIModel` (`gpt-6-luna`), `GoogleModel` (`gemini-3.5-flash-lite`): fast and cheap, "as it is asked every few seconds"; locally the details' model |
+| Request | `ApiDetails.AskAsync` / `CompleteJsonAsync` | `ApiDetails.AskJsonAsync` with the schema `"meeting_tasks"` / `CompleteJsonAsync` |
+| Answer budget | 16,000 / 700 tokens | 4,000 / 1,500 tokens |
+| Model lifetime | One batch | One meeting (created at the first check, kept between checks) |
+| Failures | That meeting has no details | That check fails; three in a row pause the checks for a minute (and stop the model) |
+
+With a provider, **the lines just said leave the computer while the meeting goes on** (the setting's own comment
+says so); `"local"` keeps everything on the computer. The key is the same one, saved on the AI summaries page.
+
 ### What Earshot deliberately does not do
 
-- **No streaming**: the answer is ~300 tokens of JSON, read once.
+- **No streaming**: the answer is ~300 tokens of JSON (for task detection, usually `{"tasks": []}`), read once.
 - **No tools / function calling**: the model only writes four fields.
-- **No conversation memory**: each request stands alone.
+- **No conversation memory**: each request stands alone. Task detection sends the titles of the tasks already
+  found in each request instead, so the model does not repeat them.
 - **No automatic fallback between engines**: the user chose where the text goes.
 - **No key on the command line**: `earshot details key` can list, test and remove keys, never add one.
 
@@ -667,7 +706,14 @@ YAML front matter at the top of the summary; those win and the generated ones on
    `Redact` replaces the key and key-shaped text with `[key]`, and the SDK exception is not kept as an inner
    exception.</details>
 
-7. Estimate the monthly cost of 40 hours of meetings with `gpt-6.2-sol` (US$ 2 in, US$ 10 out per million).
+7. Why does task detection keep its model running between checks, when the details start and stop it for each
+   batch?
+   <details><summary>Answer</summary>A check runs every few seconds while the meeting is recorded, so the model
+   is created at the first check and reused by the next ones (`meeting.Model ??= …`). It is stopped when the
+   recording ends, so a local server does not hold graphics memory while the meeting is transcribed, and started
+   again for the final reading.</details>
+
+8. Estimate the monthly cost of 40 hours of meetings with `gpt-6.2-sol` (US$ 2 in, US$ 10 out per million).
    <details><summary>Answer</summary>Per hour: (15,000 × 2 + 2,000 × 10) / 1,000,000 = US$ 0.05. For 40 hours:
    about US$ 2.00 (an estimate: real token counts vary with how much was said and how much the model
    reasons).</details>

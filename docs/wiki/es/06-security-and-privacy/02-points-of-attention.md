@@ -2,7 +2,7 @@
 
 [← Modelo de amenazas](01-threat-model.md) · [Inicio](../README.md) · Siguiente: [Plan de estudio →](../07-study-plan.md)
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Mientras se escribía esta wiki, se leyó cada clase línea a línea. Esta página reúne lo que esa lectura sacó a la
 luz: riesgos, posibles bugs, comentarios y documentación que no coinciden con el código, y cosas que confunden a
@@ -16,7 +16,8 @@ Cómo leer cada punto:
 - **Confianza**: *segura* = el camino del código se leyó y no es ambiguo; *probable* = razonado a partir del código
   y de la documentación de una biblioteca o de Windows, no reproducido; *incierta* = plausible, necesita una
   prueba.
-- Los números de línea se refieren al commit `f83b4a4`.
+- Los números de línea se refieren al commit `f83b4a4`, salvo en los puntos sobre la detección de tareas (1.12 a
+  1.17), que se refieren al commit `94c0968`.
 
 Los puntos marcados con ✅ se comprobaron por segunda vez contra el código mientras se compilaba esta página.
 
@@ -123,6 +124,53 @@ Los puntos marcados con ✅ se comprobaron por segunda vez contra el código mie
 - **Qué:** junto con 1.2 (checksum de la misma release, aún sin firma), una release mala o comprometida llega a
   todos los usuarios sin ningún paso humano.
 - **Gravedad:** media (diseño). **Confianza:** segura.
+
+### 1.12 Elegir un proveedor para los resúmenes con IA también hace que la detección de tareas envíe texto de la reunión en vivo
+- **Dónde:** [`TaskDetectionOptions.cs`](../../../../src/Earshot.Core/Configuration/TaskDetectionOptions.cs)
+  línea 45 (`Provider = SummariesProvider`), `ResolveProvider`.
+- **Qué:** por defecto, la detección de tareas usa "el mismo proveedor que los resúmenes con IA". Con la detección
+  activada, elegir un proveedor de IA en la página *Resúmenes con IA* (para los detalles escritos después de cada
+  reunión) también envía las líneas recién dichas, cada 15 s, mientras se graba cada reunión. La página *Tareas con
+  IA* lo muestra en su nota de privacidad; la página *Resúmenes con IA*, no.
+- **Gravedad:** baja–media (comunicación). **Confianza:** segura.
+
+### 1.13 La nota de privacidad de las tareas dice que se envía menos de lo que realmente se envía
+- **Dónde:** [`Strings.cs`](../../../../src/Earshot.App/Localization/Strings.cs) línea 496 (`tasks.privacy.api`);
+  [`TaskPrompt.cs`](../../../../src/Earshot.Core/TaskDetection/TaskPrompt.cs) (`System`, `User`).
+- **Qué:** la nota dice "las líneas recién transcritas (y los 2 minutos anteriores)". La solicitud también lleva el
+  título de la reunión, los títulos de las tareas ya encontradas y los nombres y palabras clave de los proyectos del
+  usuario; y "2 minutos" es un texto fijo, mientras que `TaskDetection.ContextMinutes` se puede poner de 0 a 10 en
+  la misma página.
+- **Gravedad:** baja–media (comunicación, como 1.3). **Confianza:** segura.
+
+### 1.14 El globo *Task detected* muestra palabras de la reunión
+- **Dónde:** [`RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunCommand.cs) línea 338.
+- **Qué:** el texto del globo es el título de la tarea, que el modelo de lenguaje escribió a partir de lo que se
+  dijo. Por lo demás, los globos son solo metadatos, y Windows puede conservarlos en el centro de notificaciones.
+  `TaskDetection.Notify` (`quiet`, `off`) es la salida que tiene el usuario.
+- **Gravedad:** baja. **Confianza:** segura.
+
+### 1.15 La herramienta MCP `live_transcript` lee cualquier archivo que indique `status.json`
+- **Dónde:** [`McpServer.cs`](../../../../src/Earshot.Core/Output/McpServer.cs) líneas 314–335.
+- **Qué:** la ruta viene de `Tasks.LiveTranscript` en `status.json`, sin comprobar que esté en una carpeta de
+  grabación (a diferencia de `read_meeting`, que debe quedarse dentro de la carpeta de transcripciones). Un programa
+  que pueda escribir `status.json` puede hacer que un agente lea otro archivo de texto. Alcance del mismo usuario:
+  ese programa podría leer el archivo por sí mismo.
+- **Gravedad:** baja. **Confianza:** segura.
+
+### 1.16 El enlace de una herramienta puede usar cualquier esquema registrado
+- **Dónde:** [`AgentHandoff.cs`](../../../../src/Earshot.Core/TaskDetection/AgentHandoff.cs) líneas 147–170 y 224.
+- **Qué:** `LinkProblem` rechaza rutas, programas y `file:`, pero acepta cualquier otro esquema, y el enlace se abre
+  con el shell. Quien pueda escribir `config.json` elige qué programa registrado inicia un clic en *Enviar*, con el
+  prompt en sus argumentos. Hace falta un clic, a diferencia de `OnSessionComplete` (1.5).
+- **Gravedad:** baja (atacante del mismo usuario). **Confianza:** segura.
+
+### 1.17 Cada tarea enviada o copiada pasa por el portapapeles
+- **Dónde:** [`TasksViewModel.cs`](../../../../src/Earshot.App/ViewModels/TasksViewModel.cs) línea 337
+  (`TryCopy(prompt)` antes de abrir el enlace).
+- **Qué:** el prompt, con la cita de lo que se dijo, se copia en cada *Enviar*, incluso cuando la app se abre. Con
+  el historial del portapapeles de Windows (o su sincronización entre dispositivos) activado, se queda ahí.
+- **Gravedad:** baja. **Confianza:** segura en cuanto a la copia; probable en cuanto al historial.
 
 ## 2. Posibles bugs
 
@@ -313,6 +361,7 @@ Los puntos marcados con ✅ se comprobaron por segunda vez contra el código mie
 | `ApiKeyVault.cs` 16 | Las claves solo se leen cuando se envía una petición | Ver el punto 1.6 |
 | `LlamaServer.cs` 92 | El entorno oculta la clave a los demás programas | Los procesos del mismo usuario pueden leer el entorno de otro proceso |
 | `TranscriptSegment.cs` 32 frente a 40 | "menos que joinGap" | `<=` |
+| `TaskDetector.cs` 200 (commit `94c0968`) | `MarkHere`: "se vuelve a leer el minuto anterior" | `MarkedWindow` es de 90 s |
 | `DetailsPrompt.cs` 28 frente a `MeetingDetails.cs` 59 | Hasta 6 etiquetas | `MaxTags` es 8 |
 | `ApiCatalog.cs` 25 frente al README | `gemini-3.5-flash-lite` US$ 0.01/hora | Formateado como `US$ 0.010` |
 | `Common.cs` 28 | El estado se consulta "dos veces por segundo" | Cada 600 ms |
@@ -338,7 +387,8 @@ Los puntos marcados con ✅ se comprobaron por segunda vez contra el código mie
 
 - **Ciclos de namespaces dentro de Core.** `Audio`, `Diarization` y `Output` hacen referencia a `Pipeline`;
   `Configuration` hace referencia a `Details`, `Platform` y `Detection`; `Transcription` y `Details` se hacen
-  referencia mutuamente. Inofensivo en un solo assembly, pero impedirían separar una carpeta en su propio proyecto
+  referencia mutuamente; `TaskDetection` hace referencia a `Pipeline` y a `Output`, que a su vez hacen referencia
+  a ella (`StatusSnapshot.Tasks`, `McpServer`), y `Configuration` y `Retention` también la referencian. Inofensivo en un solo assembly, pero impedirían separar una carpeta en su propio proyecto
   ([Índice de módulos](../03-modules/README.md#dependencias-entre-módulos)).
 - **Dos copias de "cómo arrancar el grabador".** `EngineClient.Start` (aplicación) y `BackgroundMode` (CLI)
   construyen ambos `run --background` con `CreateNoWindow` y `EARSHOT_BACKGROUND=1`; hay que mantenerlos
@@ -352,7 +402,9 @@ Los puntos marcados con ✅ se comprobaron por segunda vez contra el código mie
 - **`DualTrackRecorder` no tiene ninguna prueba unitaria.** Su comportamiento se comprobó a mano, como dicen los
   mensajes de commit. Es la clase con más lógica dependiente del hardware.
 - **Las pruebas usan el Administrador de credenciales real del desarrollador** (con prefijos únicos, limpiados
-  después): una ejecución de pruebas interrumpida a la fuerza puede dejar entradas atrás.
+  después): una ejecución de pruebas interrumpida a la fuerza puede dejar entradas atrás. Las pruebas de los
+  archivos de tareas también comparten el mutex del Earshot instalado, `Local\Earshot.Tasks` (se ejecutan sin
+  `EARSHOT_HOME`); solo escriben en carpetas temporales, así que en el peor caso un lado espera.
 - **Nombres en los ejemplos.** Las pruebas, el comentario de documentación de `Vocabulary` y la ayuda de la CLI
   usan nombres como *Braskem*, *Eduardo* o *Bruna*. Si alguno vino de reuniones reales, sería más seguro usar
   nombres ficticios.
@@ -366,5 +418,5 @@ Los puntos marcados con ✅ se comprobaron por segunda vez contra el código mie
   inherente a los objetos del kernel con nombre en `Local\`
   ([Objetos del kernel con nombre](../08-concepts/named-kernel-objects.md)).
 - **Código muerto:** `DetailsGenerator.ModelName`/`Device`, `LlamaServer.Device` y su análisis del log,
-  `ConfigReloader.Applied` (sin suscriptores), `InstallResult.HashMismatch`, la rama de "atajo inválido" de
+  `InstallResult.HashMismatch`, la rama de "atajo inválido" de
   `ScreenshotHotkey` (el validador ya lo rechaza).

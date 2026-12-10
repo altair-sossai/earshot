@@ -2,7 +2,7 @@
 
 [← Conceitos](README.md) · [Início](../README.md)
 
-> Conferida contra o código em 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Conferida contra o código em 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 > **Em uma frase:** comunicação entre processos (IPC, *inter-process communication*) é qualquer forma de programas
 > separados trocarem dados ou sinais — arquivos, objetos nomeados do kernel, pipes, sockets, argumentos de linha de
@@ -44,9 +44,9 @@ Nenhum mecanismo sozinho é o melhor para todas elas. O Earshot escolhe o mais s
 | Código de saída | Um inteiro | Filho → pai, no final | Fim do processo | `earshot stop` (0/1), o `RunCli` do app, o código do hook no log. |
 | Argumentos de linha de comando | Strings | Pai → filho, na partida | Só na partida | `run --background`, `--after-update <pid>`. |
 | Variáveis de ambiente | Strings nome=valor | Pai → filho, na partida | Só na partida | `EARSHOT_BACKGROUND=1`, `EARSHOT_HOME` herdada, as variáveis `EARSHOT_*` do hook. |
-| Mutex nomeado | "existe / tem dono" | Qualquer um ↔ qualquer um | Enquanto houver um handle aberto | "Há um gravador rodando", "há uma janela aberta". |
+| Mutex nomeado | "existe / tem dono" | Qualquer um ↔ qualquer um | Enquanto houver um handle aberto | "Há um gravador rodando", "há uma janela aberta", "estou escrevendo um arquivo de tarefas". |
 | Evento nomeado | "algo aconteceu" | Qualquer um → quem espera | Enquanto houver um handle aberto | Stop, Retry, Pause, Skip, Show, Close. |
-| Arquivo | Quaisquer dados | Qualquer um ↔ qualquer um | Até ser apagado | `status.json`, `pause.json`, `config.json`, `session.json`, `details.lock`. |
+| Arquivo | Quaisquer dados | Qualquer um ↔ qualquer um | Até ser apagado | `status.json`, `pause.json`, `config.json`, `session.json`, `details.lock`, `tasks.json`, `live.md`, `open-page.txt`. |
 | Entrada/saída padrão (pipe) | Um fluxo de bytes | Nos dois sentidos entre pai e filho | Vida do processo | `earshot mcp`: linhas JSON-RPC. |
 | HTTP em loopback (TCP em `127.0.0.1`) | Pedidos e respostas | Nos dois sentidos | Vida do servidor | Conversar com o `llama-server.exe`. |
 
@@ -123,8 +123,13 @@ Três detalhes tornam isso seguro:
    sumiu" — ele travou antes de conseguir apagar o arquivo.
 
 Quem o lê: o dashboard do terminal (a cada 500 ms), o `StatusMonitor` do app (a cada 600 ms), o ícone perto do
-relógio, a ferramenta MCP `recording_status` e o `earshot skip` (para conferir que uma reunião está sendo gravada e
-dizer o nome dela antes de apagá-la).
+relógio, as ferramentas MCP `recording_status`, `live_transcript`, `list_tasks` e `get_task`, e o `earshot skip`
+(para conferir que uma reunião está sendo gravada e dizer o nome dela antes de apagá-la).
+
+Com a detecção de tarefas ligada, o retrato também traz `Tasks` (`TaskDetectionStatus`): um estado, contagens, a
+`Revision` do arquivo de tarefas e os caminhos do `tasks.json` e do `live.md`. **Nunca o que foi dito**: o retrato
+só aponta para os arquivos. A página *Tarefas* do app lê o arquivo de tarefas de novo quando o caminho ou a revisão
+muda.
 
 ### Padrão 3: um arquivo de configurações vigiado (`config.json`)
 
@@ -193,6 +198,49 @@ info.Environment[Variable] = "1"; // EARSHOT_BACKGROUND
 - O `EngineClient.RunCli` do app roda o `earshot.exe` com argumentos (por exemplo `update`) e lê apenas o código de
   saída: `process.HasExited && process.ExitCode == 0`.
 
+### Padrão 8: um arquivo, dois escritores, um mutex nomeado (`tasks.json`)
+
+Durante uma reunião, o gravador acrescenta ao `tasks.json` da pasta da gravação as tarefas que o modelo encontra; ao
+mesmo tempo, o usuário pode marcar uma como enviada ou descartada no app. Os dois processos escrevem o mesmo arquivo.
+Um arquivo de retrato (padrão 2) não basta: se cada um lesse, alterasse e escrevesse livremente, uma alteração
+poderia desfazer a outra. Por isso toda escrita passa pelo `TaskStore`, que obtém o mutex nomeado
+`Local\Earshot.Tasks` em volta de "ler, alterar, escrever":
+
+```mermaid
+sequenceDiagram
+    participant R as "Gravador (TaskDetector)"
+    participant M as "mutex Local\Earshot.Tasks"
+    participant F as "tasks.json"
+    participant A as "App (TasksViewModel)"
+    R->>M: WaitOne (até 30 s)
+    A->>M: WaitOne: espera
+    R->>F: Load, acrescenta a tarefa, escreve de forma atômica (Revision + 1)
+    R->>M: ReleaseMutex
+    M-->>A: posse
+    A->>F: Load (com a tarefa nova), marca uma como enviada, escreve (Revision + 1)
+    A->>M: ReleaseMutex
+```
+
+- O mutex só fica com um dono durante uma escrita, numa thread, sem nenhum `await` dentro: a restrição que descarta
+  um mutex no padrão 4 não se aplica.
+- Sem o mutex em 30 s → `IOException`, nada é escrito. Escrever sem ele perderia a alteração do outro lado.
+- Quando a reunião termina, o gravador move o arquivo para o lado da transcrição (`TaskStore.Move`) sob o mesmo
+  mutex, lendo o arquivo do disco, então uma tarefa que o app marcou como enviada um instante antes continua enviada.
+  Se o arquivo do app acabou de ser movido, `TaskStore.UpdateMeeting` o encontra pelo `SessionId` da reunião.
+- Os leitores ficam sabendo pelo padrão 2: o `status.json` traz a `Revision` do arquivo.
+
+Veja [Objetos nomeados do kernel](named-kernel-objects.md) e [Detecção de tarefas](../03-modules/core-task-detection.md).
+
+### Padrão 9: um arquivo de pedido de uso único (`open-page.txt`)
+
+Um balão da bandeja de uma tarefa encontrada durante uma reunião abre o app na página *Tarefas*. O app pode estar
+fechado ou já aberto, então o gravador não pode passar um argumento para ele. `AppPageRequest.Write("tasks")`
+escreve a chave da página no `open-page.txt` da pasta local de dados, e então a bandeja abre o app. O app chama
+`AppPageRequest.Take()` quando a janela é criada e toda vez que é trazido para a frente: o arquivo é lido **uma vez**
+(e depois apagado), e ignorado quando tem mais de um minuto. É o padrão 1 com o evento trocado por "o app vem para a
+frente" ([`FrontWindow`](../03-modules/core-platform.md#frontwindow)). Veja
+[AppPageRequest](../03-modules/core-platform.md#apppagerequest).
+
 ### Escolhendo um mecanismo: as regras práticas do Earshot
 
 ```mermaid
@@ -218,8 +266,10 @@ flowchart TD
 | [`ConfigReloader`, `LiveConfig`](../03-modules/core-configuration.md) | Arquivo vigiado | Aplica configurações alteradas por outros programas. |
 | [`SessionStore`](../03-modules/core-pipeline.md) | Arquivos (`session.json`) | Estado da sessão lido por `earshot status`, `retry` e pela retenção. |
 | [`DetailsGenerator`](../03-modules/core-details.md) | Arquivo de trava | Um modelo de linguagem por vez na máquina. |
+| [`TaskStore`](../03-modules/core-task-detection.md) | Arquivo + mutex nomeado | `tasks.json` escrito pelo gravador e pelo app, um de cada vez. |
+| [`AppPageRequest`](../03-modules/core-platform.md#apppagerequest) | Arquivo de uso único | A bandeja pede ao app que mostre uma página. |
 | [`LlamaServer`](../03-modules/core-details.md) | HTTP em loopback | Pedidos ao modelo de linguagem local. |
-| [`McpServer`](../03-modules/core-output.md) | JSON-RPC por stdin/stdout | Permite que agentes de IA pesquisem e leiam reuniões. |
+| [`McpServer`](../03-modules/core-output.md) | JSON-RPC por stdin/stdout | Permite que agentes de IA pesquisem e leiam reuniões (e, com a detecção de tarefas ligada, a transcrição ao vivo e as tarefas). |
 | [`BackgroundMode`](../03-modules/cli-background-and-tray.md) | Argumentos + ambiente | Inicia o gravador oculto. |
 | [`SessionHook`](../03-modules/core-pipeline.md) | Ambiente + código de saída | Entrega uma reunião terminada ao comando do usuário. |
 | [`EngineClient`](../03-modules/app-shell-and-services.md) | Todos os anteriores | A única porta do app para o gravador. |
@@ -312,3 +362,9 @@ Apenas olhe.
 6. Por que o `earshot mcp` usa stdin/stdout em vez de uma porta?
    <details><summary>Resposta</summary>O agente o inicia como filho, então já existe um pipe entre eles. Ele é privado
    aos dois processos, não precisa de porta nem de chave, e termina quando o agente o fecha.</details>
+
+7. O gravador e o app escrevem o `tasks.json`. Por que um mutex nomeado serve aqui, se o `details.lock` precisou ser
+   um arquivo?
+   <details><summary>Resposta</summary>O <code>TaskStore</code> só fica com o mutex durante um "ler, alterar,
+   escrever" síncrono numa thread, então é a mesma thread que o libera. O <code>DetailsGenerator</code> segura a sua
+   trava através de <code>await</code>s, em que o código pode continuar em outra thread.</details>

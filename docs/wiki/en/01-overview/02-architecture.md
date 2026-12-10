@@ -2,7 +2,7 @@
 
 [← What Earshot does](01-what-earshot-does.md) · [Overview](01-what-earshot-does.md) · [Home](../README.md) · Next: [The life of a meeting →](03-life-of-a-meeting.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 This page is the map. It shows how the solution is laid out, why there are three projects, how the folders and
 namespaces are organized, how several processes drive **one** recorder, who starts whom, where data lives, how
@@ -149,13 +149,14 @@ files of their own").
 |---|---|---|---|
 | `Configuration/` | `Earshot.Core.Configuration` | `EarshotOptions` and its sections, `ConfigStore`, `ConfigValidator`, `ConfigPath` (dotted keys), `LiveConfig`/`ConfigReloader`, `EarshotPaths`, `FileNameTemplate` | [core-configuration](../03-modules/core-configuration.md) |
 | `Detection/` | `Earshot.Core.Detection` | Who uses the microphone (`AudioSessionMicUsageSource`, `RegistryMicUsageSource`, `CompositeMicUsageSource`), `MicActivityTracker` (start/end/switch events), meeting titles from window titles | [core-detection](../03-modules/core-detection.md) |
-| `Audio/` | `Earshot.Core.Audio` | `DualTrackRecorder` (WASAPI mic + loopback), `TrackWriter`, `WavFile`/`PcmTrackReader`, `SampleConverter`, `AudioDevices`, `RestartBudget`, `MeetingAudioExporter` (MP3) | [core-audio](../03-modules/core-audio.md) |
+| `Audio/` | `Earshot.Core.Audio` | `DualTrackRecorder` (WASAPI mic + loopback), `TrackWriter`, `WavFile`/`PcmTrackReader`, `SampleConverter`, `AudioDevices`, `RestartBudget`, `MeetingAudioExporter` (MP3), `ReplayRecording` (a test copy plays a recorded meeting as if live) | [core-audio](../03-modules/core-audio.md) |
 | `Transcription/` | `Earshot.Core.Transcription` | `WhisperTranscriber`, VAD and speech regions, `ChunkCache`, echo and hallucination filters, model catalog/download/move, GPU and CUDA runtime, vocabulary, `TranscriptSegment`/`TranscriptMerger` | [core-transcription](../03-modules/core-transcription.md) |
 | `Diarization/` | `Earshot.Core.Diarization` | `SherpaSpeakerDiarizer`, windows and their cache, `SpeakerLinker`, `SpeakerAssigner`, voice prints, `VoiceLibrary`, `VoiceTeacher`, `SpeakerRecognizer` | [core-diarization](../03-modules/core-diarization.md) |
-| `Pipeline/` | `Earshot.Core.Pipeline` | `RecordingEngine` (the always-on loop), `SessionInfo`/`SessionStore`, `SessionTranscriber`, `LiveTranscription`, `StatusFile`, `PauseState`, `SessionHook`, progress types | [core-pipeline](../03-modules/core-pipeline.md) |
+| `Pipeline/` | `Earshot.Core.Pipeline` | `RecordingEngine` (the always-on loop), `SessionInfo`/`SessionStore`, `SessionTranscriber`, `LiveTranscription`, `IMeetingCompanion`/`LivePace`/`LiveTranscript` (`MeetingCompanion.cs`), `StatusFile`, `PauseState`, `SessionHook`, progress types | [core-pipeline](../03-modules/core-pipeline.md) |
 | `Output/` | `Earshot.Core.Output` | `TranscriptWriter`, `TranscriptFormat`, `TranscriptLibrary` (list and search), meeting details files, `McpServer` | [core-output](../03-modules/core-output.md) |
 | `Details/` | `Earshot.Core.Details` | Meeting details: `DetailsGenerator`, `LlamaServer`, `ApiDetails`, prompts and catalogs | [core-details](../03-modules/core-details.md) |
-| `Platform/` | `Earshot.Core.Platform` | Windows glue: `EngineControl`, `FrontWindow`, `ChildProcessJob`, `Executables`, `StartupRegistration`, `ApiKeyVault`, `Hotkey`, `Shell` | [core-platform](../03-modules/core-platform.md) |
+| `TaskDetection/` | `Earshot.Core.TaskDetection` | Task detection (off by default): `TaskDetector` (the companion), `TaskPrompt`, `TaskModels`/`ITaskModel`, `TaskFile`/`TaskStore`, `AgentHandoff`, `TaskReplay` | [core-task-detection](../03-modules/core-task-detection.md) |
+| `Platform/` | `Earshot.Core.Platform` | Windows glue: `EngineControl`, `FrontWindow`, `ChildProcessJob`, `Executables`, `StartupRegistration`, `ApiKeyVault`, `Hotkey`, `Shell`, `AppPageRequest` | [core-platform](../03-modules/core-platform.md) |
 | `Retention/` | `Earshot.Core.Retention` | `RetentionService` | [core-retention](../03-modules/core-retention.md) |
 | `Updates/` | `Earshot.Core.Updates` | `UpdateService` (GitHub Releases, swap of the running exe) | [core-updates](../03-modules/core-updates.md) |
 | `Diagnostics/` | `Earshot.Core.Diagnostics` | `Log` | [core-shared](../03-modules/core-shared.md) |
@@ -166,9 +167,9 @@ files of their own").
 | Folder | Namespace | What lives there | Module page |
 |---|---|---|---|
 | `Program.cs` | (top-level statements) | Console setup, after-update cleanup, the Spectre `CommandApp` with every command, release of the recorder lock, restart after an update | [cli-program-and-commands](../03-modules/cli-program-and-commands.md) |
-| `Commands/` | `Earshot.Cli.Commands` | One file per command or command group (`RunCommand`, `StopCommand`, `ControlCommands` = pause/resume/skip, `RecordCommand`, `TranscribeCommand`, `ConfigCommands`...) | [cli-program-and-commands](../03-modules/cli-program-and-commands.md) |
+| `Commands/` | `Earshot.Cli.Commands` | One file per command or command group (`RunCommand`, `StopCommand`, `ControlCommands` = pause/resume/skip, `RecordCommand`, `TranscribeCommand`, `ConfigCommands`, `TasksCommands` = `tasks replay`...) | [cli-program-and-commands](../03-modules/cli-program-and-commands.md) |
 | `Background/` | `Earshot.Cli.Background` | `BackgroundMode` (start the invisible recorder), `TrayIcon` | [cli-background-and-tray](../03-modules/cli-background-and-tray.md) |
-| `Infrastructure/` | `Earshot.Cli.Infrastructure` | `Ui` (messages, config loading, model checks), `Dashboard` (rendering), `DashboardWindow`, `ConsoleWindow` (Win32 console), `CtrlCCancellation`, `StaMessageLoop`, `AfterUpdate`, `RestartRequest` | [cli-program-and-commands](../03-modules/cli-program-and-commands.md), [cli-background-and-tray](../03-modules/cli-background-and-tray.md) |
+| `Infrastructure/` | `Earshot.Cli.Infrastructure` | `Ui` (messages, config loading, model checks), `Dashboard` (rendering), `DashboardWindow`, `ConsoleWindow` (Win32 console), `CtrlCCancellation`, `StaMessageLoop`, `GlobalHotkey` (the task shortcut), `AfterUpdate`, `RestartRequest` | [cli-program-and-commands](../03-modules/cli-program-and-commands.md), [cli-background-and-tray](../03-modules/cli-background-and-tray.md) |
 | `Screenshots/` | `Earshot.Cli.Screenshots` | `ScreenshotHotkey`, `WindowCapture`, `CaptureFeedback`, `Tones` | [cli-screenshots](../03-modules/cli-screenshots.md) |
 
 ### `src/Earshot.App`
@@ -192,28 +193,39 @@ check against any file:
 |---|---|---|
 | **`static class`** | Pure functions (input → output, no hidden state) | `TranscriptMerger.Merge`, `EchoFilter.Remove`, `SpeakerAssigner.Assign`, `MicActivityTracker.Matches` (an `internal static` helper), `FileNameTemplate`, `ConfigPath` |
 | **`static class`** | One-per-process resources, which really are global | `Log` (one log file), `EngineControl` (one recorder lock per process), `FrontWindow` (one window role), `ChildProcessJob` (one job object, created lazily), `EarshotPaths` |
-| **`static class`** | Small file formats read/written in one call | `StatusFile`, `PauseState`, `MeetingVoices`, `WavFile` |
+| **`static class`** | Small file formats read/written in one call | `StatusFile`, `PauseState`, `MeetingVoices`, `WavFile`, `TaskStore`, `AppPageRequest` |
 | **instance** | Things with a lifetime and resources to release (`IDisposable`) | `DualTrackRecorder`, `TrackWriter`, `WhisperTranscriber` (a loaded model), `SherpaSpeakerDiarizer`, `LlamaServer` (a child process), `PcmTrackReader` |
-| **instance** | Things with state that changes over time | `RecordingEngine`, `MicActivityTracker`, `LiveTranscription`, `ConfigReloader`, `SessionStore` |
-| **instance behind an interface** | Seams for tests | `IMicUsageSource`, `IAudioRecorder`, `ITranscriber`, `ISpeakerDiarizer`, `IVoiceEmbedder`, `IMeetingTitleSource` |
+| **instance** | Things with state that changes over time | `RecordingEngine`, `MicActivityTracker`, `LiveTranscription`, `ConfigReloader`, `SessionStore`, `TaskDetector` |
+| **instance behind an interface** | Seams for tests | `IMicUsageSource`, `IAudioRecorder`, `ITranscriber`, `ISpeakerDiarizer`, `IVoiceEmbedder`, `IMeetingTitleSource`, `ITaskModel`, `IMeetingCompanion` (also how task detection plugs into the engine) |
 
 Instances are created by hand (`new`), not by a dependency-injection container. The composition root of the
 recorder is one method, `RunCommand.RunEngineAsync`:
 
 ```csharp
+// Task detection: does nothing unless turned on (TaskDetection.Enabled), and can be turned on and off live.
+await using var tasks = new TaskDetector(options);
+// A test copy may play a recorded meeting again as the meeting being recorded (EARSHOT_REPLAY): never the real install.
+var replay = ReplayRecording.FromEnvironment();
 var engine = new RecordingEngine(
     options,
-    new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
-    () => new DualTrackRecorder(options.Audio),
+    replay ?? (IMicUsageSource)new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
+    replay is null ? () => new DualTrackRecorder(options.Audio) : replay.CreateRecorder,
     () => new WhisperTranscriber(options.Model, options.Transcription),
     stateDirectory: EarshotPaths.LocalDir,
-    titleSource: new WindowTitleSource(),
-    voices: () => Earshot.Core.Diarization.VoiceLibrary.Load());
+    titleSource: replay ?? (IMeetingTitleSource)new WindowTitleSource(),
+    voices: () => Earshot.Core.Diarization.VoiceLibrary.Load())
+{
+    Companion = tasks,
+};
 ```
 
 Note the **factories** (`Func<IAudioRecorder>`, `Func<ITranscriber>`): the engine creates a fresh recorder for
 each meeting and a fresh transcriber for each job, and disposes it after, so a model or an audio device is held
 only while needed. Tests pass factories that return fakes.
+
+`Companion` is the one optional piece: an `IMeetingCompanion` the engine asks for the pace of its live passes and
+tells what happens to each meeting, never waiting for it ([Task detection](../03-modules/core-task-detection.md)).
+`ReplayRecording` is used only when both `EARSHOT_HOME` and `EARSHOT_REPLAY` are set.
 
 The app's view models use `virtual` methods on `EngineClient` for the same purpose: tests subclass it (see
 `tests/Earshot.App.Tests/Support/Fakes.cs`).
@@ -248,9 +260,12 @@ flowchart LR
     SJ --> MCP["earshot mcp"]
     APP -.->|"TryOpenExisting = running?"| M
     CLI -.->|"TryOpenExisting = running?"| M
+    TJ[("tasks.json<br/>(mutex Local\Earshot.Tasks)")]
+    E -->|"task detection"| TJ
+    APP -->|"sent, dismissed, paused"| TJ
 ```
 
-Three mechanisms, each from [Inter-process communication](../08-concepts/inter-process-communication.md):
+The mechanisms, each from [Inter-process communication](../08-concepts/inter-process-communication.md):
 
 | Need | Mechanism | Code |
 |---|---|---|
@@ -258,6 +273,8 @@ Three mechanisms, each from [Inter-process communication](../08-concepts/inter-p
 | "Stop", "retry failed", "reread the pause", "skip this meeting" | **Named auto-reset events** | `EngineControl.Request*` / `Listen*` |
 | "What is it doing?" | A **JSON file** rewritten every second | `StatusFile.Write` / `Read` |
 | Data that goes with a command (until when to pause) | A **JSON file** + an event to say "reread it" | `PauseState` + `RequestPauseReload` |
+| Two writers of one file (the recorder adds tasks, the app marks them sent or dismissed) | A **named mutex** `Local\Earshot.Tasks` held while reading, changing and writing, waited up to 30 s, never written without (`IOException` instead) | `TaskStore.Update`, `UpdateMeeting`, `Move` |
+| "Open the app on this page" (a tray balloon about a task) | A **small file** read once | `AppPageRequest` (`open-page.txt`, ignored after a minute) |
 
 ### The lock: `EngineControl`
 
@@ -424,6 +441,18 @@ private static async Task PublishStatusAsync(Func<StatusSnapshot> snapshot, Task
 `FileShare.ReadWrite | FileShare.Delete` so they never block the writer's move, and treat any I/O or JSON error
 as "no status" (`null`).
 
+With task detection on, the snapshot also has `Tasks`, a `TaskDetectionStatus` written by `TaskDetector.Status()`:
+
+| Field | Content |
+|---|---|
+| `State` | `setup` (the model cannot be used: no key, not downloaded, transcription off), `ready`, `listening`, `paused`, `error`, `finishing` |
+| `Count`, `New` | How many tasks the current (or last) meeting has, and how many are still new |
+| `Revision` | The task file's revision: the app reads the file again only when it changes |
+| `File`, `LiveTranscript` | Paths of the meeting's `tasks.json` and `live.md` (the MCP tools `list_tasks` and `live_transcript` read them) |
+| `Model`, `Problem`, `Paused` | The model's name, why it cannot run or why the last check failed, and whether the user paused detection for this meeting |
+
+**Never what was said**: counts and paths only. With detection off, `Tasks` is `null`.
+
 A snapshot older than `StatusSnapshot.StaleAfter` (5 s) is considered **stale**: the file may be left over from
 a recorder that was killed before its `finally` deleted it. That is why every reader checks **both** the mutex
 and the age:
@@ -494,10 +523,11 @@ flowchart TB
     USER -->|"Start menu"| APP["earshot-app.exe"]
     APP -->|"EngineClient.Start() if not running"| REC
     APP -->|"RunCli('update')"| UPD["earshot.exe update"]
-    REC -->|"Details.Generate (local)"| LS["llama-server.exe<br/>(in a job object)"]
+    REC -->|"Details.Generate or TaskDetection (local)"| LS["llama-server.exe<br/>(in a job object)"]
     REC -->|"Output.OnSessionComplete"| CMD["cmd.exe /d /s /c ..."]
     REC -->|"after an update"| REC2["new earshot.exe run --background<br/>--after-update &lt;pid&gt;"]
-    TRAY["tray: Open Earshot"] -->|"Shell.Open"| APP
+    TRAY["tray: Open Earshot,<br/>or a task balloon (open-page.txt)"] -->|"Shell.Open"| APP
+    APP -->|"a click on Send: codex:// claude://"| AGAPP["Codex / Claude app"]
     AGENT((AI agent)) -->|stdio| MCP["earshot.exe mcp"]
 ```
 
@@ -547,9 +577,10 @@ role (commit `bab1ddf`, "Run in the background with a notification-area (tray) i
 | Thread | Created by | Runs |
 |---|---|---|
 | Main thread | .NET | `Program.cs` until the first `await`, then waits for `Main` to finish |
-| Thread-pool threads | `async` continuations, `Task.Run` | engine loop, worker loop, status publisher, config reloader, update loop, retention loop, event callbacks, live passes |
+| Thread-pool threads | `async` continuations, `Task.Run` | engine loop, worker loop, status publisher, config reloader, update loop, retention loop, event callbacks, live passes, task checks |
 | "Earshot tray" (STA) | `StaMessageLoop` | WinForms message loop: `NotifyIcon`, menu, 1-s refresh timer |
 | "Earshot screenshots" (STA) | `StaMessageLoop` | the hidden window that receives the global hotkey |
+| "Earshot task" (STA) | `GlobalHotkey` | the hidden window that receives `TaskDetection.Hotkey` (`Shift+Win+K`); only while task detection is on |
 | WASAPI capture threads | NAudio | `DataAvailable` callbacks for the microphone and the loopback |
 | Native threads | whisper.cpp, sherpa-onnx | model inference |
 
@@ -559,11 +590,12 @@ The whole topic is taught in [Concurrency and processes](../02-fundamentals/07-c
 
 | Child | Started by | Tied to Earshot's lifetime? |
 |---|---|---|
-| `llama-server.exe` | `LlamaServer.StartAsync` (recorder, app or `earshot details run`) | **Yes**: `ChildProcessJob.Add` puts it in a job with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, so it dies even if Earshot crashes. Also killed explicitly by `DisposeAsync`. |
+| `llama-server.exe` | `LlamaServer.StartAsync` (recorder, app or `earshot details run`; also `TaskModels.CreateAsync` for task detection with the local model, stopped when the meeting ends) | **Yes**: `ChildProcessJob.Add` puts it in a job with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, so it dies even if Earshot crashes. Also killed explicitly by `DisposeAsync`. |
 | `cmd.exe` running `Output.OnSessionComplete` | `SessionHook.RunAsync` | **No**: "the command keeps running" after the 30-minute watch timeout; it is the user's command. |
 | The recorder | the launcher, the dashboard, the app | **No**: it must outlive them (closing the window never stops recording). |
 | The next version after an update | `UpdateService.Restart` | **No**: it replaces the current process. |
 | `earshot.exe <command>` | the app (`EngineClient.RunCli`) | No; the app waits for it (10 min max). |
+| The Codex or Claude app, or a tool of the user's (`TaskDetection.Tools`) | the app, on a click (`AgentHandoff.Open`: the link through the shell) | **No**: it is the user's app; Earshot only hands it the prompt. |
 
 ---
 
@@ -624,6 +656,7 @@ current.Audio = fresh.Audio;
 current.Output = fresh.Output;
 current.Retention = fresh.Retention;
 current.Details = fresh.Details;
+current.TaskDetection = fresh.TaskDetection;
 ```
 
 This works because every component **reads its section when it next needs it** (`_options.Transcription...`
@@ -759,7 +792,17 @@ flowchart TB
     Retention --> Output
     Retention --> Pipeline
     Retention --> Audio
+    Retention --> TaskDetection
     Updates --> Platform
+    TaskDetection --> Pipeline
+    TaskDetection --> Output
+    TaskDetection --> Transcription
+    TaskDetection --> Details
+    TaskDetection --> Platform
+    TaskDetection --> Audio
+    Pipeline -.->|TaskDetectionStatus| TaskDetection
+    Output -.->|"TaskStore (MCP)"| TaskDetection
+    Audio -->|"ReplayRecording"| Detection
 ```
 
 ```mermaid
@@ -770,6 +813,7 @@ flowchart LR
     Configuration -.->|"Hotkey (validation)"| Platform
     Configuration -.->|"catalogs (validation)"| Details
     Configuration -.->|"MeetingTitle.Slug"| Detection
+    Configuration -.->|"AgentHandoff.LinkProblem (validation)"| TaskDetection
     Platform --> Configuration
 ```
 
@@ -778,9 +822,13 @@ What the map tells you:
 - **`Pipeline` is the hub.** It is the only folder that uses Detection, Audio, Transcription, Diarization,
   Output and Details together: it orchestrates; the others do one job each.
 - **`Detection` is a leaf** (it only logs). It can be understood and tested alone.
+- **`TaskDetection` sits beside `Pipeline`, not inside it.** The engine knows it only as an `IMeetingCompanion`
+  (declared in `Pipeline`); the CLI plugs it in. Off, it changes nothing in the order above.
 - **Dotted arrows are back-references**: small types used "upwards" (`Audio` → `Pipeline.SessionInfo` in
   `MeetingAudioExporter`; `Output` → `Pipeline.StatusSnapshot` in `McpServer`; `Diarization` →
-  `Pipeline.InlineProgress`; `Configuration` → `Details`/`Platform`/`Detection` for validation and file names).
+  `Pipeline.InlineProgress`; `Configuration` → `Details`/`Platform`/`Detection` for validation and file names;
+  `Pipeline` → `TaskDetection.TaskDetectionStatus` in `StatusSnapshot`; `Output` → `TaskStore` in `McpServer`;
+  `Configuration` → `AgentHandoff.LinkProblem` to check `TaskDetection.Tools`).
   They form cycles between namespaces. Inside one assembly that compiles fine; it only matters if a folder were
   ever moved to its own project.
 - **Root helpers** (`SafeFile`, `CacheKey`, `HashedDownload`, `AppInfo`) are used across folders and depend on

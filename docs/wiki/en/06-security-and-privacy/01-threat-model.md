@@ -2,7 +2,7 @@
 
 [← Support and troubleshooting](../05-operations/04-support-and-troubleshooting.md) · [Home](../README.md) · Next: [Points of attention →](02-points-of-attention.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 > 📖 **From scratch:** [Cryptographic hash](../08-concepts/cryptographic-hash.md),
 > [Code signing](../08-concepts/code-signing.md), [Credential Manager](../08-concepts/credential-manager.md),
@@ -49,9 +49,10 @@ about two things:
 | **Transcripts** (Markdown) and **summaries** | `Documents\Earshot\Transcripts` by default (or `Output.TranscriptsDir`) | The conversation in searchable text |
 | **Screenshots** taken during meetings | Session folder, then next to the transcript | May show shared screens, documents, faces |
 | **Meeting details** (subject, tags, people, summary) | Next to the transcript | Derived from the content |
+| **Task lists** (`tasks.json`, then `<name>.tasks.json`) and the **live transcript** (`live.md`) | The recording folder while the meeting goes on; the task list then next to the transcript | Quotes of what was said, who asked, project folders; `live.md` is the meeting so far |
 | **Voice prints** (`voices.json`) | Local data folder | Biometric-like data: embeddings that identify a person's voice |
 | **AI provider API keys** | Windows Credential Manager, target `Earshot/<provider>` | Money and access to the user's AI account |
-| **Settings** (`config.json`) | `%APPDATA%\Earshot` | Contains `OnSessionComplete` (a command that runs) and `Updates.Repository` (where code comes from) |
+| **Settings** (`config.json`) | `%APPDATA%\Earshot` | Contains `OnSessionComplete` (a command that runs), `Updates.Repository` (where code comes from) and `TaskDetection.Tools` (links the shell opens on a click) |
 | **The executables** | `%LOCALAPPDATA%\Programs\Earshot` | Run with the user's rights, hold the microphone |
 | **Native runtimes and models** | Models folder; CUDA and llama.cpp folders | Native code (DLLs, `llama-server.exe`) and files parsed by native code |
 | **Logs and `status.json`** | Local data folder | Must stay metadata only |
@@ -68,17 +69,19 @@ flowchart LR
         CM[("Credential Manager")]
         L["llama-server.exe<br/>127.0.0.1, one-time key"]
         A["AI agent / MCP client<br/>(user's choice)"]
+        AG["Codex / Claude app<br/>(user's choice)"]
         O["Other programs of the same user"]
         E --- F
         E --- CM
         E --> L
         A -->|"stdio: earshot mcp"| E
+        E -->|"a click: codex:// claude:// link<br/>(prompt written, not sent)"| AG
         O -.->|"same rights"| F
     end
     E -->|"HTTPS"| GH["GitHub<br/>releases API + assets"]
     E -->|"HTTPS"| HF["Hugging Face<br/>models"]
     E -->|"HTTPS, only with earshot gpu install"| NV["NuGet + NVIDIA"]
-    E -->|"HTTPS, only if a provider is chosen"| AI["Anthropic / OpenAI / Google"]
+    E -->|"HTTPS, only if a provider is chosen<br/>(details; task detection: every few seconds)"| AI["Anthropic / OpenAI / Google"]
     OU["Other Windows users"] -.->|"blocked by profile ACLs"| F
 ```
 
@@ -90,8 +93,9 @@ flowchart LR
 | Administrators / malware with admin rights | — | Out of scope: can read anything |
 | The network (Wi-Fi, proxies) | No | Sees connections; HTTPS protects the content and the server identity |
 | GitHub, Hugging Face, NuGet, NVIDIA | Partly: they deliver code and models | A compromised account or file there is a supply-chain attack |
-| The AI provider the user chose | Trusted with the transcript text by the user's choice | Receives transcripts and the vocabulary |
-| The AI agent connected over MCP | Trusted by the user's choice | Can search and read every transcript |
+| The AI provider the user chose | Trusted with the transcript text by the user's choice | Receives transcripts and the vocabulary; with task detection, the lines just said, while the meeting goes on |
+| The AI agent connected over MCP | Trusted by the user's choice | Can search and read every transcript; with task detection on, also the live transcript and the tasks |
+| The Codex or Claude app, or a tool of the user's (`TaskDetection.Tools`) | Trusted by the user's choice, one click at a time | Receives one task's prompt (title, description, quote, who asked, folder) in the link that opens it; the user reads it and sends it there |
 | Other meeting participants | — | Their voices are recorded; consent is the user's responsibility (README) |
 
 ---
@@ -110,7 +114,8 @@ All network code was found by searching for `https://`, `HttpClient` and `GetAsy
 | 6 | `api.nuget.org` (whisper.net CUDA package) and `developer.download.nvidia.com` (CUDA runtime, cuBLAS) | Only `earshot gpu install` | — | **Native DLLs** (~600 MB) | HTTPS; **pinned SHA-256 and size** per package ([`CudaRuntime`](../../../../src/Earshot.Core/Transcription/CudaRuntime.cs)) | — |
 | 7 | `github.com/ggml-org/llama.cpp/releases/download/b13004/...` and Hugging Face GGUF models | Only when the user downloads the local language model for meeting details | — | `llama-server.exe` + DLLs, a GGUF model | HTTPS; **pinned SHA-256 and size** ([`DetailsCatalog`](../../../../src/Earshot.Core/Details/DetailsCatalog.cs), checked in [`DetailsSetup`](../../../../src/Earshot.Core/Details/DetailsSetup.cs)) | — |
 | 8 | `api.anthropic.com`, `api.openai.com`, `generativelanguage.googleapis.com` | Only when the user chose a provider and saved a key | **Transcript text, vocabulary**, the API key | Generated details | HTTPS + host allow-list + default port enforced by the `Guard` handler; key redacted from error messages | Redirects are followed by the inner handler, below the Guard (see Inside) |
-| 9 | `127.0.0.1:<random port>` (llama-server) | While writing details with the local model | Transcript text | Generated details | Loopback only, one-time key, `--offline` | Port chosen by "bind to 0 then close" (see Inside) |
+| 9 | `127.0.0.1:<random port>` (llama-server) | While writing details with the local model, or detecting tasks with it (`TaskModels`, stopped when the meeting ends) | Transcript text | Generated details, tasks | Loopback only, one-time key, `--offline` | Port chosen by "bind to 0 then close" (see Inside) |
+| 10 | The same three provider hosts, through the same `ApiDetails` client (`TaskModels.CreateAsync`) | Only with `TaskDetection.Enabled` and a provider: every `TaskDetection.IntervalSeconds` (15 s) while a meeting is recorded, and once on its final transcript | **The lines just transcribed** and the `ContextMinutes` (2) before them, the meeting's title, the titles of the tasks already found, the user's project names and keywords, the API key | Tasks (JSON following `TaskPrompt.Schema()`) | Same Guard, HTTPS, redaction as row 8 | With the default `TaskDetection.Provider = "summaries"`, the provider is the one chosen for AI summaries: choosing a provider there also sends live meeting text once detection is on |
 
 What does **not** exist in the code: telemetry, crash reporting, analytics, accounts, licence checks, remote
 configuration. No code path sends audio anywhere.
@@ -230,6 +235,47 @@ Limits: between closing the probe listener and llama-server binding the port, an
 that port and pose as the server; Earshot would then send it the transcript (the key protects the server, not
 the client). This needs malicious code already running as the user, which is out of scope below.
 
+### Inside: handing a task to an agent
+
+A task leaves Earshot only when the user clicks *Send* on its card ([`AgentHandoff`](../../../../src/Earshot.Core/TaskDetection/AgentHandoff.cs)).
+The app copies the prompt and opens a link with the shell (`Process.Start` with `UseShellExecute`):
+`codex://new?prompt=…&path=…`, `claude://code/new?…` or `claude://claude.ai/new?q=…`, each value encoded with
+`Uri.EscapeDataString`. The agent's app opens with the prompt **written and not sent**: the user reads it and
+sends it there. A tool of the user's own is a name and a link with `{prompt}`; before it is used, and when the
+settings are validated, the link must pass `LinkProblem`:
+
+```csharp
+public static string? LinkProblem(string? link)
+{
+    if (string.IsNullOrWhiteSpace(link))
+    {
+        return "is empty";
+    }
+
+    if (link.Length > 2000)
+    {
+        return "is longer than 2000 characters";
+    }
+
+    if (!link.Contains("{prompt}", StringComparison.Ordinal))
+    {
+        return "must contain {prompt}";
+    }
+
+    if (Scheme(link) is not { } scheme)
+    {
+        return "must start with a scheme such as https: or myapp:";
+    }
+
+    return scheme is "file" ? "cannot open a file" : null;
+}
+```
+
+The scheme must have two letters or more (`^([A-Za-z][A-Za-z0-9+.-]+):`), so `C:\Windows\notepad.exe {prompt}` (a
+drive letter) and `notepad.exe {prompt}` (no scheme) are refused like `file:`: the shell would run them as
+programs. What it does not refuse: any other scheme a program registered on the computer. A tool's link is
+therefore like `OnSessionComplete`: whoever can write `config.json` chooses what a click opens.
+
 ### Inside: MCP, letting an agent read meetings
 
 `earshot mcp` ([`McpServer`](../../../../src/Earshot.Core/Output/McpServer.cs)) speaks JSON-RPC over
@@ -240,7 +286,13 @@ the client). This needs malicious code already running as the user, which is out
 private static JsonObject ReadOnly() => new() { ["readOnlyHint"] = true, ["openWorldHint"] = false };
 ```
 
-(hints to the client that the tools change nothing and touch no outside world). `read_meeting` goes through
+(hints to the client that the tools change nothing and touch no outside world). With task detection on
+(`tasksEnabled`, read from `config.json` at each call) three more tools appear, read-only too: `live_transcript`
+reads the `live.md` that `status.json` names (`Tasks.LiveTranscript`), only while the recorder is fresh and
+recording; `list_tasks` and `get_task` read the task files. `get_task` quotes the lines around a task from its
+transcript only when that transcript is inside the transcripts folder, and from the live transcript only for a
+task of the meeting still going on (commit `94c0968`). The live path itself is taken from `status.json` as it is.
+`read_meeting` goes through
 [`TranscriptLibrary.Read`](../../../../src/Earshot.Core/Output/TranscriptLibrary.cs):
 
 ```csharp
@@ -270,7 +322,8 @@ its provider (README: "That is your decision, one transcript at a time").
 | **Same-user programs** | Can read every file, read the API key through the Credential Manager API, edit `config.json`, signal Earshot's named events (`Local\Earshot.*`: stop, skip which deletes the current meeting, retry, pause), or take its lock. Windows offers no boundary here; out of scope |
 | **`Output.OnSessionComplete`** | Runs `cmd.exe /d /s /c "<command>"` hidden, with the meeting's paths in environment variables, for up to 30 min ([`SessionHook`](../../../../src/Earshot.Core/Pipeline/SessionHook.cs)). It is a feature, not a flaw, but it means `config.json` is code: whoever can write it can run commands at every meeting end |
 | **`Updates.Repository`** | Same: a setting that decides where the next executable comes from |
-| **Logs and `status.json`** | Hold metadata by design. They do contain app names, file names (with meeting titles by default), paths (with the user name), exception messages and, with meeting details on, the generated subject and tags ([Support](../05-operations/04-support-and-troubleshooting.md)) |
+| **Logs and `status.json`** | Hold metadata by design. They do contain app names, file names (with meeting titles by default), paths (with the user name), exception messages and, with meeting details on, the generated subject and tags ([Support](../05-operations/04-support-and-troubleshooting.md)). The task part of `status.json` (`TaskDetectionStatus`) is counts and paths only; the detector logs a task by its id |
+| **Task lists, `live.md`, balloons, clipboard** | The task files and `live.md` are plain files like the transcripts (`live.md` is rewritten at every live pass, in the recording folder). The *Task detected* balloon shows the task's title. Each *Send* or *Copy* puts the prompt (with its quote) on the clipboard, where Windows' clipboard history can keep it |
 | **Single-file extraction** | The self-contained bundle extracts some native DLLs to a per-user temp folder at first start ([.NET publishing](../02-fundamentals/06-dotnet-publishing.md)); a same-user program could plant DLLs there. Same-user scope |
 | **Temp files of the installer** | `path.ps1` is extracted to NSIS's private plugins folder and run with `-ExecutionPolicy Bypass`; same-user scope |
 | **Deleting data** | Retention never deletes failed meetings; the uninstaller never deletes transcripts; `cleanup` has a `--dry-run` and stops on a mistyped option (commit `95406e0`) |
@@ -297,7 +350,8 @@ its provider (README: "That is your decision, one transcript at a time").
 |---|---|---|
 | Network | No telemetry; every connection HTTPS; AI hosts allow-listed; llama.cpp offline and loopback | Whisper, diarization and VAD downloads unpinned |
 | Code integrity | Pinned hashes for CUDA and llama.cpp; update checksum mandatory when published | Auto-install by default; checksum from the same release; no signature verification; signing not active |
-| Local data | Everything under the user profile; logs metadata by design; strict MCP path check | No explicit ACLs; Documents may sync to the cloud; logs carry titles and generated subjects |
+| Local data | Everything under the user profile; logs metadata by design; strict MCP path check | No explicit ACLs; Documents may sync to the cloud; logs carry titles and generated subjects; task titles in balloons |
+| Task detection | Off by default; local model possible; nothing sent to an agent without a click; tool links checked | With a provider, meeting text leaves every few seconds; any registered scheme accepted in a tool's link |
 | Secrets | API keys in Credential Manager, local-machine persistence, redacted errors | Key held as a .NET string; redirect behavior below the Guard |
 
 ---
@@ -317,7 +371,9 @@ its provider (README: "That is your decision, one transcript at a time").
 6. What prevents an MCP client from reading `C:\Windows\win.ini` through `read_meeting`?
    <details><summary>Answer</summary><code>TranscriptLibrary.Read</code> normalizes the path and requires it to start with the transcripts folder plus a separator, not be a summary, and parse as an Earshot transcript.</details>
 7. Why are same-user programs "out of scope", and which Earshot settings make that boundary matter?
-   <details><summary>Answer</summary>Windows gives them the same rights as Earshot, so no app-level measure stops them. <code>OnSessionComplete</code> and <code>Updates.Repository</code> turn write access to <code>config.json</code> into running code.</details>
+   <details><summary>Answer</summary>Windows gives them the same rights as Earshot, so no app-level measure stops them. <code>OnSessionComplete</code> and <code>Updates.Repository</code> turn write access to <code>config.json</code> into running code (and <code>TaskDetection.Tools</code> into what a click opens).</details>
+8. Why does `LinkProblem` refuse `C:\Windows\notepad.exe {prompt}` although it is a valid path?
+   <details><summary>Answer</summary>The link is opened with the shell, which would run a path or a program. Only links with a scheme of two letters or more (not a drive letter), other than <code>file:</code>, and with <code>{prompt}</code> are accepted.</details>
 
 📚 Going deeper:
 [OWASP threat modeling](https://owasp.org/www-community/Threat_Modeling) ·

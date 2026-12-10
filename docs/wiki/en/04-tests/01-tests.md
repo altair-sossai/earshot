@@ -2,7 +2,7 @@
 
 [← Agent skill](../03-modules/agent-skill.md) · [Home](../README.md) · Next: [Build and publish →](../05-operations/01-build-and-publish.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 > 📖 **From scratch:** [Automated tests](../08-concepts/automated-tests.md) (unit, integration, fakes, xUnit
 > facts and theories) and, for the WPF part, [Message loop and STA](../08-concepts/message-loop-and-sta.md).
@@ -12,7 +12,7 @@ Folders: [`tests/Earshot.Tests`](../../../../tests/Earshot.Tests) and
 
 ```
 tests/
-├── Earshot.Tests/                       ← Core and command line: 406 [Fact]/[Theory] + 2 [LocalModelFact]
+├── Earshot.Tests/                       ← Core and command line: 435 [Fact]/[Theory] + 2 [LocalModelFact]
 │   ├── Earshot.Tests.csproj             ← references Earshot.Core and Earshot.Cli (so earshot.exe is built next to the tests)
 │   ├── Support/
 │   │   ├── AudioFactory.cs              ← synthetic audio: sine tones, "words", silence, as 16 kHz WAV files
@@ -25,16 +25,16 @@ tests/
 │   │   ├── TestSetup.cs                 ← module initializer: logs go to %TEMP%\earshot-tests\logs
 │   │   └── TestVault.cs                 ← a Credential Manager vault with a random prefix, emptied at the end
 │   ├── Audio/ Cli/ Configuration/ Details/ Detection/ Diagnostics/ Diarization/
-│   ├── Output/ Pipeline/ Platform/ Retention/ Screenshots/ Transcription/ Updates/
+│   ├── Output/ Pipeline/ Platform/ Retention/ Screenshots/ TaskDetection/ Transcription/ Updates/
 │   └── DurationsTests.cs
-└── Earshot.App.Tests/                   ← the WPF app: 61 [Fact]/[Theory]
+└── Earshot.App.Tests/                   ← the WPF app: 71 [Fact]/[Theory]
     ├── Earshot.App.Tests.csproj         ← UseWPF, references Earshot.Core and Earshot.App, links TempDirectory.cs
     ├── Support/
     │   ├── Fakes.cs                     ← StoppedEngine (never starts a recorder), NoDialogs (every dialog says "no")
     │   └── WpfApp.cs                    ← one WPF Application on an STA thread of its own, with the app's real styles
     ├── TestSetup.cs                     ← module initializer: logs go to %TEMP%\earshot-app-tests\logs
     └── *Tests.cs                        ← details, models, engine client, executables, front window, localization,
-                                           settings, setup, state, theme, views
+                                           settings, setup, state, tasks, theme, views
 ```
 
 | Outside the test folders | Role in testing |
@@ -78,6 +78,8 @@ flowchart LR
         H[api.anthropic.com ...]
         G[GitHub Releases]
         V[Credential Manager: Earshot/...]
+        LM[Language model that finds tasks]
+        SH[Shell: codex:// claude:// links]
     end
     subgraph Test["What the tests use instead"]
         FR[FakeRecorder: writes 1 s of silence]
@@ -87,6 +89,8 @@ flowchart LR
         FH[FakeHttpServer on localhost]
         RH[StubHandler / RoutingHandler]
         TV[TestVault: EarshotTests.random/...]
+        FMOD[FakeModel: scripted JSON answers]
+        OL[OpenLink / CopyText: lists]
     end
     M -.-> FR
     R -.-> FM
@@ -95,12 +99,17 @@ flowchart LR
     H -.-> FH
     G -.-> RH
     V -.-> TV
+    LM -.-> FMOD
+    SH -.-> OL
 ```
 
 This works because the production code was written with **seams**: `RecordingEngine` takes an
 `IMicUsageSource`, a `Func<IAudioRecorder>` and a `Func<ITranscriber>`; `UpdateService` takes an `HttpClient`;
 `ApiDetails` takes an `ApiConnection` (a vault and a test server URL); `FrontWindow.Name` and
-`DashboardWindow.Name` can be changed. See each module page for the interfaces.
+`DashboardWindow.Name` can be changed; `RecordingEngine.Companion` takes any `IMeetingCompanion`; `TaskDetector`
+takes the model's factory (`ITaskModel`), the "why can't it run" check and a `TimeProvider`; the app's
+`TasksViewModel` takes `OpenLink`, `CopyText` and `IsInstalled`, so no test opens a real app or touches the
+clipboard. See each module page for the interfaces.
 
 ---
 
@@ -541,7 +550,7 @@ after another. Tests that share global state must be put in the same collection,
 ## Catalog of test classes
 
 Counts are `[Fact]`/`[Theory]` attributes per class (a `[Theory]` with several `[InlineData]` rows counts once
-here but runs once per row). Total: **467** (406 in `Earshot.Tests`, 61 in `Earshot.App.Tests`), plus 2
+here but runs once per row). Total: **506** (435 in `Earshot.Tests`, 71 in `Earshot.App.Tests`), plus 2
 `[LocalModelFact]` that are skipped unless configured.
 
 ### Audio ([module](../03-modules/core-audio.md))
@@ -616,6 +625,7 @@ here but runs once per row). Total: **467** (406 in `Earshot.Tests`, 61 in `Ears
 | `RecordingEngineRetryTests` | 3 | Sessions interrupted by a crash resume; a meeting that keeps crashing is marked failed instead of retried forever; retry transcribes failed meetings again |
 | `RecordingEngineLiveTranscriptionTests` | 2 | A long meeting is transcribed while recording and the model is unloaded before the final pass; no live pass when off or short |
 | `RecordingEngineHandOffTests` | 3 | Record-only mode saves compressed tracks and runs the hook; the hook gets the transcript; details written after the transcript when asked |
+| `RecordingEngineCompanionTests` (`Pipeline/RecordingEngineCompanionTests.cs`) | 3 | With a companion's pace, live passes start at once and every 15 s, even with `WhileRecording` off, and the companion hears each pass, the end and the transcript; a `null` pace keeps the engine's own (no pass under 2 min); a companion that throws never stops the recording or the transcript |
 | `QueueProgressTests` | 10 | Progress shares per phase; live pass as far as its slowest track; time-left estimate; phases in order; queue listed; queue survives the status file and older status files still read; dashboard bars |
 | `MeetingTitleSamplerTests` | 4 | Window titles read at most every 10 s; nothing without app/source/readable windows; most seen name kept; a new meeting reads again at once |
 | `SessionStoreTests` | 7 | Create/save/find unfinished; find failed only; screenshots persisted (and the 0.1.10 relative layout); clashing folder names numbered; invalid metadata ignored; moving recordings relinks transcripts |
@@ -634,6 +644,15 @@ here but runs once per row). Total: **467** (406 in `Earshot.Tests`, 61 in `Ears
 | `TranscriptFilesTests` | 2 | `.md`/`.txt` listed in every folder; only retention skips hidden files |
 | `TranscriptLibraryTests` (`Output/TranscriptLibraryTests.cs`) | 7 | Headers with less in them, foreign files ignored; newest first; search needs every term, ignores accents, reads summaries; **reads only transcripts inside the folder**; dates and periods parsed |
 | `McpServerTests` | 5 | Initializes and lists **read-only** tools; search/list/read; errors reported without stopping; recorder status; one answer per line |
+
+### Task detection ([module](../03-modules/core-task-detection.md))
+
+| Class | Tests | What it proves |
+|---|---|---|
+| `TaskDetectorTests` (`TaskDetection/TaskDetectorTests.cs`) | 12 | With a `FakeModel`: a task found in the new lines is written with its project folder; only lines not read yet are sent, and a task is not listed twice; at the end the lines the live passes had not reached are read and the file moves next to the transcript; a task sent while the meeting is transcribed stays sent and is found once its file moved; `12:34` is minutes and seconds; **the log never holds what was said**; off it does nothing; without a usable model no faster pace; a meeting paused in its file is no longer read; the shortcut adds a card and reads the minute before again; "same task?" check (theory ×2); the answer is read even with text around it |
+| `AgentHandoffTests` | 7 | The default prompt has the task, the questions and its id; a template of the settings wins; links open Codex in the folder and Claude in its Code tab or a chat; the folders Codex trusts are read; what the model wrote is never taken for a placeholder; a long prompt is shortened without splitting an emoji; marking a task sent keeps where it went |
+| `TaskToolsTests` | 4 | The main button comes first and hidden ones are left out; a tool's link gets the prompt, folder and title encoded; **only links with `{prompt}` and a scheme are allowed** (theory ×7: a path, a program, `file:` and an empty link refused); the settings check the tools |
+| `TaskMcpTests` | 2 | The task tools are listed (and callable) only while detection is on; `get_task` gives the task with the meeting lines around it, `list_tasks` lists it, `live_transcript` reads `live.md` (also its last minutes only) |
 
 ### Details ([module](../03-modules/core-details.md))
 
@@ -666,7 +685,7 @@ variable is missing, so these tests show as *skipped* (not silently passing) in 
 | `SafeFileTests` (`Platform/SafeFileTests.cs`) | 5 | Quiet deletes (present, absent, in use), folder delete, `Try`, atomic UTF-8 write without BOM and without leftovers ([atomic file writes](../08-concepts/atomic-file-writes.md)) |
 | `ShellTests` | 1 | Opening something missing is logged, not thrown |
 | `StartupRegistrationTests` | 1 | The installed Earshot keeps the `Earshot` entry; a copy with its own home gets `Earshot.<hash>`; the test override name (commit `ffd3ac5`) |
-| `RetentionTests` (`Retention/RetentionTests.cs`) | 9 | Old transcripts deleted, recent kept; files Earshot did not write never touched; pending/failed recordings never deleted; companions go with their transcript; dry run counts the same; `0` days keeps everything; 30-day defaults |
+| `RetentionTests` (`Retention/RetentionTests.cs`) | 10 | Old transcripts deleted, recent kept; files Earshot did not write never touched; pending/failed recordings never deleted; companions go with their transcript; dry run counts the same; `0` days keeps everything; 30-day defaults; task lists go after their own days (`TaskDetection.KeepDays`) even when the transcripts stay |
 | `HotkeyTests` (`Screenshots/ScreenshotTests.cs`) | 3 | Shortcut parsing and rejection; validated only when screenshots are enabled |
 | `ScreenshotTranscriptTests` | 5 | Screenshots placed and linked (angle brackets for spaces), copied next to the transcript, deleted with old transcripts |
 | `ToneTests` | 1 | Feedback sounds are short valid WAV files |
@@ -701,6 +720,7 @@ variable is missing, so these tests show as *skipped* (not silently passing) in 
 | `FrontWindowTests` | 4 | One Earshot window at a time across processes, with test kernel object names |
 | `SetupTests` | 4 | First run writes speaker names in the meetings' language |
 | `StateTests` | 4 | How the status file is shown; pages refresh when opened |
+| `TasksTests` | 10 | A check that changes nothing shown keeps the cards; the tasks of recent meetings shown as cards; sending opens the chosen app with the prompt, copies it and marks the task sent; the second button sends to the other app; the buttons follow the settings, the main one first; a tool of the user's becomes a button that opens its link with the prompt; without the app only the prompt is copied; dismissing and restoring is saved; off it says so and turning it on is saved; a project is saved once it has a name and a folder |
 
 ---
 
@@ -760,7 +780,9 @@ dotnet test tests/Earshot.Tests --filter "FullyQualifiedName~LocalModelTests"
 > ⚠️ **Watch out.** A few tests do touch the machine, always under their own names: the Credential Manager
 > (`EarshotTests.<random>/...`, removed at the end), localhost ports (`FakeHttpServer`), kernel objects
 > (`Local\Earshot.Test.<guid>`), a tray icon and a global hotkey (`Ctrl+Alt+Shift+F24`) for a moment, and your real
-> audio devices (read only, nothing is captured). They are written so that your installed Earshot keeps recording
+> audio devices (read only, nothing is captured). One exception to the own-names rule: the task-file tests write
+> only in temp folders but run without `EARSHOT_HOME`, so `TaskStore` takes the installed Earshot's mutex
+> `Local\Earshot.Tasks`; at worst one waits for the other. They are written so that your installed Earshot keeps recording
 > while you run them.
 
 ---
@@ -776,6 +798,7 @@ dotnet test tests/Earshot.Tests --filter "FullyQualifiedName~LocalModelTests"
 | You add a setting | `ConfigExampleTests` fails until `config.example.json` lists it with its default |
 | You add a text to the app | `LocalizationTests` fails until it exists in the three languages with the same placeholders |
 | You add a XAML binding with a typo | `ViewsTests` fails with the binding error line |
+| You log something about a task found | `TaskDetectorTests.The_log_never_holds_what_was_said` fails if words of the meeting (a title, a quote) reach the log |
 | You bump Whisper.net | `AccuracyAndGpuTests.Cuda_runtime_matches_the_whisper_net_version_the_app_is_built_with` fails until `CudaRuntime.Packages` is updated (URL, hash, size) |
 | You edit `skills/analyze-meeting/SKILL.md` | The embedded copy is rebuilt from it; `SkillInstallTests` checks they match and that the description fits every agent |
 

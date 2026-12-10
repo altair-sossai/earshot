@@ -2,7 +2,7 @@
 
 [← Concepts](README.md) · [Home](../README.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 > **In one sentence:** a large language model (LLM) is a neural network that, given some text, predicts the
 > most likely next piece of text (a *token*); by repeating that prediction it writes answers, and by giving it
@@ -15,6 +15,9 @@ shorter: "**Progress Tracker offline** — tags *Progress Tracker, IndexedDB* �
 store the data in the browser." Writing that requires **understanding** the conversation: what it was about,
 which names are projects and which are people, what was decided. Hand-written rules cannot do it; a language
 model can, in a few seconds.
+
+A second, optional job uses the same models: [task detection](../03-modules/core-task-detection.md) (off by
+default) asks a model, while the meeting is recorded, which tasks someone asked for in the lines just said.
 
 ## Analogy
 
@@ -76,6 +79,20 @@ token that would break the schema: *constrained decoding*). Earshot asks for:
 { "subject": "…", "tags": ["…"], "people": ["…"], "summary": "…" }
 ```
 
+Task detection asks for another shape (`TaskPrompt.Schema()`), every field required, `confidence` only `high`
+or `medium`:
+
+```json
+{ "tasks": [ { "title": "…", "description": "…", "quote": "…", "requested_by": "…", "time": "…", "project": "…", "questions": ["…"], "confidence": "high" } ] }
+```
+
+The same schema goes both ways: to `llama-server` as a `json_schema` response format
+(`LlamaServer.CompleteJsonAsync`, at most 1,500 answer tokens, a context of 8,192 tokens), and to a provider as
+structured output (`ApiDetails.AskJsonAsync`, schema name `meeting_tasks`, at most 4,000 answer tokens). As with
+the details, the shape is not trusted for content: `TaskPrompt.Parse` reads only between the first `{` and the last
+`}` and skips a task without a title, and `TaskDetector` skips one whose title matches a task already found
+(`TaskPrompt.SameTask`).
+
 ### 6. Reasoning
 
 Some models first "think" in extra tokens, then answer. Better on hard tasks, slower and (on APIs) billed as
@@ -125,7 +142,7 @@ model had added "Bruna" (only in the vocabulary) or "Speaker 1" (a label), they 
 | Model file | GGUF, 3–6 GB, 4-bit quantized ([Model quantization](model-quantization.md)) | On the provider's servers |
 | Hardware | Graphics card via Vulkan, or processor ([GPU runtimes](gpu-runtimes-cuda-vulkan.md)) | None locally |
 | Cost | Free | Per million tokens |
-| Privacy | Nothing leaves the computer | The transcript text is sent |
+| Privacy | Nothing leaves the computer | The transcript text is sent (with task detection, the lines just said, during the meeting) |
 
 ## Where it appears in Earshot
 
@@ -137,6 +154,7 @@ model had added "Bruna" (only in the vocabulary) or "Speaker 1" (a label), they 
 | [`DetailsCatalog`](../03-modules/core-details.md#detailscatalog) | The three local models (Qwen 3.5 4B, Gemma 4 E4B, Qwen 3.5 9B) pinned by SHA-256. |
 | [`ApiDetails`](../03-modules/core-details.md#apidetails) | Sends the same prompts to a provider through `IChatClient`. |
 | [`ApiCatalog`](../03-modules/core-details.md#apicatalog) | Providers, models, prices per million tokens, cost per hour. |
+| [`TaskPrompt`, `TaskModels`, `TaskDetector`](../03-modules/core-task-detection.md) | Task detection: the prompts and schema of a check, the local or API model (`TaskDetection.Provider`), and the checks every few seconds during a meeting. |
 | [`analyze-meeting` skill](../03-modules/agent-skill.md) | Instructions for an AI agent (another LLM, run by the user) to write a full summary whose front matter holds the same four details. |
 
 The full explanation, from zero to Earshot's code, is the fundamentals page

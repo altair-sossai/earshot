@@ -2,7 +2,7 @@
 
 [← Modelo de ameaças](01-threat-model.md) · [Início](../README.md) · Próximo: [Plano de estudo →](../07-study-plan.md)
 
-> Conferida contra o código em 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Conferida contra o código em 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Enquanto esta wiki era escrita, cada classe foi lida linha por linha. Esta página reúne o que a leitura
 encontrou: riscos, possíveis bugs, comentários e documentação que discordam do código, e coisas que confundem
@@ -16,7 +16,8 @@ Como ler cada item:
 - **Confiança**: *certa* = o caminho do código foi lido e não é ambíguo; *provável* = raciocinado a partir do
   código e da documentação de uma biblioteca ou do Windows, não reproduzido; *incerta* = plausível, precisa de um
   teste.
-- Os números de linha se referem ao commit `f83b4a4`.
+- Os números de linha se referem ao commit `f83b4a4`, exceto nos itens sobre a detecção de tarefas (1.12 a 1.17),
+  que se referem ao commit `94c0968`.
 
 Os itens marcados com ✅ abaixo foram conferidos uma segunda vez contra o código enquanto esta página era
 compilada.
@@ -122,6 +123,53 @@ compilada.
 - **O quê:** junto com o 1.2 (checksum da mesma release, ainda sem assinatura), uma release ruim ou comprometida
   chega a todos os usuários sem nenhum passo humano.
 - **Gravidade:** média (projeto). **Confiança:** certa.
+
+### 1.12 Escolher um provedor para os resumos com IA também faz a detecção de tarefas enviar texto da reunião ao vivo
+- **Onde:** [`TaskDetectionOptions.cs`](../../../../src/Earshot.Core/Configuration/TaskDetectionOptions.cs)
+  linha 45 (`Provider = SummariesProvider`), `ResolveProvider`.
+- **O quê:** por padrão a detecção de tarefas usa "o mesmo provedor dos resumos com IA". Com a detecção ligada,
+  escolher um provedor de IA na página *Resumos com IA* (para os detalhes escritos depois de cada reunião) também
+  envia as falas recém-ditas, a cada 15 s, enquanto cada reunião é gravada. A página *Tarefas com IA* mostra isso
+  no seu texto de privacidade; a página *Resumos com IA*, não.
+- **Gravidade:** baixa–média (comunicação). **Confiança:** certa.
+
+### 1.13 O texto de privacidade das tarefas diz que é enviado menos do que realmente é
+- **Onde:** [`Strings.cs`](../../../../src/Earshot.App/Localization/Strings.cs) linha 496 (`tasks.privacy.api`);
+  [`TaskPrompt.cs`](../../../../src/Earshot.Core/TaskDetection/TaskPrompt.cs) (`System`, `User`).
+- **O quê:** o texto diz "as falas recém-transcritas (e os 2 minutos anteriores)". A requisição também leva o
+  título da reunião, os títulos das tarefas já encontradas e os nomes e palavras-chave dos projetos do usuário; e
+  "2 minutos" é texto fixo, enquanto `TaskDetection.ContextMinutes` pode ser ajustado de 0 a 10 na mesma página.
+- **Gravidade:** baixa–média (comunicação, como o 1.3). **Confiança:** certa.
+
+### 1.14 O balão *Task detected* mostra palavras da reunião
+- **Onde:** [`RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunCommand.cs) linha 338.
+- **O quê:** o texto do balão é o título da tarefa, que o modelo de linguagem escreveu a partir do que foi dito.
+  Fora isso, os balões são só metadados, e o Windows pode guardá-los na central de notificações.
+  `TaskDetection.Notify` (`quiet`, `off`) é a saída do usuário.
+- **Gravidade:** baixa. **Confiança:** certa.
+
+### 1.15 A ferramenta MCP `live_transcript` lê qualquer arquivo que o `status.json` indicar
+- **Onde:** [`McpServer.cs`](../../../../src/Earshot.Core/Output/McpServer.cs) linhas 314–335.
+- **O quê:** o caminho vem de `Tasks.LiveTranscript` no `status.json`, sem verificar se está numa pasta de
+  gravação (diferente de `read_meeting`, que precisa ficar dentro da pasta de transcrições). Um programa capaz de
+  escrever o `status.json` pode fazer um agente ler outro arquivo de texto. Escopo do mesmo usuário: esse
+  programa poderia ler o arquivo ele mesmo.
+- **Gravidade:** baixa. **Confiança:** certa.
+
+### 1.16 O link de uma ferramenta pode usar qualquer esquema registrado
+- **Onde:** [`AgentHandoff.cs`](../../../../src/Earshot.Core/TaskDetection/AgentHandoff.cs) linhas 147–170 e 224.
+- **O quê:** `LinkProblem` recusa caminhos, programas e `file:`, mas aceita qualquer outro esquema, e o link é
+  aberto pelo shell. Quem consegue escrever o `config.json` escolhe qual programa registrado um clique em
+  *Enviar* inicia, com o prompt nos seus argumentos. Precisa de um clique, diferente do `OnSessionComplete` (1.5).
+- **Gravidade:** baixa (atacante do mesmo usuário). **Confiança:** certa.
+
+### 1.17 Cada tarefa enviada ou copiada passa pela área de transferência
+- **Onde:** [`TasksViewModel.cs`](../../../../src/Earshot.App/ViewModels/TasksViewModel.cs) linha 337
+  (`TryCopy(prompt)` antes de abrir o link).
+- **O quê:** o prompt, com a citação do que foi dito, é copiado a cada *Enviar*, mesmo quando o app abre. Com o
+  histórico da área de transferência do Windows (ou a sincronização dele entre dispositivos) ligado, ele fica
+  guardado lá.
+- **Gravidade:** baixa. **Confiança:** certa quanto à cópia; provável quanto ao histórico.
 
 ## 2. Possíveis bugs
 
@@ -312,6 +360,7 @@ compilada.
 | `ApiKeyVault.cs` 16 | Chaves lidas só quando uma requisição é enviada | Veja o item 1.6 |
 | `LlamaServer.cs` 92 | O ambiente esconde a chave dos outros programas | Processos do mesmo usuário podem ler o ambiente de outro processo |
 | `TranscriptSegment.cs` 32 vs 40 | "less than joinGap" (menor que joinGap) | `<=` |
+| `TaskDetector.cs` 200 (commit `94c0968`) | `MarkHere`: "the minute before it is read again" (o minuto anterior é lido de novo) | `MarkedWindow` é 90 s |
 | `DetailsPrompt.cs` 28 vs `MeetingDetails.cs` 59 | Até 6 tags | `MaxTags` é 8 |
 | `ApiCatalog.cs` 25 vs README | `gemini-3.5-flash-lite` US$ 0.01/hora | Formatado como `US$ 0.010` |
 | `Common.cs` 28 | Status consultado "twice a second" (duas vezes por segundo) | A cada 600 ms |
@@ -337,7 +386,8 @@ compilada.
 
 - **Ciclos de namespace dentro do Core.** `Audio`, `Diarization` e `Output` se referem a `Pipeline`;
   `Configuration` se refere a `Details`, `Platform` e `Detection`; `Transcription` e `Details` se referem um ao
-  outro. Inofensivo num assembly só, mas isso impediria separar uma pasta num projeto próprio
+  outro; `TaskDetection` se refere a `Pipeline` e `Output`, que se referem de volta a ela (`StatusSnapshot.Tasks`,
+  `McpServer`), e `Configuration` e `Retention` também se referem a ela. Inofensivo num assembly só, mas isso impediria separar uma pasta num projeto próprio
   ([Índice de módulos](../03-modules/README.md#dependências-entre-módulos)).
 - **Duas cópias de "como iniciar o gravador".** `EngineClient.Start` (aplicativo) e `BackgroundMode` (CLI)
   montam `run --background` com `CreateNoWindow` e `EARSHOT_BACKGROUND=1`; precisam ser mantidos em sincronia à
@@ -351,7 +401,9 @@ compilada.
 - **`DualTrackRecorder` não tem teste unitário.** O comportamento dele foi conferido à mão, como dizem as
   mensagens de commit. É a classe com mais lógica dependente de hardware.
 - **Os testes usam o Gerenciador de Credenciais real do desenvolvedor** (com prefixos únicos, limpos depois):
-  uma execução de testes interrompida pode deixar entradas para trás.
+  uma execução de testes interrompida pode deixar entradas para trás. Os testes de arquivos de tarefas também
+  compartilham o mutex `Local\Earshot.Tasks` do Earshot instalado (eles rodam sem `EARSHOT_HOME`); escrevem só em
+  pastas temporárias, então no pior caso um dos lados espera.
 - **Nomes nos exemplos.** Os testes, o comentário de documentação de `Vocabulary` e a ajuda da CLI usam nomes
   como *Braskem*, *Eduardo* ou *Bruna*. Se algum deles veio de reuniões reais, nomes fictícios seriam mais
   seguros.
@@ -364,5 +416,5 @@ compilada.
   Stop, Skip (que apaga a reunião atual), Retry ou Pause, ou segurar o nome da trava primeiro. Isso é inerente aos
   objetos nomeados do kernel em `Local\` ([Objetos nomeados do kernel](../08-concepts/named-kernel-objects.md)).
 - **Código morto:** `DetailsGenerator.ModelName`/`Device`, `LlamaServer.Device` e a interpretação de log dele,
-  `ConfigReloader.Applied` (sem assinante), `InstallResult.HashMismatch`, o ramo "invalid hotkey" de
+  `InstallResult.HashMismatch`, o ramo "invalid hotkey" de
   `ScreenshotHotkey` (o validador já o recusa).

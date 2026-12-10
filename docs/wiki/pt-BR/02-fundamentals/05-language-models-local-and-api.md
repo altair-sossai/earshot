@@ -2,7 +2,7 @@
 
 [← Diarização de falantes](04-speaker-diarization.md) · [Fundamentos](../README.md#2-fundamentos) · [Início](../README.md) · Próximo: [Publicação .NET →](06-dotnet-publishing.md)
 
-> Conferida contra o código em 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Conferida contra o código em 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 > 📖 **Do zero:** [Modelos de linguagem grandes](../08-concepts/large-language-models.md),
 > [Inferência de redes neurais](../08-concepts/neural-network-inference.md),
@@ -11,9 +11,12 @@
 > [HTTP e servidores de loopback](../08-concepts/http-and-loopback-servers.md),
 > [Gerenciador de Credenciais](../08-concepts/credential-manager.md).
 
-O Earshot usa um modelo de linguagem para um único trabalho: depois que uma reunião é transcrita, escrever os
+O Earshot usa um modelo de linguagem para dois trabalhos. O primeiro: depois que uma reunião é transcrita, escrever os
 **detalhes** dela — um assunto, algumas tags, as pessoas que participaram e um resumo de uma ou duas frases — para
-que a reunião possa ser encontrada semanas depois. O usuário escolhe **quem** os escreve:
+que a reunião possa ser encontrada semanas depois. O segundo, desligado por padrão: a **detecção de tarefas**, que lê
+a reunião *enquanto ela acontece* e aponta as tarefas que alguém pediu
+([Detecção de tarefas](../03-modules/core-task-detection.md), e a [parte 4](#um-segundo-uso-a-detecção-de-tarefas)
+abaixo). O usuário escolhe **quem** escreve os detalhes:
 
 - um modelo **local** (um arquivo de 3–6 GB) rodado pelo **llama.cpp** neste computador — grátis, privado, precisa
   de disco e, de preferência, de uma placa de vídeo; ou
@@ -148,7 +151,7 @@ modelos de raciocínio atuais rejeitam ou ignoram parâmetros de amostragem.
 |---|---|---|
 | fim do turno / `stop` | O modelo terminou. | Interpretar a resposta. |
 | `length` / `max_tokens` | Bateu no limite de saída. | Se não houver `}`, "a resposta foi cortada"; senão, tenta interpretar. |
-| `content_filter` / `refusal` | Um sistema de segurança recusou. | "declined to describe this meeting" (recusou descrever esta reunião), a não ser que um fallback tenha respondido — veja a parte 3. |
+| `content_filter` / `refusal` | Um sistema de segurança recusou. | "declined to answer about this meeting" (recusou responder sobre esta reunião), a não ser que um fallback tenha respondido — veja a parte 3. |
 
 ### Saída estruturada: modo JSON e JSON schema
 
@@ -190,6 +193,12 @@ Os provedores recebem o mesmo schema **sem** os limites `maxItems`: o comentári
 "accept only part of JSON Schema" (aceitam só parte do JSON Schema). As listas são limitadas pelo código na leitura
 de qualquer forma.
 
+A detecção de tarefas pede outro schema ([`TaskPrompt.Schema`](../../../../src/Earshot.Core/TaskDetection/TaskPrompt.cs)):
+um objeto com um único array, `tasks`, cujos itens têm `title`, `description`, `quote`, `requested_by`, `time`,
+`project`, `questions` (uma lista) e `confidence` (`"high"` ou `"medium"`), todos obrigatórios. A maioria das
+verificações não encontra nada, então a resposta de costume é `{"tasks": []}`. O `TaskPrompt.Parse` é igualmente
+defensivo: pega o texto entre o primeiro `{` e o último `}`, pula itens sem título e lê um campo ausente como vazio.
+
 ### Thinking (raciocínio)
 
 Alguns modelos conseguem **raciocinar** antes de responder: primeiro escrevem um texto intermediário (tokens de
@@ -202,6 +211,9 @@ de raciocínio são cobrados como saída.
 - **API:** fica a critério do modelo. O Earshot dá a ele `MaxOutputTokens = 16,000` ("room for the answer and the
   model's reasoning", espaço para a resposta e para o raciocínio do modelo) e estima 2.000 tokens de saída por hora de
   reunião no preço.
+- **Detecção de tarefas:** as mesmas regras com orçamentos menores: 1.500 tokens de resposta localmente (raciocínio
+  desligado) e `TaskPrompt.AnswerTokens` = 4.000 com um provedor ("a few tasks of a few lines each, and the model's
+  reasoning, when it reasons": algumas tarefas de poucas linhas cada, e o raciocínio do modelo, quando ele raciocina).
 
 ### O que os modelos erram
 
@@ -363,6 +375,13 @@ Iniciado **uma vez por lote**, parado **logo depois**: a memória e a placa de v
 detalhes são escritos, para que a gravação e a transcrição da próxima reunião (que também usam a GPU) não fiquem mais
 lentas.
 
+A detecção de tarefas com o modelo local dá ao llama-server outro ciclo de vida
+([`TaskModel.cs`](../../../../src/Earshot.Core/TaskDetection/TaskModel.cs)): o mesmo modelo dos detalhes, iniciado
+com um contexto menor (8.192 tokens, "a few minutes of meeting and the instructions") na primeira verificação de uma
+reunião, **mantido rodando enquanto a reunião é gravada** (uma pergunta a cada poucos segundos), parado quando a
+gravação termina (ele seguraria memória da placa de vídeo enquanto a reunião é transcrita) e iniciado de novo para a
+leitura final. Ele não pega o `details.lock`.
+
 ---
 
 ## Parte 3 — APIs dos provedores
@@ -516,15 +535,16 @@ formas:
 options.RawRepresentationFactory = _ => new AnthropicBeta.Messages.MessageCreateParams
 {
     Model = _model,
-    MaxTokens = AnswerTokens,
+    MaxTokens = maxTokens,
     Messages = [],
     Betas = [AnthropicBeta.AnthropicBeta.ServerSideFallback2026_07_01],
     Fallbacks = new AnthropicBeta.Messages.Default(),
 };
 ```
 
-- Caso contrário, `FinishReason == ContentFilter` vira "<provider> declined to describe this meeting" (o provedor
-  recusou descrever esta reunião), e essa reunião fica sem detalhes.
+- Caso contrário, `FinishReason == ContentFilter` vira "<provider> declined to answer about this meeting" (o provedor
+  recusou responder sobre esta reunião), e essa reunião fica sem detalhes (na detecção de tarefas: essa verificação
+  falha, e a próxima tenta de novo).
 
 **Nunca há fallback para o modelo local.** Se o provedor falhar, a reunião simplesmente fica sem detalhes e o log
 ganha um aviso.
@@ -573,11 +593,33 @@ E eles competem com um terceiro autor: um **agente de IA** que rodou a skill `an
 front matter YAML no topo do resumo; esses ganham, e os gerados só preenchem as lacunas deles
 ([Skill para agentes](../03-modules/agent-skill.md), [Saída](../03-modules/core-output.md)).
 
+### Um segundo uso: a detecção de tarefas
+
+Com `TaskDetection.Enabled`, os mesmos dois motores respondem a outro tipo de pergunta: **frequente, curta e
+estruturada**. Em vez de um pedido longo depois da reunião, uma verificação roda depois de cada passada ao vivo,
+enquanto a reunião acontece ([Detecção de tarefas](../03-modules/core-task-detection.md)).
+
+| | Detalhes | Detecção de tarefas |
+|---|---|---|
+| Quando | Uma vez, depois da transcrição | Depois de cada passada ao vivo, a cada 15 s (`TaskDetection.IntervalSeconds`), e mais uma vez na transcrição final |
+| O que é lido | A reunião inteira | As falas NOVAS desde a última verificação, os 2 minutos antes delas (`ContextMinutes`), os títulos das tarefas já encontradas |
+| Quem | `Details.Provider` | `TaskDetection.Provider`: `"summaries"` (o provedor e a chave dos detalhes, o padrão), `"local"` ou um provedor |
+| Modelo | `Details.AnthropicModel` / … | `TaskDetection.AnthropicModel` (`claude-haiku-5-5`), `OpenAIModel` (`gpt-6-luna`), `GoogleModel` (`gemini-3.5-flash-lite`): rápidos e baratos, "as it is asked every few seconds"; localmente, o modelo dos detalhes |
+| Pedido | `ApiDetails.AskAsync` / `CompleteJsonAsync` | `ApiDetails.AskJsonAsync` com o schema `"meeting_tasks"` / `CompleteJsonAsync` |
+| Orçamento da resposta | 16.000 / 700 tokens | 4.000 / 1.500 tokens |
+| Vida do modelo | Um lote | Uma reunião (criado na primeira verificação, mantido entre elas) |
+| Falhas | Essa reunião fica sem detalhes | Essa verificação falha; três seguidas pausam as verificações por um minuto (e param o modelo) |
+
+Com um provedor, **as falas recém-ditas saem do computador enquanto a reunião acontece** (o próprio comentário da
+configuração diz isso); `"local"` mantém tudo no computador. A chave é a mesma, salva na página *Resumos com IA*.
+
 ### O que o Earshot deliberadamente não faz
 
-- **Sem streaming**: a resposta tem ~300 tokens de JSON, lidos uma vez.
+- **Sem streaming**: a resposta tem ~300 tokens de JSON (na detecção de tarefas, normalmente `{"tasks": []}`), lidos
+  uma vez.
 - **Sem tools / function calling**: o modelo só escreve quatro campos.
-- **Sem memória de conversa**: cada pedido é independente.
+- **Sem memória de conversa**: cada pedido é independente. Em vez disso, a detecção de tarefas manda em cada pedido
+  os títulos das tarefas já encontradas, para que o modelo não as repita.
 - **Sem fallback automático entre motores**: o usuário escolheu para onde o texto vai.
 - **Sem chave na linha de comando**: `earshot details key` pode listar, testar e remover chaves, nunca adicionar.
 
@@ -675,7 +717,14 @@ front matter YAML no topo do resumo; esses ganham, e os gerados só preenchem as
    parar num log: o `Redact` substitui a chave e textos com cara de chave por `[key]`, e a exceção do SDK não é
    guardada como inner exception.</details>
 
-7. Estime o custo mensal de 40 horas de reuniões com o `gpt-6.2-sol` (US$ 2 de entrada, US$ 10 de saída por milhão).
+7. Por que a detecção de tarefas mantém o seu modelo rodando entre as verificações, se os detalhes o iniciam e o param
+   a cada lote?
+   <details><summary>Resposta</summary>Uma verificação roda a cada poucos segundos enquanto a reunião é gravada,
+   então o modelo é criado na primeira verificação e reaproveitado pelas seguintes (`meeting.Model ??= …`). Ele é
+   parado quando a gravação termina, para que um servidor local não segure memória da placa de vídeo enquanto a
+   reunião é transcrita, e iniciado de novo para a leitura final.</details>
+
+8. Estime o custo mensal de 40 horas de reuniões com o `gpt-6.2-sol` (US$ 2 de entrada, US$ 10 de saída por milhão).
    <details><summary>Resposta</summary>Por hora: (15,000 × 2 + 2,000 × 10) / 1,000,000 = US$ 0.05. Para 40 horas:
    cerca de US$ 2.00 (uma estimativa: as contagens reais de tokens variam com o quanto se falou e o quanto o modelo
    raciocina).</details>

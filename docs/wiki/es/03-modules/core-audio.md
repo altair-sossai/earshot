@@ -2,7 +2,7 @@
 
 [← Detección](core-detection.md) · [Módulos](README.md) · [Inicio](../README.md) · Siguiente: [Transcripción →](core-transcription.md)
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Carpeta: [`src/Earshot.Core/Audio/`](../../../../src/Earshot.Core/Audio/)
 
@@ -14,7 +14,8 @@ src/Earshot.Core/Audio/
 ├── SampleConverter.cs       ← convierte los bytes de captura entrelazados en bruto (int16/24/32, float32/64) en muestras float mono
 ├── TrackWriter.cs           ← escribe un WAV de 16 kHz mono de 16 bits a medida que llegan los buffers: mezcla a mono, remuestrea, rellena huecos con silencio, vuelca la cabecera cada 5 s
 ├── WavFile.cs               ← repara/trunca cabeceras WAV, convierte cualquier audio a 16 kHz mono, recorta fragmentos; PcmTrackReader lee una pista por tiempo
-└── MeetingAudioExporter.cs  ← mezcla las pistas y guarda "<transcript>.mp3" (o .wav), ".me.mp3", ".others.mp3" junto a la transcripción
+├── MeetingAudioExporter.cs  ← mezcla las pistas y guarda "<transcript>.mp3" (o .wav), ".me.mp3", ".others.mp3" junto a la transcripción
+└── ReplayRecording.cs       ← solo copias de prueba: una reunión grabada reproducida de nuevo como la reunión que se está grabando (ReplayTrack, ReplayRecording)
 ```
 
 Piezas fuera de la carpeta que participan en la misma funcionalidad:
@@ -22,7 +23,8 @@ Piezas fuera de la carpeta que participan en la misma funcionalidad:
 | Pieza | Dónde | Papel |
 |---|---|---|
 | `RecordingEngine` | [`Pipeline/RecordingEngine.cs`](../../../../src/Earshot.Core/Pipeline/RecordingEngine.cs) | Crea un `DualTrackRecorder` por reunión (mediante una fábrica), lo arranca con el micrófono de la aplicación de reuniones, llama a `SwitchMicrophone`, `Stop`, y a `WavFile.Truncate` después de una suspensión. Consulta [Pipeline](core-pipeline.md). |
-| `RunCommand` | [`Cli/Commands/RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunCommand.cs) | Construye el motor con `() => new DualTrackRecorder(options.Audio)`. |
+| `RunCommand` | [`Cli/Commands/RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunCommand.cs) | Construye el motor con `() => new DualTrackRecorder(options.Audio)`, o, en una copia de prueba con `EARSHOT_REPLAY` definida, con `ReplayRecording` como fuente del micrófono, grabador y fuente del título. |
+| `TaskReplay` | [`TaskDetection/TaskReplay.cs`](../../../../src/Earshot.Core/TaskDetection/TaskReplay.cs) | `earshot tasks replay`: vuelve a escribir poco a poco las pistas de una reunión grabada con `ReplayTrack`. Ver [Detección de tareas](core-task-detection.md). |
 | `RecordCommand` | [`Cli/Commands/RecordCommand.cs`](../../../../src/Earshot.Cli/Commands/RecordCommand.cs) | `earshot record`: usa `DualTrackRecorder` directamente, muestra los medidores `MicLevel` / `SystemLevel`. |
 | `DevicesCommand`, `ConfigCommands`, `RecordingViewModel` | CLI y App | `AudioDevices.List()` para `earshot devices`, el asistente de configuración y la lista de micrófonos de la app. |
 | `SessionTranscriber` | [`Pipeline/SessionTranscriber.cs`](../../../../src/Earshot.Core/Pipeline/SessionTranscriber.cs) | Llama a `WavFile.RepairHeader` antes de transcribir, y a `MeetingAudioExporter.Export` al escribir la transcripción (o en el modo solo grabación). |
@@ -1481,6 +1483,32 @@ executable does not carry."* `earshot.exe` se publica con **trimming** (se elimi
 > casi nunca ocurre.
 
 ---
+
+## ReplayRecording y ReplayTrack
+
+[`ReplayRecording.cs`](../../../../src/Earshot.Core/Audio/ReplayRecording.cs). Para probar Earshot de punta a punta sin
+una llamada real: una reunión grabada se reproduce de nuevo **como la reunión que se está grabando**, de modo que el
+motor real, la transcripción en vivo, la detección de tareas, el icono junto al reloj y la app funcionan sobre ella.
+Solo en una copia de prueba de Earshot.
+
+`ReplayTrack` (internal) copia un WAV grabado a otra carpeta hasta un momento: `WriteUpTo(at)` lee del original con el
+`WaveFileReader` de NAudio y añade bloques enteros a un `WaveFileWriter`, y después lo vacía al disco (flush), para que
+un `PcmTrackReader` vea la nueva longitud. `Level` es el pico de lo que se acaba de escribir (solo 16 bits), para los
+medidores. `TaskReplay` (`earshot tasks replay`) también lo usa.
+
+`ReplayRecording` es un `IMicUsageSource` y un `IMeetingTitleSource` (ver [Detección](core-detection.md)), y crea el
+grabador:
+
+| Miembro | Qué hace |
+|---|---|
+| `FromEnvironment()` | Null salvo que estén definidas `EARSHOT_HOME` **y** `EARSHOT_REPLAY` (la carpeta de una reunión grabada). Carga el `session.json` de esa carpeta (o lanza una excepción); `EARSHOT_REPLAY_SPEED` (mayor que 0, como mucho 20; por defecto 1) y `EARSHOT_REPLAY_MINUTES` (reproduce solo los primeros minutos). |
+| `GetActive()` | La app falsa `meeting-replay` tiene el micrófono desde 3 s después del arranque (`StartDelay`) hasta que la reunión terminó de reproducirse. |
+| `WindowTitles(app)`, `Title` | El título de la reunión grabada (o su id), como la ventana de su app. |
+| `CreateRecorder()` | Un `Recorder` anidado (`IAudioRecorder`): `Start(directory)` abre un `ReplayTrack` por pista existente y las escribe cada 500 ms hasta `Elapsed` (tiempo real × velocidad, como mucho la duración de la reunión); `MicLevel` / `SystemLevel` son el `Level` de las pistas; `Stop()` escribe una vez más hasta `Elapsed` y las cierra. |
+
+El motor ve entonces una reunión normal: empieza, crece, termina cuando la app falsa suelta el micrófono, y se
+transcribe. `RunCommand` solo la usa en una copia de prueba, nunca en la instalación real
+([CLI: Program y comandos](cli-program-and-commands.md)).
 
 ## ¿Y si...?
 

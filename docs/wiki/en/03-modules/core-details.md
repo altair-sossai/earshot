@@ -2,7 +2,7 @@
 
 [← Output](core-output.md) · [Modules](README.md) · [Home](../README.md) · Next: [Platform →](core-platform.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 Folder: [`src/Earshot.Core/Details/`](../../../../src/Earshot.Core/Details/)
 
@@ -14,7 +14,7 @@ src/Earshot.Core/Details/
 ├── DetailsCatalog.cs     ← the three local language models (GGUF) and the llama.cpp build, pinned by URL, size and SHA-256
 ├── DetailsSetup.cs       ← downloads the model and llama.cpp, checks their SHA-256, keeps only the server's files
 ├── ApiCatalog.cs         ← the AI providers (Anthropic, OpenAI, Google), their best-known models and prices per million tokens
-├── ApiDetails.cs         ← describes a meeting through a provider's SDK behind IChatClient; host allow-list; key redaction
+├── ApiDetails.cs         ← describes a meeting through a provider's SDK behind IChatClient (and asks any JSON question: task detection); host allow-list; key redaction
 └── ApiConnection.cs      ← tests only: which vault to read the key from and which fake server to send requests to
 ```
 
@@ -31,6 +31,7 @@ Pieces outside the folder that take part in the same feature:
 | [`Earshot.Cli/Commands/DetailsCommands.cs`](../../../../src/Earshot.Cli/Commands/DetailsCommands.cs) | `earshot details models | download | run | key` ([CLI commands](cli-program-and-commands.md)). |
 | [`Earshot.App/Services/DetailsService.cs`](../../../../src/Earshot.App/Services/DetailsService.cs) | The app's runner for a batch (one at a time, with progress and cancel). |
 | [`Earshot.App/ViewModels/AiViewModel.cs`](../../../../src/Earshot.App/ViewModels/AiViewModel.cs), [`AiSections.cs`](../../../../src/Earshot.App/ViewModels/AiSections.cs) | The *AI summaries* page: provider, key, model, local models, "describe all" ([App pages](app-pages.md)). |
+| [`TaskDetection/TaskModel.cs`](../../../../src/Earshot.Core/TaskDetection/TaskModel.cs) | Task detection's model: with a provider, an `ApiDetails` made for the task-detection model (`Create(options, providerId, model)`) asked through `AskJsonAsync`; locally, a `LlamaServer` of the details' model. See [Task detection](core-task-detection.md). |
 | [`Earshot.Cli/Earshot.Cli.csproj`](../../../../src/Earshot.Cli/Earshot.Cli.csproj) | Roots the providers' SDKs whole when trimming and leaves them out of ReadyToRun ([.NET publishing](../02-fundamentals/06-dotnet-publishing.md)). |
 | Tests | [`tests/Earshot.Tests/Details/`](../../../../tests/Earshot.Tests/Details/) (`DetailsTests.cs`, `ApiDetailsTests.cs`, `ApiSettingsTests.cs`, `LlamaServerTests.cs`, `LocalModelTests.cs`) and [`tests/Earshot.App.Tests/DetailsTests.cs`](../../../../tests/Earshot.App.Tests/DetailsTests.cs). See [Tests](#tests). |
 
@@ -1301,21 +1302,34 @@ estimate assumes 2,000 output tokens, not 300.)
 ### `Create` and `Problem`
 
 ```csharp
-internal static ApiDetails Create(EarshotOptions options, ApiConnection connection)
+internal static ApiDetails Create(EarshotOptions options, ApiConnection connection) =>
+    Create(options, options.Details.Provider, options.Details.ApiModel(options.Details.Provider), connection);
+
+/// <summary>A client of providerId's model, with the key saved for it (task detection).</summary>
+public static ApiDetails Create(EarshotOptions options, string providerId, string model, ApiKeyVault? vault = null) =>
+    Create(options, providerId, model, new ApiConnection(vault));
+
+internal static ApiDetails Create(EarshotOptions options, string providerId, string model, ApiConnection connection)
 {
-    var provider = ApiCatalog.Find(options.Details.Provider) ?? throw new InvalidOperationException($"Unknown provider '{options.Details.Provider}'.");
+    var provider = ApiCatalog.Find(providerId) ?? throw new InvalidOperationException($"Unknown provider '{providerId}'.");
     var key = (connection.Vault ?? new ApiKeyVault()).Read(provider.Id)
         ?? throw new InvalidOperationException($"There is no {provider.Name} API key: add it on the AI summaries page of the Earshot app.");
-    return new ApiDetails(options, provider, options.Details.ApiModel(provider.Id), key, connection.TestServer);
+    return new ApiDetails(options, provider, model, key, connection.TestServer);
 }
 ```
 
-- The key is read from the Credential Manager **once per batch**, right before requests are sent, and lives
-  only in this object.
+- The key is read from the Credential Manager **once per batch** (for task detection, once each time its model
+  is created for a meeting), right before requests are sent, and lives only in this object.
 - `options.Details.ApiModel(provider.Id)` picks the right setting: `AnthropicModel`, `OpenAIModel` or
   `GoogleModel`. Each provider remembers its own model, so switching provider and back keeps your choice.
-- `Problem` returns `null` when the provider has a key, a sentence when not, and the Windows message when the
-  Credential Manager itself fails (`Win32Exception`), so callers never crash just checking readiness.
+- Task detection names its own provider and model (`TaskDetection.Provider`, `"summaries"` by default = the
+  details' provider; `TaskDetection.ApiModel(provider)`: `claude-haiku-5-5`, `gpt-6-luna` or
+  `gemini-3.5-flash-lite` by default, "a fast and cheap one, as it is asked every few seconds"). That is why the
+  overload with `providerId` and `model` exists; the key is the same one, saved on the AI summaries page.
+- `Problem(options)` checks the details' provider; `Problem(providerId)` any provider (task detection's
+  `TaskModels.Problem` calls it). Both return `null` when the provider has a key, a sentence when not, and the
+  Windows message when the Credential Manager itself fails (`Win32Exception`), so callers never crash just
+  checking readiness.
 
 ### `DescribeAsync`
 
@@ -1338,14 +1352,23 @@ the transcript and the vocabulary, does **not** contain the key, the temp folder
 
 ### `AskAsync` — the request through `IChatClient`
 
+`AskAsync` (details) is now a call to the general `AskJsonAsync`, which task detection also uses with its own
+schema (`"meeting_tasks"`) and `TaskPrompt.AnswerTokens` (4,000):
+
 ```csharp
-var schema = JsonSerializer.SerializeToElement(DetailsPrompt.Schema(limits: false));
-var options = new ChatOptions
+internal Task<string> AskAsync(string system, string user, CancellationToken cancellationToken) =>
+    AskJsonAsync(system, user, JsonSerializer.SerializeToElement(DetailsPrompt.Schema(limits: false)),
+        "meeting_details", "Subject, tags, people and summary of a meeting.", AnswerTokens, cancellationToken);
+
+public async Task<string> AskJsonAsync(string system, string user, JsonElement schema, string schemaName, string schemaDescription, int maxTokens, CancellationToken cancellationToken)
 {
-    ModelId = _model,
-    MaxOutputTokens = AnswerTokens,
-    ResponseFormat = ChatResponseFormat.ForJsonSchema(schema, "meeting_details", "Subject, tags, people and summary of a meeting."),
-};
+    var options = new ChatOptions
+    {
+        ModelId = _model,
+        MaxOutputTokens = maxTokens,
+        ResponseFormat = ChatResponseFormat.ForJsonSchema(schema, schemaName, schemaDescription),
+    };
+    // ...
 ```
 
 - `ChatOptions` is provider-neutral. Each SDK's adapter translates it into its own request: for Anthropic
@@ -1363,7 +1386,7 @@ if (_provider.Id == ApiCatalog.AnthropicId && FallsBack(_model))
     options.RawRepresentationFactory = _ => new AnthropicBeta.Messages.MessageCreateParams
     {
         Model = _model,
-        MaxTokens = AnswerTokens,
+        MaxTokens = maxTokens,
         Messages = [],
         Betas = [AnthropicBeta.AnthropicBeta.ServerSideFallback2026_07_01],
         Fallbacks = new AnthropicBeta.Messages.Default(),
@@ -1404,10 +1427,10 @@ catch (Exception ex) when (IsRequestFailure(ex, cancellationToken))
 
 ```csharp
 if (response.FinishReason == ChatFinishReason.ContentFilter)
-    throw new InvalidDataException($"{_provider.Name} declined to describe this meeting.");
+    throw new InvalidDataException($"{_provider.Name} declined to answer about this meeting.");
 
 if (response.FinishReason == ChatFinishReason.Length && !response.Text.Contains('}', StringComparison.Ordinal))
-    throw new InvalidDataException($"{_model}'s answer was cut off before the details.");
+    throw new InvalidDataException($"{_model}'s answer was cut off.");
 
 return response.Text;
 ```
@@ -1678,8 +1701,8 @@ and explained from zero in [Credential Manager](../08-concepts/credential-manage
 
 | Who | Call | When |
 |---|---|---|
-| `ApiDetails.Create` | `Read(provider.Id)` | Start of a batch; `null` → "There is no … API key". |
-| `ApiDetails.Problem` | `Has(provider.Id)` | Readiness checks (recorder, app, CLI). `Win32Exception` → its message. |
+| `ApiDetails.Create` | `Read(provider.Id)` | Start of a batch, or task detection's model created for a meeting; `null` → "There is no … API key". |
+| `ApiDetails.Problem` | `Has(provider.Id)` | Readiness checks (recorder, app, CLI, task detection). `Win32Exception` → its message. |
 | App `ApiKeySection.SaveKeyAsync` | `Problem(key)`, then `Save(provider, key)`, then `TryHint` | The user pasted a key in the password box. |
 | App `CheckKey`, `RefreshModels` | `Read` | Test the key / list models. |
 | App `RemoveKey` | `Remove` | After a confirmation dialog. |
@@ -1739,7 +1762,7 @@ sequenceDiagram
 | A provider is chosen but there is no key | `Problem` says so; the recorder logs it and skips; `details run` exits 1 before sending anything. **No fallback to the local model.** |
 | The provider refuses the key / has no credit / is down | `Explain` turns the status into a sentence; that meeting gets no details, the batch continues; the message never contains the key. |
 | An environment variable points an SDK elsewhere | Explicit base URLs win; and the `Guard` refuses any request not to the three hosts over HTTPS:443. |
-| A safety filter declines a meeting | Opus/Sonnet 5.5 (and `claude-fable-5*`): another model answers via server-side fallback. Otherwise `ContentFilter` → "declined to describe this meeting". |
+| A safety filter declines a meeting | Opus/Sonnet 5.5 (and `claude-fable-5*`): another model answers via server-side fallback. Otherwise `ContentFilter` → "declined to answer about this meeting". |
 | The answer is cut off at the output limit | With no `}`: "answer was cut off". With a `}`: parsed normally if the JSON is complete. |
 | The model wraps JSON in prose | `Parse` takes the text between the first `{` and the last `}`. |
 | The model lists the whole vocabulary as people | Only names said in the transcript survive. |

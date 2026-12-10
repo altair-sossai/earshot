@@ -2,7 +2,7 @@
 
 [← Conceptos](README.md) · [Inicio](../README.md)
 
-> Revisada contra el código el 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 > **En una frase:** un objeto del kernel con nombre (un mutex, un evento...) es un pequeño objeto que guarda el
 > propio Windows y que cualquier proceso de la misma sesión de usuario puede encontrar por su nombre, de modo que
@@ -15,7 +15,8 @@ panel de la terminal. No comparten memoria (consulta [Proceso y thread](process-
 
 - saber si ya hay un grabador en marcha, para que nunca dos graben la misma reunión;
 - decirle al grabador "detente", "reintenta", "vuelve a leer la pausa", "salta esta reunión";
-- mantener una sola ventana de Earshot abierta, y traerla al frente cuando el usuario vuelve a abrir Earshot.
+- mantener una sola ventana de Earshot abierta, y traerla al frente cuando el usuario vuelve a abrir Earshot;
+- dejar que el grabador y la app escriban por turnos el mismo archivo de tareas (`tasks.json`), para que ninguno pierda el cambio del otro.
 
 Un `lock` o un `SemaphoreSlim` vive en la memoria de un proceso y no puede hacer esto. Los objetos deben vivir
 **fuera** de todos los procesos: en el kernel de Windows.
@@ -83,7 +84,7 @@ sesión (cambio rápido de usuario, Escritorio remoto). Los nombres viven en un 
 Earshot es un programa por usuario, así que usa `Local\` en todas partes. Cada usuario con sesión iniciada puede
 ejecutar su propio Earshot, con su propio `Local\Earshot.Run`, sin conflictos.
 
-### Dos formas en que Earshot usa un mutex
+### Tres formas en que Earshot usa un mutex
 
 ```mermaid
 flowchart LR
@@ -97,6 +98,11 @@ flowchart LR
         B1["Thread poseedor: WaitOne(wait)"] --> B2["lo posee mientras vive la ventana"]
         B2 --> B3["mismo thread: ReleaseMutex()"]
         B1 -. "AbandonedMutexException" .-> B2
+    end
+    subgraph C["Un cerrojo alrededor de una escritura (TaskStore)"]
+        C1["Grabador o app: WaitOne(30 s)"] --> C2["lee, cambia, escribe tasks.json"]
+        C2 --> C3["mismo thread: ReleaseMutex()"]
+        C1 -. "sin posesión en 30 s" .-> C4["IOException: no escribe nada"]
     end
 ```
 
@@ -141,6 +147,35 @@ catch (AbandonedMutexException)
 }
 ```
 
+**Un cerrojo alrededor de una escritura.** `TaskStore` (detección de tareas) usa un mutex como se usa un `lock`
+dentro de un proceso, pero entre procesos: lo posee, lee el archivo, lo cambia, lo escribe y lo libera, todo en un
+mismo thread y sin ningún `await`. Nunca escribe sin el mutex: una escritura que podría deshacer el cambio del otro
+proceso es peor que una que falla.
+
+```csharp
+// TaskFile.cs, TaskStore.Locked
+using var mutex = new Mutex(false, EarshotPaths.KernelObjectName("Tasks"));
+bool owned;
+try
+{
+    owned = mutex.WaitOne(TimeSpan.FromSeconds(30));
+}
+catch (AbandonedMutexException)
+{
+    owned = true; // the other process died while writing: the file is whole anyway (written aside first)
+}
+
+if (!owned)
+{
+    // Never write without the lock: the other writer's change would be lost. Callers handle IOException.
+    throw new IOException("The task files are busy: another Earshot process did not let go of them.");
+}
+```
+
+Aquí el mutex abandonado no hace daño, porque el propio archivo se escribe a través de un archivo temporal
+([Escrituras atómicas de archivos](atomic-file-writes.md)): un escritor que murió dejó el archivo viejo o el nuevo,
+nunca la mitad.
+
 ### Ejemplo completo: los nombres que usa Earshot
 
 Todos los nombres los construye `EarshotPaths.KernelObjectName`:
@@ -172,6 +207,7 @@ internal static string InstanceName(string name, string? home)
 | `Local\Earshot.Dashboard` | Mutex | El thread poseedor de la ventana abierta | Una sola ventana de Earshot a la vez. |
 | `Local\Earshot.Dashboard.Show` | Evento auto-reset | La ventana abierta | "Ven al frente." |
 | `Local\Earshot.Dashboard.Close` | Evento auto-reset | El panel de la terminal abierto | "Cédele el paso a la app." |
+| `Local\Earshot.Tasks` | Mutex | El proceso que escriba primero un archivo de tareas (grabador o app) | Un solo escritor de `tasks.json` / `<nombre>.tasks.json` a la vez. |
 
 Con `EARSHOT_HOME=C:\earshot-test` (ruta *ilustrativa*), cada nombre recibe un sufijo: `Local\Earshot.Run.` seguido
 de 16 dígitos hexadecimales (los primeros 8 bytes del SHA-256 de la ruta completa en mayúsculas). El commit
@@ -208,6 +244,7 @@ show, close])`, porque ya existe para poseer el mutex.
 | [`EngineClient`](../03-modules/app-shell-and-services.md) | El lado de la app: `IsRunning`, `Stop`, `Pause`, `Skip`, `RetryFailed` a través de `EngineControl`. |
 | [`ApiKeyVault`](../03-modules/core-platform.md) | Usa `InstanceName` para los nombres de las credenciales (no es un objeto del kernel, la misma idea del sufijo). |
 | [`StartupRegistration`](../03-modules/core-platform.md) | Usa `InstanceName` para su valor en la clave Run (commit `ffd3ac5`). |
+| [`TaskStore`](../03-modules/core-task-detection.md) | El mutex `Tasks` alrededor de cada escritura de un archivo de tareas (`Update`, `UpdateMeeting`, `Move`); espera hasta 30 s. |
 
 ## 🧪 Pruébalo
 
@@ -312,3 +349,10 @@ está en marcha. Solo mira.
 6. ¿Por qué `Local\` y no `Global\`?
    <details><summary>Respuesta</summary>Earshot es por usuario. `Local\` mantiene separados los objetos de cada
    usuario con sesión iniciada, así que dos usuarios en el mismo PC tienen cada uno su propio grabador.</details>
+
+7. ¿Por qué `TaskStore` trata una `AbandonedMutexException` como "posesión", y por qué lanza una excepción en lugar
+   de escribir cuando se agota la espera?
+   <details><summary>Respuesta</summary>El archivo de tareas se escribe aparte y luego se mueve a su sitio, así que un
+   escritor que murió dejó un archivo entero: quedarse con el mutex es seguro. Escribir sin él podría sobrescribir un
+   cambio que el otro proceso (grabador o app) está haciendo, así que lanza una `IOException` y no escribe
+   nada.</details>

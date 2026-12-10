@@ -2,7 +2,7 @@
 
 [← Threat model](01-threat-model.md) · [Home](../README.md) · Next: [Study plan →](../07-study-plan.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 While this wiki was written, every class was read line by line. This page collects what the reading turned up:
 risks, possible bugs, comments and documentation that disagree with the code, and things that confuse a
@@ -15,7 +15,8 @@ How to read each item:
   *low* = an edge case, a cosmetic problem or a maintenance trap.
 - **Confidence**: *sure* = the code path was read and is unambiguous; *likely* = reasoned from the code and
   the documentation of a library or of Windows, not reproduced; *unsure* = plausible, needs a test.
-- Line numbers refer to commit `f83b4a4`.
+- Line numbers refer to commit `f83b4a4`, except in the items about task detection (1.12 to 1.17), which refer
+  to commit `94c0968`.
 
 The items marked ✅ below were checked a second time against the code while this page was compiled.
 
@@ -116,6 +117,52 @@ The items marked ✅ below were checked a second time against the code while thi
 - **What:** together with 1.2 (checksum from the same release, no signature yet), a bad or compromised release
   reaches every user without any human step.
 - **Severity:** medium (design). **Confidence:** sure.
+
+### 1.12 Choosing a provider for AI summaries also makes task detection send live meeting text
+- **Where:** [`TaskDetectionOptions.cs`](../../../../src/Earshot.Core/Configuration/TaskDetectionOptions.cs)
+  line 45 (`Provider = SummariesProvider`), `ResolveProvider`.
+- **What:** by default task detection uses "the same provider as the AI summaries". With detection on, picking
+  an AI provider on the *AI summaries* page (for the details written after each meeting) also sends the lines just
+  said, every 15 s, while every meeting is recorded. The *AI tasks* page shows it in its privacy note, the
+  *AI summaries* page does not.
+- **Severity:** low–medium (communication). **Confidence:** sure.
+
+### 1.13 The task privacy note says less is sent than really is
+- **Where:** [`Strings.cs`](../../../../src/Earshot.App/Localization/Strings.cs) line 496 (`tasks.privacy.api`);
+  [`TaskPrompt.cs`](../../../../src/Earshot.Core/TaskDetection/TaskPrompt.cs) (`System`, `User`).
+- **What:** the note says "the lines just transcribed (and the 2 minutes before them)". The request also carries
+  the meeting's title, the titles of the tasks already found and the names and keywords of the user's projects;
+  and "2 minutes" is fixed text while `TaskDetection.ContextMinutes` can be set from 0 to 10 on the same page.
+- **Severity:** low–medium (communication, as 1.3). **Confidence:** sure.
+
+### 1.14 The *Task detected* balloon shows words of the meeting
+- **Where:** [`RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunCommand.cs) line 338.
+- **What:** the balloon's text is the task's title, which the language model wrote from what was said. Balloons
+  are otherwise metadata only, and Windows may keep them in the notification center. `TaskDetection.Notify`
+  (`quiet`, `off`) is the user's way out.
+- **Severity:** low. **Confidence:** sure.
+
+### 1.15 The MCP tool `live_transcript` reads whatever file `status.json` names
+- **Where:** [`McpServer.cs`](../../../../src/Earshot.Core/Output/McpServer.cs) lines 314–335.
+- **What:** the path comes from `Tasks.LiveTranscript` in `status.json`, with no check that it is in a recording
+  folder (unlike `read_meeting`, which must stay inside the transcripts folder). A program that can write
+  `status.json` can make an agent read another text file. Same-user scope: such a program could read the file
+  itself.
+- **Severity:** low. **Confidence:** sure.
+
+### 1.16 A tool's link may use any registered scheme
+- **Where:** [`AgentHandoff.cs`](../../../../src/Earshot.Core/TaskDetection/AgentHandoff.cs) lines 147–170 and 224.
+- **What:** `LinkProblem` refuses paths, programs and `file:`, but accepts any other scheme, and the link is
+  opened with the shell. Whoever can write `config.json` chooses which registered program a click on *Send*
+  starts, with the prompt in its arguments. It needs a click, unlike `OnSessionComplete` (1.5).
+- **Severity:** low (same-user attacker). **Confidence:** sure.
+
+### 1.17 Each sent or copied task goes through the clipboard
+- **Where:** [`TasksViewModel.cs`](../../../../src/Earshot.App/ViewModels/TasksViewModel.cs) line 337
+  (`TryCopy(prompt)` before opening the link).
+- **What:** the prompt, with the quote of what was said, is copied on every *Send*, even when the app opens.
+  With Windows' clipboard history (or its sync across devices) turned on, it is kept there.
+- **Severity:** low. **Confidence:** sure about the copy; likely about the history.
 
 ## 2. Possible bugs
 
@@ -304,6 +351,7 @@ The items marked ✅ below were checked a second time against the code while thi
 | `ApiKeyVault.cs` 16 | Keys read only when a request is sent | See item 1.6 |
 | `LlamaServer.cs` 92 | The environment hides the key from other programs | Same-user processes can read another process's environment |
 | `TranscriptSegment.cs` 32 vs 40 | "less than joinGap" | `<=` |
+| `TaskDetector.cs` 200 (commit `94c0968`) | `MarkHere`: "the minute before it is read again" | `MarkedWindow` is 90 s |
 | `DetailsPrompt.cs` 28 vs `MeetingDetails.cs` 59 | Up to 6 tags | `MaxTags` is 8 |
 | `ApiCatalog.cs` 25 vs README | `gemini-3.5-flash-lite` US$ 0.01/hour | Formatted as `US$ 0.010` |
 | `Common.cs` 28 | Status polled "twice a second" | Every 600 ms |
@@ -327,7 +375,9 @@ The items marked ✅ below were checked a second time against the code while thi
 ## 5. Design notes for whoever changes the code
 
 - **Namespace cycles inside Core.** `Audio`, `Diarization` and `Output` refer to `Pipeline`; `Configuration`
-  refers to `Details`, `Platform` and `Detection`; `Transcription` and `Details` refer to each other. Harmless
+  refers to `Details`, `Platform` and `Detection`; `Transcription` and `Details` refer to each other;
+  `TaskDetection` refers to `Pipeline` and `Output`, which refer back to it (`StatusSnapshot.Tasks`,
+  `McpServer`), and `Configuration` and `Retention` refer to it too. Harmless
   in one assembly, but they would block splitting a folder into its own project
   ([Module index](../03-modules/README.md#dependencies-between-modules)).
 - **Two copies of "how to start the recorder".** `EngineClient.Start` (app) and `BackgroundMode` (CLI) both
@@ -341,7 +391,9 @@ The items marked ✅ below were checked a second time against the code while thi
 - **`DualTrackRecorder` has no unit test.** Its behavior was checked by hand, as the commit messages say. It
   is the class with the most hardware-dependent logic.
 - **The tests use the developer's real Credential Manager** (with unique prefixes, cleaned up afterwards):
-  a killed test run can leave entries behind.
+  a killed test run can leave entries behind. The task-file tests also share the installed Earshot's mutex
+  `Local\Earshot.Tasks` (they run without `EARSHOT_HOME`); they write only in temp folders, so at worst one
+  side waits.
 - **Names in examples.** Tests, the `Vocabulary` doc comment and the CLI help use names such as *Braskem*,
   *Eduardo* or *Bruna*. If any of them came from real meetings, fictional ones would be safer.
 - **Documentation lists of network access are incomplete.** `SECURITY.md` and `CONTRIBUTING.md` leave out the
@@ -353,5 +405,5 @@ The items marked ✅ below were checked a second time against the code while thi
   deletes the current meeting), Retry or Pause, or hold the lock name first. That is inherent to named kernel
   objects in `Local\` ([Named kernel objects](../08-concepts/named-kernel-objects.md)).
 - **Dead code:** `DetailsGenerator.ModelName`/`Device`, `LlamaServer.Device` and its log parsing,
-  `ConfigReloader.Applied` (no subscriber), `InstallResult.HashMismatch`, the "invalid hotkey" branch of
+  `InstallResult.HashMismatch`, the "invalid hotkey" branch of
   `ScreenshotHotkey` (the validator already refuses it).

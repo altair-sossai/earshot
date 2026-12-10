@@ -2,7 +2,7 @@
 
 [← CLI: background and tray](cli-background-and-tray.md) · [Modules](README.md) · [Home](../README.md) · Next: [App: shell and services →](app-shell-and-services.md)
 
-> Checked against the code on 2026-12-05 (commit `f83b4a4`, released as `v0.1.36`).
+> Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
 Folder: [`src/Earshot.Cli/Screenshots`](../../../../src/Earshot.Cli/Screenshots)
 
@@ -21,7 +21,7 @@ Pieces outside the folder that take part in the same feature:
 
 | Piece | Role |
 |---|---|
-| [`Core/Platform/Hotkey.cs`](../../../../src/Earshot.Core/Platform/Hotkey.cs) | Parses `"Shift+Win+X"` into modifier flags and a virtual-key code; also used by `ConfigValidator`. |
+| [`Core/Platform/Hotkey.cs`](../../../../src/Earshot.Core/Platform/Hotkey.cs) | Parses `"Shift+Win+X"` into modifier flags and a virtual-key code; also used by `ConfigValidator` and by the task shortcut ([`GlobalHotkey`](../../../../src/Earshot.Cli/Infrastructure/GlobalHotkey.cs)). |
 | [`Core/Configuration/EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotOptions.cs) (`ScreenshotOptions`) | `Screenshots.Enabled`, `Hotkey`, `Sound`, `Flash`. |
 | [`Core/Pipeline/RecordingEngine.cs`](../../../../src/Earshot.Core/Pipeline/RecordingEngine.cs) `SaveScreenshot` | The sink used by `run`: attaches the PNG to the meeting being recorded, or returns null. |
 | [`Core/Pipeline/SessionInfo.cs`](../../../../src/Earshot.Core/Pipeline/SessionInfo.cs) `SessionStore.AddScreenshot`, `SessionScreenshot` | Writes the PNG into the transcripts folder, named after the recording time, and records it in `session.json`. |
@@ -343,7 +343,10 @@ unregisters the hotkey and cleans up.
 ## Hotkey (Core)
 
 [`Hotkey.cs`](../../../../src/Earshot.Core/Platform/Hotkey.cs) lives in Core because `ConfigValidator` also needs
-it (a wrong shortcut is a configuration error that `earshot config set` refuses at once).
+it (a wrong shortcut is a configuration error that `earshot config set` refuses at once). The same parser checks
+`TaskDetection.Hotkey` (`Shift+Win+K` by default, when not empty) and is used by `GlobalHotkey`, the task shortcut,
+which follows the same pattern as `ScreenshotHotkey` with its own id `0x4554` ("ET"). See
+[global hotkeys](../08-concepts/global-hotkeys.md).
 
 ```csharp
 [Flags]

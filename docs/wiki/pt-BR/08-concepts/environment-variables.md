@@ -2,7 +2,7 @@
 
 [← Conceitos](README.md) · [Início](../README.md)
 
-> Conferida contra o código em 05/12/2026 (commit `f83b4a4`, publicado como `v0.1.36`).
+> Conferida contra o código em 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 > **Em uma frase:** variáveis de ambiente são valores de texto com nome (`NAME=value`) que todo processo carrega; um
 > processo filho recebe uma cópia das do pai quando começa, o que as torna um jeito simples de configurar um
@@ -102,6 +102,9 @@ em qualquer máquina e para qualquer usuário.
 | `EARSHOT_LANG` | o `Loc` do app | `en`, `pt` ou `es`: força o idioma do app (testes) | [Shell e serviços do app](../03-modules/app-shell-and-services.md) |
 | `EARSHOT_CLI` | `Executables.FindCli` | Aponta o app para um `earshot.exe` específico (builds de desenvolvimento, testes) | [Platform](../03-modules/core-platform.md#executables) |
 | `EARSHOT_STARTUP_NAME` | `StartupRegistration` | Renomeia o valor Run no HKCU (testes) | [Platform](../03-modules/core-platform.md#startupregistration) |
+| `EARSHOT_REPLAY` | `ReplayRecording.FromEnvironment` (a partir do `RunCommand`) | A pasta de uma reunião gravada (com o seu `session.json`) toca de novo como se fosse a reunião sendo gravada: um app falso, `meeting-replay`, segura o microfone de 3 s depois do início até a reunião terminar de tocar, e o "gravador" escreve as faixas pouco a pouco (a cada 500 ms). O motor real, a transcrição ao vivo, a detecção de tarefas, a bandeja e o app rodam em cima disso. **Ignorada se `EARSHOT_HOME` também não estiver definida**, então nunca mexe na instalação real. Uma pasta sem reunião gravada lança `InvalidOperationException` ("No recorded meeting in …"). | [Detecção de tarefas](../03-modules/core-task-detection.md#experimentando) |
+| `EARSHOT_REPLAY_SPEED` | idem | Quantas vezes mais rápido que o tempo real a reprodução toca: um número invariante acima de 0 e no máximo 20; qualquer outra coisa vale 1 | idem |
+| `EARSHOT_REPLAY_MINUTES` | idem | Toca só os N primeiros minutos (um número inteiro acima de 0); senão, a reunião inteira (a duração da primeira faixa) | idem |
 
 Um detalhe que vale notar em `EarshotPaths`:
 
@@ -120,7 +123,7 @@ antes de o processo começar.
 |---|---|---|---|
 | `EARSHOT_BACKGROUND=1` | `BackgroundMode.CreateStartInfo` (CLI), `EngineClient.Start` (app), `Program.cs` depois de uma atualização | `BackgroundMode.IsBackgroundProcess` | "Você é o gravador invisível com o ícone perto do relógio" |
 | `EARSHOT_DASHBOARD_HANDOVER=1` | o painel do terminal, no próprio processo, antes de reabrir como uma versão nova | `RunCommand` | Esperar até 10 s pelo papel de janela (o painel antigo está fechando) |
-| `EARSHOT_APP_HANDOVER=1`, `EARSHOT_APP_PAGE` | `App.Reopen` | `App.ClaimWindow`, `App.ShowMain` | O mesmo para a janela do app; qual página mostrar primeiro |
+| `EARSHOT_APP_HANDOVER=1`, `EARSHOT_APP_PAGE` | `App.Reopen` | `App.ClaimWindow`, `App.ShowMain` | O mesmo para a janela do app; qual página mostrar primeiro. Sem ela, o `ShowMain` pega a página que a bandeja pediu (`AppPageRequest.Take()`, um arquivo, não uma variável: veja [Platform](../03-modules/core-platform.md#apppagerequest)) |
 | `LLAMA_API_KEY` | `LlamaServer` | `llama-server.exe` | A chave de uso único do servidor local de modelo de linguagem: "not on the command line, where other programs could read it" (não na linha de comando, onde outros programas poderiam lê-la) |
 | `EARSHOT_SESSION_ID`, `EARSHOT_SESSION_DIR`, `EARSHOT_TRANSCRIPT`, `EARSHOT_APP`, `EARSHOT_STARTED_AT`, `EARSHOT_ENDED_AT` | `SessionHook.CreateStartInfo` | o comando `Output.OnSessionComplete` do usuário | Os dados da reunião terminada, "so paths never need quoting" (para que os caminhos nunca precisem de aspas) |
 
@@ -252,3 +255,8 @@ Remove-Item Env:EARSHOT_HOME, Env:EARSHOT_LOG_LEVEL
    <details><summary>Resposta</summary>As linhas de comando ficam visíveis para outros programas (Gerenciador de
    Tarefas, listagens de processos). O ambiente fica menos exposto, e a chave é aleatória, por execução, para um
    servidor que escuta só em 127.0.0.1.</details>
+7. Por que `EARSHOT_REPLAY` não faz nada quando `EARSHOT_HOME` não está definida?
+   <details><summary>Resposta</summary>O <code>ReplayRecording.FromEnvironment</code> confere as duas. Uma
+   reprodução substitui a fonte real do microfone, o gravador e os títulos de janela; exigir uma cópia de teste
+   (com pasta de dados, trava e sinais próprios) garante que uma variável esquecida nunca faça o Earshot instalado
+   "gravar" uma reunião antiga.</details>
