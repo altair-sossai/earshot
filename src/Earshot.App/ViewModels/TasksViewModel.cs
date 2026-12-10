@@ -177,11 +177,13 @@ public sealed partial class TaskMeeting : ObservableObject
 /// <summary>Whether task detection can run, as the line at the top of both task pages says it.</summary>
 internal static class TasksStatus
 {
-    /// <summary>What keeps detection from running (null when it can run, or when it is off).</summary>
+    /// <summary>What keeps detection from running, in the app's language (null when it can run, or when it is off).</summary>
     public static string? Problem(EarshotOptions o) =>
         !o.TaskDetection.Enabled ? null
         : !o.Transcription.Enabled ? Loc.T("tasks.state.notranscription")
-        : TaskModels.Problem(o);
+        : TaskModels.Problem(o) is null ? null
+        : ApiCatalog.Find(TaskModels.Provider(o)) is { } api ? Loc.F("tasks.state.nokey", api.Name)
+        : Loc.F("tasks.state.nomodel", string.Join(", ", DetailsCatalog.Missing(o).Select(m => m.Name)));
 
     public static (TasksState State, string Text) Describe(EarshotOptions o, string? problem, TaskDetectionStatus? status) => o.TaskDetection.Enabled switch
     {

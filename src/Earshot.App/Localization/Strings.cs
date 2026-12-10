@@ -449,6 +449,8 @@ internal static class Strings
         ["tasks.state.setup"] = ("On, but it cannot run: {0}.", "Ligada, mas não pode rodar: {0}.", "Activada, pero no puede funcionar: {0}."),
         ["tasks.state.ready"] = ("On: the next meeting will be followed ({0}).", "Ligada: a próxima reunião será acompanhada ({0}).", "Activada: la próxima reunión será seguida ({0})."),
         ["tasks.state.listening"] = ("Following the meeting being recorded ({0}).", "Acompanhando a reunião que está sendo gravada ({0}).", "Siguiendo la reunión que se está grabando ({0})."),
+        ["tasks.state.nokey"] = ("there is no {0} API key (save it on the AI summaries page)", "falta a chave de API da {0} (salve na página Resumos com IA)", "falta la clave de API de {0} (guárdala en la página Resúmenes con IA)"),
+        ["tasks.state.nomodel"] = ("the language model of this computer is not downloaded ({0}: AI summaries page)", "o modelo de linguagem deste computador não foi baixado ({0}: página Resumos com IA)", "el modelo de lenguaje de esta computadora no está descargado ({0}: página Resúmenes con IA)"),
         ["tasks.state.notranscription"] = ("transcription is off (Transcription page)", "a transcrição está desligada (página Transcrição)", "la transcripción está desactivada (página Transcripción)"),
         ["tasks.section.found"] = ("Tasks found", "Tarefas encontradas", "Tareas encontradas"),
         ["tasks.section.model"] = ("Who reads the meeting", "Quem lê a reunião", "Quién lee la reunión"),

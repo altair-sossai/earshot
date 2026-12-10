@@ -68,6 +68,8 @@ public sealed class TasksTests : IDisposable
         Assert.True(card.IsNew);
         Assert.Equal(TasksState.NeedsSetup, page.State); // the local model is not downloaded in this test
         Assert.Contains("qwen", page.StateText, StringComparison.OrdinalIgnoreCase);
+        Assert.StartsWith(Loc.F("tasks.state.setup", "").TrimEnd('.').TrimEnd(), page.StateText, StringComparison.Ordinal);
+        Assert.Contains(Loc.F("tasks.state.nomodel", "").Split('(')[0].Trim(), page.StateText, StringComparison.Ordinal); // in the app's language
     }
 
     [Fact]
