@@ -22,6 +22,7 @@
         <DataTemplate DataType="{x:Type vm:PeopleViewModel}"><v:PeopleView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ModelsViewModel}"><v:ModelsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:AiViewModel}"><v:AiView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TasksViewModel}"><v:TasksView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:FilesViewModel}"><v:FilesView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:PreferencesViewModel}"><v:PreferencesView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:AboutViewModel}"><v:AboutView /></DataTemplate>

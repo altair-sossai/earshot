@@ -53,6 +53,7 @@ public sealed partial class MainViewModel : ObservableObject
         Transcription = new TranscriptionViewModel(settings, notifier);
         Models = new ModelsViewModel(settings, notifier, monitor.Engine);
         Ai = new AiViewModel(settings, notifier, details, dialogs: dialogs);
+        Tasks = new TasksViewModel(settings, notifier, monitor, dialogs);
         People = new PeopleViewModel(settings, notifier, dialogs, Models);
         Files = new FilesViewModel(settings, notifier, dialogs);
         Preferences = new PreferencesViewModel(settings, notifier, preferences);
@@ -60,6 +61,7 @@ public sealed partial class MainViewModel : ObservableObject
         [
             new("home", Loc.T("nav.home"), PackIconMaterialKind.HomeOutline, Home),
             new("meetings", Loc.T("nav.meetings"), PackIconMaterialKind.History, Meetings),
+            new("tasks", Loc.T("nav.tasks"), PackIconMaterialKind.ClipboardCheckOutline, Tasks),
             new("recording", Loc.T("nav.recording"), PackIconMaterialKind.MicrophoneOutline, Recording, Loc.T("nav.section.settings").ToUpper(Loc.Culture)),
             new("transcription", Loc.T("nav.transcription"), PackIconMaterialKind.TextBoxEditOutline, Transcription),
             new("models", Loc.T("nav.models"), PackIconMaterialKind.Chip, Models),
@@ -100,6 +102,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>"AI summaries": meeting details and AI agents.</summary>
     public AiViewModel Ai { get; }
+
+    /// <summary>"Task detection": tasks found during meetings, handed to the Codex or Claude app.</summary>
+    public TasksViewModel Tasks { get; }
 
     public FilesViewModel Files { get; }
 

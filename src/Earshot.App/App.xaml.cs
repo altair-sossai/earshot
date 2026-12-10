@@ -121,7 +121,7 @@ public partial class App : Application
         var model = new MainViewModel(settings, monitor, notifier, new Dialogs(), _preferences);
         model.RestartAppRequested += () => Reopen("The app was updated; reopening the window as the new version.");
         model.Preferences.ReopenRequested += () => Reopen("The interface language changed; reopening the window.", "preferences");
-        model.Navigate(Environment.GetEnvironmentVariable(PageVariable));
+        model.Navigate(Environment.GetEnvironmentVariable(PageVariable) ?? AppPageRequest.Take());
         Environment.SetEnvironmentVariable(PageVariable, null);
         _main = new MainWindow { DataContext = model };
         _main.Closed += (_, _) => ExitApp(0);
@@ -148,6 +148,12 @@ public partial class App : Application
         if (window is null)
         {
             return;
+        }
+
+        // Asked from the tray (a task found during a meeting): show that page.
+        if (window.DataContext is MainViewModel model && AppPageRequest.Take() is { } page)
+        {
+            model.Navigate(page);
         }
 
         if (window.WindowState == WindowState.Minimized)
