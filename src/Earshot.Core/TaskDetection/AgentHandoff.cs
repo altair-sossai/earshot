@@ -61,18 +61,25 @@ public static partial class AgentHandoff
         var template = string.IsNullOrWhiteSpace(options.PromptTemplate) ? DefaultTemplate(language) : options.PromptTemplate;
         var questions = task.Questions.Count == 0 ? "" : "\n" + QuestionsTitle(language) + "\n" + string.Join("\n", task.Questions.Select(q => "- " + q)) + "\n";
         var requested = string.IsNullOrWhiteSpace(task.RequestedBy) ? Unknown(language) : task.RequestedBy;
-        return template
-            .Replace("{title}", task.Title, StringComparison.Ordinal)
-            .Replace("{description}", task.Description, StringComparison.Ordinal)
-            .Replace("{quote}", task.Quote, StringComparison.Ordinal)
-            .Replace("{requestedBy}", requested, StringComparison.Ordinal)
-            .Replace("{meeting}", string.IsNullOrWhiteSpace(meeting.Title) ? meeting.App : meeting.Title, StringComparison.Ordinal)
-            .Replace("{time}", task.At, StringComparison.Ordinal)
-            .Replace("{id}", task.Id, StringComparison.Ordinal)
-            .Replace("{folder}", task.Folder ?? "", StringComparison.Ordinal)
-            .Replace("{questions}", questions, StringComparison.Ordinal)
-            .Trim();
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["title"] = task.Title,
+            ["description"] = task.Description,
+            ["quote"] = task.Quote,
+            ["requestedBy"] = requested,
+            ["meeting"] = string.IsNullOrWhiteSpace(meeting.Title) ? meeting.App : meeting.Title,
+            ["time"] = task.At,
+            ["id"] = task.Id,
+            ["folder"] = task.Folder ?? "",
+            ["questions"] = questions,
+        };
+
+        // In one pass: what the model wrote ("the {quote} field") is never taken for a placeholder.
+        return Placeholder().Replace(template, m => values.TryGetValue(m.Groups[1].Value, out var value) ? value : m.Value).Trim();
     }
+
+    [GeneratedRegex(@"\{([A-Za-z]+)\}")]
+    private static partial Regex Placeholder();
 
     private static string QuestionsTitle(string language) => language switch
     {

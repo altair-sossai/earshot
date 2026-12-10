@@ -60,6 +60,14 @@ public class AgentHandoffTests
     }
 
     [Fact]
+    public void What_the_model_wrote_is_never_taken_for_a_placeholder()
+    {
+        var task = new DetectedTask { Id = "abc", Title = "Documentar o campo {quote}", Quote = "o que foi dito", At = "00:01:00" };
+        var prompt = AgentHandoff.Prompt(task, new TaskFile { Title = "Daily" }, new TaskDetectionOptions { PromptTemplate = "{title} | {quote} | {unknown}" }, "pt");
+        Assert.Equal("Documentar o campo {quote} | o que foi dito | {unknown}", prompt);
+    }
+
+    [Fact]
     public void A_long_prompt_is_shortened_without_splitting_an_emoji()
     {
         var prompt = string.Concat(Enumerable.Repeat("tarefa 🚀 ", 3000));
