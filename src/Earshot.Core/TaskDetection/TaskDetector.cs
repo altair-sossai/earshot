@@ -467,7 +467,8 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
             foreach (var task in added)
             {
                 var when = task.DelaySeconds is { } delay ? $"{delay:0}s after it was said" : "in the final reading";
-                Log.Info($"Task found in {meeting.Session.Id} at {task.At} ({when}): {task.Title}");
+                // Only when and how: the title comes from what was said, and the log never holds that.
+                Log.Info($"Task {task.Id} found in {meeting.Session.Id} at {task.At} ({when}, {task.Confidence} confidence).");
                 if (file is not null)
                 {
                     Notify(() => Found?.Invoke(file, task));

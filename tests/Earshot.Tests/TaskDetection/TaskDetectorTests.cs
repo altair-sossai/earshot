@@ -180,6 +180,38 @@ public class TaskDetectorTests
     }
 
     [Fact]
+    public async Task The_log_never_holds_what_was_said()
+    {
+        using var temp = new TempDirectory();
+        var (options, session) = Meeting(temp);
+        var logged = new List<string>();
+        void Keep(Earshot.Core.Diagnostics.LogEntry entry)
+        {
+            lock (logged)
+            {
+                logged.Add(entry.Message);
+            }
+        }
+
+        Earshot.Core.Diagnostics.Log.Written += Keep;
+        try
+        {
+            await using var detector = Detector(options, new FakeModel(ColumnTask));
+            detector.OnLivePass(session, Said((10, "Outros", "Adiciona uma coluna último vencimento.")));
+            var file = await WaitForTasks(TaskStore.SessionPath(session.Directory), 1);
+            lock (logged)
+            {
+                Assert.Contains(logged, m => m.Contains(file.Tasks[0].Id, StringComparison.Ordinal));
+                Assert.DoesNotContain(logged, m => m.Contains("vencimento", StringComparison.OrdinalIgnoreCase));
+            }
+        }
+        finally
+        {
+            Earshot.Core.Diagnostics.Log.Written -= Keep;
+        }
+    }
+
+    [Fact]
     public async Task Off_it_does_nothing_at_all()
     {
         using var temp = new TempDirectory();
