@@ -64,7 +64,7 @@ activada) llama a `MarkHere()`: una tarjeta provisional enseguida, y la siguient
 `AgentHandoff.Prompt` rellena la plantilla (`TaskDetection.PromptTemplate`, o la predeterminada en el idioma de la
 app). `AgentHandoff.Link` arma `codex://new?prompt=…&path=…` o `claude://code/new?q=…&prompt=…&folder=…`
 (`claude://claude.ai/new?q=…` para un chat). La app lo abre con el shell, copia el prompt y marca la tarea como
-enviada. Nada se envía solo: el usuario lee el prompt en la app del agente y lo envía allí.
+enviada. Nada se envía solo: el usuario lee el prompt en la app del agente y lo envía allí. Una herramienta del propio usuario (`TaskDetection.Tools`) es un nombre y un enlace con `{prompt}`: `AgentHandoff.LinkFor` lo rellena (codificado) y `AgentHandoff.LinkProblem` rechaza lo que no sea un enlace (una ruta, un programa, `file:`), ya que el shell lo ejecutaría. `TaskDetectionOptions.SendTargets()` da los botones de cada tarjeta, el principal primero.
 
 ## Probarlo
 

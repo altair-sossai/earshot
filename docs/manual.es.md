@@ -290,7 +290,7 @@ preguntará antes (¿qué archivo? ¿qué entorno?). Sus botones:
 
 | Botón | Qué hace |
 |---|---|
-| **Enviar a Codex** / **Enviar a Claude** | Abre esa app con el prompt escrito, en la carpeta de la tarea (el primer botón es la app elegida en *Botón principal*). El prompt también se copia. |
+| **Enviar a Codex** / **Enviar a Claude** / tus herramientas | Abre esa app (o tu herramienta) con el prompt escrito, en la carpeta de la tarea. El primero, destacado, es el *Botón principal*. El prompt también se copia. |
 | **Copiar prompt** | Copia el prompt, para pegarlo donde quieras. |
 | **Descartar** | Deja la tarea de lado (**Restaurar** la trae de vuelta). |
 
@@ -306,7 +306,12 @@ vuelve a leer para completarla.
   transcritas se le envían cada pocos segundos** mientras dura la reunión; el audio nunca.
 - *Sensibilidad*: estricta (solo pedidos claros), normal, o amplia (también sugerencias que alguien aceptó).
 - *Notificaciones*: una por tarea, una cuando termina la reunión, o ninguna.
-- *Botón principal*, *Claude abre* (su pestaña Code en la carpeta, o un chat), *Carpeta predeterminada* y
+- *Codex* y *Claude*: muestran u ocultan el botón de cada uno. *Claude abre*: su pestaña Code en la carpeta, o un chat.
+- **Otras herramientas**: un botón tuyo en cada tarea, con un nombre y un enlace que abre tu herramienta con el
+  prompt. Pon `{prompt}` donde va el prompt (también `{folder}` y `{title}`), por ejemplo
+  `https://chatgpt.com/?q={prompt}`. Solo se aceptan enlaces, nunca un archivo o un programa. Con un enlace web el
+  prompt va en la dirección: ese sitio lo recibe y queda en el historial del navegador.
+- *Botón principal*: el primer botón, destacado (solo uno de los que aparecen). *Carpeta predeterminada* y
   **Proyectos** (nombre, carpeta y palabras como un cliente o sistema): el modelo sugiere el proyecto de cada
   tarea, y el agente abre en su carpeta.
 - *Prompt enviado al agente*: el texto que recibe el agente; **Restaurar el predeterminado** vuelve al original.

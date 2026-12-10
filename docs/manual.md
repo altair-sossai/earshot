@@ -278,7 +278,7 @@ you first (which file? which environment?). Its buttons:
 
 | Button | What it does |
 |---|---|
-| **Send to Codex** / **Send to Claude** | Opens that app with the prompt written, in the task's folder (the first button is the app chosen in *Main button*). The prompt is also copied. |
+| **Send to Codex** / **Send to Claude** / your tools | Opens that app (or your tool) with the prompt written, in the task's folder. The first one, highlighted, is the *Main button*. The prompt is also copied. |
 | **Copy prompt** | Copies the prompt, to paste anywhere. |
 | **Dismiss** | Sets the task aside (**Restore** brings it back). |
 
@@ -294,7 +294,12 @@ to fill it in.
   the meeting goes on; the audio never is.
 - *Sensitivity*: strict (only clear requests), normal, or broad (suggestions someone agreed to as well).
 - *Notifications*: one per task, one when the meeting ends, or none.
-- *Main button*, *Claude opens* (its Code tab in the folder, or a chat), *Default folder* and **Projects**
+- *Codex* and *Claude*: show or hide each one's button. *Claude opens*: its Code tab in the folder, or a chat.
+- **Other tools**: a button of your own on each task, with a name and a link that opens your tool with the prompt.
+  Put `{prompt}` where the prompt goes (also `{folder}` and `{title}`), for example
+  `https://chatgpt.com/?q={prompt}`. Only links are accepted, never a file or a program. With a web link the prompt
+  goes in the address: that site receives it, and it stays in the browser's history.
+- *Main button*: the first, highlighted button (only one that is shown). *Default folder* and **Projects**
   (name, folder and words such as a client or system): the model suggests the project of each task, and the
   agent opens in its folder.
 - *Prompt sent to the agent*: the text the agent receives; **Restore the default** puts back the original.

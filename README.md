@@ -668,7 +668,9 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `TaskDetection.AnthropicModel` / `OpenAIModel` / `GoogleModel` | `claude-haiku-5-5` / `gpt-6-luna` / `gemini-3.5-flash-lite` | A fast model per provider: it is asked every few seconds. |
 | `TaskDetection.Sensitivity` | `normal` | `strict` (only clear requests), `normal` or `broad` (suggestions someone agreed to as well). |
 | `TaskDetection.Notify` | `each` | Tray notifications: `each` task, `quiet` (one when the meeting ends) or `off`. |
-| `TaskDetection.Target` / `ClaudeApp` | `codex` / `code` | The app of the main button; Claude's Code tab (in the folder) or a `chat`. |
+| `TaskDetection.ShowCodex` / `ShowClaude` | `true` / `true` | Show the "Send to Codex" / "Send to Claude" button on each task. |
+| `TaskDetection.Tools` | empty | Buttons of your own: `{ "Name": "ChatGPT", "Link": "https://chatgpt.com/?q={prompt}" }` (`{prompt}`, `{folder}`, `{title}`; links only, never a file or a program). |
+| `TaskDetection.Target` / `ClaudeApp` | `codex` / `code` | The main (first, highlighted) button: `codex`, `claude` or a tool's `Name`; Claude's Code tab (in the folder) or a `chat`. |
 | `TaskDetection.DefaultFolder` / `Projects` | empty | Where the agent works; projects with a name, folder and keywords. |
 | `TaskDetection.PromptTemplate` | empty (the app's) | The prompt: `{title}`, `{description}`, `{quote}`, `{requestedBy}`, `{meeting}`, `{time}`, `{questions}`, `{folder}`, `{id}`. |
 | `TaskDetection.Hotkey` | `Shift+Win+K` | "There is a task here" during a meeting (empty: none). |

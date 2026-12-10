@@ -67,7 +67,7 @@ note that the user marked a task there.
 `AgentHandoff.Link` builds `codex://new?prompt=…&path=…` or `claude://code/new?q=…&prompt=…&folder=…`
 (`claude://claude.ai/new?q=…` for a chat), shortened past 8,000 characters. The app opens it with the shell, copies
 the prompt too, and marks the task sent. Nothing is sent by itself: the user reads the prompt in the agent's app and
-sends it there. `AgentHandoff.CodexTrusts` reads `~/.codex/config.toml` to warn that Codex will ask to trust the folder.
+sends it there. A tool of the user's own (`TaskDetection.Tools`) is a name and a link with `{prompt}`: `AgentHandoff.LinkFor` fills it in (encoded) and `AgentHandoff.LinkProblem` refuses anything that is not a link (a path, a program, `file:`), as the shell would run it. `TaskDetectionOptions.SendTargets()` gives the buttons of each card, the main one first. `AgentHandoff.CodexTrusts` reads `~/.codex/config.toml` to warn that Codex will ask to trust the folder.
 
 ## Trying it
 
