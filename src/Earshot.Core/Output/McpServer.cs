@@ -387,9 +387,10 @@ public sealed class McpServer(Func<string> transcriptsDir, Func<StatusSnapshot?>
     /// <summary>The lines of the meeting from 2 minutes before the task to 1 minute after it.</summary>
     private string Around(TaskFile file, DetectedTask task)
     {
-        var path = file.TranscriptPath is { } transcript && Inside(transcriptsDir(), transcript)
-            ? transcript
-            : Running()?.Tasks?.LiveTranscript;
+        // The live transcript only for a task of the meeting still going on, never for an older one.
+        var path = file.TranscriptPath is { } transcript && Inside(transcriptsDir(), transcript) ? transcript
+            : file.State != TaskFileState.Done ? Running()?.Tasks?.LiveTranscript
+            : null;
         if (path is null || !File.Exists(path))
         {
             return "";
