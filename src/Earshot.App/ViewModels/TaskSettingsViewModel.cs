@@ -230,7 +230,7 @@ public sealed partial class TaskSettingsViewModel : SettingsPage, IPageShown
 
     /// <summary>What is sent where, for the privacy note.</summary>
     public string PrivacyText => UsesApi
-        ? Loc.F("tasks.privacy.api", ApiCatalog.Find(Resolved)!.Name)
+        ? Loc.F("tasks.privacy.api", ApiCatalog.Find(Resolved)!.Name, O.TaskDetection.ContextMinutes)
         : Loc.T("tasks.privacy.local");
 
     public string Sensitivity
@@ -312,7 +312,11 @@ public sealed partial class TaskSettingsViewModel : SettingsPage, IPageShown
     public int ContextMinutes
     {
         get => O.TaskDetection.ContextMinutes;
-        set => Set(o => o.TaskDetection.ContextMinutes = value);
+        set
+        {
+            Set(o => o.TaskDetection.ContextMinutes = value);
+            OnPropertyChanged(nameof(PrivacyText)); // it says how many minutes are sent
+        }
     }
 
     public bool FastMargin
