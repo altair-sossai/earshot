@@ -91,7 +91,7 @@ On the **AI summaries** page, pick who writes the summaries:
 ### Task detection (optional, off by default)
 
 While a meeting is recorded, Earshot can point out the tasks people ask for ("add a *last due date* column to
-the billing sheet"). Each one shows up as a card on the **Task detection** page a few seconds after it is said,
+the billing sheet"). Each one shows up as a card on the **Tasks** page a few seconds after it is said,
 and a click opens it in the **Codex app** or the **Claude app** with the prompt already written and not sent:
 you read it and send it there. Nothing runs by itself and no terminal opens. It uses the provider and key of the
 AI summaries page with a fast model (Claude Haiku 5.5, about US$ 0.10 per hour of meeting), or the language model

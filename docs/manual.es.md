@@ -278,7 +278,7 @@ frase a la persona equivocada, porque no sabe quién es cada "Persona".
 
 Mientras se graba una reunión, Earshot puede señalar las **tareas** que la gente pide o asume ("toma la planilla
 de facturación y agrega una columna *último vencimiento*"). Unos segundos después de dicha, la tarea aparece como
-una tarjeta en la página **Detección de tareas** (y en una notificación junto al reloj, que abre la página al
+una tarjeta en la página **Tareas** (y en una notificación junto al reloj, que abre la página al
 hacer clic). **Nada se hace solo**: cada tarjeta tiene botones que **envían la tarea a la app de Codex o a la app
 de Claude**, ya escrita en su cuadro de mensaje y **sin enviar**. La lees, completas lo que falte y la envías
 allí; la conversación sigue en esa app. No se abre ninguna terminal.

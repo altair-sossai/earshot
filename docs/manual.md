@@ -266,7 +266,7 @@ because it does not know who each "Speaker" is.
 
 While a meeting is being recorded, Earshot can point out the **tasks** people ask for or take on ("grab the
 billing spreadsheet and add a *last due date* column"). A few seconds after it is said, the task shows up as a
-card on the **Task detection** page (and in a notification by the clock, which opens the page when clicked).
+card on the **Tasks** page (and in a notification by the clock, which opens the page when clicked).
 **Nothing is done by itself**: each card has buttons that **send the task to the Codex app or the Claude app**,
 already written in their message box and **not sent**. You read it, add what is missing, and send it there; the
 conversation goes on in that app. No terminal opens.

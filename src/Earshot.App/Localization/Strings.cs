@@ -17,7 +17,7 @@ internal static class Strings
         ["nav.people"] = ("People", "Pessoas", "Personas"),
         ["nav.models"] = ("Models", "Modelos", "Modelos"),
         ["nav.ai"] = ("AI summaries", "Resumos com IA", "Resúmenes con IA"),
-        ["nav.tasks"] = ("Task detection", "Detecção de tarefas", "Detección de tareas"),
+        ["nav.tasks"] = ("Tasks", "Tarefas", "Tareas"),
         ["nav.section.settings"] = ("Settings", "Configurações", "Configuración"),
         ["nav.files"] = ("Files", "Arquivos", "Archivos"),
         ["nav.preferences"] = ("Preferences", "Preferências", "Preferencias"),

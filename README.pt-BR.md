@@ -92,8 +92,8 @@ Na página **Resumos com IA**, escolha quem escreve os resumos:
 ### Detecção de tarefas (opcional, desligada por padrão)
 
 Enquanto uma reunião é gravada, o Earshot pode apontar as tarefas que as pessoas pedem ("adiciona uma coluna
-*último vencimento* na planilha de faturamento"). Cada uma aparece como um cartão na página **Detecção de
-tarefas** alguns segundos depois de dita, e um clique a abre no **app do Codex** ou no **app do Claude** com o
+*último vencimento* na planilha de faturamento"). Cada uma aparece como um cartão na página **Tarefas**
+alguns segundos depois de dita, e um clique a abre no **app do Codex** ou no **app do Claude** com o
 prompt já escrito e não enviado: você revisa e envia por lá. Nada é executado sozinho e nenhum terminal é aberto.
 Usa o provedor e a chave da página Resumos com IA com um modelo rápido (Claude Haiku 5.5, cerca de US$ 0,10 por
 hora de reunião), ou o modelo de linguagem deste computador; com um provedor, as falas recém-transcritas são
