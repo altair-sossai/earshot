@@ -24,6 +24,23 @@ public sealed class TaskToolsTests
     }
 
     [Fact]
+    public void The_task_shortcut_cannot_be_the_screenshot_one()
+    {
+        var options = new EarshotOptions();
+        options.Screenshots.Enabled = true;
+        options.Screenshots.Hotkey = "Shift+Win+X";
+        options.TaskDetection.Hotkey = "win+shift+x";
+        Assert.Contains(ConfigValidator.Validate(options), e => e.StartsWith("TaskDetection.Hotkey must differ", StringComparison.Ordinal));
+
+        options.TaskDetection.Hotkey = "Shift+Win+K";
+        Assert.DoesNotContain(ConfigValidator.Validate(options), e => e.StartsWith("TaskDetection.Hotkey", StringComparison.Ordinal));
+
+        options.TaskDetection.Hotkey = "Shift+Win+X";
+        options.Screenshots.Enabled = false; // the screenshot shortcut is not registered then
+        Assert.DoesNotContain(ConfigValidator.Validate(options), e => e.StartsWith("TaskDetection.Hotkey", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void A_tool_link_gets_the_prompt_folder_and_title_encoded()
     {
         var options = new TaskDetectionOptions { Tools = [new TaskTool { Name = "Mine", Link = "myapp://new?text={prompt}&dir={folder}&t={title}" }] };

@@ -20,7 +20,7 @@ public static class ConfigValidator
         }
 
         ValidateDetails(errors, options.Details);
-        ValidateTaskDetection(errors, options.TaskDetection);
+        ValidateTaskDetection(errors, options.TaskDetection, options.Screenshots);
         ValidateUpdates(errors, options.Updates);
         return errors;
     }
@@ -147,7 +147,7 @@ public static class ConfigValidator
         }
     }
 
-    private static void ValidateTaskDetection(List<string> errors, TaskDetectionOptions tasks)
+    private static void ValidateTaskDetection(List<string> errors, TaskDetectionOptions tasks, ScreenshotOptions screenshots)
     {
         if (!tasks.Provider.Equals(TaskDetectionOptions.SummariesProvider, StringComparison.OrdinalIgnoreCase) && !Details.ApiCatalog.IsProvider(tasks.Provider))
         {
@@ -177,6 +177,13 @@ public static class ConfigValidator
         if (!string.IsNullOrWhiteSpace(tasks.Hotkey) && !Platform.Hotkey.TryParse(tasks.Hotkey, out _, out var hotkeyError))
         {
             errors.Add($"TaskDetection.Hotkey is invalid: {hotkeyError}.");
+        }
+        else if (Platform.Hotkey.TryParse(tasks.Hotkey, out var taskKeys, out _) && screenshots.Enabled &&
+            Platform.Hotkey.TryParse(screenshots.Hotkey, out var screenshotKeys, out _) &&
+            taskKeys.Modifiers == screenshotKeys.Modifiers && taskKeys.VirtualKey == screenshotKeys.VirtualKey)
+        {
+            // Only one of them could be registered: the screenshot one, which starts first.
+            errors.Add($"TaskDetection.Hotkey must differ from Screenshots.Hotkey ({screenshots.Hotkey}).");
         }
 
         if (tasks.PromptTemplate is { Length: > 4000 })
