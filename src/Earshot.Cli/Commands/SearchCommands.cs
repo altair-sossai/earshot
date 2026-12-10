@@ -185,7 +185,8 @@ public sealed class McpCommand : AsyncCommand<EmptyCommandSettings>
         var store = new ConfigStore();
         var server = new McpServer(
             () => store.Load().Output.ExpandedTranscriptsDir,
-            () => StatusFile.Read());
+            () => StatusFile.Read(),
+            tasksEnabled: () => store.Load().TaskDetection.Enabled);
         using var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
         await using var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = false, NewLine = "\n" };
         await server.RunAsync(input, output, cancellationToken);

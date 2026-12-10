@@ -2,15 +2,17 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Earshot.Core.Pipeline;
+using Earshot.Core.TaskDetection;
 
 namespace Earshot.Core.Output;
 
 /// <summary>
 /// A Model Context Protocol server (JSON-RPC over stdio, one message per line) that lets AI agents list,
 /// search and read the user's meeting transcripts and see whether Earshot is recording. Read-only, local, and
-/// limited to the transcripts folder.
+/// limited to the transcripts folder. With task detection on (<paramref name="tasksEnabled"/>), also the live transcript
+/// of the meeting being recorded and the tasks found in meetings.
 /// </summary>
-public sealed class McpServer(Func<string> transcriptsDir, Func<StatusSnapshot?>? status = null, Func<DateTimeOffset>? now = null)
+public sealed class McpServer(Func<string> transcriptsDir, Func<StatusSnapshot?>? status = null, Func<DateTimeOffset>? now = null, Func<bool>? tasksEnabled = null)
 {
     public const string LatestProtocol = "2025-06-18";
 
@@ -74,7 +76,7 @@ public sealed class McpServer(Func<string> transcriptsDir, Func<StatusSnapshot?>
             {
                 "initialize" => Result(id, Initialize(parameters)),
                 "ping" => Result(id, new JsonObject()),
-                "tools/list" => Result(id, new JsonObject { ["tools"] = Tools() }),
+                "tools/list" => Result(id, new JsonObject { ["tools"] = Tools(TasksEnabled) }),
                 "tools/call" => Result(id, CallTool(parameters)),
                 _ => Error(id, -32601, $"Method not found: {method}"),
             };
@@ -101,7 +103,9 @@ public sealed class McpServer(Func<string> transcriptsDir, Func<StatusSnapshot?>
         };
     }
 
-    private static JsonArray Tools()
+    private bool TasksEnabled => tasksEnabled?.Invoke() ?? false;
+
+    private static JsonArray Tools(bool tasks)
     {
         static JsonObject Text(string description) => new() { ["type"] = "string", ["description"] = description };
         static JsonObject Number(string description) => new() { ["type"] = "integer", ["description"] = description, ["minimum"] = 1 };
@@ -109,7 +113,7 @@ public sealed class McpServer(Func<string> transcriptsDir, Func<StatusSnapshot?>
         var until = Text("Only meetings that started at or before this (same formats as since).");
         var app = Text("Only meetings whose app (ms-teams, zoom, chrome...) or title contains this.");
 
-        return
+        JsonArray list =
         [
             new JsonObject
             {
@@ -164,6 +168,39 @@ public sealed class McpServer(Func<string> transcriptsDir, Func<StatusSnapshot?>
                 ["annotations"] = ReadOnly(),
             },
         ];
+        if (tasks)
+        {
+            list.Add(new JsonObject
+            {
+                ["name"] = "live_transcript",
+                ["title"] = "Live transcript",
+                ["description"] = "What has been said so far in the meeting being recorded now (transcribed a few seconds behind), as time-stamped lines.",
+                ["inputSchema"] = Schema(new JsonObject { ["minutes"] = Number("Only the last N minutes (default: the whole meeting so far).") }),
+                ["annotations"] = ReadOnly(),
+            });
+            list.Add(new JsonObject
+            {
+                ["name"] = "list_tasks",
+                ["title"] = "List tasks",
+                ["description"] = "Tasks Earshot detected in meetings (someone asked for or took on something), newest meeting first: id, title, time, who asked, project, state (new, sent, dismissed).",
+                ["inputSchema"] = Schema(new JsonObject
+                {
+                    ["meeting"] = Text("'current' for the meeting being recorded, or a transcript path; default: the latest meetings."),
+                    ["limit"] = Number("Maximum meetings (default 5)."),
+                }),
+                ["annotations"] = ReadOnly(),
+            });
+            list.Add(new JsonObject
+            {
+                ["name"] = "get_task",
+                ["title"] = "Get a task",
+                ["description"] = "One detected task by its id: what to do, what was said, who asked, what is still unclear, and the meeting lines around it.",
+                ["inputSchema"] = Schema(new JsonObject { ["id"] = Text("The task id (e.g. a3f9c2b1), as given in the prompt or by list_tasks.") }, "id"),
+                ["annotations"] = ReadOnly(),
+            });
+        }
+
+        return list;
     }
 
     private static JsonObject Schema(JsonObject properties, params string[] required)
@@ -191,6 +228,9 @@ public sealed class McpServer(Func<string> transcriptsDir, Func<StatusSnapshot?>
                 "list_meetings" => Content(List(args)),
                 "read_meeting" => ReadMeeting(args),
                 "recording_status" => Content(Status()),
+                "live_transcript" when TasksEnabled => LiveTranscript(args),
+                "list_tasks" when TasksEnabled => Content(ListTasks(args)),
+                "get_task" when TasksEnabled => GetTask(args),
                 _ => throw new ArgumentException($"Unknown tool: {name}"),
             };
         }
@@ -267,6 +307,104 @@ public sealed class McpServer(Func<string> transcriptsDir, Func<StatusSnapshot?>
             ["failed_transcriptions"] = snapshot.Failed?.Count ?? 0,
             ["last_transcript"] = snapshot.LastTranscript,
         };
+    }
+
+    private StatusSnapshot? Running() => status?.Invoke() is { } snapshot && !snapshot.IsStale(_now()) ? snapshot : null;
+
+    private JsonObject LiveTranscript(JsonObject args)
+    {
+        var path = Running() is { State: EngineState.Recording, Tasks.LiveTranscript: { } live } ? live : null;
+        if (path is null || !File.Exists(path))
+        {
+            throw new ToolException("No meeting is being recorded and transcribed live right now.");
+        }
+
+        var lines = File.ReadAllLines(path);
+        if (Integer(args, "minutes") is { } minutes)
+        {
+            var spoken = lines.Select(l => TranscriptFormat.TryParseLine(l, out var time, out _, out _) && TranscriptWriter.TryParseTime(time, out var at) ? at : (TimeSpan?)null).ToList();
+            var last = spoken.Where(t => t is not null).Select(t => t!.Value).DefaultIfEmpty().Max();
+            lines = [lines[0], .. lines.Where((_, i) => spoken[i] is { } at && at >= last - TimeSpan.FromMinutes(minutes))];
+        }
+
+        return new JsonObject
+        {
+            ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = string.Join("\n", lines.Where(l => l.Length > 0)) }),
+            ["isError"] = false,
+        };
+    }
+
+    private string? CurrentTaskFile() => Running() is { State: EngineState.Recording, Tasks.File: { } file } ? file : null;
+
+    private JsonObject ListTasks(JsonObject args)
+    {
+        var meeting = String(args, "meeting");
+        IEnumerable<string> paths = meeting switch
+        {
+            null => TaskStore.All(transcriptsDir(), CurrentTaskFile()).Take(Math.Clamp(Integer(args, "limit") ?? 5, 1, 50)),
+            "current" => CurrentTaskFile() is { } current ? [current] : throw new ToolException("No meeting is being recorded right now."),
+            _ => [TaskStore.PathOf(TranscriptLibrary.Read(transcriptsDir(), meeting)?.Meeting.Path ?? throw new ToolException($"No Earshot transcript at '{meeting}'."))],
+        };
+        return new JsonObject
+        {
+            ["meetings"] = new JsonArray(paths.Select(TaskStore.Load).OfType<TaskFile>().Select(f => (JsonNode)new JsonObject
+            {
+                ["meeting"] = f.Title ?? f.App,
+                ["start"] = f.StartedAt.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture),
+                ["transcript"] = f.TranscriptPath,
+                ["live"] = f.State != TaskFileState.Done,
+                ["tasks"] = new JsonArray(f.Tasks.Select(t => (JsonNode)new JsonObject
+                {
+                    ["id"] = t.Id,
+                    ["title"] = t.Title,
+                    ["time"] = t.At,
+                    ["requested_by"] = t.RequestedBy,
+                    ["project"] = t.Project,
+                    ["state"] = t.State.ToString().ToLowerInvariant(),
+                }).ToArray()),
+            }).ToArray()),
+        };
+    }
+
+    private JsonObject GetTask(JsonObject args)
+    {
+        var id = String(args, "id") ?? throw new ToolException("'id' is required.");
+        var (file, task) = TaskStore.FindTask(transcriptsDir(), id, CurrentTaskFile()) ?? throw new ToolException($"No task with id '{id}'. Use list_tasks for ids.");
+        var text = AgentHandoff.Describe(task, file);
+        var around = Around(file, task);
+        if (around.Length > 0)
+        {
+            text += "\nThe meeting around it:\n" + around;
+        }
+
+        return new JsonObject
+        {
+            ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }),
+            ["isError"] = false,
+        };
+    }
+
+    /// <summary>The lines of the meeting from 2 minutes before the task to 1 minute after it.</summary>
+    private string Around(TaskFile file, DetectedTask task)
+    {
+        var path = file.TranscriptPath is { } transcript && Inside(transcriptsDir(), transcript)
+            ? transcript
+            : Running()?.Tasks?.LiveTranscript;
+        if (path is null || !File.Exists(path))
+        {
+            return "";
+        }
+
+        var from = task.Offset - TimeSpan.FromMinutes(2);
+        var to = task.Offset + TimeSpan.FromMinutes(1);
+        return string.Join("\n", File.ReadLines(path).Where(l =>
+            TranscriptFormat.TryParseLine(l, out var time, out _, out _) && TranscriptWriter.TryParseTime(time, out var at) && at >= from && at <= to));
+    }
+
+    private static bool Inside(string folder, string path)
+    {
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+        return Path.GetFullPath(path).StartsWith(root, StringComparison.OrdinalIgnoreCase);
     }
 
     private MeetingFilter Filter(JsonObject args, int defaultLimit) => new(
