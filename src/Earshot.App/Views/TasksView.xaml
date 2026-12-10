@@ -8,7 +8,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Style="{StaticResource E.PageBody}">
 
-            <c:PageHeader Title="{l:T nav.tasks}" Text="{l:T tasks.intro}" />
+            <c:PageHeader Title="{l:T tasks.title}" Text="{l:T tasks.intro}" />
 
             <!-- On or off, and where things stand. -->
             <Border Style="{StaticResource E.CardStyle}" Margin="0,16,0,0">
@@ -188,10 +188,10 @@
             <TextBlock Text="{l:T tasks.section.agent, Upper=True}" Style="{StaticResource E.SectionHeader}" />
             <c:SettingsCard>
                 <c:SettingRow Label="Codex" Description="{Binding CodexText}" Info="{l:T tasks.codex.info}">
-                    <mah:ToggleSwitch IsOn="{Binding ShowCodex}" AutomationProperties.Name="{l:T tasks.send.codex}" />
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding ShowCodex}" AutomationProperties.Name="{l:T tasks.send.codex}" />
                 </c:SettingRow>
                 <c:SettingRow Label="Claude" Description="{Binding ClaudeText}" Info="{l:T tasks.claude.info}">
-                    <mah:ToggleSwitch IsOn="{Binding ShowClaude}" AutomationProperties.Name="{l:T tasks.send.claude}" />
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding ShowClaude}" AutomationProperties.Name="{l:T tasks.send.claude}" />
                 </c:SettingRow>
                 <c:SettingRow Label="{l:T tasks.claudeapp}" Info="{l:T tasks.claudeapp.info}" Visibility="{Binding ShowClaude, Converter={StaticResource BoolToVisibility}}">
                     <ComboBox Style="{StaticResource E.Combo}" MinWidth="200" ItemsSource="{Binding ClaudeApps}" DisplayMemberPath="Label"
