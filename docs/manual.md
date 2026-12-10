@@ -284,7 +284,7 @@ you first (which file? which environment?). Its buttons:
 | **Dismiss** | Sets the task aside (**Restore** brings it back). |
 
 Next to the meeting being recorded, a switch turns detection off **for that meeting only**. During a meeting, the
-shortcut **Shift+Win+K** says "there is a task here": a card appears at once and the minute before is read again
+shortcut **Shift+Win+K** says "there is a task here": a card appears at once and the minute and a half before is read again
 to fill it in.
 
 **Settings** (page **AI tasks**)

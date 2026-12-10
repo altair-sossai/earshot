@@ -306,7 +306,7 @@ Apagada por defecto; mientras `Enabled` es `false` (o lo es `Transcription.Enabl
 | `DefaultFolder` | `string?` | `null` | Carpeta de una tarea que no coincide con ningún proyecto; `null` = el agente pregunta | — | sí |
 | `Projects` | `List<TaskProject>` | `[]` | Los proyectos del usuario: `Name`, `Path`, `Keywords` | todo proyecto tiene `Name` y `Path` | sí |
 | `PromptTemplate` | `string?` | `null` | El prompt para el agente; `null` = el de la app, en su idioma | como mucho 4000 caracteres | sí |
-| `Hotkey` | `string` | `"Shift+Win+K"` | Atajo "aquí hay una tarea"; vacío = ninguno | lo lee `Hotkey.TryParse` cuando no está en blanco | sí |
+| `Hotkey` | `string` | `"Shift+Win+K"` | Atajo "aquí hay una tarea"; vacío = ninguno | lo lee `Hotkey.TryParse` cuando no está en blanco; no puede tener las mismas teclas que `Screenshots.Hotkey` mientras las capturas están activadas | sí |
 | `ContextMinutes` | `int` | `2` | Minutos dichos antes de las líneas nuevas que van con ellas | 0–10 | sí |
 | `KeepDays` | `int` | `30` | Borrar las listas de tareas más antiguas que esto, aunque la transcripción se quede; 0 = mientras exista la transcripción | 0–3650 | sí |
 | `IntervalSeconds` | `int` | `15` | Segundos entre las pasadas en vivo mientras la detección está activada (si no, 2 minutos) | 5–120 | sí |
@@ -480,7 +480,7 @@ public static IReadOnlyList<string> Validate(EarshotOptions options)
     }
 
     ValidateDetails(errors, options.Details);
-    ValidateTaskDetection(errors, options.TaskDetection);
+    ValidateTaskDetection(errors, options.TaskDetection, options.Screenshots);
     ValidateUpdates(errors, options.Updates);
     return errors;
 }
@@ -488,7 +488,7 @@ public static IReadOnlyList<string> Validate(EarshotOptions options)
 
 El orden lo fija la prueba `Every_problem_is_listed_in_the_order_of_the_settings`, que rompe todas las reglas
 a la vez y compara la lista completa de 26 mensajes. Deja `TaskDetection` válida: las reglas de las tareas las
-prueba `TaskToolsTests.The_settings_check_the_tools`.
+prueban `TaskToolsTests.The_settings_check_the_tools` y `The_task_shortcut_cannot_be_the_screenshot_one`.
 
 `CheckRange` produce el mensaje uniforme que usan la mayoría de las reglas numéricas:
 
@@ -516,7 +516,7 @@ Los helpers privados:
 | `ValidateTrigger` | `PollSeconds` 1–60; `StartSeconds` 0–600; `GraceSeconds` 0–600; `MinSessionSeconds >= 0`; `ChunkMinutes` 1–240 |
 | `ValidateFolders` | `TranscriptsDir`, `AudioDir`, `FileNameTemplate` no vacíos; la plantilla se renderiza (ver abajo) |
 | `ValidateDetails` | `Model` en `DetailsCatalog`; `Provider` conocido por `ApiCatalog`; cada uno de los 3 IDs de modelo de API pasa `ApiCatalog.IsModelId` |
-| `ValidateTaskDetection` | `Provider` es `summaries` o conocido por `ApiCatalog`; los 3 IDs de modelo de API pasan `ApiCatalog.IsModelId`; `Sensitivity`, `Notify` y `ClaudeApp` con `CheckChoice` ("unknown value '…'. Valid: …"); `Target` es `codex`, `claude` o el `Name` de una herramienta; `ContextMinutes` 0–10; `KeepDays` 0–3650; `IntervalSeconds` 5–120; `Hotkey` se puede leer (cuando no está en blanco); `PromptTemplate` de 4000 caracteres como mucho; todo proyecto tiene `Name` y `Path` |
+| `ValidateTaskDetection` | `Provider` es `summaries` o conocido por `ApiCatalog`; los 3 IDs de modelo de API pasan `ApiCatalog.IsModelId`; `Sensitivity`, `Notify` y `ClaudeApp` con `CheckChoice` ("unknown value '…'. Valid: …"); `Target` es `codex`, `claude` o el `Name` de una herramienta; `ContextMinutes` 0–10; `KeepDays` 0–3650; `IntervalSeconds` 5–120; `Hotkey` se puede leer (cuando no está en blanco) y, mientras `Screenshots.Enabled`, no tiene las mismas teclas que `Screenshots.Hotkey` ("TaskDetection.Hotkey must differ from Screenshots.Hotkey (…)": solo uno de los dos podría registrarse); `PromptTemplate` de 4000 caracteres como mucho; todo proyecto tiene `Name` y `Path` |
 | `ValidateTaskTools` | como mucho `MaxTools` (5); cada `Name` de 1 a 40 caracteres y distinto de `codex`/`claude`; cada `Link` aceptado por `AgentHandoff.LinkProblem` (un enlace con `{prompt}`, nunca una ruta, un programa o `file:`); sin dos nombres iguales (sin distinguir mayúsculas) |
 | `ValidateUpdates` | `CheckIntervalHours` 1–720 (`24 * 30`); `Repository` se divide en exactamente dos partes no vacías |
 

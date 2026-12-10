@@ -133,13 +133,13 @@ compilada.
   no seu texto de privacidade; a página *Resumos com IA*, não.
 - **Gravidade:** baixa–média (comunicação). **Confiança:** certa.
 
-### 1.13 O texto de privacidade das tarefas diz que é enviado menos do que realmente é
-- **Onde:** [`Strings.cs`](../../../../src/Earshot.App/Localization/Strings.cs) linha 496 (`tasks.privacy.api`);
-  [`TaskPrompt.cs`](../../../../src/Earshot.Core/TaskDetection/TaskPrompt.cs) (`System`, `User`).
-- **O quê:** o texto diz "as falas recém-transcritas (e os 2 minutos anteriores)". A requisição também leva o
-  título da reunião, os títulos das tarefas já encontradas e os nomes e palavras-chave dos projetos do usuário; e
-  "2 minutos" é texto fixo, enquanto `TaskDetection.ContextMinutes` pode ser ajustado de 0 a 10 na mesma página.
-- **Gravidade:** baixa–média (comunicação, como o 1.3). **Confiança:** certa.
+### 1.13 O texto de privacidade das tarefas dizia que era enviado menos do que realmente é (corrigido)
+- **Onde:** [`Strings.cs`](../../../../src/Earshot.App/Localization/Strings.cs) (`tasks.privacy.api`);
+  [`TaskSettingsViewModel.cs`](../../../../src/Earshot.App/ViewModels/TaskSettingsViewModel.cs) (`PrivacyText`).
+- **Corrigido no código depois do `94c0968`:** o texto dizia só "as falas recém-transcritas (e os 2 minutos
+  anteriores)", com o "2" fixo. Agora cita também o título da reunião, as tarefas já encontradas e os nomes e
+  palavras-chave dos projetos, e os minutos são os de `TaskDetection.ContextMinutes`, mostrados de novo quando essa
+  configuração muda na mesma página.
 
 ### 1.14 O balão *Task detected* mostra palavras da reunião
 - **Onde:** [`RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunCommand.cs) linha 338.
@@ -360,7 +360,6 @@ compilada.
 | `ApiKeyVault.cs` 16 | Chaves lidas só quando uma requisição é enviada | Veja o item 1.6 |
 | `LlamaServer.cs` 92 | O ambiente esconde a chave dos outros programas | Processos do mesmo usuário podem ler o ambiente de outro processo |
 | `TranscriptSegment.cs` 32 vs 40 | "less than joinGap" (menor que joinGap) | `<=` |
-| `TaskDetector.cs` 200 (commit `94c0968`) | `MarkHere`: "the minute before it is read again" (o minuto anterior é lido de novo) | `MarkedWindow` é 90 s |
 | `DetailsPrompt.cs` 28 vs `MeetingDetails.cs` 59 | Até 6 tags | `MaxTags` é 8 |
 | `ApiCatalog.cs` 25 vs README | `gemini-3.5-flash-lite` US$ 0.01/hora | Formatado como `US$ 0.010` |
 | `Common.cs` 28 | Status consultado "twice a second" (duas vezes por segundo) | A cada 600 ms |

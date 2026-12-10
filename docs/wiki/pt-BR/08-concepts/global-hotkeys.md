@@ -198,15 +198,16 @@ uma antes.
 | [`ScreenshotHotkey`](../03-modules/cli-screenshots.md#screenshothotkey) | É dona da thread, da janela só de mensagens, de `RegisterHotKey`/`UnregisterHotKey` e de `OnHotkey`. |
 | [`StaMessageLoop`](../03-modules/cli-background-and-tray.md#stamessageloop) | O laço de mensagens que entrega o `WM_HOTKEY`. |
 | [`GlobalHotkey`](../../../../src/Earshot.Cli/Infrastructure/GlobalHotkey.cs) | O atalho de tarefa: a mesma thread, janela e registro, rodando qualquer `Action`. Iniciado pelo `RunCommand` só enquanto `TaskDetection.Enabled`. |
-| `ConfigValidator` ([core-configuration.md](../03-modules/core-configuration.md)) | Recusa um `Screenshots.Hotkey` inválido quando as capturas de tela estão habilitadas, e um `TaskDetection.Hotkey` inválido quando não está vazio. |
+| `ConfigValidator` ([core-configuration.md](../03-modules/core-configuration.md)) | Recusa um `Screenshots.Hotkey` inválido quando as capturas de tela estão habilitadas, um `TaskDetection.Hotkey` inválido quando não está vazio, e um `TaskDetection.Hotkey` com as mesmas teclas do `Screenshots.Hotkey` enquanto as capturas estão habilitadas. |
 | `TrayIcon` ([cli-background-and-tray.md](../03-modules/cli-background-and-tray.md#trayicon)) | Mostra os balões "Screenshot shortcut unavailable" e "Shortcut unavailable" por meio do callback `notify`. |
 
 As configurações `Screenshots.*` são lidas no início, então uma nova hotkey de captura exige reiniciar o gravador. O
 atalho de tarefa acompanha as configurações ao vivo: `RunCommand.UpdateTaskHotkey` roda depois de cada recarga
 aplicada da configuração e registra `TaskDetection.Hotkey` de novo quando as teclas ou `TaskDetection.Enabled`
 mudaram (veja [cli-program-and-commands.md](../03-modules/cli-program-and-commands.md#runengineasync-o-próprio-gravador)).
-Nada confere se os dois atalhos são diferentes: se forem iguais, o de captura é registrado primeiro e o de tarefa
-recebe "already used by another app".
+Os dois atalhos precisam ser diferentes: só um deles poderia ser registrado (o de captura, que começa primeiro),
+então, enquanto `Screenshots.Enabled` está ligado, o `ConfigValidator` recusa um `TaskDetection.Hotkey` com as mesmas
+teclas, escritas em qualquer ordem ("TaskDetection.Hotkey must differ from Screenshots.Hotkey (Shift+Win+X).").
 
 ## 🧪 Experimente
 

@@ -134,14 +134,13 @@ Los puntos marcados con ✅ se comprobaron por segunda vez contra el código mie
   IA* lo muestra en su nota de privacidad; la página *Resúmenes con IA*, no.
 - **Gravedad:** baja–media (comunicación). **Confianza:** segura.
 
-### 1.13 La nota de privacidad de las tareas dice que se envía menos de lo que realmente se envía
-- **Dónde:** [`Strings.cs`](../../../../src/Earshot.App/Localization/Strings.cs) línea 496 (`tasks.privacy.api`);
-  [`TaskPrompt.cs`](../../../../src/Earshot.Core/TaskDetection/TaskPrompt.cs) (`System`, `User`).
-- **Qué:** la nota dice "las líneas recién transcritas (y los 2 minutos anteriores)". La solicitud también lleva el
-  título de la reunión, los títulos de las tareas ya encontradas y los nombres y palabras clave de los proyectos del
-  usuario; y "2 minutos" es un texto fijo, mientras que `TaskDetection.ContextMinutes` se puede poner de 0 a 10 en
-  la misma página.
-- **Gravedad:** baja–media (comunicación, como 1.3). **Confianza:** segura.
+### 1.13 La nota de privacidad de las tareas decía que se enviaba menos de lo que realmente se envía (corregido)
+- **Dónde:** [`Strings.cs`](../../../../src/Earshot.App/Localization/Strings.cs) (`tasks.privacy.api`);
+  [`TaskSettingsViewModel.cs`](../../../../src/Earshot.App/ViewModels/TaskSettingsViewModel.cs) (`PrivacyText`).
+- **Corregido en el código después de `94c0968`:** la nota decía solo "las líneas recién transcritas (y los 2
+  minutos anteriores)", con el "2" fijo. Ahora nombra también el título de la reunión, las tareas ya encontradas y
+  los nombres y palabras clave de los proyectos, y sus minutos son los de `TaskDetection.ContextMinutes`, que se
+  muestran de nuevo cuando ese ajuste cambia en la misma página.
 
 ### 1.14 El globo *Task detected* muestra palabras de la reunión
 - **Dónde:** [`RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunCommand.cs) línea 338.
@@ -361,7 +360,6 @@ Los puntos marcados con ✅ se comprobaron por segunda vez contra el código mie
 | `ApiKeyVault.cs` 16 | Las claves solo se leen cuando se envía una petición | Ver el punto 1.6 |
 | `LlamaServer.cs` 92 | El entorno oculta la clave a los demás programas | Los procesos del mismo usuario pueden leer el entorno de otro proceso |
 | `TranscriptSegment.cs` 32 frente a 40 | "menos que joinGap" | `<=` |
-| `TaskDetector.cs` 200 (commit `94c0968`) | `MarkHere`: "se vuelve a leer el minuto anterior" | `MarkedWindow` es de 90 s |
 | `DetailsPrompt.cs` 28 frente a `MeetingDetails.cs` 59 | Hasta 6 etiquetas | `MaxTags` es 8 |
 | `ApiCatalog.cs` 25 frente al README | `gemini-3.5-flash-lite` US$ 0.01/hora | Formateado como `US$ 0.010` |
 | `Common.cs` 28 | El estado se consulta "dos veces por segundo" | Cada 600 ms |

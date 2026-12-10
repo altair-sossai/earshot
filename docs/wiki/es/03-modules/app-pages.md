@@ -1102,7 +1102,8 @@ cuentas y la revisión.
    encontró en esta computadora lo que abre "X". El prompt se copió", y se detiene.
 3. `AgentHandoff.LinkFor(target, prompt, folder, title, options)`; `null` → un error con `tasks.tools.badlink`.
 4. `OpenLink(link)`; una `Win32Exception` o `InvalidOperationException` → "No se pudo abrir X (…). El prompt se copió."
-5. La tarea pasa a `Sent`, con `SentTo = target` y `SentAt = ahora`, en el archivo.
+5. `Change(..., f => AgentHandoff.MarkSent(f, card.Id, target))`: la tarea pasa a `Sent`, con `SentTo = target` y
+   `SentAt = ahora`, en el archivo.
 6. "Abierto en X con el prompt escrito: revísalo y envíalo allí. También se copió." Para Codex, cuando
    `AgentHandoff.CodexTrusts(folder)` es false, un aviso de que Codex preguntará si confías en la carpeta. Luego
    `Refresh()`.
@@ -1169,7 +1170,7 @@ Las filas editan sus propias copias; la página guarda solo lo que está complet
 | `KeepDays` | `KeepDays` | Número 0–3650 |
 | `Provider` | `Provider`: `summaries` ("El mismo de Resúmenes con IA"), `local`, o uno por `ApiCatalog.Providers` | Lista desplegable |
 | `Model`, `Models`, `UsesApi` | Con un proveedor (`TaskModels.Provider` resuelve `summaries`): `AnthropicModel`, `OpenAIModel` o `GoogleModel`; `Models` lista sus modelos conocidos, del más barato al más caro. En el equipo el modelo es `Details.Model` y no se elige aquí. | Lista desplegable editable, solo cuando `UsesApi` |
-| `PrivacyText` | Qué sale del equipo: con un proveedor, las líneas recién transcritas cada pocos segundos; en local, nada | Aviso |
+| `PrivacyText` | Qué sale del equipo: con un proveedor, cada pocos segundos, las líneas recién transcritas y los `ContextMinutes` anteriores, el título de la reunión, las tareas ya encontradas y los nombres y palabras clave de los proyectos (se muestra de nuevo cuando cambia `ContextMinutes`); en local, nada | Aviso |
 | `ShowCodex`, `ShowClaude` | `ShowCodex`, `ShowClaude`; `CodexText`/`ClaudeText` dicen "Instalado" o "No instalado: el prompt solo se copia" | Interruptores |
 | `ClaudeApp` | `ClaudeApp` (`code`: la pestaña Code en la carpeta; `chat`) | Lista desplegable, desactivada mientras el botón de Claude está oculto |
 | `Target`, `Targets`, `HasTargets`, `TargetText` | `Target`: el botón principal, entre los botones que se muestran (Codex, Claude, luego las herramientas); `TargetText` avisa cuando no se muestra ninguno | Lista desplegable |

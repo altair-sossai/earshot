@@ -12,7 +12,7 @@ Carpetas: [`tests/Earshot.Tests`](../../../../tests/Earshot.Tests) y
 
 ```
 tests/
-├── Earshot.Tests/                       ← Core y línea de comandos: 435 [Fact]/[Theory] + 2 [LocalModelFact]
+├── Earshot.Tests/                       ← Core y línea de comandos: 436 [Fact]/[Theory] + 2 [LocalModelFact]
 │   ├── Earshot.Tests.csproj             ← referencia Earshot.Core y Earshot.Cli (para que earshot.exe se compile junto a las pruebas)
 │   ├── Support/
 │   │   ├── AudioFactory.cs              ← audio sintético: tonos senoidales, "palabras", silencio, como archivos WAV de 16 kHz
@@ -564,7 +564,7 @@ se ejecute sola:
 ## Catálogo de clases de prueba
 
 Los recuentos son atributos `[Fact]`/`[Theory]` por clase (una `[Theory]` con varias filas `[InlineData]` cuenta una
-vez aquí, pero se ejecuta una vez por fila). Total: **506** (435 en `Earshot.Tests`, 71 en `Earshot.App.Tests`), más
+vez aquí, pero se ejecuta una vez por fila). Total: **507** (436 en `Earshot.Tests`, 71 en `Earshot.App.Tests`), más
 2 `[LocalModelFact]` que se saltan salvo que se configuren.
 
 ### Audio ([módulo](../03-modules/core-audio.md))
@@ -665,7 +665,7 @@ vez aquí, pero se ejecuta una vez por fila). Total: **506** (435 en `Earshot.Te
 |---|---|---|
 | `TaskDetectorTests` (`TaskDetection/TaskDetectorTests.cs`) | 12 | Con un `FakeModel`: una tarea encontrada en las líneas nuevas se escribe con la carpeta de su proyecto; solo se envían las líneas aún no leídas, y una tarea no se lista dos veces; al final se leen las líneas a las que no habían llegado las pasadas en vivo y el archivo se mueve junto a la transcripción; una tarea enviada mientras se transcribe la reunión sigue enviada y se encuentra una vez movido su archivo; `12:34` son minutos y segundos; **el log nunca contiene lo que se dijo**; apagada no hace nada; sin un modelo utilizable no hay ritmo más rápido; una reunión pausada en su archivo deja de leerse; el atajo añade una tarjeta y vuelve a leer el minuto anterior; comprobación de "¿la misma tarea?" (theory ×2); la respuesta se lee aunque tenga texto alrededor |
 | `AgentHandoffTests` | 7 | El prompt por defecto tiene la tarea, las preguntas y su id; gana una plantilla de los ajustes; los enlaces abren Codex en la carpeta y Claude en su pestaña Code o en un chat; se leen las carpetas en las que confía Codex; lo que escribió el modelo nunca se toma por un marcador; un prompt largo se acorta sin partir un emoji; marcar una tarea como enviada conserva adónde fue |
-| `TaskToolsTests` | 4 | El botón principal va primero y los ocultos se omiten; el enlace de una herramienta recibe el prompt, la carpeta y el título codificados; **solo se permiten enlaces con `{prompt}` y un esquema** (theory ×7: se rechazan una ruta, un programa, `file:` y un enlace vacío); los ajustes comprueban las herramientas |
+| `TaskToolsTests` | 5 | El botón principal va primero y los ocultos se omiten; el enlace de una herramienta recibe el prompt, la carpeta y el título codificados; **solo se permiten enlaces con `{prompt}` y un esquema** (theory ×7: se rechazan una ruta, un programa, `file:` y un enlace vacío); los ajustes comprueban las herramientas; el atajo de tareas no puede ser el de capturas |
 | `TaskMcpTests` | 2 | Las herramientas de tareas se listan (y se pueden llamar) solo mientras la detección está activada; `get_task` da la tarea con las líneas de la reunión a su alrededor, `list_tasks` la lista, `live_transcript` lee `live.md` (también solo sus últimos minutos) |
 
 ### Detalles ([módulo](../03-modules/core-details.md))

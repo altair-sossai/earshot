@@ -296,7 +296,7 @@ preguntará antes (¿qué archivo? ¿qué entorno?). Sus botones:
 | **Descartar** | Deja la tarea de lado (**Restaurar** la trae de vuelta). |
 
 Junto a la reunión en grabación, un interruptor desactiva la detección **solo en esa reunión**. Durante la
-reunión, el atajo **Shift+Win+K** dice "aquí hay una tarea": aparece una tarjeta enseguida y el minuto anterior se
+reunión, el atajo **Shift+Win+K** dice "aquí hay una tarea": aparece una tarjeta enseguida y el minuto y medio anterior se
 vuelve a leer para completarla.
 
 **Opciones** (página **Tareas con IA**)

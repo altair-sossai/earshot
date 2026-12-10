@@ -12,7 +12,7 @@ Pastas: [`tests/Earshot.Tests`](../../../../tests/Earshot.Tests) e
 
 ```
 tests/
-├── Earshot.Tests/                       ← Core e linha de comando: 435 [Fact]/[Theory] + 2 [LocalModelFact]
+├── Earshot.Tests/                       ← Core e linha de comando: 436 [Fact]/[Theory] + 2 [LocalModelFact]
 │   ├── Earshot.Tests.csproj             ← referencia Earshot.Core e Earshot.Cli (para o earshot.exe ser compilado junto dos testes)
 │   ├── Support/
 │   │   ├── AudioFactory.cs              ← áudio sintético: tons senoidais, "palavras", silêncio, como arquivos WAV de 16 kHz
@@ -558,7 +558,7 @@ sozinha:
 ## Catálogo das classes de teste
 
 As contagens são de atributos `[Fact]`/`[Theory]` por classe (uma `[Theory]` com várias linhas `[InlineData]` conta uma
-vez aqui, mas roda uma vez por linha). Total: **506** (435 no `Earshot.Tests`, 71 no `Earshot.App.Tests`), mais 2
+vez aqui, mas roda uma vez por linha). Total: **507** (436 no `Earshot.Tests`, 71 no `Earshot.App.Tests`), mais 2
 `[LocalModelFact]` que são pulados a não ser que estejam configurados.
 
 ### Áudio ([módulo](../03-modules/core-audio.md))
@@ -659,7 +659,7 @@ vez aqui, mas roda uma vez por linha). Total: **506** (435 no `Earshot.Tests`, 7
 |---|---|---|
 | `TaskDetectorTests` (`TaskDetection/TaskDetectorTests.cs`) | 12 | Com um `FakeModel`: uma tarefa encontrada nas falas novas é escrita com a pasta do seu projeto; só as falas ainda não lidas são enviadas, e uma tarefa não é listada duas vezes; no fim as falas que as passadas ao vivo não alcançaram são lidas e o arquivo vai para o lado da transcrição; uma tarefa enviada enquanto a reunião é transcrita continua enviada e é encontrada depois que o seu arquivo foi movido; `12:34` são minutos e segundos; **o log nunca guarda o que foi dito**; desligado, não faz nada; sem um modelo utilizável, nenhum ritmo mais rápido; uma reunião pausada no seu arquivo não é mais lida; o atalho acrescenta um cartão e relê o minuto anterior; verificação "mesma tarefa?" (theory ×2); a resposta é lida mesmo com texto em volta |
 | `AgentHandoffTests` | 7 | O prompt padrão tem a tarefa, as perguntas e o id dela; um template das configurações ganha; os links abrem o Codex na pasta e o Claude na aba Code ou num chat; as pastas em que o Codex confia são lidas; o que o modelo escreveu nunca é tomado por um placeholder; um prompt longo é encurtado sem partir um emoji; marcar uma tarefa como enviada guarda para onde ela foi |
-| `TaskToolsTests` | 4 | O botão principal vem primeiro e os ocultos ficam de fora; o link de uma ferramenta recebe o prompt, a pasta e o título codificados; **só links com `{prompt}` e um esquema são aceitos** (theory ×7: um caminho, um programa, `file:` e um link vazio recusados); as configurações conferem as ferramentas |
+| `TaskToolsTests` | 5 | O botão principal vem primeiro e os ocultos ficam de fora; o link de uma ferramenta recebe o prompt, a pasta e o título codificados; **só links com `{prompt}` e um esquema são aceitos** (theory ×7: um caminho, um programa, `file:` e um link vazio recusados); as configurações conferem as ferramentas; o atalho de tarefas não pode ser o de prints |
 | `TaskMcpTests` | 2 | As ferramentas de tarefas são listadas (e podem ser chamadas) só enquanto a detecção está ligada; `get_task` devolve a tarefa com as falas da reunião em volta, `list_tasks` a lista, `live_transcript` lê o `live.md` (também só os seus últimos minutos) |
 
 ### Detalhes ([módulo](../03-modules/core-details.md))

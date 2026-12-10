@@ -127,13 +127,13 @@ The items marked ✅ below were checked a second time against the code while thi
   *AI summaries* page does not.
 - **Severity:** low–medium (communication). **Confidence:** sure.
 
-### 1.13 The task privacy note says less is sent than really is
-- **Where:** [`Strings.cs`](../../../../src/Earshot.App/Localization/Strings.cs) line 496 (`tasks.privacy.api`);
-  [`TaskPrompt.cs`](../../../../src/Earshot.Core/TaskDetection/TaskPrompt.cs) (`System`, `User`).
-- **What:** the note says "the lines just transcribed (and the 2 minutes before them)". The request also carries
-  the meeting's title, the titles of the tasks already found and the names and keywords of the user's projects;
-  and "2 minutes" is fixed text while `TaskDetection.ContextMinutes` can be set from 0 to 10 on the same page.
-- **Severity:** low–medium (communication, as 1.3). **Confidence:** sure.
+### 1.13 The task privacy note said less was sent than really is (fixed)
+- **Where:** [`Strings.cs`](../../../../src/Earshot.App/Localization/Strings.cs) (`tasks.privacy.api`);
+  [`TaskSettingsViewModel.cs`](../../../../src/Earshot.App/ViewModels/TaskSettingsViewModel.cs) (`PrivacyText`).
+- **Fixed in the code after `94c0968`:** the note said only "the lines just transcribed (and the 2 minutes before
+  them)", with "2" as fixed text. It now also names the meeting's title, the tasks already found and the projects'
+  names and keywords, and its minutes are `TaskDetection.ContextMinutes`, shown again when that setting changes on
+  the same page.
 
 ### 1.14 The *Task detected* balloon shows words of the meeting
 - **Where:** [`RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunCommand.cs) line 338.
@@ -351,7 +351,6 @@ The items marked ✅ below were checked a second time against the code while thi
 | `ApiKeyVault.cs` 16 | Keys read only when a request is sent | See item 1.6 |
 | `LlamaServer.cs` 92 | The environment hides the key from other programs | Same-user processes can read another process's environment |
 | `TranscriptSegment.cs` 32 vs 40 | "less than joinGap" | `<=` |
-| `TaskDetector.cs` 200 (commit `94c0968`) | `MarkHere`: "the minute before it is read again" | `MarkedWindow` is 90 s |
 | `DetailsPrompt.cs` 28 vs `MeetingDetails.cs` 59 | Up to 6 tags | `MaxTags` is 8 |
 | `ApiCatalog.cs` 25 vs README | `gemini-3.5-flash-lite` US$ 0.01/hour | Formatted as `US$ 0.010` |
 | `Common.cs` 28 | Status polled "twice a second" | Every 600 ms |

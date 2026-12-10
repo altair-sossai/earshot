@@ -1091,7 +1091,8 @@ contagens e a revisão.
 3. `AgentHandoff.LinkFor(target, prompt, folder, title, options)`; `null` → um erro com `tasks.tools.badlink`.
 4. `OpenLink(link)`; um `Win32Exception` ou `InvalidOperationException` → "Não foi possível abrir o X (…). O prompt
    foi copiado."
-5. A tarefa vira `Sent`, com `SentTo = target` e `SentAt = agora`, no arquivo.
+5. `Change(..., f => AgentHandoff.MarkSent(f, card.Id, target))`: a tarefa vira `Sent`, com `SentTo = target` e
+   `SentAt = agora`, no arquivo.
 6. "Aberto no X com o prompt escrito: revise e envie por lá. Ele também foi copiado." Para o Codex, quando
    `AgentHandoff.CodexTrusts(folder)` é false, um aviso de que o Codex vai perguntar se confia na pasta. Depois
    `Refresh()`.
@@ -1159,7 +1160,7 @@ As linhas editam cópias próprias; a página salva só o que está completo:
 | `KeepDays` | `KeepDays` | Número 0–3650 |
 | `Provider` | `Provider`: `summaries` ("O mesmo dos Resumos com IA"), `local`, ou um por `ApiCatalog.Providers` | Caixa de combinação |
 | `Model`, `Models`, `UsesApi` | Para um provedor (`TaskModels.Provider` resolve `summaries`): `AnthropicModel`, `OpenAIModel` ou `GoogleModel`; `Models` lista os modelos conhecidos dele, do mais barato ao mais caro. No computador o modelo é o `Details.Model` e não se escolhe aqui. | Caixa de combinação editável, só quando `UsesApi` |
-| `PrivacyText` | O que sai do computador: com um provedor, as linhas recém-transcritas a cada poucos segundos; localmente, nada | Aviso |
+| `PrivacyText` | O que sai do computador: com um provedor, a cada poucos segundos, as linhas recém-transcritas e os `ContextMinutes` anteriores, o título da reunião, as tarefas já encontradas e os nomes e palavras-chave dos projetos (mostrado de novo quando `ContextMinutes` muda); localmente, nada | Aviso |
 | `ShowCodex`, `ShowClaude` | `ShowCodex`, `ShowClaude`; `CodexText`/`ClaudeText` dizem "Instalado" ou "Não instalado: o prompt só é copiado" | Chaves |
 | `ClaudeApp` | `ClaudeApp` (`code`: a aba Code na pasta; `chat`) | Caixa de combinação, desabilitada enquanto o botão do Claude está escondido |
 | `Target`, `Targets`, `HasTargets`, `TargetText` | `Target`: o botão principal, entre os botões mostrados (Codex, Claude, depois as ferramentas); `TargetText` avisa quando nenhum aparece | Caixa de combinação |

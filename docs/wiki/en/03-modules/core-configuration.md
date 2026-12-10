@@ -306,7 +306,7 @@ Off by default; while `Enabled` is `false` (or `Transcription.Enabled` is), noth
 | `DefaultFolder` | `string?` | `null` | Folder of a task no project matches; `null` = the agent asks | — | yes |
 | `Projects` | `List<TaskProject>` | `[]` | The user's projects: `Name`, `Path`, `Keywords` | every project has a `Name` and a `Path` | yes |
 | `PromptTemplate` | `string?` | `null` | The prompt for the agent; `null` = the app's, in its language | at most 4000 characters | yes |
-| `Hotkey` | `string` | `"Shift+Win+K"` | Shortcut "there is a task here"; empty = none | parsed by `Hotkey.TryParse` when not blank | yes |
+| `Hotkey` | `string` | `"Shift+Win+K"` | Shortcut "there is a task here"; empty = none | parsed by `Hotkey.TryParse` when not blank; not the same keys as `Screenshots.Hotkey` while screenshots are enabled | yes |
 | `ContextMinutes` | `int` | `2` | Minutes said before the new lines that go along with them | 0–10 | yes |
 | `KeepDays` | `int` | `30` | Delete task lists older than this, even when the transcript stays; 0 = as long as the transcript | 0–3650 | yes |
 | `IntervalSeconds` | `int` | `15` | Seconds between live passes while detection is on (otherwise 2 minutes) | 5–120 | yes |
@@ -479,7 +479,7 @@ public static IReadOnlyList<string> Validate(EarshotOptions options)
     }
 
     ValidateDetails(errors, options.Details);
-    ValidateTaskDetection(errors, options.TaskDetection);
+    ValidateTaskDetection(errors, options.TaskDetection, options.Screenshots);
     ValidateUpdates(errors, options.Updates);
     return errors;
 }
@@ -487,7 +487,7 @@ public static IReadOnlyList<string> Validate(EarshotOptions options)
 
 The order is fixed by the test `Every_problem_is_listed_in_the_order_of_the_settings`, which breaks every rule
 at once and compares the full list of 26 messages. It leaves `TaskDetection` valid: the task rules are
-tested by `TaskToolsTests.The_settings_check_the_tools`.
+tested by `TaskToolsTests.The_settings_check_the_tools` and `The_task_shortcut_cannot_be_the_screenshot_one`.
 
 `CheckRange` produces the uniform message used by most numeric rules:
 
@@ -515,7 +515,7 @@ The private helpers:
 | `ValidateTrigger` | `PollSeconds` 1–60; `StartSeconds` 0–600; `GraceSeconds` 0–600; `MinSessionSeconds >= 0`; `ChunkMinutes` 1–240 |
 | `ValidateFolders` | `TranscriptsDir`, `AudioDir`, `FileNameTemplate` not blank; the template renders (see below) |
 | `ValidateDetails` | `Model` in `DetailsCatalog`; `Provider` known to `ApiCatalog`; each of the 3 API model IDs passes `ApiCatalog.IsModelId` |
-| `ValidateTaskDetection` | `Provider` is `summaries` or known to `ApiCatalog`; the 3 API model IDs pass `ApiCatalog.IsModelId`; `Sensitivity`, `Notify` and `ClaudeApp` through `CheckChoice` ("unknown value '…'. Valid: …"); `Target` is `codex`, `claude` or a tool's `Name`; `ContextMinutes` 0–10; `KeepDays` 0–3650; `IntervalSeconds` 5–120; `Hotkey` parses (when not blank); `PromptTemplate` at most 4000 characters; every project has a `Name` and a `Path` |
+| `ValidateTaskDetection` | `Provider` is `summaries` or known to `ApiCatalog`; the 3 API model IDs pass `ApiCatalog.IsModelId`; `Sensitivity`, `Notify` and `ClaudeApp` through `CheckChoice` ("unknown value '…'. Valid: …"); `Target` is `codex`, `claude` or a tool's `Name`; `ContextMinutes` 0–10; `KeepDays` 0–3650; `IntervalSeconds` 5–120; `Hotkey` parses (when not blank) and, while `Screenshots.Enabled`, does not have the same keys as `Screenshots.Hotkey` ("TaskDetection.Hotkey must differ from Screenshots.Hotkey (…)": only one of them could be registered); `PromptTemplate` at most 4000 characters; every project has a `Name` and a `Path` |
 | `ValidateTaskTools` | at most `MaxTools` (5); each `Name` 1–40 characters and not `codex`/`claude`; each `Link` accepted by `AgentHandoff.LinkProblem` (a link with `{prompt}`, never a path, a program or `file:`); no two names alike (ignoring case) |
 | `ValidateUpdates` | `CheckIntervalHours` 1–720 (`24 * 30`); `Repository` splits into exactly two non-empty parts |
 

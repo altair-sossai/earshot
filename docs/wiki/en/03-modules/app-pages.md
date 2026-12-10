@@ -1076,7 +1076,8 @@ counts and the revision.
    opens "X" on this computer. The prompt was copied", and stop.
 3. `AgentHandoff.LinkFor(target, prompt, folder, title, options)`; `null` → an error with `tasks.tools.badlink`.
 4. `OpenLink(link)`; a `Win32Exception` or `InvalidOperationException` → "Could not open X (…). The prompt was copied."
-5. The task becomes `Sent`, with `SentTo = target` and `SentAt = now`, in the file.
+5. `Change(..., f => AgentHandoff.MarkSent(f, card.Id, target))`: the task becomes `Sent`, with `SentTo = target`
+   and `SentAt = now`, in the file.
 6. "Opened in X with the prompt written: read it and send it there. It was copied too." For Codex, when
    `AgentHandoff.CodexTrusts(folder)` is false, a note that Codex will ask to trust the folder. Then `Refresh()`.
 
@@ -1138,7 +1139,7 @@ Rows edit their own copies; the page saves only what is complete:
 | `KeepDays` | `KeepDays` | Number 0–3650 |
 | `Provider` | `Provider`: `summaries` ("Same as AI summaries"), `local`, or one per `ApiCatalog.Providers` | Combo box |
 | `Model`, `Models`, `UsesApi` | For a provider (`TaskModels.Provider` resolves `summaries`): `AnthropicModel`, `OpenAIModel` or `GoogleModel`; `Models` lists its known models, cheapest first. Locally the model is `Details.Model` and cannot be set here. | Editable combo box, shown only when `UsesApi` |
-| `PrivacyText` | What leaves the computer: with a provider, the lines just transcribed every few seconds; locally, nothing | Notice |
+| `PrivacyText` | What leaves the computer: with a provider, every few seconds, the lines just transcribed and the `ContextMinutes` before them, the meeting's title, the tasks already found and the projects' names and keywords (shown again when `ContextMinutes` changes); locally, nothing | Notice |
 | `ShowCodex`, `ShowClaude` | `ShowCodex`, `ShowClaude`; `CodexText`/`ClaudeText` say "Installed" or "Not installed: the prompt is only copied" | Switches |
 | `ClaudeApp` | `ClaudeApp` (`code`: the Code tab in the folder; `chat`) | Combo box, disabled while the Claude button is hidden |
 | `Target`, `Targets`, `HasTargets`, `TargetText` | `Target`: the main button, among the buttons shown (Codex, Claude, then the tools); `TargetText` warns when none is shown | Combo box |

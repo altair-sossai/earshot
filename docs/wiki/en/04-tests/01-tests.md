@@ -12,7 +12,7 @@ Folders: [`tests/Earshot.Tests`](../../../../tests/Earshot.Tests) and
 
 ```
 tests/
-├── Earshot.Tests/                       ← Core and command line: 435 [Fact]/[Theory] + 2 [LocalModelFact]
+├── Earshot.Tests/                       ← Core and command line: 436 [Fact]/[Theory] + 2 [LocalModelFact]
 │   ├── Earshot.Tests.csproj             ← references Earshot.Core and Earshot.Cli (so earshot.exe is built next to the tests)
 │   ├── Support/
 │   │   ├── AudioFactory.cs              ← synthetic audio: sine tones, "words", silence, as 16 kHz WAV files
@@ -550,7 +550,7 @@ after another. Tests that share global state must be put in the same collection,
 ## Catalog of test classes
 
 Counts are `[Fact]`/`[Theory]` attributes per class (a `[Theory]` with several `[InlineData]` rows counts once
-here but runs once per row). Total: **506** (435 in `Earshot.Tests`, 71 in `Earshot.App.Tests`), plus 2
+here but runs once per row). Total: **507** (436 in `Earshot.Tests`, 71 in `Earshot.App.Tests`), plus 2
 `[LocalModelFact]` that are skipped unless configured.
 
 ### Audio ([module](../03-modules/core-audio.md))
@@ -651,7 +651,7 @@ here but runs once per row). Total: **506** (435 in `Earshot.Tests`, 71 in `Ears
 |---|---|---|
 | `TaskDetectorTests` (`TaskDetection/TaskDetectorTests.cs`) | 12 | With a `FakeModel`: a task found in the new lines is written with its project folder; only lines not read yet are sent, and a task is not listed twice; at the end the lines the live passes had not reached are read and the file moves next to the transcript; a task sent while the meeting is transcribed stays sent and is found once its file moved; `12:34` is minutes and seconds; **the log never holds what was said**; off it does nothing; without a usable model no faster pace; a meeting paused in its file is no longer read; the shortcut adds a card and reads the minute before again; "same task?" check (theory ×2); the answer is read even with text around it |
 | `AgentHandoffTests` | 7 | The default prompt has the task, the questions and its id; a template of the settings wins; links open Codex in the folder and Claude in its Code tab or a chat; the folders Codex trusts are read; what the model wrote is never taken for a placeholder; a long prompt is shortened without splitting an emoji; marking a task sent keeps where it went |
-| `TaskToolsTests` | 4 | The main button comes first and hidden ones are left out; a tool's link gets the prompt, folder and title encoded; **only links with `{prompt}` and a scheme are allowed** (theory ×7: a path, a program, `file:` and an empty link refused); the settings check the tools |
+| `TaskToolsTests` | 5 | The main button comes first and hidden ones are left out; a tool's link gets the prompt, folder and title encoded; **only links with `{prompt}` and a scheme are allowed** (theory ×7: a path, a program, `file:` and an empty link refused); the settings check the tools; the task shortcut cannot be the screenshot one |
 | `TaskMcpTests` | 2 | The task tools are listed (and callable) only while detection is on; `get_task` gives the task with the meeting lines around it, `list_tasks` lists it, `live_transcript` reads `live.md` (also its last minutes only) |
 
 ### Details ([module](../03-modules/core-details.md))
