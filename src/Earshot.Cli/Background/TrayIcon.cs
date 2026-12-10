@@ -28,6 +28,7 @@ internal sealed class TrayIcon : IDisposable
     private readonly Icon?[] _transcribingIcons = new Icon?[ProgressSteps + 1];
     private TrayMemory _last;
     private string? _balloonFile;
+    private string? _balloonPage;
 
     /// <summary>How long a notification balloon asks to stay (Windows may show it for longer or shorter).</summary>
     private const int BalloonMs = 5000;
@@ -218,18 +219,54 @@ internal sealed class TrayIcon : IDisposable
         }
     }
 
+    /// <summary>
+    /// Shows a balloon from any thread (ignored when notifications are off) that opens the app on <paramref name="page"/>
+    /// when clicked: a task found during a meeting opens the task detection page.
+    /// </summary>
+    public void ShowForPage(string title, string text, string page)
+    {
+        if (!_notifications() || _loop.Invoker is not { IsHandleCreated: true } invoker)
+        {
+            return;
+        }
+
+        try
+        {
+            invoker.BeginInvoke(() =>
+            {
+                Notify(title, text, null, ToolTipIcon.Info);
+                _balloonPage = page;
+            });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
+        {
+        }
+    }
+
     private void Notify(string title, string text, string? file, ToolTipIcon kind)
     {
         _balloonFile = file;
+        _balloonPage = null;
         _icon?.ShowBalloonTip(BalloonMs, title, text, kind);
     }
 
     private void OpenBalloonTarget()
     {
-        if (_balloonFile is { } file && File.Exists(file))
+        if (_balloonPage is { } page)
+        {
+            OpenApp(page);
+        }
+        else if (_balloonFile is { } file && File.Exists(file))
         {
             Shell.Open(file);
         }
+    }
+
+    /// <summary>Opens the Earshot app (or brings it forward) on <paramref name="page"/>.</summary>
+    internal static void OpenApp(string page)
+    {
+        AppPageRequest.Write(page);
+        ShowStatus();
     }
 
     private static void ShowStatus()

@@ -9,6 +9,7 @@ using Earshot.Core.Configuration;
 using Earshot.Core.Detection;
 using Earshot.Core.Diagnostics;
 using Earshot.Core.Pipeline;
+using Earshot.Core.TaskDetection;
 using Earshot.Core.Platform;
 using Earshot.Core.Retention;
 using Earshot.Core.Transcription;
@@ -275,6 +276,9 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
         }
 
         Log.Written += OnLog;
+
+        // Task detection: does nothing unless turned on (TaskDetection.Enabled), and can be turned on and off live.
+        await using var tasks = new TaskDetector(options);
         var engine = new RecordingEngine(
             options,
             new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
@@ -282,9 +286,12 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             () => new WhisperTranscriber(options.Model, options.Transcription),
             stateDirectory: EarshotPaths.LocalDir,
             titleSource: new WindowTitleSource(),
-            voices: () => Earshot.Core.Diarization.VoiceLibrary.Load());
+            voices: () => Earshot.Core.Diarization.VoiceLibrary.Load())
+        {
+            Companion = tasks,
+        };
 
-        StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now);
+        StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now, TasksStatus(tasks));
 
         // "earshot vocabulary add", "earshot config set" or an edit by hand apply without restarting.
         var reloader = new ConfigReloader(new ConfigStore(), options);
@@ -304,6 +311,39 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
                 engine.Resume)) : null;
         trayIcon?.Start();
         using var screenshots = ScreenshotHotkey.Start(options.Screenshots, engine.SaveScreenshot, trayIcon is null ? null : trayIcon.ShowWarning);
+        // The shortcut "there is a task here" exists only while task detection is on, and follows its settings live.
+        GlobalHotkey? taskHotkey = null;
+        string? taskKeys = null;
+        void UpdateTaskHotkey()
+        {
+            var keys = options.TaskDetection.Enabled ? options.TaskDetection.Hotkey : null;
+            if (keys == taskKeys)
+            {
+                return;
+            }
+
+            taskHotkey?.Dispose();
+            taskKeys = keys;
+            taskHotkey = GlobalHotkey.Start(keys, "task", () => MarkTask(tasks, trayIcon), trayIcon is null ? null : trayIcon.ShowWarning);
+        }
+
+        UpdateTaskHotkey();
+        reloader.Applied += _ => UpdateTaskHotkey();
+        tasks.Found += (_, task) =>
+        {
+            if (options.TaskDetection.Notify == "each")
+            {
+                trayIcon?.ShowForPage("Task detected" + (task.At.Length > 0 ? $" ({task.At})" : ""), task.Title, "tasks");
+            }
+        };
+        tasks.Finished += (file, _) =>
+        {
+            var open = file.Tasks.Count(t => t.State == TaskState.New);
+            if (options.TaskDetection.Notify != "off" && open > 0)
+            {
+                trayIcon?.ShowForPage("Tasks from the meeting", $"{open} task(s) detected in {file.Title ?? file.App}, waiting for you.", "tasks");
+            }
+        };
 
         try
         {
@@ -331,12 +371,39 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
         }
         finally
         {
+            taskHotkey?.Dispose();
             Log.Written -= OnLog;
             StatusFile.Delete();
             stopped.Set();
         }
 
         return 0;
+    }
+
+    /// <summary>The shortcut "there is a task here", during a meeting followed by task detection.</summary>
+    private static void MarkTask(TaskDetector tasks, TrayIcon? tray)
+    {
+        if (tasks.MarkHere() is { } marked)
+        {
+            tray?.ShowForPage("Task marked", $"Earshot will read what was said just before {marked.At}.", "tasks");
+        }
+        else
+        {
+            tray?.ShowWarning("Task not marked", "No meeting is being followed by task detection right now.");
+        }
+    }
+
+    private static TaskDetectionStatus? TasksStatus(TaskDetector tasks)
+    {
+        try
+        {
+            return tasks.Status();
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"Task detection status unavailable: {ex.Message}");
+            return null;
+        }
     }
 
     private static async Task PublishStatusAsync(Func<StatusSnapshot> snapshot, Task engineTask)
