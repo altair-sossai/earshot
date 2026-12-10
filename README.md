@@ -744,7 +744,7 @@ transcribed**, and follow the laws that apply to you (GDPR, LGPD, one/two-party 
 - Audio and transcripts stay on your computer.
 - Earshot sends no information about you or your meetings anywhere: no telemetry, no account. Its only
   network access is downloading what it needs (and, only if you choose one, an AI provider for meeting
-  details, below):
+  details or task detection, below):
   - models, when you choose or download one (Hugging Face, GitHub);
   - updates: the check of GitHub Releases, which you can turn off with `Updates.AutoCheck = false` (or in the
     app's *Preferences*);
@@ -756,6 +756,11 @@ transcribed**, and follow the laws that apply to you (GDPR, LGPD, one/two-party 
   transcript text and your vocabulary are sent to that provider's API (Anthropic, OpenAI or Google) with
   your key, and the provider's own terms apply to them. Nothing is sent until you choose a provider and
   save its key.
+- With [task detection](docs/manual.md#task-detection) on (`TaskDetection.Enabled`, off by default) and a provider
+  (`TaskDetection.Provider`), the lines just transcribed are sent to that provider every few seconds **while the
+  meeting is being recorded**, with your key. With `local`, the meeting is read on your computer and nothing is
+  sent. A task is opened in Codex, Claude or a tool of yours only when you click it, with the prompt written and
+  not sent: you read it and send it yourself.
 - `Output.OnSessionComplete` runs a command you choose when a meeting ends. Whatever that command does
   with the meeting (copying it elsewhere, for example) is up to you.
 - Logs (`%LOCALAPPDATA%\Earshot\logs`) contain operational metadata only, never what was said.

@@ -654,7 +654,7 @@ legislação aplicável (LGPD, GDPR…).
 - Áudio e transcrições ficam no seu computador.
 - O Earshot não envia nenhuma informação sobre você ou suas reuniões: sem telemetria, sem conta. Ele só
   acessa a rede para baixar o que precisa (e, só se você escolher um, para um provedor de IA dos detalhes das
-  reuniões, abaixo):
+  reuniões ou da detecção de tarefas, abaixo):
   - modelos, quando você escolhe ou baixa um (Hugging Face, GitHub);
   - atualizações: a verificação das releases no GitHub, que pode ser desligada com `Updates.AutoCheck = false`
     (ou nas *Preferências* do aplicativo);
@@ -666,6 +666,11 @@ legislação aplicável (LGPD, GDPR…).
   (`Details.Provider`), o texto da transcrição de cada reunião e o seu vocabulário são enviados à API desse
   provedor (Anthropic, OpenAI ou Google) com a sua chave, e valem os termos do próprio provedor. Nada é
   enviado até você escolher um provedor e salvar a chave dele.
+- Com a [detecção de tarefas](docs/manual.pt-BR.md#detecção-de-tarefas) ligada (`TaskDetection.Enabled`, desligada
+  por padrão) e um provedor (`TaskDetection.Provider`), as falas recém-transcritas são enviadas a esse provedor a
+  cada poucos segundos **enquanto a reunião é gravada**, com a sua chave. Com `local`, a reunião é lida no seu
+  computador e nada é enviado. Uma tarefa só é aberta no Codex, no Claude ou numa ferramenta sua quando você
+  clica nela, com o prompt escrito e não enviado: você o lê e envia.
 - `Output.OnSessionComplete` roda um comando escolhido por você quando a reunião termina. O que esse comando
   faz com a reunião (copiá-la para outro lugar, por exemplo) é decisão sua.
 - Os logs (`%LOCALAPPDATA%\Earshot\logs`) só têm metadados, nunca o que foi dito.
