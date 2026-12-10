@@ -26,7 +26,7 @@ internal sealed class GlobalHotkey : IDisposable
         _loop = new StaMessageLoop("Earshot " + name, Run);
     }
 
-    /// <summary>Registers <paramref name="keys"/> ("Shift+Win+A"); null when empty or invalid (logged).</summary>
+    /// <summary>Registers <paramref name="keys"/> ("Shift+Win+K"); null when empty or invalid (logged).</summary>
     public static GlobalHotkey? Start(string? keys, string name, Action pressed, Action<string, string>? notify)
     {
         if (string.IsNullOrWhiteSpace(keys))

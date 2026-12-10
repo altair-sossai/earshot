@@ -99,7 +99,7 @@
     "DefaultFolder": null,
     "Projects": [],
     "PromptTemplate": null,
-    "Hotkey": "Shift+Win+A",
+    "Hotkey": "Shift+Win+K",
     "ContextMinutes": 2,
     "IntervalSeconds": 15,
     "FastMargin": true

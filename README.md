@@ -671,7 +671,7 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `TaskDetection.Target` / `ClaudeApp` | `codex` / `code` | The app of the main button; Claude's Code tab (in the folder) or a `chat`. |
 | `TaskDetection.DefaultFolder` / `Projects` | empty | Where the agent works; projects with a name, folder and keywords. |
 | `TaskDetection.PromptTemplate` | empty (the app's) | The prompt: `{title}`, `{description}`, `{quote}`, `{requestedBy}`, `{meeting}`, `{time}`, `{questions}`, `{folder}`, `{id}`. |
-| `TaskDetection.Hotkey` | `Shift+Win+A` | "There is a task here" during a meeting (empty: none). |
+| `TaskDetection.Hotkey` | `Shift+Win+K` | "There is a task here" during a meeting (empty: none). |
 | `TaskDetection.IntervalSeconds` / `FastMargin` / `ContextMinutes` | `15` / `true` / `2` | How often the meeting is transcribed and read while detection is on, right after each pause, with how many minutes of context. |
 
 Retention only deletes transcript files written by Earshot (it checks a marker inside the file), along with

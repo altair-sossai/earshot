@@ -46,7 +46,7 @@ vira um `DetectedTask` com a pasta do projeto, quanto tempo depois de dita foi e
 perguntas que o agente deve fazer antes. Uma tarefa com título igual ao de outra já encontrada é ignorada. Três falhas
 seguidas pausam as verificações por um minuto.
 
-O atalho (`TaskDetection.Hotkey`, `Shift+Win+A`, registrado pelo `GlobalHotkey` na CLI só com a detecção ligada)
+O atalho (`TaskDetection.Hotkey`, `Shift+Win+K`, registrado pelo `GlobalHotkey` na CLI só com a detecção ligada)
 chama `MarkHere()`: um cartão provisório na hora, e a próxima verificação relê os últimos 90 segundos.
 
 ## Arquivos e processos

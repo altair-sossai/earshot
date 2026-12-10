@@ -295,7 +295,7 @@ antes (qual arquivo? qual ambiente?). Os botões:
 | **Descartar** | Deixa a tarefa de lado (**Restaurar** traz de volta). |
 
 Ao lado da reunião em gravação, um botão liga/desliga a detecção **só naquela reunião**. Durante a reunião, o
-atalho **Shift+Win+A** diz "tem uma tarefa aqui": um cartão aparece na hora e o minuto anterior é lido de novo
+atalho **Shift+Win+K** diz "tem uma tarefa aqui": um cartão aparece na hora e o minuto anterior é lido de novo
 para preenchê-lo.
 
 **Configurações na página**

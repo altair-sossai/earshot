@@ -47,7 +47,7 @@ anteriores, los títulos de las tareas ya encontradas y los proyectos del usuari
 encontró (`DelaySeconds`) y las preguntas que el agente debe hacer antes. Una tarea con el mismo título que otra ya
 encontrada se ignora. Tres fallos seguidos pausan las verificaciones un minuto.
 
-El atajo (`TaskDetection.Hotkey`, `Shift+Win+A`, registrado por `GlobalHotkey` en la CLI solo con la detección
+El atajo (`TaskDetection.Hotkey`, `Shift+Win+K`, registrado por `GlobalHotkey` en la CLI solo con la detección
 activada) llama a `MarkHere()`: una tarjeta provisional enseguida, y la siguiente verificación relee los últimos 90 s.
 
 ## Archivos y procesos

@@ -75,7 +75,7 @@ public sealed class TaskDetectionOptions
     public string? PromptTemplate { get; set; }
 
     /// <summary>Global shortcut that marks "there is a task here" (empty: none). Registered only while detection is on.</summary>
-    public string Hotkey { get; set; } = "Shift+Win+A";
+    public string Hotkey { get; set; } = "Shift+Win+K";
 
     /// <summary>How many minutes said before the new lines go along with them, so the model understands them.</summary>
     public int ContextMinutes { get; set; } = 2;

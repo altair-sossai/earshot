@@ -48,7 +48,7 @@ its project folder (named by the model, or matched by keywords), how long after 
 (`DelaySeconds`), and the questions the agent must ask first. A task whose title matches one already found
 (`TaskPrompt.SameTask`) is skipped. Three failures in a row pause the checks for a minute.
 
-The shortcut (`TaskDetection.Hotkey`, `Shift+Win+A`, registered by `GlobalHotkey` in the CLI only while detection
+The shortcut (`TaskDetection.Hotkey`, `Shift+Win+K`, registered by `GlobalHotkey` in the CLI only while detection
 is on) calls `MarkHere()`: a placeholder card at once, and the next check reads the last 90 seconds again with a
 note that the user marked a task there.
 
