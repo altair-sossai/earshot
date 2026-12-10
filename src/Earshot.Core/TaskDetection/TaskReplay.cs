@@ -66,10 +66,13 @@ public static class TaskReplay
         {
             var pace = detector.Pace(session) ?? throw new InvalidOperationException(
                 "Task detection cannot run: " + (TaskModels.Problem(options) ?? "it is off (TaskDetection.Enabled) or transcription is off") + ".");
-            for (var at = pace.Interval; ; at += pace.Interval)
+            // As in a real meeting, the audio goes on while a pass is slow: each pass reads up to the clock's "now",
+            // so the meeting never waits for Whisper and the delays stay in meeting time.
+            var now = TimeSpan.Zero;
+            for (var at = pace.Interval; ; at = (now < at ? at : now) + pace.Interval)
             {
-                var now = at < length ? at : length;
-                await clock.WaitUntilAsync(now, cancellationToken);
+                await clock.WaitUntilAsync(at < length ? at : length, cancellationToken);
+                now = clock.Elapsed < length ? clock.Elapsed : length;
                 foreach (var track in tracks)
                 {
                     track.WriteUpTo(now);
