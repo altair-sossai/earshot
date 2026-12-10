@@ -75,7 +75,7 @@ public sealed class ReplayRecording : IMicUsageSource, IMeetingTitleSource
     public const string MinutesVariable = "EARSHOT_REPLAY_MINUTES";
 
     /// <summary>The fake meeting app that "uses the microphone" during the replay.</summary>
-    public static readonly MicUsage App = new("EarshotReplay", "EarshotReplay", IsPackaged: true);
+    public static readonly MicUsage App = new("meeting-replay", "meeting-replay", IsPackaged: true);
 
     private static readonly TimeSpan StartDelay = TimeSpan.FromSeconds(3);
 
