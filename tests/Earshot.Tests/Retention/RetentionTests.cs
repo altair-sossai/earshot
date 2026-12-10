@@ -2,6 +2,7 @@ using Earshot.Core.Configuration;
 using Earshot.Core.Output;
 using Earshot.Core.Pipeline;
 using Earshot.Core.Retention;
+using Earshot.Core.TaskDetection;
 using Earshot.Tests.Support;
 
 namespace Earshot.Tests.Retention;
@@ -217,6 +218,47 @@ public class RetentionTests
         Assert.Equal([old], result.Transcripts);
         Assert.False(File.Exists(oldSummary));
         Assert.True(File.Exists(recentSummary));
+    }
+
+    private static string WriteTasks(string transcript, DateTimeOffset start, TaskFileState state = TaskFileState.Done)
+    {
+        var path = TaskStore.PathOf(transcript);
+        TaskStore.Update(path, f =>
+        {
+            f.StartedAt = start;
+            f.State = state;
+            f.Tasks.Add(new DetectedTask { Id = TaskStore.NewId(), Title = "Adicionar coluna" });
+        }, () => new TaskFile());
+        return path;
+    }
+
+    [Fact]
+    public void Task_lists_go_after_their_own_days_even_when_the_transcripts_stay()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp, days: 0); // transcripts kept forever
+        options.TaskDetection.KeepDays = 30;
+        var oldTranscript = WriteTranscript(options, Now.AddDays(-40));
+        var oldTasks = WriteTasks(oldTranscript, Now.AddDays(-40));
+        var recentTasks = WriteTasks(WriteTranscript(options, Now.AddDays(-5)), Now.AddDays(-5));
+        var unfinished = WriteTasks(WriteTranscript(options, Now.AddDays(-60)), Now.AddDays(-60), TaskFileState.Live);
+
+        Assert.Equal([oldTasks], RetentionService.Run(options, Now, dryRun: true).TaskLists);
+        Assert.True(File.Exists(oldTasks));
+
+        var result = RetentionService.Run(options, Now);
+
+        Assert.Equal([oldTasks], result.TaskLists);
+        Assert.Empty(result.Transcripts);
+        Assert.False(File.Exists(oldTasks));
+        Assert.True(File.Exists(oldTranscript));
+        Assert.True(File.Exists(recentTasks));
+        Assert.True(File.Exists(unfinished));
+
+        options.TaskDetection.KeepDays = 0; // kept as long as the transcript
+        WriteTasks(oldTranscript, Now.AddDays(-40));
+        Assert.Equal(0, RetentionService.Run(options, Now).Count);
+        Assert.Equal(30, new EarshotOptions().TaskDetection.KeepDays);
     }
 
     [Fact]

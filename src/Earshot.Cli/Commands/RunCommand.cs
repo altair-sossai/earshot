@@ -440,7 +440,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
 
     internal static IRenderable RenderSnapshot(StatusSnapshot? status, string footer) => Dashboard.Render(status, footer, DateTimeOffset.Now);
 
-    /// <summary>Deletes data older than Retention.Days at start-up and then every hour (0 days = keep forever).</summary>
+    /// <summary>Deletes data older than Retention.Days, and task lists older than TaskDetection.KeepDays, at start-up and then every hour (0 days = keep forever).</summary>
     private static async Task RetentionLoopAsync(EarshotOptions options, CancellationToken cancellationToken)
     {
         try
@@ -449,7 +449,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             {
                 try
                 {
-                    if (options.Retention.Days > 0)
+                    if (options.Retention.Days > 0 || options.TaskDetection.KeepDays > 0)
                     {
                         await Task.Run(() => RetentionService.Run(options, DateTimeOffset.Now), cancellationToken);
                     }

@@ -98,6 +98,12 @@ public sealed class TaskDetectionOptions
     /// <summary>How many minutes said before the new lines go along with them, so the model understands them.</summary>
     public int ContextMinutes { get; set; } = 2;
 
+    /// <summary>
+    /// Delete the tasks of meetings older than this many days ("&lt;name&gt;.tasks.json" next to each transcript), even when
+    /// the transcripts are kept. 0 = keep them as long as the transcript (deleted with it by Retention).
+    /// </summary>
+    public int KeepDays { get; set; } = 30;
+
     /// <summary>How often, in seconds, the meeting is transcribed further while detection is on (otherwise every 2 minutes).</summary>
     public int IntervalSeconds { get; set; } = 15;
 

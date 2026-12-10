@@ -7,29 +7,43 @@ using Earshot.Core.Pipeline;
 
 namespace Earshot.Core.Retention;
 
-public sealed record RetentionResult(IReadOnlyList<string> Transcripts, IReadOnlyList<string> Sessions, long Bytes)
+public sealed record RetentionResult(IReadOnlyList<string> Transcripts, IReadOnlyList<string> Sessions, long Bytes, IReadOnlyList<string>? Tasks = null)
 {
-    public int Count => Transcripts.Count + Sessions.Count;
+    /// <summary>The task lists deleted on their own (older than TaskDetection.KeepDays); those of a transcript deleted go with it.</summary>
+    public IReadOnlyList<string> TaskLists => Tasks ?? [];
+
+    public int Count => Transcripts.Count + Sessions.Count + TaskLists.Count;
 }
 
 /// <summary>
-/// Deletes data older than <see cref="RetentionOptions.Days"/>. Safety rules:
-/// only transcript files that carry Earshot's marker are touched (anything else in the folder is
-/// left alone), and recordings that were not transcribed yet are never deleted.
+/// Deletes data older than <see cref="RetentionOptions.Days"/>, and task lists older than
+/// <see cref="TaskDetectionOptions.KeepDays"/>. Safety rules: only transcript files that carry Earshot's marker are touched
+/// (anything else in the folder is left alone), recordings that were not transcribed yet are never deleted, and a task
+/// list goes only once its meeting has ended.
 /// </summary>
 public static partial class RetentionService
 {
     public static RetentionResult Run(EarshotOptions options, DateTimeOffset now, bool dryRun = false)
     {
         var retention = options.Retention;
+        var deleter = new Deleter(dryRun);
+        var tasks = new List<string>();
+        long bytes = 0;
+        if (options.TaskDetection.KeepDays > 0)
+        {
+            bytes += DeleteOldTaskLists(options.Output.ExpandedTranscriptsDir, now - TimeSpan.FromDays(options.TaskDetection.KeepDays), deleter, tasks);
+            if (!dryRun && tasks.Count > 0)
+            {
+                Log.Info($"Retention: deleted the tasks of {tasks.Count} meeting(s) older than {options.TaskDetection.KeepDays} day(s).");
+            }
+        }
+
         if (retention.Days <= 0)
         {
-            return new RetentionResult([], [], 0);
+            return new RetentionResult([], [], bytes, tasks);
         }
 
         var cutoff = now - TimeSpan.FromDays(retention.Days);
-        var deleter = new Deleter(dryRun);
-        long bytes = 0;
         var transcripts = new List<string>();
         var sessions = new List<string>();
         if (retention.DeleteTranscripts)
@@ -51,7 +65,39 @@ public static partial class RetentionService
             }
         }
 
-        return new RetentionResult(transcripts, sessions, bytes);
+        return new RetentionResult(transcripts, sessions, bytes, tasks);
+    }
+
+    /// <summary>
+    /// Deletes the task lists ("&lt;name&gt;.tasks.json") of meetings that started before <paramref name="cutoff"/> and have
+    /// ended; the transcript stays. Only files Earshot can read as a task list are touched. Returns the bytes.
+    /// </summary>
+    private static long DeleteOldTaskLists(string root, DateTimeOffset cutoff, Deleter deleter, List<string> deleted)
+    {
+        long bytes = 0;
+        foreach (var path in TaskDetection.TaskStore.All(root))
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists || TaskDetection.TaskStore.Load(path) is not { } list || list.State != TaskDetection.TaskFileState.Done)
+            {
+                continue;
+            }
+
+            var started = list.StartedAt != default ? list.StartedAt : new DateTimeOffset(file.LastWriteTimeUtc);
+            if (started >= cutoff)
+            {
+                continue;
+            }
+
+            var size = file.Length;
+            if (deleter.Delete(file))
+            {
+                deleted.Add(path);
+                bytes += size;
+            }
+        }
+
+        return bytes;
     }
 
     /// <summary>

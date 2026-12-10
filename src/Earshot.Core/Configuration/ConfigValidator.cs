@@ -172,6 +172,7 @@ public static class ConfigValidator
         ValidateTaskTools(errors, tasks.Tools);
         CheckChoice(errors, "TaskDetection.ClaudeApp", tasks.ClaudeApp, TaskDetectionOptions.ClaudeApps);
         CheckRange(errors, "TaskDetection.ContextMinutes", tasks.ContextMinutes, 0, 10, "only the new lines");
+        CheckRange(errors, "TaskDetection.KeepDays", tasks.KeepDays, 0, 3650, "keep them as long as the transcript");
         CheckRange(errors, "TaskDetection.IntervalSeconds", tasks.IntervalSeconds, 5, 120);
         if (!string.IsNullOrWhiteSpace(tasks.Hotkey) && !Platform.Hotkey.TryParse(tasks.Hotkey, out _, out var hotkeyError))
         {

@@ -104,6 +104,7 @@
     "PromptTemplate": null,
     "Hotkey": "Shift+Win+K",
     "ContextMinutes": 2,
+    "KeepDays": 30,
     "IntervalSeconds": 15,
     "FastMargin": true
   }
