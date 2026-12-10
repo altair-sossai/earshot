@@ -265,8 +265,9 @@ public static class TaskStore
 
         if (Directory.Exists(transcriptsDir))
         {
+            // A folder that cannot be read (System Volume Information at a drive's root) is skipped, never fatal.
             files.AddRange(new DirectoryInfo(transcriptsDir)
-                .EnumerateFiles("*" + Suffix, SearchOption.AllDirectories)
+                .EnumerateFiles("*" + Suffix, new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
                 .OrderByDescending(f => f.LastWriteTimeUtc)
                 .Select(f => f.FullName));
         }

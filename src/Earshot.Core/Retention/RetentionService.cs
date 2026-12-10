@@ -31,7 +31,15 @@ public static partial class RetentionService
         long bytes = 0;
         if (options.TaskDetection.KeepDays > 0)
         {
-            bytes += DeleteOldTaskLists(options.Output.ExpandedTranscriptsDir, now - TimeSpan.FromDays(options.TaskDetection.KeepDays), deleter, tasks);
+            try
+            {
+                bytes += DeleteOldTaskLists(options.Output.ExpandedTranscriptsDir, now - TimeSpan.FromDays(options.TaskDetection.KeepDays), deleter, tasks);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The task lists are a side matter: the transcripts and recordings below are still cleaned up.
+                Log.Warning($"Retention: could not go through the task lists: {ex.Message}");
+            }
             if (!dryRun && tasks.Count > 0)
             {
                 Log.Info($"Retention: deleted the tasks of {tasks.Count} meeting(s) older than {options.TaskDetection.KeepDays} day(s).");
