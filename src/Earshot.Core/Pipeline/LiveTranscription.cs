@@ -44,6 +44,9 @@ internal sealed class LiveTranscription(
 
     public int Passes { get; private set; }
 
+    /// <summary>The pass under way, or the last one (completed).</summary>
+    internal Task CurrentPass => _pass;
+
     /// <summary>How much was recorded when the speakers were last told apart (null before).</summary>
     public TimeSpan? LastDiarization { get; private set; }
 

@@ -106,6 +106,9 @@ public sealed class TaskFile
     /// <summary>How many times the model was asked.</summary>
     public int Checks { get; set; }
 
+    /// <summary>How long the model took to answer, in all (seconds): divided by <see cref="Checks"/>, the usual wait.</summary>
+    public double CheckSeconds { get; set; }
+
     /// <summary>The meeting's transcript, once written.</summary>
     public string? TranscriptPath { get; set; }
 

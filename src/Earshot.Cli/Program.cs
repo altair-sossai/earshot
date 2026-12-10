@@ -161,6 +161,14 @@ app.Configure(config =>
             .WithExample("details", "key", "--test")
             .WithExample("details", "key", "openai", "--remove");
     });
+    config.AddBranch("tasks", branch =>
+    {
+        branch.SetDescription("Task detection: tasks found in meetings while they happen, handed to the Codex or Claude app.");
+        branch.AddCommand<TasksReplayCommand>("replay")
+            .WithDescription("Try task detection on a recorded meeting, as if it were happening now (nothing of the meeting is changed).")
+            .WithExample("tasks", "replay", "20261209-090057-ms-teams")
+            .WithExample("tasks", "replay", "20261209-090057-ms-teams", "--speed", "4");
+    });
     config.AddCommand<CleanupCommand>("cleanup")
         .WithDescription("Delete transcripts and recordings older than Retention.Days (runs automatically while 'run' is active).")
         .WithExample("cleanup", "--dry-run");

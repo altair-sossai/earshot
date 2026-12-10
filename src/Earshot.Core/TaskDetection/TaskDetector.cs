@@ -409,20 +409,22 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
     private async Task<bool> CheckAsync(Meeting meeting, IReadOnlyList<TranscriptSegment> all, List<TranscriptSegment> fresh, TimeSpan from, TimeSpan? marked, bool final, CancellationToken cancellationToken)
     {
         var context = all.Where(s => s.End <= from && s.End > from - TimeSpan.FromMinutes(Settings.ContextMinutes)).ToList();
-        var started = _time.GetUtcNow();
         try
         {
             meeting.Model ??= await _createModel(_options, cancellationToken);
             meeting.ModelName = meeting.Model.Name;
             var system = TaskPrompt.System(Settings, _options.Output, _options.Transcription.Language);
             var user = TaskPrompt.User(meeting.Session.Title ?? meeting.File.Title, context, fresh, meeting.File.Tasks, marked);
+            var asked = System.Diagnostics.Stopwatch.StartNew();
             var answer = await meeting.Model.AskAsync(system, user, cancellationToken);
+            var answered = asked.Elapsed.TotalSeconds;
             var found = TaskPrompt.Parse(answer);
             var now = _time.GetUtcNow();
             var added = new List<DetectedTask>();
             var file = Save(meeting, f =>
             {
                 f.Checks++;
+                f.CheckSeconds = Math.Round(f.CheckSeconds + answered, 2);
                 f.Error = null;
                 f.ReadSeconds = Math.Max(f.ReadSeconds, (fresh.Count > 0 ? fresh.Max(s => s.End) : from).TotalSeconds);
                 foreach (var task in found)
@@ -449,7 +451,7 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
             });
             meeting.ReadUpTo = fresh.Count > 0 ? fresh.Max(s => s.End) : from > meeting.ReadUpTo ? from : meeting.ReadUpTo;
             meeting.Failures = 0;
-            Log.Debug($"Task check of {meeting.Session.Id} up to {TranscriptWriter.FormatTime(meeting.ReadUpTo)}: {fresh.Count} new line(s), {added.Count} task(s), {(now - started).TotalSeconds:0.0}s.");
+            Log.Debug($"Task check of {meeting.Session.Id} up to {TranscriptWriter.FormatTime(meeting.ReadUpTo)}: {fresh.Count} new line(s), {added.Count} task(s), answered in {answered:0.0}s.");
             foreach (var task in added)
             {
                 Log.Info($"Task found in {meeting.Session.Id} at {task.At} ({task.DelaySeconds:0}s after it was said): {task.Title}");
@@ -552,6 +554,7 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
         to.Paused = from.Paused;
         to.ReadSeconds = from.ReadSeconds;
         to.Checks = from.Checks;
+        to.CheckSeconds = from.CheckSeconds;
         to.TranscriptPath = from.TranscriptPath;
         to.Error = from.Error;
         to.Tasks = from.Tasks;
