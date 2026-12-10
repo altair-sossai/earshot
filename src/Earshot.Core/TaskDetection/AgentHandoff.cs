@@ -201,7 +201,17 @@ public static partial class AgentHandoff
         return $"codex://new?prompt={p}" + (hasFolder ? $"&path={f}" : "");
     }
 
-    private static string Shorten(string text) => text[..(text.Length * 3 / 4)].TrimEnd() + "…";
+    private static string Shorten(string text)
+    {
+        // Never between the two halves of an emoji: a lone half cannot be put in a link.
+        var cut = text.Length * 3 / 4;
+        if (cut > 0 && char.IsHighSurrogate(text[cut - 1]))
+        {
+            cut--;
+        }
+
+        return text[..cut].TrimEnd() + "…";
+    }
 
     /// <summary>Opens <paramref name="link"/> with the app it belongs to. Throws when Windows cannot open it.</summary>
     public static void Open(string link) => Process.Start(new ProcessStartInfo(link) { UseShellExecute = true })?.Dispose();

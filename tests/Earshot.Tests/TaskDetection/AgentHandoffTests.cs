@@ -60,6 +60,17 @@ public class AgentHandoffTests
     }
 
     [Fact]
+    public void A_long_prompt_is_shortened_without_splitting_an_emoji()
+    {
+        var prompt = string.Concat(Enumerable.Repeat("tarefa 🚀 ", 3000));
+        for (var extra = 0; extra < 12; extra++)
+        {
+            var link = AgentHandoff.Link("codex", new string('x', extra) + prompt, null);
+            Assert.True(link.Length <= AgentHandoff.MaxLinkLength);
+        }
+    }
+
+    [Fact]
     public void Marking_a_task_sent_keeps_where_it_went()
     {
         using var temp = new TempDirectory();
