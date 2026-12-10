@@ -58,6 +58,7 @@ public static class LiveConfig
         current.Output = fresh.Output;
         current.Retention = fresh.Retention;
         current.Details = fresh.Details;
+        current.TaskDetection = fresh.TaskDetection;
         return new Result(applied, needRestart);
     }
 

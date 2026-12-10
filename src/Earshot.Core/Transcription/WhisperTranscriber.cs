@@ -24,7 +24,17 @@ public interface ITranscriber : IDisposable
     /// growing, leaving out its last seconds (speech there may continue). Returns how far the cache now covers.
     /// </summary>
     Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken cancellationToken) => Task.FromResult(TimeSpan.Zero);
+
+    /// <summary>
+    /// Like <see cref="PretranscribeAsync(string, CancellationToken)"/>, leaving out only the last <paramref name="margin"/>
+    /// of the track, and returning what is transcribed so far, labelled <paramref name="speaker"/> (task detection reads it).
+    /// </summary>
+    async Task<LiveTrackPass> PretranscribeAsync(string wavPath, string speaker, TimeSpan margin, CancellationToken cancellationToken) =>
+        new(await PretranscribeAsync(wavPath, cancellationToken), []);
 }
+
+/// <summary>What a pass over a track still being recorded did: how far it is transcribed, and the speech so far.</summary>
+public sealed record LiveTrackPass(TimeSpan Covered, IReadOnlyList<TranscriptSegment> Segments);
 
 /// <summary>Transcribes 16 kHz mono WAV tracks with whisper.cpp (via Whisper.net), skipping silence with VAD.</summary>
 public sealed class WhisperTranscriber : ITranscriber
@@ -85,22 +95,25 @@ public sealed class WhisperTranscriber : ITranscriber
         }
     }
 
-    public async Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken cancellationToken)
+    public async Task<TimeSpan> PretranscribeAsync(string wavPath, CancellationToken cancellationToken) =>
+        (await PretranscribeAsync(wavPath, "", PcmTrackReader.LiveMargin, cancellationToken)).Covered;
+
+    public async Task<LiveTrackPass> PretranscribeAsync(string wavPath, string speaker, TimeSpan margin, CancellationToken cancellationToken)
     {
         EnsureLoaded();
         using var reader = PcmTrackReader.OpenWhisperTrack(wavPath);
         var cache = ChunkCache.Load(wavPath, CacheKey());
         try
         {
-            var stable = reader.Duration - PcmTrackReader.LiveMargin;
+            var stable = reader.Duration - margin;
             var regions = DetectSpeech(reader, cache).Where(r => r.End <= stable).ToList();
-            var (_, reused) = await TranscribeRegionsAsync(reader, regions, "", cache, progress: null, cancellationToken);
+            var (segments, reused) = await TranscribeRegionsAsync(reader, regions, speaker, cache, progress: null, cancellationToken);
             if (regions.Count > reused)
             {
                 Log.Debug($"Transcribed {Path.GetFileName(wavPath)} while recording: {regions.Count - reused} new chunk(s), up to {stable:hh\\:mm\\:ss}.");
             }
 
-            return stable > TimeSpan.Zero ? stable : TimeSpan.Zero;
+            return new LiveTrackPass(stable > TimeSpan.Zero ? stable : TimeSpan.Zero, segments);
         }
         finally
         {

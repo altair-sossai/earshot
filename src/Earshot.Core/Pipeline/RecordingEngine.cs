@@ -121,6 +121,12 @@ public sealed partial class RecordingEngine
     public event Action<string>? TranscriptWritten;
 
     /// <summary>
+    /// Follows the meetings beside the engine (task detection): sets the pace of the live passes and hears what happens.
+    /// Null (or answering null) leaves the engine exactly as on its own.
+    /// </summary>
+    public IMeetingCompanion? Companion { get; init; }
+
+    /// <summary>
     /// True while a meeting is being recorded or sessions wait for / undergo transcription.
     /// Continuous chunks do not count as busy (the mode never stops recording), so updates can
     /// still be applied between transcriptions; the interrupted chunk is resumed after restart.
@@ -426,29 +432,68 @@ public sealed partial class RecordingEngine
 
     /// <summary>
     /// Every <see cref="LivePassInterval"/> of a meeting, transcribes what was recorded so far, while nothing else
-    /// is being transcribed (one Whisper model at a time).
+    /// is being transcribed (one Whisper model at a time). A <see cref="Companion"/> may ask for another pace.
     /// </summary>
     private void TranscribeWhileRecording()
     {
         lock (_gate)
         {
-            var recorded = _recorder?.Elapsed ?? TimeSpan.Zero;
-            if (!_options.Transcription.Enabled || !_options.Transcription.WhileRecording || _current is null ||
-                _transcribingSession is not null || _waiting.Count > 0 || recorded < LivePassInterval)
+            if (!_options.Transcription.Enabled || _current is null || _transcribingSession is not null || _waiting.Count > 0)
             {
                 return;
             }
 
             var session = _current;
+            var pace = CompanionPace(session);
+            var recorded = _recorder?.Elapsed ?? TimeSpan.Zero;
+            if ((pace is null && !_options.Transcription.WhileRecording) || recorded < (pace?.FirstPass ?? LivePassInterval))
+            {
+                return;
+            }
+
             var live = _live ??= new LiveTranscription(
                 session,
                 _transcriberFactory,
                 _transcriber.CreateLiveDiarizer,
-                () => _transcriber.DiarizationPaths(session));
-            if (live.LastPass is not { } last || recorded - last >= LivePassInterval)
+                () => _transcriber.DiarizationPaths(session),
+                Companion is null ? null : kind => kind == Audio.TrackKind.Me ? _options.Output.MeLabel : _options.Output.OthersLabel,
+                Companion is null ? null : OnLivePass);
+            var interval = pace?.Interval ?? LivePassInterval;
+            if (live.LastPass is not { } last || recorded - last >= interval)
             {
-                live.TryStartPass(recorded);
+                // The speakers are told apart at the usual pace whatever the pace of the passes (it runs on the processor).
+                var diarize = live.LastDiarization is not { } told || recorded - told >= LivePassInterval;
+                live.TryStartPass(recorded, pace?.Margin, diarize);
             }
+        }
+    }
+
+    /// <summary>The pace the companion asks for; null without one, or when it fails.</summary>
+    private LivePace? CompanionPace(SessionInfo session)
+    {
+        try
+        {
+            return Companion?.Pace(session);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"Live transcription pace unavailable: {ex.Message}");
+            return null;
+        }
+    }
+
+    private void OnLivePass(SessionInfo session, LiveTranscript transcript) => Companion?.OnLivePass(session, transcript);
+
+    /// <summary>Tells the companion a meeting is no longer recorded; a failure in it is only logged.</summary>
+    private void TellRecordingEnded(SessionInfo session, bool discarded)
+    {
+        try
+        {
+            Companion?.OnRecordingEnded(session, discarded);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"Could not tell that {session.Id} ended: {ex.Message}");
         }
     }
 
@@ -609,6 +654,7 @@ public sealed partial class RecordingEngine
         var (stopped, released) = ReleaseLive();
         WaitForLive(stopped); // the files are about to be deleted: let the live transcription let go of them first
         Log.Info($"Session {session.Id} discarded by the user ({session.Duration.TotalMinutes:0.#} min, {session.Screenshots.Count} screenshot(s)).");
+        TellRecordingEnded(session, discarded: true);
         DeleteScreenshots(session);
         SessionStore.Delete(session);
         if (!released.IsCompleted)
@@ -675,10 +721,12 @@ public sealed partial class RecordingEngine
         if (discardIfShort && session.Screenshots.Count == 0 && session.Duration < TimeSpan.FromSeconds(_options.Trigger.MinSessionSeconds))
         {
             Log.Info($"Session {session.Id} lasted {session.Duration.TotalSeconds:0}s (< {_options.Trigger.MinSessionSeconds}s): discarded.");
+            TellRecordingEnded(session, discarded: true);
             SessionStore.Delete(session);
             return;
         }
 
+        TellRecordingEnded(session, discarded: false);
         RequeuePending(session);
     }
 

@@ -1,3 +1,4 @@
+using Earshot.Core.Audio;
 using Earshot.Core.Diagnostics;
 using Earshot.Core.Diarization;
 using Earshot.Core.Transcription;
@@ -11,12 +12,18 @@ namespace Earshot.Core.Pipeline;
 /// <see cref="StopAsync"/>.
 /// </summary>
 /// <param name="diarizePaths">The tracks to diarize, asked at each pass (the settings may change during a meeting).</param>
+/// <param name="labelOf">The generic label of a track's speech ("Me", "Others"), for <see cref="Transcript"/>.</param>
+/// <param name="passed">Called after each pass with what is transcribed so far (task detection reads it).</param>
 internal sealed class LiveTranscription(
     SessionInfo session,
     Func<ITranscriber> transcriberFactory,
     Func<ISpeakerDiarizer>? diarizerFactory = null,
-    Func<IReadOnlyList<string>>? diarizePaths = null)
+    Func<IReadOnlyList<string>>? diarizePaths = null,
+    Func<TrackKind, string>? labelOf = null,
+    Action<SessionInfo, LiveTranscript>? passed = null)
 {
+    private static readonly TimeSpan JoinGap = TimeSpan.FromSeconds(2);
+
     private const int MaxFailures = 3;
 
     private readonly CancellationTokenSource _stop = new();
@@ -37,8 +44,18 @@ internal sealed class LiveTranscription(
 
     public int Passes { get; private set; }
 
-    /// <summary>Starts a pass unless one is running, it was stopped, or it failed too often.</summary>
-    public bool TryStartPass(TimeSpan recorded)
+    /// <summary>How much was recorded when the speakers were last told apart (null before).</summary>
+    public TimeSpan? LastDiarization { get; private set; }
+
+    /// <summary>What is transcribed so far, both tracks merged (empty before the first pass).</summary>
+    public LiveTranscript Transcript { get; private set; } = LiveTranscript.Empty;
+
+    /// <summary>
+    /// Starts a pass unless one is running, it was stopped, or it failed too often. It leaves out the last
+    /// <paramref name="margin"/> of the tracks (null: <see cref="PcmTrackReader.LiveMargin"/>), and tells the speakers apart
+    /// afterwards only when <paramref name="diarize"/>.
+    /// </summary>
+    public bool TryStartPass(TimeSpan recorded, TimeSpan? margin = null, bool diarize = true)
     {
         if (!_pass.IsCompleted || _stop.IsCancellationRequested || _failures >= MaxFailures)
         {
@@ -46,16 +63,23 @@ internal sealed class LiveTranscription(
         }
 
         LastPass = recorded;
-        _pass = Task.Run(PassAsync);
+        if (diarize)
+        {
+            LastDiarization = recorded;
+        }
+
+        var live = margin ?? PcmTrackReader.LiveMargin;
+        _pass = Task.Run(() => PassAsync(live, diarize));
         return true;
     }
 
-    private async Task PassAsync()
+    private async Task PassAsync(TimeSpan margin, bool diarize)
     {
         try
         {
             _transcriber ??= transcriberFactory();
             var covered = new List<TimeSpan>();
+            var segments = new List<TranscriptSegment>();
             foreach (var track in session.Tracks)
             {
                 var path = session.TrackPath(track);
@@ -64,12 +88,23 @@ internal sealed class LiveTranscription(
                     continue;
                 }
 
-                covered.Add(await _transcriber.PretranscribeAsync(path, _stop.Token));
+                var pass = await _transcriber.PretranscribeAsync(path, labelOf?.Invoke(track.Kind) ?? "", margin, _stop.Token);
+                covered.Add(pass.Covered);
+                segments.AddRange(pass.Segments);
             }
 
             Covered = MinCovered(covered);
             Passes++;
-            StartDiarizing();
+            if (passed is not null)
+            {
+                Transcript = Merge(segments, Covered);
+                Notify();
+            }
+
+            if (diarize)
+            {
+                StartDiarizing();
+            }
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested)
         {
@@ -80,6 +115,34 @@ internal sealed class LiveTranscription(
             _failures++;
             Log.Warning($"Could not transcribe {session.Id} while recording ({ex.Message}); " +
                         (_failures >= MaxFailures ? "it is transcribed when the meeting ends." : "trying again in a moment."));
+        }
+    }
+
+    /// <summary>
+    /// The live transcript of a pass: echo of the meeting in the microphone removed (when both labels are known), the
+    /// lines of each speaker joined, in time order.
+    /// </summary>
+    private LiveTranscript Merge(List<TranscriptSegment> segments, TimeSpan covered)
+    {
+        IReadOnlyList<TranscriptSegment> cleaned = segments;
+        if (labelOf is not null)
+        {
+            cleaned = EchoFilter.Remove(segments, labelOf(TrackKind.Me), labelOf(TrackKind.Others));
+        }
+
+        return new LiveTranscript(covered, TranscriptMerger.Merge(cleaned.OrderBy(s => s.Start), JoinGap));
+    }
+
+    private void Notify()
+    {
+        try
+        {
+            passed!(session, Transcript);
+        }
+        catch (Exception ex)
+        {
+            // Whoever follows the meeting must never stop its transcription.
+            Log.Warning($"Could not hand the live transcript of {session.Id} on: {ex.Message}");
         }
     }
 

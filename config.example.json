@@ -85,5 +85,23 @@
     "AnthropicModel": "claude-opus-5-5",
     "OpenAIModel": "gpt-6.2-astra",
     "GoogleModel": "gemini-3.8-flash"
+  },
+  "TaskDetection": {
+    "Enabled": false,
+    "Provider": "summaries",
+    "AnthropicModel": "claude-haiku-5-5",
+    "OpenAIModel": "gpt-6-luna",
+    "GoogleModel": "gemini-3.5-flash-lite",
+    "Sensitivity": "normal",
+    "Notify": "each",
+    "Target": "codex",
+    "ClaudeApp": "code",
+    "DefaultFolder": null,
+    "Projects": [],
+    "PromptTemplate": null,
+    "Hotkey": "Shift+Win+A",
+    "ContextMinutes": 2,
+    "IntervalSeconds": 15,
+    "FastMargin": true
   }
 }

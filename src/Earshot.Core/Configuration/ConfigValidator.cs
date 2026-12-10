@@ -20,6 +20,7 @@ public static class ConfigValidator
         }
 
         ValidateDetails(errors, options.Details);
+        ValidateTaskDetection(errors, options.TaskDetection);
         ValidateUpdates(errors, options.Updates);
         return errors;
     }
@@ -143,6 +144,51 @@ public static class ConfigValidator
         catch (FormatException ex)
         {
             errors.Add($"Output.FileNameTemplate is invalid: {ex.Message}");
+        }
+    }
+
+    private static void ValidateTaskDetection(List<string> errors, TaskDetectionOptions tasks)
+    {
+        if (!tasks.Provider.Equals(TaskDetectionOptions.SummariesProvider, StringComparison.OrdinalIgnoreCase) && !Details.ApiCatalog.IsProvider(tasks.Provider))
+        {
+            errors.Add($"TaskDetection.Provider: unknown provider '{tasks.Provider}'. Valid: {TaskDetectionOptions.SummariesProvider}, {Details.ApiCatalog.Local}, {string.Join(", ", Details.ApiCatalog.Providers.Select(p => p.Id))}.");
+        }
+
+        foreach (var (key, model) in new[] { ("AnthropicModel", tasks.AnthropicModel), ("OpenAIModel", tasks.OpenAIModel), ("GoogleModel", tasks.GoogleModel) })
+        {
+            if (!Details.ApiCatalog.IsModelId(model))
+            {
+                errors.Add($"TaskDetection.{key} must be a model ID (letters, digits and . _ - : /).");
+            }
+        }
+
+        CheckChoice(errors, "TaskDetection.Sensitivity", tasks.Sensitivity, TaskDetectionOptions.Sensitivities);
+        CheckChoice(errors, "TaskDetection.Notify", tasks.Notify, TaskDetectionOptions.NotifyModes);
+        CheckChoice(errors, "TaskDetection.Target", tasks.Target, TaskDetectionOptions.Targets);
+        CheckChoice(errors, "TaskDetection.ClaudeApp", tasks.ClaudeApp, TaskDetectionOptions.ClaudeApps);
+        CheckRange(errors, "TaskDetection.ContextMinutes", tasks.ContextMinutes, 0, 10, "only the new lines");
+        CheckRange(errors, "TaskDetection.IntervalSeconds", tasks.IntervalSeconds, 5, 120);
+        if (!string.IsNullOrWhiteSpace(tasks.Hotkey) && !Platform.Hotkey.TryParse(tasks.Hotkey, out _, out var hotkeyError))
+        {
+            errors.Add($"TaskDetection.Hotkey is invalid: {hotkeyError}.");
+        }
+
+        if (tasks.PromptTemplate is { Length: > 4000 })
+        {
+            errors.Add("TaskDetection.PromptTemplate must be at most 4000 characters.");
+        }
+
+        if (tasks.Projects.Any(p => string.IsNullOrWhiteSpace(p.Name) || string.IsNullOrWhiteSpace(p.Path)))
+        {
+            errors.Add("TaskDetection.Projects: every project needs a Name and a Path.");
+        }
+    }
+
+    private static void CheckChoice(List<string> errors, string key, string? value, string[] valid)
+    {
+        if (value is null || !valid.Contains(value, StringComparer.OrdinalIgnoreCase))
+        {
+            errors.Add($"{key}: unknown value '{value}'. Valid: {string.Join(", ", valid)}.");
         }
     }
 

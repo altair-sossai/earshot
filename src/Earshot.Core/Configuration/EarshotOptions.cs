@@ -15,6 +15,7 @@ public sealed class EarshotOptions
     public RetentionOptions Retention { get; set; } = new();
     public ScreenshotOptions Screenshots { get; set; } = new();
     public DetailsOptions Details { get; set; } = new();
+    public TaskDetectionOptions TaskDetection { get; set; } = new();
 }
 
 /// <summary>

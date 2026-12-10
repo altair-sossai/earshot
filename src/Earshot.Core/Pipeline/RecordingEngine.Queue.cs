@@ -78,6 +78,11 @@ public sealed partial class RecordingEngine
             }
 
             var written = await TranscribeQueuedAsync(session, cancellationToken);
+            if (written is not null && Companion is { } companion)
+            {
+                _ = TellTranscribedAsync(companion, session, written, cancellationToken);
+            }
+
             if (written is not null && _options.Details.Generate && !cancellationToken.IsCancellationRequested)
             {
                 await WriteDetailsAsync(written, cancellationToken);
@@ -188,6 +193,22 @@ public sealed partial class RecordingEngine
             _transcribingSession = null;
             _phase = null;
             _phaseStartedAt = null;
+        }
+    }
+
+    /// <summary>Tells the companion a meeting's transcript is written, beside the queue; a failure is only logged.</summary>
+    private static async Task TellTranscribedAsync(IMeetingCompanion companion, SessionInfo session, string transcript, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await companion.OnTranscribedAsync(session, transcript, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"Could not finish following {session.Id}: {ex.Message}");
         }
     }
 
