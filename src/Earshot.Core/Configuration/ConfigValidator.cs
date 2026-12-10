@@ -164,7 +164,12 @@ public static class ConfigValidator
 
         CheckChoice(errors, "TaskDetection.Sensitivity", tasks.Sensitivity, TaskDetectionOptions.Sensitivities);
         CheckChoice(errors, "TaskDetection.Notify", tasks.Notify, TaskDetectionOptions.NotifyModes);
-        CheckChoice(errors, "TaskDetection.Target", tasks.Target, TaskDetectionOptions.Targets);
+        if (!TaskDetectionOptions.Targets.Contains(tasks.Target, StringComparer.OrdinalIgnoreCase) && tasks.FindTool(tasks.Target) is null)
+        {
+            errors.Add($"TaskDetection.Target: unknown value '{tasks.Target}'. Valid: {string.Join(", ", TaskDetectionOptions.Targets)} or the Name of one of TaskDetection.Tools.");
+        }
+
+        ValidateTaskTools(errors, tasks.Tools);
         CheckChoice(errors, "TaskDetection.ClaudeApp", tasks.ClaudeApp, TaskDetectionOptions.ClaudeApps);
         CheckRange(errors, "TaskDetection.ContextMinutes", tasks.ContextMinutes, 0, 10, "only the new lines");
         CheckRange(errors, "TaskDetection.IntervalSeconds", tasks.IntervalSeconds, 5, 120);
@@ -181,6 +186,36 @@ public static class ConfigValidator
         if (tasks.Projects.Any(p => string.IsNullOrWhiteSpace(p.Name) || string.IsNullOrWhiteSpace(p.Path)))
         {
             errors.Add("TaskDetection.Projects: every project needs a Name and a Path.");
+        }
+    }
+
+    private static void ValidateTaskTools(List<string> errors, List<TaskTool> tools)
+    {
+        if (tools.Count > TaskDetectionOptions.MaxTools)
+        {
+            errors.Add($"TaskDetection.Tools: at most {TaskDetectionOptions.MaxTools} tools.");
+        }
+
+        foreach (var tool in tools)
+        {
+            if (string.IsNullOrWhiteSpace(tool.Name) || tool.Name.Length > 40)
+            {
+                errors.Add("TaskDetection.Tools: every tool needs a Name of at most 40 characters.");
+            }
+            else if (TaskDetectionOptions.Targets.Contains(tool.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                errors.Add($"TaskDetection.Tools: '{tool.Name}' is already a button of its own; choose another name.");
+            }
+
+            if (TaskDetection.AgentHandoff.LinkProblem(tool.Link) is { } problem)
+            {
+                errors.Add($"TaskDetection.Tools: the link of '{tool.Name}' {problem}.");
+            }
+        }
+
+        if (tools.GroupBy(t => t.Name.Trim(), StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
+        {
+            errors.Add("TaskDetection.Tools: two tools have the same Name.");
         }
     }
 

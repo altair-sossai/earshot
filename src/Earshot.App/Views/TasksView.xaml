@@ -102,13 +102,29 @@
                                                     </StackPanel>
 
                                                     <!-- New: send it (opens the app with the prompt written, never sent by itself), copy it, or set it aside. -->
+                                                    <!-- The main one (highlighted) first, then the other apps and tools shown (Settings → Where tasks go). -->
                                                     <WrapPanel Margin="0,12,0,0" Visibility="{Binding IsNew, Converter={StaticResource BoolToVisibility}}">
-                                                        <Button Style="{StaticResource E.AccentButton}" Command="{Binding SendMainCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding MainText}">
-                                                            <c:IconLabel Kind="Send" Text="{Binding MainText}" IconSize="13" />
-                                                        </Button>
-                                                        <Button Style="{StaticResource E.Button}" Command="{Binding SendOtherCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding OtherText}">
-                                                            <c:IconLabel Kind="SendOutline" Text="{Binding OtherText}" IconSize="13" />
-                                                        </Button>
+                                                        <ItemsControl ItemsSource="{Binding SendButtons}" Focusable="False">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate>
+                                                                    <WrapPanel />
+                                                                </ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Grid Margin="0,0,8,0">
+                                                                        <Button Style="{StaticResource E.AccentButton}" Command="{Binding Command}" AutomationProperties.Name="{Binding Text}"
+                                                                                Visibility="{Binding IsMain, Converter={StaticResource BoolToVisibility}}">
+                                                                            <c:IconLabel Kind="Send" Text="{Binding Text}" IconSize="13" />
+                                                                        </Button>
+                                                                        <Button Style="{StaticResource E.Button}" Command="{Binding Command}" AutomationProperties.Name="{Binding Text}"
+                                                                                Visibility="{Binding IsMain, Converter={StaticResource InverseBoolToVisibility}}">
+                                                                            <c:IconLabel Kind="SendOutline" Text="{Binding Text}" IconSize="13" />
+                                                                        </Button>
+                                                                    </Grid>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
                                                         <Button Style="{StaticResource E.Button}" Command="{Binding CopyPromptCommand}" Margin="0,0,8,0" AutomationProperties.Name="{l:T tasks.copy}">
                                                             <c:IconLabel Kind="ContentCopy" Text="{l:T tasks.copy}" IconSize="13" />
                                                         </Button>
@@ -171,16 +187,59 @@
             <!-- Where the tasks go. -->
             <TextBlock Text="{l:T tasks.section.agent, Upper=True}" Style="{StaticResource E.SectionHeader}" />
             <c:SettingsCard>
-                <c:SettingRow Label="{l:T tasks.target}" Info="{l:T tasks.target.info}">
-                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="200" ItemsSource="{Binding Targets}" DisplayMemberPath="Label"
-                              SelectedValuePath="Value" SelectedValue="{Binding Target}" AutomationProperties.Name="{l:T tasks.target}" />
-                </c:SettingRow>
                 <c:SettingRow Label="Codex" Description="{Binding CodexText}" Info="{l:T tasks.codex.info}">
-                    <icons:PackIconMaterial Kind="Application" Width="16" Height="16" Foreground="{DynamicResource E.SubText}" />
+                    <mah:ToggleSwitch IsOn="{Binding ShowCodex}" AutomationProperties.Name="{l:T tasks.send.codex}" />
                 </c:SettingRow>
-                <c:SettingRow Label="Claude" Description="{Binding ClaudeText}" Info="{l:T tasks.claudeapp.info}">
+                <c:SettingRow Label="Claude" Description="{Binding ClaudeText}" Info="{l:T tasks.claude.info}">
+                    <mah:ToggleSwitch IsOn="{Binding ShowClaude}" AutomationProperties.Name="{l:T tasks.send.claude}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T tasks.claudeapp}" Info="{l:T tasks.claudeapp.info}" Visibility="{Binding ShowClaude, Converter={StaticResource BoolToVisibility}}">
                     <ComboBox Style="{StaticResource E.Combo}" MinWidth="200" ItemsSource="{Binding ClaudeApps}" DisplayMemberPath="Label"
                               SelectedValuePath="Value" SelectedValue="{Binding ClaudeApp}" AutomationProperties.Name="{l:T tasks.claudeapp}" />
+                </c:SettingRow>
+                <StackPanel Margin="16,12,16,12">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource E.Button}" Command="{Binding AddToolCommand}" IsEnabled="{Binding CanAddTool}">
+                            <c:IconLabel Kind="Plus" Text="{l:T tasks.tools.add}" IconSize="13" />
+                        </Button>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{l:T tasks.tools}" Style="{StaticResource E.TextStyle}" VerticalAlignment="Center" />
+                            <c:HelpButton Margin="4,0,0,0" Title="{l:T tasks.tools}" Text="{l:T tasks.tools.info}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Tools}" Focusable="False" Margin="0,6,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,6,0,0">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource E.IconButton}" Margin="6,0,0,0" Command="{Binding RemoveCommand}"
+                                                ToolTip="{l:T tasks.tools.remove}" AutomationProperties.Name="{l:T tasks.tools.remove}">
+                                            <icons:PackIconMaterial Kind="DeleteOutline" Width="16" Height="16" />
+                                        </Button>
+                                        <TextBox DockPanel.Dock="Left" Style="{StaticResource E.TextBox}" Width="170" Text="{Binding Name, UpdateSourceTrigger=LostFocus}"
+                                                 mah:TextBoxHelper.Watermark="{l:T tasks.tools.name}" AutomationProperties.Name="{l:T tasks.tools.name}" />
+                                        <TextBox Style="{StaticResource E.TextBox}" Margin="6,0,0,0" Text="{Binding Link, UpdateSourceTrigger=LostFocus}"
+                                                 mah:TextBoxHelper.Watermark="https://chatgpt.com/?q={prompt}" AutomationProperties.Name="{l:T tasks.tools.link}" />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource E.Recording}" FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Problem}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <c:SettingRow Label="{l:T tasks.target}" Info="{l:T tasks.target.info}" Description="{Binding TargetText}">
+                    <ComboBox Style="{StaticResource E.Combo}" MinWidth="200" ItemsSource="{Binding Targets}" DisplayMemberPath="Label" IsEnabled="{Binding HasTargets}"
+                              SelectedValuePath="Value" SelectedValue="{Binding Target}" AutomationProperties.Name="{l:T tasks.target}" />
                 </c:SettingRow>
                 <c:SettingRow Label="{l:T tasks.folder}" Info="{l:T tasks.folder.info}">
                     <StackPanel Orientation="Horizontal">

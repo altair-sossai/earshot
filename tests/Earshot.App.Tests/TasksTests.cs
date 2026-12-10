@@ -1,3 +1,4 @@
+using Earshot.App.Localization;
 using Earshot.App.Services;
 using Earshot.App.Tests.Support;
 using Earshot.App.ViewModels;
@@ -68,7 +69,7 @@ public sealed class TasksTests : IDisposable
     public void Sending_opens_the_chosen_app_with_the_prompt_copies_it_and_marks_the_task_sent()
     {
         var (page, links, copied, file) = Page();
-        page.Meetings[0].Cards[0].SendMainCommand.Execute(null);
+        page.Meetings[0].Cards[0].SendButtons[0].Command.Execute(null);
 
         var link = Assert.Single(links);
         Assert.StartsWith("codex://new?prompt=", link, StringComparison.Ordinal);
@@ -84,22 +85,69 @@ public sealed class TasksTests : IDisposable
     public void The_second_button_sends_to_the_other_app()
     {
         var (page, links, _, file) = Page(target: "claude");
-        page.Meetings[0].Cards[0].SendOtherCommand.Execute(null);
+        page.Meetings[0].Cards[0].SendButtons[1].Command.Execute(null);
         Assert.StartsWith("codex://", Assert.Single(links), StringComparison.Ordinal);
 
         TaskStore.Update(file, f => f.Find("t1")!.State = TaskState.New);
         page.Refresh();
-        page.Meetings[0].Cards[0].SendMainCommand.Execute(null);
+        page.Meetings[0].Cards[0].SendButtons[0].Command.Execute(null);
         Assert.StartsWith("claude://code/new?", links[1], StringComparison.Ordinal);
         Assert.Equal("claude", TaskStore.Load(file)!.Find("t1")!.SentTo);
     }
+
+    [Fact]
+    public void The_buttons_follow_the_settings_and_the_main_one_comes_first()
+    {
+        var (page, _, _, _) = Page(target: "claude");
+        Assert.Equal([Loc.T("tasks.send.claude"), Loc.T("tasks.send.codex")], Texts(page));
+        Assert.True(page.Meetings[0].Cards[0].SendButtons[0].IsMain);
+
+        page.ShowClaude = false; // the main one is hidden: the next one shown takes its place
+        Assert.Equal([Loc.T("tasks.send.codex")], Texts(page));
+        Assert.Equal("codex", page.Target);
+        Assert.Equal("codex", new ConfigStore(_temp.Combine("config.json")).Load().TaskDetection.Target);
+
+        page.ShowCodex = false;
+        Assert.Empty(page.Meetings[0].Cards[0].SendButtons);
+        Assert.False(page.HasTargets);
+        Assert.NotNull(page.TargetText);
+    }
+
+    [Fact]
+    public void A_tool_of_the_user_becomes_a_button_that_opens_its_link_with_the_prompt()
+    {
+        var (page, links, _, file) = Page();
+        page.CanOpenToolOverride = _ => true;
+        page.AddToolCommand.Execute(null);
+        var row = page.Tools[0];
+        row.Name = "ChatGPT";
+        row.Link = @"C:\Windows
+otepad.exe {prompt}"; // a program, not a link: refused
+        Assert.NotEqual("", row.Problem);
+        Assert.Empty(new ConfigStore(_temp.Combine("config.json")).Load().TaskDetection.Tools);
+
+        row.Link = "https://chatgpt.com/?q={prompt}";
+        Assert.Equal("", row.Problem);
+        Assert.Equal("ChatGPT", Assert.Single(new ConfigStore(_temp.Combine("config.json")).Load().TaskDetection.Tools).Name);
+        Assert.Equal([Loc.T("tasks.send.codex"), Loc.T("tasks.send.claude"), "ChatGPT"], Texts(page));
+
+        page.Target = "ChatGPT";
+        Assert.Equal("ChatGPT", Texts(page)[0]);
+        page.Meetings[0].Cards[0].SendButtons[0].Command.Execute(null);
+        Assert.StartsWith("https://chatgpt.com/?q=", Assert.Single(links), StringComparison.Ordinal);
+        Assert.Contains("Adicionar%20coluna", links[0], StringComparison.Ordinal);
+        Assert.Equal("ChatGPT", TaskStore.Load(file)!.Find("t1")!.SentTo);
+        Assert.Contains("ChatGPT", page.Meetings[0].Cards[0].StateText, StringComparison.Ordinal);
+    }
+
+    private static string[] Texts(TasksViewModel page) => [.. page.Meetings[0].Cards[0].SendButtons.Select(b => b.Text)];
 
     [Fact]
     public void Without_the_app_only_the_prompt_is_copied()
     {
         var (page, links, copied, file) = Page();
         page.IsInstalled = _ => false;
-        page.Meetings[0].Cards[0].SendMainCommand.Execute(null);
+        page.Meetings[0].Cards[0].SendButtons[0].Command.Execute(null);
         Assert.Empty(links);
         Assert.Single(copied);
         Assert.Equal(TaskState.New, TaskStore.Load(file)!.Find("t1")!.State);

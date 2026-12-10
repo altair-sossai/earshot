@@ -104,6 +104,88 @@ public static partial class AgentHandoff
         }
     }
 
+    /// <summary>
+    /// The link that opens the send button <paramref name="target"/> ("codex", "claude" or one of the user's tools) with
+    /// <paramref name="prompt"/>. Null when <paramref name="target"/> is none of them or its link is not allowed.
+    /// </summary>
+    public static string? LinkFor(string target, string prompt, string? folder, string title, TaskDetectionOptions options)
+    {
+        if (TaskDetectionOptions.Targets.Contains(target, StringComparer.OrdinalIgnoreCase))
+        {
+            return Link(target.ToLowerInvariant(), prompt, folder, options.ClaudeApp);
+        }
+
+        if (options.FindTool(target) is not { } tool || LinkProblem(tool.Link) is not null)
+        {
+            return null;
+        }
+
+        for (var text = prompt; ; text = Shorten(text))
+        {
+            var link = tool.Link
+                .Replace("{prompt}", Uri.EscapeDataString(text), StringComparison.Ordinal)
+                .Replace("{folder}", Uri.EscapeDataString(folder ?? ""), StringComparison.Ordinal)
+                .Replace("{title}", Uri.EscapeDataString(title), StringComparison.Ordinal);
+            if (link.Length <= MaxLinkLength || text.Length < 200)
+            {
+                return link;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Why a tool's link cannot be used ("must contain {prompt}"...), or null when it can. A link is opened by Windows
+    /// with the app that owns its scheme, so it must be a link ("https:", "myapp:"), never a file or a program.
+    /// </summary>
+    public static string? LinkProblem(string? link)
+    {
+        if (string.IsNullOrWhiteSpace(link))
+        {
+            return "is empty";
+        }
+
+        if (link.Length > 2000)
+        {
+            return "is longer than 2000 characters";
+        }
+
+        if (!link.Contains("{prompt}", StringComparison.Ordinal))
+        {
+            return "must contain {prompt}";
+        }
+
+        if (Scheme(link) is not { } scheme)
+        {
+            return "must start with a scheme such as https: or myapp:";
+        }
+
+        return scheme is "file" ? "cannot open a file" : null;
+    }
+
+    /// <summary>The scheme of a link ("https", "codex"), lower case; null for anything else (a path such as "C:\…").</summary>
+    private static string? Scheme(string link) => LinkScheme().Match(link.Trim()) is { Success: true } match ? match.Groups[1].Value.ToLowerInvariant() : null;
+
+    [GeneratedRegex("^([A-Za-z][A-Za-z0-9+.-]+):")]
+    private static partial Regex LinkScheme();
+
+    /// <summary>Whether the send button <paramref name="target"/> can open: its app is installed (web links always can).</summary>
+    public static bool CanOpen(string target, TaskDetectionOptions options)
+    {
+        if (TaskDetectionOptions.Targets.Contains(target, StringComparer.OrdinalIgnoreCase))
+        {
+            return IsInstalled(target);
+        }
+
+        return options.FindTool(target) is { } tool && LinkProblem(tool.Link) is null &&
+            Scheme(tool.Link) is { } scheme && (scheme is "http" or "https" || IsInstalled(scheme));
+    }
+
+    /// <summary>"Codex", "Claude" or the tool's own name, as a button and messages show it.</summary>
+    public static string DisplayName(string target, TaskDetectionOptions options) =>
+        target.Equals(TaskDetectionOptions.CodexTarget, StringComparison.OrdinalIgnoreCase) ? "Codex"
+        : target.Equals(TaskDetectionOptions.ClaudeTarget, StringComparison.OrdinalIgnoreCase) ? "Claude"
+        : options.FindTool(target)?.Name ?? target;
+
     private static string BuildLink(string target, string prompt, string? folder, string claudeApp)
     {
         var p = Uri.EscapeDataString(prompt);

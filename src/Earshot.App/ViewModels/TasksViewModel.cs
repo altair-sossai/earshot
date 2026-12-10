@@ -34,7 +34,11 @@ public sealed partial class TaskCard : ObservableObject
         FilePath = filePath;
         Meeting = meeting;
         Task = task;
+        SendButtons = [.. owner.SendTargets().Select((target, i) => new SendButton(owner.ButtonText(target), i == 0, new RelayCommand(() => owner.Send(this, target))))];
     }
+
+    /// <summary>One button per app or tool shown, the main one (highlighted) first.</summary>
+    public IReadOnlyList<SendButton> SendButtons { get; }
 
     public string FilePath { get; }
 
@@ -101,22 +105,12 @@ public sealed partial class TaskCard : ObservableObject
     /// <summary>"Sent to Codex at 10:32", "Set aside".</summary>
     public string StateText => Task.State switch
     {
-        TaskState.Sent => Loc.F("tasks.card.sent", Task.SentTo == TaskDetectionOptions.ClaudeTarget ? "Claude" : "Codex", Task.SentAt?.LocalDateTime.ToString("HH:mm", Loc.Culture) ?? ""),
+        TaskState.Sent => Loc.F(
+            Task.SentTo is TaskDetectionOptions.CodexTarget or TaskDetectionOptions.ClaudeTarget ? "tasks.card.sent" : "tasks.card.sent.tool",
+            Task.SentTo is { } to ? _owner.DisplayName(to) : "", Task.SentAt?.LocalDateTime.ToString("HH:mm", Loc.Culture) ?? ""),
         TaskState.Dismissed => Loc.T("tasks.card.dismissed"),
         _ => "",
     };
-
-    /// <summary>The main button: the app chosen in the settings.</summary>
-    public string MainText => _owner.Target == TaskDetectionOptions.ClaudeTarget ? Loc.T("tasks.send.claude") : Loc.T("tasks.send.codex");
-
-    /// <summary>The other app.</summary>
-    public string OtherText => _owner.Target == TaskDetectionOptions.ClaudeTarget ? Loc.T("tasks.send.codex") : Loc.T("tasks.send.claude");
-
-    [RelayCommand]
-    private void SendMain() => _owner.Send(this, _owner.Target);
-
-    [RelayCommand]
-    private void SendOther() => _owner.Send(this, _owner.Target == TaskDetectionOptions.ClaudeTarget ? TaskDetectionOptions.CodexTarget : TaskDetectionOptions.ClaudeTarget);
 
     [RelayCommand]
     private void CopyPrompt() => _owner.Copy(this);
@@ -127,6 +121,9 @@ public sealed partial class TaskCard : ObservableObject
     [RelayCommand]
     private void Restore() => _owner.SetState(this, TaskState.New);
 }
+
+/// <summary>A send button of a task card: "Send to Codex", "Send to Claude" or one of the user's tools.</summary>
+public sealed record SendButton(string Text, bool IsMain, IRelayCommand Command);
 
 /// <summary>The tasks of one meeting: being recorded now, or recent.</summary>
 public sealed partial class TaskMeeting : ObservableObject
@@ -222,6 +219,41 @@ public sealed partial class ProjectRow(TasksViewModel owner, TaskProject project
     private void Remove() => owner.RemoveProject(this);
 }
 
+/// <summary>A tool of the user's own: a button's name and the link that opens it with the prompt.</summary>
+public sealed partial class ToolRow(TasksViewModel owner, TaskTool tool) : ObservableObject
+{
+    public TaskTool Tool { get; } = tool;
+
+    public string Name
+    {
+        get => Tool.Name;
+        set
+        {
+            Tool.Name = value?.Trim() ?? "";
+            owner.SaveTools();
+        }
+    }
+
+    public string Link
+    {
+        get => Tool.Link;
+        set
+        {
+            Tool.Link = value?.Trim() ?? "";
+            owner.SaveTools();
+        }
+    }
+
+    /// <summary>What is wrong with the row, once it has something in it ("" when it is fine or still empty).</summary>
+    [ObservableProperty]
+    private string _problem = "";
+
+    public bool IsComplete => Problem.Length == 0 && Tool.Name.Length > 0 && Tool.Link.Length > 0;
+
+    [RelayCommand]
+    private void Remove() => owner.RemoveTool(this);
+}
+
 /// <summary>
 /// "Task detection": the tasks found in the meeting being recorded and in recent ones, each one sent to the Codex or
 /// Claude app only when the user clicks; and the settings (off by default: with it off, Earshot works as without it).
@@ -254,12 +286,15 @@ public sealed partial class TasksViewModel : SettingsPage, IPageShown
         ];
         Sensitivities = [.. TaskDetectionOptions.Sensitivities.Select(s => new Choice<string>(s, Loc.T("tasks.sensitivity." + s)))];
         NotifyModes = [.. TaskDetectionOptions.NotifyModes.Select(s => new Choice<string>(s, Loc.T("tasks.notify." + s)))];
-        Targets = [new(TaskDetectionOptions.CodexTarget, "Codex"), new(TaskDetectionOptions.ClaudeTarget, "Claude")];
         ClaudeApps = [new(TaskDetectionOptions.ClaudeCode, Loc.T("tasks.claudeapp.code")), new(TaskDetectionOptions.ClaudeChat, Loc.T("tasks.claudeapp.chat"))];
         LoadProjects();
+        LoadTools();
+        LoadTargets();
         settings.Reloaded += () =>
         {
             LoadProjects();
+            LoadTools();
+            LoadTargets();
             Refresh();
         };
         if (monitor is not null)
@@ -281,9 +316,18 @@ public sealed partial class TasksViewModel : SettingsPage, IPageShown
     /// <summary>Whether an app is installed (tests replace it).</summary>
     internal Func<string, bool> IsInstalled { get; set; } = AgentHandoff.IsInstalled;
 
+    /// <summary>Whether one of the user's tools can open: a web link, or an app whose scheme is registered (tests replace it).</summary>
+    internal Func<string, bool>? CanOpenToolOverride { get; set; }
+
+    private bool CanOpenTool(string target) => CanOpenToolOverride?.Invoke(target) ?? AgentHandoff.CanOpen(target, O.TaskDetection);
+
     public ObservableCollection<TaskMeeting> Meetings { get; } = [];
 
     public ObservableCollection<ProjectRow> Projects { get; } = [];
+
+    public ObservableCollection<ToolRow> Tools { get; } = [];
+
+    public bool CanAddTool => Tools.Count < TaskDetectionOptions.MaxTools;
 
     public bool HasMeetings => Meetings.Count > 0;
 
@@ -293,7 +337,14 @@ public sealed partial class TasksViewModel : SettingsPage, IPageShown
 
     public IReadOnlyList<Choice<string>> NotifyModes { get; }
 
-    public IReadOnlyList<Choice<string>> Targets { get; }
+    /// <summary>The buttons that can be the main one: those shown.</summary>
+    public ObservableCollection<Choice<string>> Targets { get; } = [];
+
+    /// <summary>Whether any send button is shown (otherwise the prompt can only be copied).</summary>
+    public bool HasTargets => Targets.Count > 0;
+
+    /// <summary>Under "Main button": a warning when no send button is shown.</summary>
+    public string? TargetText => HasTargets ? null : Loc.T("tasks.target.none");
 
     public IReadOnlyList<Choice<string>> ClaudeApps { get; }
 
@@ -370,11 +421,36 @@ public sealed partial class TasksViewModel : SettingsPage, IPageShown
 
     public string Target
     {
-        get => O.TaskDetection.Target;
+        get => O.TaskDetection.SendTargets().FirstOrDefault() ?? O.TaskDetection.Target;
         set
         {
+            if (value is null || value == Target)
+            {
+                return;
+            }
+
             Set(o => o.TaskDetection.Target = value);
             Refresh();
+        }
+    }
+
+    public bool ShowCodex
+    {
+        get => O.TaskDetection.ShowCodex;
+        set
+        {
+            Set(o => o.TaskDetection.ShowCodex = value);
+            TargetsChanged();
+        }
+    }
+
+    public bool ShowClaude
+    {
+        get => O.TaskDetection.ShowClaude;
+        set
+        {
+            Set(o => o.TaskDetection.ShowClaude = value);
+            TargetsChanged();
         }
     }
 
@@ -423,6 +499,17 @@ public sealed partial class TasksViewModel : SettingsPage, IPageShown
 
     private static string Language => Loc.Code(Loc.Language);
 
+    /// <summary>The send buttons of each card, the main one first.</summary>
+    internal IReadOnlyList<string> SendTargets() => O.TaskDetection.SendTargets();
+
+    internal string DisplayName(string target) => AgentHandoff.DisplayName(target, O.TaskDetection);
+
+    /// <summary>"Send to Codex", "Send to Claude", or the tool's own name.</summary>
+    internal string ButtonText(string target) =>
+        target == TaskDetectionOptions.CodexTarget ? Loc.T("tasks.send.codex")
+        : target == TaskDetectionOptions.ClaudeTarget ? Loc.T("tasks.send.claude")
+        : DisplayName(target);
+
     public string CodexText => Loc.T(IsInstalled(TaskDetectionOptions.CodexTarget) ? "tasks.app.installed" : "tasks.app.missing");
 
     public string ClaudeText => Loc.T(IsInstalled(TaskDetectionOptions.ClaudeTarget) ? "tasks.app.installed" : "tasks.app.missing");
@@ -461,6 +548,96 @@ public sealed partial class TasksViewModel : SettingsPage, IPageShown
         var complete = Projects.Select(p => p.Project).Where(p => p.Name.Length > 0 && p.Path.Length > 0)
             .Select(p => new TaskProject { Name = p.Name, Path = p.Path, Keywords = [.. p.Keywords] }).ToList();
         Save(o => o.TaskDetection.Projects = complete);
+    }
+
+    [RelayCommand]
+    private void AddTool()
+    {
+        if (CanAddTool)
+        {
+            Tools.Add(new ToolRow(this, new TaskTool()));
+            OnPropertyChanged(nameof(CanAddTool));
+        }
+    }
+
+    internal void RemoveTool(ToolRow row)
+    {
+        Tools.Remove(row);
+        OnPropertyChanged(nameof(CanAddTool));
+        SaveTools();
+    }
+
+    /// <summary>Saves the tools whose name and link are fine; a row with a problem says what it is and waits.</summary>
+    internal void SaveTools()
+    {
+        var names = new HashSet<string>(TaskDetectionOptions.Targets, StringComparer.OrdinalIgnoreCase);
+        foreach (var row in Tools)
+        {
+            var tool = row.Tool;
+            row.Problem = tool.Name.Length == 0 && tool.Link.Length == 0 ? ""
+                : tool.Name.Length is 0 or > 40 ? Loc.T("tasks.tools.noname")
+                : !names.Add(tool.Name) ? Loc.T("tasks.tools.samename")
+                : tool.Link.Length > 0 && AgentHandoff.LinkProblem(tool.Link) is not null ? Loc.T("tasks.tools.badlink")
+                : "";
+            OnPropertyChanged(nameof(row.IsComplete));
+        }
+
+        var complete = Tools.Where(r => r.IsComplete).Select(r => new TaskTool { Name = r.Tool.Name, Link = r.Tool.Link }).ToList();
+        Save(o => o.TaskDetection.Tools = complete);
+        TargetsChanged();
+    }
+
+    private void LoadTools()
+    {
+        Tools.Clear();
+        foreach (var tool in O.TaskDetection.Tools)
+        {
+            Tools.Add(new ToolRow(this, new TaskTool { Name = tool.Name, Link = tool.Link }));
+        }
+
+        OnPropertyChanged(nameof(CanAddTool));
+    }
+
+    /// <summary>The main button's choices follow the buttons shown; when the main one is hidden, the first shown takes its place.</summary>
+    private void TargetsChanged()
+    {
+        var shown = SendTargets();
+        if (shown.Count > 0 && !shown[0].Equals(O.TaskDetection.Target, StringComparison.OrdinalIgnoreCase))
+        {
+            Save(o => o.TaskDetection.Target = shown[0]);
+        }
+
+        LoadTargets();
+        Refresh();
+    }
+
+    private void LoadTargets()
+    {
+        var o = O.TaskDetection;
+        var shown = new List<Choice<string>>();
+        if (o.ShowCodex)
+        {
+            shown.Add(new(TaskDetectionOptions.CodexTarget, "Codex"));
+        }
+
+        if (o.ShowClaude)
+        {
+            shown.Add(new(TaskDetectionOptions.ClaudeTarget, "Claude"));
+        }
+
+        shown.AddRange(o.Tools.Select(t => new Choice<string>(t.Name, t.Name)));
+        if (!shown.Select(c => c.Value).SequenceEqual(Targets.Select(c => c.Value)) || !shown.Select(c => c.Label).SequenceEqual(Targets.Select(c => c.Label)))
+        {
+            Targets.Clear();
+            foreach (var choice in shown)
+            {
+                Targets.Add(choice);
+            }
+        }
+
+        OnPropertyChanged(nameof(HasTargets));
+        OnPropertyChanged(nameof(TargetText));
+        OnPropertyChanged(nameof(Target));
     }
 
     private void LoadProjects()
@@ -556,17 +733,24 @@ public sealed partial class TasksViewModel : SettingsPage, IPageShown
     internal void Send(TaskCard card, string target)
     {
         var prompt = PromptFor(card);
-        var name = target == TaskDetectionOptions.ClaudeTarget ? "Claude" : "Codex";
+        var name = DisplayName(target);
+        var builtIn = target is TaskDetectionOptions.CodexTarget or TaskDetectionOptions.ClaudeTarget;
         TryCopy(prompt);
-        if (!IsInstalled(target))
+        if (builtIn ? !IsInstalled(target) : !CanOpenTool(target))
         {
             Notifier.Error(Loc.F("tasks.send.missing", name));
             return;
         }
 
+        if (AgentHandoff.LinkFor(target, prompt, card.Task.Folder, card.Task.Title, O.TaskDetection) is not { } link)
+        {
+            Notifier.Error(Loc.F("tasks.send.failed", name, Loc.T("tasks.tools.badlink")));
+            return;
+        }
+
         try
         {
-            OpenLink(AgentHandoff.Link(target, prompt, card.Task.Folder, O.TaskDetection.ClaudeApp));
+            OpenLink(link);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {

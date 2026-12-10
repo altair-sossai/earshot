@@ -13,7 +13,7 @@ public sealed class TaskDetectionOptions
     /// <summary><see cref="Provider"/> value: the same provider (and key) as the meeting details ("AI summaries").</summary>
     public const string SummariesProvider = "summaries";
 
-    /// <summary><see cref="Target"/> values: the app a task is sent to first.</summary>
+    /// <summary><see cref="Target"/> values: the app a task is sent to first (or the <see cref="TaskTool.Name"/> of one of <see cref="Tools"/>).</summary>
     public const string CodexTarget = "codex";
 
     public const string ClaudeTarget = "claude";
@@ -28,6 +28,9 @@ public sealed class TaskDetectionOptions
     public static readonly string[] NotifyModes = ["each", "quiet", "off"];
 
     public static readonly string[] Targets = [CodexTarget, ClaudeTarget];
+
+    /// <summary>At most this many tools of the user's own (<see cref="Tools"/>).</summary>
+    public const int MaxTools = 5;
 
     public static readonly string[] ClaudeApps = [ClaudeCode, ClaudeChat];
 
@@ -56,8 +59,23 @@ public sealed class TaskDetectionOptions
     /// <summary>Tray balloons: "each" (one per task), "quiet" (how many, when the meeting ends) or "off".</summary>
     public string Notify { get; set; } = "each";
 
-    /// <summary>The app a task goes to with the main button: "codex" or "claude" (the other one is a button too).</summary>
+    /// <summary>
+    /// The main (first, highlighted) button of each task: "codex", "claude" or the name of one of <see cref="Tools"/>.
+    /// When it is hidden, the first button shown takes its place.
+    /// </summary>
     public string Target { get; set; } = CodexTarget;
+
+    /// <summary>Show the "Send to Codex" button on each task.</summary>
+    public bool ShowCodex { get; set; } = true;
+
+    /// <summary>Show the "Send to Claude" button on each task.</summary>
+    public bool ShowClaude { get; set; } = true;
+
+    /// <summary>
+    /// The user's own tools, each one a button on every task: a name and a link that opens it with the prompt, such as
+    /// "https://chatgpt.com/?q={prompt}" (placeholders {prompt}, {folder} and {title}, written into the link encoded).
+    /// </summary>
+    public List<TaskTool> Tools { get; set; } = [];
 
     /// <summary>Where "Send to Claude" opens: the Claude app's "code" tab (in the task's folder) or a "chat".</summary>
     public string ClaudeApp { get; set; } = ClaudeCode;
@@ -89,6 +107,36 @@ public sealed class TaskDetectionOptions
     /// </summary>
     public bool FastMargin { get; set; } = true;
 
+    /// <summary>
+    /// The send buttons of each task, in order: the main one (<see cref="Target"/>) first, then Codex, Claude and the
+    /// user's tools, only those shown. Empty when every one is hidden (the prompt can still be copied).
+    /// </summary>
+    public IReadOnlyList<string> SendTargets()
+    {
+        var shown = new List<string>();
+        if (ShowCodex)
+        {
+            shown.Add(CodexTarget);
+        }
+
+        if (ShowClaude)
+        {
+            shown.Add(ClaudeTarget);
+        }
+
+        shown.AddRange(Tools.Where(t => t.Name.Length > 0).Select(t => t.Name));
+        if (shown.FirstOrDefault(t => t.Equals(Target, StringComparison.OrdinalIgnoreCase)) is { } main)
+        {
+            shown.Remove(main);
+            shown.Insert(0, main);
+        }
+
+        return shown;
+    }
+
+    /// <summary>The user's tool named <paramref name="name"/>, or null (also for "codex" and "claude").</summary>
+    public TaskTool? FindTool(string name) => Tools.FirstOrDefault(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>The provider that reads the meeting: <see cref="Provider"/>, or the meeting details' with "summaries".</summary>
     public string ResolveProvider(DetailsOptions details) =>
         Provider.Equals(SummariesProvider, StringComparison.OrdinalIgnoreCase) ? details.Provider : Provider;
@@ -110,4 +158,13 @@ public sealed class TaskProject
     public string Path { get; set; } = "";
 
     public List<string> Keywords { get; set; } = [];
+}
+
+/// <summary>A tool of the user's own that a task can be sent to: the button's name and the link that opens it.</summary>
+public sealed class TaskTool
+{
+    public string Name { get; set; } = "";
+
+    /// <summary>A link with "{prompt}" (and optionally "{folder}", "{title}"), such as "https://chatgpt.com/?q={prompt}".</summary>
+    public string Link { get; set; } = "";
 }
