@@ -49,6 +49,7 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
     private readonly Func<EarshotOptions, string?> _problem;
     private readonly TimeProvider _time;
     private readonly Lock _gate = new();
+    private readonly Lock _problemGate = new();
     private readonly Dictionary<string, Meeting> _meetings = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _stop = new();
     private (DateTimeOffset At, string? Problem)? _lastProblem;
@@ -89,7 +90,7 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
 
     public void OnLivePass(SessionInfo session, LiveTranscript transcript)
     {
-        if (!Enabled || IsPaused(session))
+        if (!Enabled || Problem() is not null || IsPaused(session))
         {
             return;
         }
@@ -158,7 +159,7 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
         try
         {
             await meeting.Running;
-            if (!meeting.File.Paused && Problem() is null)
+            if (Enabled && !meeting.File.Paused && Problem() is null)
             {
                 await DetectFinalAsync(meeting, transcriptPath, cancellationToken);
             }
@@ -284,26 +285,30 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
         _stop.Dispose();
     }
 
+    /// <summary>Why the model cannot be used (no key...), checked at most every <see cref="ProblemCheckEvery"/>.</summary>
     private string? Problem()
     {
-        var now = _time.GetUtcNow();
-        if (_lastProblem is { } last && now - last.At < ProblemCheckEvery)
+        lock (_problemGate)
         {
-            return last.Problem;
-        }
+            var now = _time.GetUtcNow();
+            if (_lastProblem is { } last && now - last.At < ProblemCheckEvery)
+            {
+                return last.Problem;
+            }
 
-        string? problem;
-        try
-        {
-            problem = _problem(_options);
-        }
-        catch (Exception ex)
-        {
-            problem = ex.Message;
-        }
+            string? problem;
+            try
+            {
+                problem = _problem(_options);
+            }
+            catch (Exception ex)
+            {
+                problem = ex.Message;
+            }
 
-        _lastProblem = (now, problem);
-        return problem;
+            _lastProblem = (now, problem);
+            return problem;
+        }
     }
 
     private bool IsPaused(SessionInfo session)
