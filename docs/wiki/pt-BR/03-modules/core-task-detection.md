@@ -31,8 +31,8 @@ O motor nunca espera por ele e captura qualquer exceção:
 |---|---|---|
 | Cada verificação durante a gravação | `Pace(session)` | Com a detecção ligada e o modelo utilizável: `LivePace(15 s, primeira passada aos 15 s, margem 3 s)`; senão `null`. |
 | Uma passada ao vivo terminou | `OnLivePass(session, transcript)` | Grava `live.md` (para a ferramenta MCP `live_transcript`) e inicia uma verificação, ou deixa uma pendente. |
-| A gravação parou | `OnRecordingEnded(session, discarded)` | Marca o arquivo como *Finishing*, ou esquece uma reunião descartada. |
-| Transcrição gravada | `OnTranscribedAsync(session, path)` | Lê as falas que as passadas ao vivo não alcançaram e move o arquivo para junto da transcrição (`<nome>.tasks.json`). |
+| A gravação parou | `OnRecordingEnded(session, discarded)` | Marca o arquivo como *Finishing*, ou esquece uma reunião descartada; desliga o modelo (um servidor local ocuparia a memória da placa de vídeo durante a transcrição), que a leitura final liga de novo. |
+| Transcrição gravada | `OnTranscribedAsync(session, path)` | Lê as falas que as passadas ao vivo não alcançaram e move o arquivo para junto da transcrição (`<nome>.tasks.json`) com `TaskStore.Move`: sob a trava e a partir do arquivo em disco, então uma tarefa que o app marcou como enviada nesse meio-tempo continua enviada. |
 
 O ritmo rápido muda só **quando** os trechos são transcritos. O `ChunkCache` identifica cada trecho pelo intervalo
 exato, então um trecho cortado de outro jeito ao vivo é simplesmente transcrito de novo no fim: **a transcrição final
@@ -42,7 +42,7 @@ exato, então um trecho cortado de outro jeito ao vivo é simplesmente transcrit
 
 `TaskDetector.CheckAsync` manda ao modelo as falas depois de `ReadUpTo` ("NEW lines"), os `ContextMinutes` anteriores,
 os títulos das tarefas já encontradas e os projetos do usuário. A resposta segue `TaskPrompt.Schema()`. Cada tarefa
-vira um `DetectedTask` com a pasta do projeto, quanto tempo depois de dita foi encontrada (`DelaySeconds`) e as
+vira um `DetectedTask` com a pasta do projeto, o horário (`TranscriptWriter.TryParseTime`: "12:34" é minutos e segundos), quanto tempo depois de dita foi encontrada (`DelaySeconds`) e as
 perguntas que o agente deve fazer antes. Uma tarefa com título igual ao de outra já encontrada é ignorada. Três falhas
 seguidas pausam as verificações por um minuto.
 
@@ -55,15 +55,21 @@ chama `MarkHere()`: um cartão provisório na hora, e a próxima verificação r
   apaga junto com a transcrição, ou sozinho depois de `TaskDetection.KeepDays` (30 por padrão) quando a reunião já
   terminou (`RetentionService.DeleteOldTaskLists`). Não há banco de dados: o arquivo é tudo.
 - O gravador escreve nele; o app também (enviada, descartada, pausada nesta reunião). Os dois passam por
-  `TaskStore.Update`: um mutex nomeado, leitura, alteração, `SafeFile.WriteAllTextAtomic`.
+  `TaskStore.Update`: um mutex nomeado, leitura, alteração, `SafeFile.WriteAllTextAtomic`. Espera o mutex por até 30 s e
+  nunca grava sem ele (lança `IOException`). O app altera um cartão com `TaskStore.UpdateMeeting`: se a reunião acabou
+  de terminar e o arquivo mudou de lugar, ele o encontra pelo `SessionId`.
+- `TaskStore.All` pula pastas que não consegue ler (`IgnoreInaccessible`), então a `System Volume Information` na raiz
+  de um disco não para nem a página nem a retenção; uma falha nas listas de tarefas nunca interrompe o resto da limpeza.
 - O `status.json` leva `Tasks` (`TaskDetectionStatus`): estado, contagens, revisão, caminhos do arquivo e do `live.md`.
-  **Nunca o que foi dito**; o app relê o arquivo quando a revisão muda.
+  **Nunca o que foi dito**; o app relê o arquivo quando a revisão muda e só refaz os cartões quando o que eles mostram
+  mudou (cada verificação aumenta a revisão; refazer a cada 15 s fecharia as dicas e tiraria o foco).
 
 ## Entregando uma tarefa
 
-`AgentHandoff.Prompt` preenche o modelo de prompt (`TaskDetection.PromptTemplate`, ou o padrão no idioma do app).
+`AgentHandoff.Prompt` preenche o modelo de prompt (`TaskDetection.PromptTemplate`, ou o padrão no idioma do app) de uma
+vez só, então um `{quote}` que o modelo escreveu num título fica como está.
 `AgentHandoff.Link` monta `codex://new?prompt=…&path=…` ou `claude://code/new?q=…&prompt=…&folder=…`
-(`claude://claude.ai/new?q=…` para um chat). O app abre o link pelo shell, copia o prompt e marca a tarefa como
+(`claude://claude.ai/new?q=…` para um chat), encurtado acima de 8.000 caracteres (nunca no meio de um emoji). O app abre o link pelo shell, copia o prompt e marca a tarefa como
 enviada. Nada é enviado sozinho: o usuário lê o prompt no app do agente e envia por lá. Uma ferramenta do próprio usuário (`TaskDetection.Tools`) é um nome e um link com `{prompt}`: `AgentHandoff.LinkFor` o preenche (codificado) e `AgentHandoff.LinkProblem` recusa o que não for link (um caminho, um programa, `file:`), já que o shell o executaria. `TaskDetectionOptions.SendTargets()` dá os botões de cada cartão, o principal primeiro.
 
 ## Experimentando
