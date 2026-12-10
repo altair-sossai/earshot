@@ -22,6 +22,7 @@ módulos dependem uns dos outros.
 | [Pipeline](core-pipeline.md) | Como detecção, gravação, transcrição e saída trabalham juntas, uma reunião depois da outra? | `RecordingEngine` (três arquivos partial), `SessionTranscriber`, `LiveTranscription`, `StatusFile`, `SessionHook`, `SessionInfo` |
 | [Saída](core-output.md) | Como é uma transcrição, como encontramos reuniões passadas, e como agentes de IA as leem? | `TranscriptWriter`, `TranscriptLibrary`, `TranscriptFormat`, `MeetingDetails`, `McpServer` |
 | [Detalhes da reunião](core-details.md) | Quem escreve o assunto, as tags, as pessoas e o resumo de cada reunião? | `DetailsGenerator`, `DetailsPrompt`, `LlamaServer`, `ApiDetails`, `ApiCatalog`, `DetailsCatalog`, `DetailsSetup` |
+| [Detecção de tarefas](core-task-detection.md) | Enquanto uma reunião é gravada, que tarefas alguém pediu, e como elas vão para o app do Codex ou do Claude? | `TaskDetector`, `TaskPrompt`, `TaskStore`, `AgentHandoff`, `TaskReplay` |
 | [Platform](core-platform.md) | De quais peças específicas do Windows o Earshot precisa? | `EngineControl`, `Hotkey`, `FrontWindow`, `StartupRegistration`, `ApiKeyVault`, `ChildProcessJob`, `Executables`, `Shell` |
 | [Retenção](core-retention.md) | Quais arquivos antigos podem ser apagados, e quais nunca podem? | `RetentionService` |
 | [Atualizações](core-updates.md) | Existe uma versão mais nova, e como a instalamos com segurança? | `UpdateService`, `HashedDownload` |

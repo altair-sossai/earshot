@@ -12,7 +12,7 @@ la terminal, los comandos están al final, en [Para usuarios técnicos](#para-us
 **En este manual:** [Instalar](#instalar) · [Primera vez](#la-primera-vez) · [El día a día](#el-día-a-día) ·
 [Ayuda](#ayuda-en-cada-opción) · [Inicio](#inicio) · [Reuniones](#reuniones) · [Grabación](#grabación) ·
 [Transcripción](#transcripción) · [Modelos](#modelos) · [Personas](#personas) ·
-[Resúmenes con IA](#resúmenes-con-ia) · [Archivos](#archivos) ·
+[Resúmenes con IA](#resúmenes-con-ia) · [Detección de tareas](#detección-de-tareas) · [Archivos](#archivos) ·
 [Preferencias](#preferencias) · [Acerca de](#acerca-de) · [El icono](#el-icono-junto-al-reloj) ·
 [Las transcripciones](#dónde-se-guardan-las-transcripciones) · [Con IA](#usarlo-con-un-asistente-de-ia) ·
 [Actualizar](#actualizaciones) · [Desinstalar](#desinstalar) · [Privacidad](#privacidad-y-consentimiento) ·
@@ -272,6 +272,52 @@ frase a la persona equivocada, porque no sabe quién es cada "Persona".
 - *Buscar desde Claude Code*: **Copiar** copia un comando; ejecútalo una vez en una terminal y Claude Code podrá
   buscar y leer tus reuniones cuando se lo pidas ("¿qué decidimos el lunes?").
 
+## Detección de tareas
+
+**Desactivada por defecto.** Con ella desactivada, Earshot funciona exactamente como en el resto de esta guía.
+
+Mientras se graba una reunión, Earshot puede señalar las **tareas** que la gente pide o asume ("toma la planilla
+de facturación y agrega una columna *último vencimiento*"). Unos segundos después de dicha, la tarea aparece como
+una tarjeta en la página **Detección de tareas** (y en una notificación junto al reloj, que abre la página al
+hacer clic). **Nada se hace solo**: cada tarjeta tiene botones que **envían la tarea a la app de Codex o a la app
+de Claude**, ya escrita en su cuadro de mensaje y **sin enviar**. La lees, completas lo que falte y la envías
+allí; la conversación sigue en esa app. No se abre ninguna terminal.
+
+![Página Detección de tareas](images/es/app-tasks.jpg)
+
+En cada tarjeta: qué hacer, cuándo se dijo y quién, las palabras que lo pidieron, y lo que el agente te
+preguntará antes (¿qué archivo? ¿qué entorno?). Sus botones:
+
+| Botón | Qué hace |
+|---|---|
+| **Enviar a Codex** / **Enviar a Claude** | Abre esa app con el prompt escrito, en la carpeta de la tarea (el primer botón es la app elegida en *Botón principal*). El prompt también se copia. |
+| **Copiar prompt** | Copia el prompt, para pegarlo donde quieras. |
+| **Descartar** | Deja la tarea de lado (**Restaurar** la trae de vuelta). |
+
+Junto a la reunión en grabación, un interruptor desactiva la detección **solo en esa reunión**. Durante la
+reunión, el atajo **Shift+Win+A** dice "aquí hay una tarea": aparece una tarjeta enseguida y el minuto anterior se
+vuelve a leer para completarla.
+
+**Opciones de la página**
+
+- *Modelo de lenguaje*: **El mismo de Resúmenes con IA** (el proveedor y la clave de la página
+  [Resúmenes con IA](#resúmenes-con-ia), con un modelo rápido: Claude Haiku 5.5 cuesta unos US$ 0,10 por hora de
+  reunión) o **Esta computadora** (nada sale de la computadora, más lento). Con un proveedor, **las líneas recién
+  transcritas se le envían cada pocos segundos** mientras dura la reunión; el audio nunca.
+- *Sensibilidad*: estricta (solo pedidos claros), normal, o amplia (también sugerencias que alguien aceptó).
+- *Notificaciones*: una por tarea, una cuando termina la reunión, o ninguna.
+- *Botón principal*, *Claude abre* (su pestaña Code en la carpeta, o un chat), *Carpeta predeterminada* y
+  **Proyectos** (nombre, carpeta y palabras como un cliente o sistema): el modelo sugiere el proyecto de cada
+  tarea, y el agente abre en su carpeta.
+- *Prompt enviado al agente*: el texto que recibe el agente; **Restaurar el predeterminado** vuelve al original.
+- *Leer cada (segundos)*: con la detección activada, la reunión se transcribe cada 15 segundos en vez de cada 2
+  minutos, justo después de cada pausa, así que una tarea suele aparecer **15 a 30 segundos** después de dicha.
+  La transcripción final es la misma.
+
+La primera vez que Codex abre en una carpeta en la que aún no confía, pregunta: responde **sí**, o descarta el
+prompt (que sigue copiado). Las tareas de cada reunión quedan junto a su transcripción (`<nombre>.tasks.json`) y se
+borran con ella.
+
 ## Archivos
 
 Dónde se guarda todo, y durante cuánto tiempo.
@@ -385,7 +431,9 @@ borra** el desinstalador: borra su carpeta tú mismo si quieres.
   empresa y la ley (RGPD, LGPD...).
 - El audio y las transcripciones se quedan en tu equipo. Earshot solo se conecta a internet para descargar modelos
   y buscar actualizaciones, salvo que elijas un proveedor de IA en la página
-  [Resúmenes con IA](#resúmenes-con-ia): entonces el texto de cada transcripción se envía a ese proveedor.
+  [Resúmenes con IA](#resúmenes-con-ia): entonces el texto de cada transcripción se envía a ese proveedor. Con la
+  [detección de tareas](#detección-de-tareas) activada y un proveedor elegido, las líneas recién transcritas se le
+  envían durante la reunión.
 - Los registros de Earshot nunca contienen lo que se dijo.
 
 ## Problemas comunes
@@ -432,6 +480,7 @@ puede hacer en una terminal:
 | Iniciar con Windows | `earshot startup enable` / `disable` |
 | Actualizar | `earshot update` |
 | Estado y problemas | `earshot status` · `earshot devices` · `earshot retry` |
+| Detección de tareas en una reunión grabada | `earshot tasks replay <carpeta o ID de la reunión> [--speed 4]` (escribe en otro lugar; no cambia nada) |
 
 El [README](../README.md) (en inglés) explica cada comando, la arquitectura, las integraciones con agentes de IA
 (`earshot skill install`, `earshot mcp`) y cómo compilar el proyecto.

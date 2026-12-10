@@ -89,6 +89,17 @@ Na página **Resumos com IA**, escolha quem escreve os resumos:
   essa empresa, que cobra na sua conta. A sua chave fica guardada criptografada no Gerenciador de Credenciais do
   Windows, só neste computador, e o Earshot só mostra os últimos caracteres dela.
 
+### Detecção de tarefas (opcional, desligada por padrão)
+
+Enquanto uma reunião é gravada, o Earshot pode apontar as tarefas que as pessoas pedem ("adiciona uma coluna
+*último vencimento* na planilha de faturamento"). Cada uma aparece como um cartão na página **Detecção de
+tarefas** alguns segundos depois de dita, e um clique a abre no **app do Codex** ou no **app do Claude** com o
+prompt já escrito e não enviado: você revisa e envia por lá. Nada é executado sozinho e nenhum terminal é aberto.
+Usa o provedor e a chave da página Resumos com IA com um modelo rápido (Claude Haiku 5.5, cerca de US$ 0,10 por
+hora de reunião), ou o modelo de linguagem deste computador; com um provedor, as falas recém-transcritas são
+enviadas a ele durante a reunião. Desligada, o Earshot funciona exatamente como antes. Veja o
+[manual](docs/manual.pt-BR.md#detecção-de-tarefas).
+
 ## A sua privacidade
 
 - **Avise os outros participantes** de que a reunião está sendo gravada e transcrita, e siga as regras da sua
@@ -263,6 +274,7 @@ earshot vocabulary add Braskem "Nota do Milhão"   # nomes que o Whisper deve es
 earshot gpu                   # GPU e runtime em uso; "earshot gpu install" adiciona CUDA (NVIDIA)
 earshot details download      # modelo de linguagem local para os detalhes das reuniões (assunto, tags, pessoas, resumo)
 earshot details run --since 7d   # escreve os detalhes das reuniões que não têm
+earshot tasks replay <reunião>   # experimenta a detecção de tarefas numa reunião gravada, como se fosse agora
 earshot startup enable        # iniciar minimizado no logon (também: disable, status)
 earshot cleanup --dry-run     # o que a retenção apagaria
 earshot update                # verifica e instala nova versão
@@ -558,6 +570,8 @@ Claude Desktop, Cursor, VS Code e outros aceitam o mesmo na configuração MCP e
 `"earshot": { "command": "C:\\Users\\voce\\AppData\\Local\\Programs\\Earshot\\earshot.exe", "args": ["mcp"] }`.
 As ferramentas são `search_meetings` (busca com filtros `since`, `until` e `app`), `list_meetings` (com os
 [detalhes](#detalhes-das-reuniões) de cada reunião), `read_meeting` (transcrição inteira e resumo) e `recording_status` (se está gravando, pausado ou transcrevendo).
+Com a detecção de tarefas ligada, também `live_transcript` (o que já foi dito na reunião em gravação),
+`list_tasks` (as tarefas encontradas) e `get_task` (uma tarefa pelo `id`, com as falas em volta).
 
 A mesma busca funciona no terminal: `earshot search deploy "nota fiscal" --since 7d --app teams`.
 

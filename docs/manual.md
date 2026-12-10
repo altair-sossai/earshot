@@ -11,7 +11,7 @@ If you prefer the terminal, the commands are at the end, in [For technical users
 
 **In this guide:** [Install](#install) · [First run](#the-first-run) · [Day to day](#day-to-day) ·
 [Help](#help-on-every-option) · [Home](#home) · [Meetings](#meetings) · [Recording](#recording) ·
-[Transcription](#transcription) · [Models](#models) · [People](#people) · [AI summaries](#ai-summaries) ·
+[Transcription](#transcription) · [Models](#models) · [People](#people) · [AI summaries](#ai-summaries) · [Task detection](#task-detection) ·
 [Files](#files) ·
 [Preferences](#preferences) · [About](#about) · [The icon](#the-icon-near-the-clock) ·
 [Transcripts](#where-transcripts-are-saved) · [With AI](#using-it-with-an-ai-assistant) ·
@@ -260,6 +260,52 @@ because it does not know who each "Speaker" is.
 - *Search from Claude Code*: **Copy** copies a command; run it once in a terminal and Claude Code can search and
   read your meetings when you ask ("what did we decide on Monday?").
 
+## Task detection
+
+**Off by default.** With it off, Earshot works exactly as described in the rest of this guide.
+
+While a meeting is being recorded, Earshot can point out the **tasks** people ask for or take on ("grab the
+billing spreadsheet and add a *last due date* column"). A few seconds after it is said, the task shows up as a
+card on the **Task detection** page (and in a notification by the clock, which opens the page when clicked).
+**Nothing is done by itself**: each card has buttons that **send the task to the Codex app or the Claude app**,
+already written in their message box and **not sent**. You read it, add what is missing, and send it there; the
+conversation goes on in that app. No terminal opens.
+
+![Task detection page](images/en/app-tasks.jpg)
+
+On each card: what to do, when it was said and by whom, the words that asked for it, and what the agent will ask
+you first (which file? which environment?). Its buttons:
+
+| Button | What it does |
+|---|---|
+| **Send to Codex** / **Send to Claude** | Opens that app with the prompt written, in the task's folder (the first button is the app chosen in *Main button*). The prompt is also copied. |
+| **Copy prompt** | Copies the prompt, to paste anywhere. |
+| **Dismiss** | Sets the task aside (**Restore** brings it back). |
+
+Next to the meeting being recorded, a switch turns detection off **for that meeting only**. During a meeting, the
+shortcut **Shift+Win+A** says "there is a task here": a card appears at once and the minute before is read again
+to fill it in.
+
+**Settings on the page**
+
+- *Language model*: **Same as AI summaries** (the provider and key of the [AI summaries](#ai-summaries) page, with
+  a fast model: Claude Haiku 5.5 costs about US$ 0.10 per hour of meeting) or **This computer** (nothing leaves
+  the computer, slower). With a provider, **the lines just transcribed are sent to it every few seconds** while
+  the meeting goes on; the audio never is.
+- *Sensitivity*: strict (only clear requests), normal, or broad (suggestions someone agreed to as well).
+- *Notifications*: one per task, one when the meeting ends, or none.
+- *Main button*, *Claude opens* (its Code tab in the folder, or a chat), *Default folder* and **Projects**
+  (name, folder and words such as a client or system): the model suggests the project of each task, and the
+  agent opens in its folder.
+- *Prompt sent to the agent*: the text the agent receives; **Restore the default** puts back the original.
+- *Read every (seconds)*: with detection on, the meeting is transcribed every 15 seconds instead of every 2
+  minutes, right after each pause, so a task usually shows up **15 to 30 seconds** after it is said. The final
+  transcript is the same.
+
+The first time Codex opens in a folder it does not trust yet, it asks: answer **yes**, or it drops the prompt (it
+is still copied). The tasks of each meeting are kept next to its transcript (`<name>.tasks.json`) and deleted
+with it.
+
 ## Files
 
 Where everything is kept, and for how long.
@@ -371,7 +417,8 @@ if you want.
   and the law (GDPR, LGPD...).
 - Audio and transcripts stay on your computer. Earshot only goes online to download models and check for updates,
   unless you choose an AI provider on the [AI summaries](#ai-summaries) page: then the text of each transcript
-  is sent to that provider.
+  is sent to that provider. With [task detection](#task-detection) on and a provider chosen, the lines just
+  transcribed are sent to it during the meeting.
 - Earshot's logs never contain what was said.
 
 ## Troubleshooting
@@ -418,6 +465,7 @@ terminal:
 | Start with Windows | `earshot startup enable` / `disable` |
 | Update | `earshot update` |
 | State and problems | `earshot status` · `earshot devices` · `earshot retry` |
+| Task detection on a recorded meeting | `earshot tasks replay <meeting folder or ID> [--speed 4]` (writes elsewhere; changes nothing) |
 
 The [README](../README.md) covers every command, the architecture, the AI agent integrations
 (`earshot skill install`, `earshot mcp`) and building from source.

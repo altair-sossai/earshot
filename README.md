@@ -88,6 +88,16 @@ On the **AI summaries** page, pick who writes the summaries:
   your account. Your key is kept encrypted in the Windows Credential Manager, only on this computer, and Earshot
   only ever shows its last characters.
 
+### Task detection (optional, off by default)
+
+While a meeting is recorded, Earshot can point out the tasks people ask for ("add a *last due date* column to
+the billing sheet"). Each one shows up as a card on the **Task detection** page a few seconds after it is said,
+and a click opens it in the **Codex app** or the **Claude app** with the prompt already written and not sent:
+you read it and send it there. Nothing runs by itself and no terminal opens. It uses the provider and key of the
+AI summaries page with a fast model (Claude Haiku 5.5, about US$ 0.10 per hour of meeting), or the language model
+on this computer; with a provider, the lines just transcribed are sent to it during the meeting. With it off,
+Earshot works exactly as before. See the [user guide](docs/manual.md#task-detection).
+
 ## Your privacy
 
 - **Tell the other participants** that the meeting is being recorded and transcribed, and follow your company's
@@ -269,6 +279,7 @@ earshot vocabulary add Braskem "Nota do Milhão"   # names Whisper should spell 
 earshot gpu                   # GPU and runtime in use; "earshot gpu install" adds CUDA (NVIDIA)
 earshot details download      # local language model for meeting details (subject, tags, people, summary)
 earshot details run --since 7d   # write the details of meetings that have none
+earshot tasks replay <meeting>   # try task detection on a recorded meeting, as if it were happening now
 earshot startup enable        # start minimized at logon (also: disable, status)
 earshot cleanup --dry-run     # what the retention policy would delete
 earshot update                # check for and install a new version
@@ -570,6 +581,9 @@ Claude Desktop, Cursor, VS Code and others take the same in their MCP JSON confi
 | `list_meetings` | Meetings in a period: start, app, title, duration, language, transcript and summary paths, and their [details](#meeting-details) (`subject`, `tags`, `people`, `about`). |
 | `read_meeting` | A whole transcript, plus its summary when there is one. |
 | `recording_status` | Whether Earshot is recording (which app, for how long), paused or transcribing. |
+| `live_transcript` | With task detection on: what has been said so far in the meeting being recorded (`minutes` for only the last ones). |
+| `list_tasks` | With task detection on: the tasks found in the meeting being recorded (`meeting: current`) or in recent ones. |
+| `get_task` | With task detection on: one task by its `id` (the prompt sent to Codex or Claude names it), with the meeting lines around it. |
 
 The same search works in the terminal: `earshot search deploy "nota fiscal" --since 7d --app teams`.
 
@@ -649,9 +663,19 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `Details.Model` | `qwen3.5-4b` | Local language model (`earshot details models`). |
 | `Details.UseGpu` | `true` | Run the local language model on the graphics card. |
 | `Details.AnthropicModel` / `OpenAIModel` / `GoogleModel` | `claude-opus-5-5` / `gpt-6.2-astra` / `gemini-3.8-flash` | Each provider's model (any model ID it offers). |
+| `TaskDetection.Enabled` | `false` | Detect tasks during meetings (needs transcription). Off: nothing of it runs. |
+| `TaskDetection.Provider` | `summaries` | Who reads the meeting: `summaries` (the `Details.Provider` and its key), `local`, `anthropic`, `openai` or `google`. |
+| `TaskDetection.AnthropicModel` / `OpenAIModel` / `GoogleModel` | `claude-haiku-5-5` / `gpt-6-luna` / `gemini-3.5-flash-lite` | A fast model per provider: it is asked every few seconds. |
+| `TaskDetection.Sensitivity` | `normal` | `strict` (only clear requests), `normal` or `broad` (suggestions someone agreed to as well). |
+| `TaskDetection.Notify` | `each` | Tray notifications: `each` task, `quiet` (one when the meeting ends) or `off`. |
+| `TaskDetection.Target` / `ClaudeApp` | `codex` / `code` | The app of the main button; Claude's Code tab (in the folder) or a `chat`. |
+| `TaskDetection.DefaultFolder` / `Projects` | empty | Where the agent works; projects with a name, folder and keywords. |
+| `TaskDetection.PromptTemplate` | empty (the app's) | The prompt: `{title}`, `{description}`, `{quote}`, `{requestedBy}`, `{meeting}`, `{time}`, `{questions}`, `{folder}`, `{id}`. |
+| `TaskDetection.Hotkey` | `Shift+Win+A` | "There is a task here" during a meeting (empty: none). |
+| `TaskDetection.IntervalSeconds` / `FastMargin` / `ContextMinutes` | `15` / `true` / `2` | How often the meeting is transcribed and read while detection is on, right after each pause, with how many minutes of context. |
 
 Retention only deletes transcript files written by Earshot (it checks a marker inside the file), along with
-their screenshots, audio, `.summary.md` and `.details.json`, never
+their screenshots, audio, `.summary.md`, `.details.json` and `.tasks.json`, never
 other files you keep in the same folder, and never recordings that were not transcribed yet, including the
 ones whose transcription failed: those wait for `earshot retry` (or `earshot retry --discard`).
 

@@ -22,6 +22,7 @@ depend on each other.
 | [Pipeline](core-pipeline.md) | How do detection, recording, transcription and output work together, one meeting after another? | `RecordingEngine` (three partial files), `SessionTranscriber`, `LiveTranscription`, `StatusFile`, `SessionHook`, `SessionInfo` |
 | [Output](core-output.md) | What does a transcript look like, how do we find past meetings, and how do AI agents read them? | `TranscriptWriter`, `TranscriptLibrary`, `TranscriptFormat`, `MeetingDetails`, `McpServer` |
 | [Meeting details](core-details.md) | Who writes each meeting's subject, tags, people and summary? | `DetailsGenerator`, `DetailsPrompt`, `LlamaServer`, `ApiDetails`, `ApiCatalog`, `DetailsCatalog`, `DetailsSetup` |
+| [Task detection](core-task-detection.md) | While a meeting is recorded, which tasks did someone ask for, and how are they handed to the Codex or Claude app? | `TaskDetector`, `TaskPrompt`, `TaskStore`, `AgentHandoff`, `TaskReplay` |
 | [Platform](core-platform.md) | Which Windows-specific pieces does Earshot need? | `EngineControl`, `Hotkey`, `FrontWindow`, `StartupRegistration`, `ApiKeyVault`, `ChildProcessJob`, `Executables`, `Shell` |
 | [Retention](core-retention.md) | Which old files can be deleted, and which must never be? | `RetentionService` |
 | [Updates](core-updates.md) | Is there a newer version, and how do we install it safely? | `UpdateService`, `HashedDownload` |
