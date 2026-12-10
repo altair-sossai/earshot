@@ -103,10 +103,10 @@
 
                                                     <!-- New: send it (opens the app with the prompt written, never sent by itself), copy it, or set it aside. -->
                                                     <WrapPanel Margin="0,12,0,0" Visibility="{Binding IsNew, Converter={StaticResource BoolToVisibility}}">
-                                                        <Button Style="{StaticResource E.AccentButton}" Command="{Binding SendMainCommand}" Margin="0,0,8,0">
+                                                        <Button Style="{StaticResource E.AccentButton}" Command="{Binding SendMainCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding MainText}">
                                                             <c:IconLabel Kind="Send" Text="{Binding MainText}" IconSize="13" />
                                                         </Button>
-                                                        <Button Style="{StaticResource E.Button}" Command="{Binding SendOtherCommand}" Margin="0,0,8,0">
+                                                        <Button Style="{StaticResource E.Button}" Command="{Binding SendOtherCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding OtherText}">
                                                             <c:IconLabel Kind="SendOutline" Text="{Binding OtherText}" IconSize="13" />
                                                         </Button>
                                                         <Button Style="{StaticResource E.Button}" Command="{Binding CopyPromptCommand}" Margin="0,0,8,0" AutomationProperties.Name="{l:T tasks.copy}">
