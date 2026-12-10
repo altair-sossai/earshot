@@ -56,20 +56,30 @@ public sealed partial class ApiDetails : IDisposable
     /// </summary>
     public static ApiDetails Create(EarshotOptions options, ApiKeyVault? vault = null) => Create(options, new ApiConnection(vault));
 
-    internal static ApiDetails Create(EarshotOptions options, ApiConnection connection)
+    internal static ApiDetails Create(EarshotOptions options, ApiConnection connection) =>
+        Create(options, options.Details.Provider, options.Details.ApiModel(options.Details.Provider), connection);
+
+    /// <summary>A client of <paramref name="providerId"/>'s <paramref name="model"/>, with the key saved for it (task detection).</summary>
+    public static ApiDetails Create(EarshotOptions options, string providerId, string model, ApiKeyVault? vault = null) =>
+        Create(options, providerId, model, new ApiConnection(vault));
+
+    internal static ApiDetails Create(EarshotOptions options, string providerId, string model, ApiConnection connection)
     {
-        var provider = ApiCatalog.Find(options.Details.Provider) ?? throw new InvalidOperationException($"Unknown provider '{options.Details.Provider}'.");
+        var provider = ApiCatalog.Find(providerId) ?? throw new InvalidOperationException($"Unknown provider '{providerId}'.");
         var key = (connection.Vault ?? new ApiKeyVault()).Read(provider.Id)
             ?? throw new InvalidOperationException($"There is no {provider.Name} API key: add it on the AI summaries page of the Earshot app.");
-        return new ApiDetails(options, provider, options.Details.ApiModel(provider.Id), key, connection.TestServer);
+        return new ApiDetails(options, provider, model, key, connection.TestServer);
     }
 
     /// <summary>Why the details cannot be written through the API now (no key), or null when they can.</summary>
-    public static string? Problem(EarshotOptions options, ApiKeyVault? vault = null)
+    public static string? Problem(EarshotOptions options, ApiKeyVault? vault = null) => Problem(options.Details.Provider, vault);
+
+    /// <summary>Why <paramref name="providerId"/>'s API cannot be used now (unknown, no key), or null when it can.</summary>
+    public static string? Problem(string providerId, ApiKeyVault? vault = null)
     {
-        if (ApiCatalog.Find(options.Details.Provider) is not { } provider)
+        if (ApiCatalog.Find(providerId) is not { } provider)
         {
-            return $"Unknown provider '{options.Details.Provider}'.";
+            return $"Unknown provider '{providerId}'.";
         }
 
         try
@@ -211,14 +221,28 @@ public sealed partial class ApiDetails : IDisposable
     [GeneratedRegex("audio|realtime|image|tts|transcribe|search|embed|omni|live|video|robotics|computer", RegexOptions.IgnoreCase)]
     private static partial Regex NotText();
 
-    internal async Task<string> AskAsync(string system, string user, CancellationToken cancellationToken)
+    internal Task<string> AskAsync(string system, string user, CancellationToken cancellationToken) =>
+        AskJsonAsync(
+            system,
+            user,
+            JsonSerializer.SerializeToElement(DetailsPrompt.Schema(limits: false)),
+            "meeting_details",
+            "Subject, tags, people and summary of a meeting.",
+            AnswerTokens,
+            cancellationToken);
+
+    /// <summary>
+    /// Asks the model, and returns its answer: JSON that follows <paramref name="schema"/>. Throws
+    /// <see cref="InvalidOperationException"/> when the request fails (with why, never the key) and
+    /// <see cref="InvalidDataException"/> when the model declined or was cut off.
+    /// </summary>
+    public async Task<string> AskJsonAsync(string system, string user, JsonElement schema, string schemaName, string schemaDescription, int maxTokens, CancellationToken cancellationToken)
     {
-        var schema = JsonSerializer.SerializeToElement(DetailsPrompt.Schema(limits: false));
         var options = new ChatOptions
         {
             ModelId = _model,
-            MaxOutputTokens = AnswerTokens,
-            ResponseFormat = ChatResponseFormat.ForJsonSchema(schema, "meeting_details", "Subject, tags, people and summary of a meeting."),
+            MaxOutputTokens = maxTokens,
+            ResponseFormat = ChatResponseFormat.ForJsonSchema(schema, schemaName, schemaDescription),
         };
         if (_provider.Id == ApiCatalog.AnthropicId && FallsBack(_model))
         {
@@ -226,7 +250,7 @@ public sealed partial class ApiDetails : IDisposable
             options.RawRepresentationFactory = _ => new AnthropicBeta.Messages.MessageCreateParams
             {
                 Model = _model,
-                MaxTokens = AnswerTokens,
+                MaxTokens = maxTokens,
                 Messages = [],
                 Betas = [AnthropicBeta.AnthropicBeta.ServerSideFallback2026_07_01],
                 Fallbacks = new AnthropicBeta.Messages.Default(),
@@ -246,12 +270,12 @@ public sealed partial class ApiDetails : IDisposable
 
         if (response.FinishReason == ChatFinishReason.ContentFilter)
         {
-            throw new InvalidDataException($"{_provider.Name} declined to describe this meeting.");
+            throw new InvalidDataException($"{_provider.Name} declined to answer about this meeting.");
         }
 
         if (response.FinishReason == ChatFinishReason.Length && !response.Text.Contains('}', StringComparison.Ordinal))
         {
-            throw new InvalidDataException($"{_model}'s answer was cut off before the details.");
+            throw new InvalidDataException($"{_model}'s answer was cut off.");
         }
 
         return response.Text;

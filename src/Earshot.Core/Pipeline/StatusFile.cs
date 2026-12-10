@@ -32,7 +32,8 @@ public sealed record StatusSnapshot(
     IReadOnlyList<StatusEvent> Events,
     IReadOnlyList<QueueEntry>? Queue = null,
     IReadOnlyList<FailedEntry>? Failed = null,
-    DateTimeOffset? PausedUntil = null)
+    DateTimeOffset? PausedUntil = null,
+    TaskDetection.TaskDetectionStatus? Tasks = null)
 {
     public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(5);
 
@@ -40,7 +41,7 @@ public sealed record StatusSnapshot(
 
     public bool IsStale(DateTimeOffset now) => now - UpdatedAt > StaleAfter;
 
-    public static StatusSnapshot From(EngineStatus status, EarshotOptions options, IEnumerable<LogEntry> events, DateTimeOffset now) => new(
+    public static StatusSnapshot From(EngineStatus status, EarshotOptions options, IEnumerable<LogEntry> events, DateTimeOffset now, TaskDetection.TaskDetectionStatus? tasks = null) => new(
         AppInfo.Version,
         Environment.ProcessId,
         now,
@@ -61,7 +62,8 @@ public sealed record StatusSnapshot(
         events.Select(e => new StatusEvent(e.Time, e.Level, e.Message)).ToList(),
         status.Queue,
         status.Failed,
-        status.PausedUntil);
+        status.PausedUntil,
+        tasks);
 }
 
 public static class StatusFile
