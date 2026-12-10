@@ -274,7 +274,8 @@ frase a la persona equivocada, porque no sabe quién es cada "Persona".
 
 ## Detección de tareas
 
-**Desactivada por defecto.** Con ella desactivada, Earshot funciona exactamente como en el resto de esta guía.
+**Desactivada por defecto**: actívala en la página **Tareas con IA** (en Configuración). Con ella desactivada,
+Earshot funciona exactamente como en el resto de esta guía.
 
 Mientras se graba una reunión, Earshot puede señalar las **tareas** que la gente pide o asume ("toma la planilla
 de facturación y agrega una columna *último vencimiento*"). Unos segundos después de dicha, la tarea aparece como
@@ -283,22 +284,24 @@ hacer clic). **Nada se hace solo**: cada tarjeta tiene botones que **envían la 
 de Claude**, ya escrita en su cuadro de mensaje y **sin enviar**. La lees, completas lo que falte y la envías
 allí; la conversación sigue en esa app. No se abre ninguna terminal.
 
-![Página Detección de tareas](images/es/app-tasks.jpg)
+![Página Tareas](images/es/app-tasks.jpg)
 
 En cada tarjeta: qué hacer, cuándo se dijo y quién, las palabras que lo pidieron, y lo que el agente te
 preguntará antes (¿qué archivo? ¿qué entorno?). Sus botones:
 
 | Botón | Qué hace |
 |---|---|
-| **Enviar a Codex** / **Enviar a Claude** / tus herramientas | Abre esa app (o tu herramienta) con el prompt escrito, en la carpeta de la tarea. El primero, destacado, es el *Botón principal*. El prompt también se copia. |
-| **Copiar prompt** | Copia el prompt, para pegarlo donde quieras. |
+| **Codex** / **Claude** / tus herramientas | Abre esa app (o tu herramienta) con el prompt escrito, en la carpeta de la tarea. El primero, destacado, es el *Botón principal*. El prompt también se copia. |
+| **Copiar** | Copia el prompt, para pegarlo donde quieras. |
 | **Descartar** | Deja la tarea de lado (**Restaurar** la trae de vuelta). |
 
 Junto a la reunión en grabación, un interruptor desactiva la detección **solo en esa reunión**. Durante la
 reunión, el atajo **Shift+Win+K** dice "aquí hay una tarea": aparece una tarjeta enseguida y el minuto anterior se
 vuelve a leer para completarla.
 
-**Opciones de la página**
+**Opciones** (página **Tareas con IA**)
+
+![Página Tareas con IA](images/es/app-tasksettings.jpg)
 
 - *Modelo de lenguaje*: **El mismo de Resúmenes con IA** (el proveedor y la clave de la página
   [Resúmenes con IA](#resúmenes-con-ia), con un modelo rápido: Claude Haiku 5.5 cuesta unos US$ 0,10 por hora de
@@ -306,7 +309,9 @@ vuelve a leer para completarla.
   transcritas se le envían cada pocos segundos** mientras dura la reunión; el audio nunca.
 - *Sensibilidad*: estricta (solo pedidos claros), normal, o amplia (también sugerencias que alguien aceptó).
 - *Notificaciones*: una por tarea, una cuando termina la reunión, o ninguna.
-- *Codex* y *Claude*: muestran u ocultan el botón de cada uno. *Claude abre*: su pestaña Code en la carpeta, o un chat.
+- *Guardar las tareas por (días)*: pasados estos días se borra la lista de tareas de una reunión, aunque su
+  transcripción se mantenga (30 por defecto; 0 la guarda mientras exista la transcripción).
+- *Botón de Codex* y *Botón de Claude*: muestran u ocultan cada uno. *Claude abre*: su pestaña Code en la carpeta, o un chat.
 - **Otras herramientas**: un botón tuyo en cada tarea, con un nombre y un enlace que abre tu herramienta con el
   prompt. Pon `{prompt}` donde va el prompt (también `{folder}` y `{title}`), por ejemplo
   `https://chatgpt.com/?q={prompt}`. Solo se aceptan enlaces, nunca un archivo o un programa. Con un enlace web el
@@ -320,8 +325,10 @@ vuelve a leer para completarla.
   La transcripción final es la misma.
 
 La primera vez que Codex abre en una carpeta en la que aún no confía, pregunta: responde **sí**, o descarta el
-prompt (que sigue copiado). Las tareas de cada reunión quedan junto a su transcripción (`<nombre>.tasks.json`) y se
-borran con ella.
+prompt (que sigue copiado). Las tareas de cada reunión son un archivo junto a su transcripción
+(`<nombre>.tasks.json`; durante la reunión, `tasks.json` en la carpeta de la grabación); no hay base de datos. El
+archivo se borra pasado *Guardar las tareas por*, o con la transcripción por la limpieza de la página
+[Archivos](#archivos), lo que ocurra primero.
 
 ## Archivos
 

@@ -53,7 +53,8 @@ activada) llama a `MarkHere()`: una tarjeta provisional enseguida, y la siguient
 ## Archivos y procesos
 
 - `tasks.json` en la carpeta de la grabación durante la reunión; `<nombre de la transcripción>.tasks.json` después.
-  La retención lo borra con la transcripción.
+  La retención lo borra con la transcripción, o solo pasados `TaskDetection.KeepDays` (30 por defecto) cuando la
+  reunión ya terminó (`RetentionService.DeleteOldTaskLists`). No hay base de datos: el archivo es todo.
 - Lo escribe el grabador y también la app (enviada, descartada, en pausa en esta reunión). Ambos pasan por
   `TaskStore.Update`: un mutex con nombre, lectura, cambio, `SafeFile.WriteAllTextAtomic`.
 - `status.json` lleva `Tasks` (`TaskDetectionStatus`): estado, cuentas, revisión, rutas del archivo y de `live.md`.

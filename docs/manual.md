@@ -262,7 +262,8 @@ because it does not know who each "Speaker" is.
 
 ## Task detection
 
-**Off by default.** With it off, Earshot works exactly as described in the rest of this guide.
+**Off by default**: turn it on in the **AI tasks** page (under Settings). With it off, Earshot works exactly as
+described in the rest of this guide.
 
 While a meeting is being recorded, Earshot can point out the **tasks** people ask for or take on ("grab the
 billing spreadsheet and add a *last due date* column"). A few seconds after it is said, the task shows up as a
@@ -271,22 +272,24 @@ card on the **Tasks** page (and in a notification by the clock, which opens the 
 already written in their message box and **not sent**. You read it, add what is missing, and send it there; the
 conversation goes on in that app. No terminal opens.
 
-![Task detection page](images/en/app-tasks.jpg)
+![Tasks page](images/en/app-tasks.jpg)
 
 On each card: what to do, when it was said and by whom, the words that asked for it, and what the agent will ask
 you first (which file? which environment?). Its buttons:
 
 | Button | What it does |
 |---|---|
-| **Send to Codex** / **Send to Claude** / your tools | Opens that app (or your tool) with the prompt written, in the task's folder. The first one, highlighted, is the *Main button*. The prompt is also copied. |
-| **Copy prompt** | Copies the prompt, to paste anywhere. |
+| **Codex** / **Claude** / your tools | Opens that app (or your tool) with the prompt written, in the task's folder. The first one, highlighted, is the *Main button*. The prompt is also copied. |
+| **Copy** | Copies the prompt, to paste anywhere. |
 | **Dismiss** | Sets the task aside (**Restore** brings it back). |
 
 Next to the meeting being recorded, a switch turns detection off **for that meeting only**. During a meeting, the
 shortcut **Shift+Win+K** says "there is a task here": a card appears at once and the minute before is read again
 to fill it in.
 
-**Settings on the page**
+**Settings** (page **AI tasks**)
+
+![AI tasks page](images/en/app-tasksettings.jpg)
 
 - *Language model*: **Same as AI summaries** (the provider and key of the [AI summaries](#ai-summaries) page, with
   a fast model: Claude Haiku 5.5 costs about US$ 0.10 per hour of meeting) or **This computer** (nothing leaves
@@ -294,7 +297,9 @@ to fill it in.
   the meeting goes on; the audio never is.
 - *Sensitivity*: strict (only clear requests), normal, or broad (suggestions someone agreed to as well).
 - *Notifications*: one per task, one when the meeting ends, or none.
-- *Codex* and *Claude*: show or hide each one's button. *Claude opens*: its Code tab in the folder, or a chat.
+- *Keep tasks for (days)*: after these days the task list of a meeting is deleted, even if its transcript is kept
+  (30 by default; 0 keeps it as long as the transcript).
+- *Codex button* and *Claude button*: show or hide each one. *Claude opens*: its Code tab in the folder, or a chat.
 - **Other tools**: a button of your own on each task, with a name and a link that opens your tool with the prompt.
   Put `{prompt}` where the prompt goes (also `{folder}` and `{title}`), for example
   `https://chatgpt.com/?q={prompt}`. Only links are accepted, never a file or a program. With a web link the prompt
@@ -308,8 +313,9 @@ to fill it in.
   transcript is the same.
 
 The first time Codex opens in a folder it does not trust yet, it asks: answer **yes**, or it drops the prompt (it
-is still copied). The tasks of each meeting are kept next to its transcript (`<name>.tasks.json`) and deleted
-with it.
+is still copied). The tasks of each meeting are a file next to its transcript (`<name>.tasks.json`; while the
+meeting goes on, `tasks.json` in its recording folder); there is no database. The file is deleted after *Keep
+tasks for*, or with the transcript by the [Files](#files) clean-up, whichever comes first.
 
 ## Files
 

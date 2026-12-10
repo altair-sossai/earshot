@@ -55,7 +55,8 @@ note that the user marked a task there.
 ## Files and processes
 
 - `tasks.json` in the recording folder while the meeting goes on; `<transcript name>.tasks.json` afterwards.
-  Retention deletes it with the transcript.
+  Retention deletes it with the transcript, or on its own after `TaskDetection.KeepDays` (30 by default) once the
+  meeting has ended (`RetentionService.DeleteOldTaskLists`). No database: the file is all there is.
 - The recorder writes it; the app writes it too (sent, dismissed, paused for this meeting). Both go through
   `TaskStore.Update`: a named mutex (`EarshotPaths.KernelObjectName("Tasks")`), read, change, `SafeFile.WriteAllTextAtomic`.
 - `status.json` carries `Tasks` (`TaskDetectionStatus`): state, counts, revision, the file and `live.md` paths.

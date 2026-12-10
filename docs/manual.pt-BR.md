@@ -274,7 +274,8 @@ pessoa errada, porque ele não sabe quem é cada "Pessoa".
 
 ## Detecção de tarefas
 
-**Desligada por padrão.** Com ela desligada, o Earshot funciona exatamente como no resto deste guia.
+**Desligada por padrão**: ligue na página **Tarefas com IA** (em Configurações). Com ela desligada, o Earshot
+funciona exatamente como no resto deste guia.
 
 Enquanto uma reunião é gravada, o Earshot pode apontar as **tarefas** que as pessoas pedem ou assumem ("pega a
 planilha de faturamento e adiciona uma coluna *último vencimento*"). Alguns segundos depois de dita, a tarefa
@@ -283,22 +284,24 @@ ao ser clicada). **Nada é feito sozinho**: cada cartão tem botões que **envia
 do Claude**, já escrita na caixa de mensagem e **não enviada**. Você lê, completa o que faltar e envia por lá; a
 conversa continua naquele app. Nenhum terminal é aberto.
 
-![Página Detecção de tarefas](images/pt-BR/app-tasks.jpg)
+![Página Tarefas](images/pt-BR/app-tasks.jpg)
 
 Em cada cartão: o que fazer, quando foi dito e por quem, as palavras que pediram, e o que o agente vai perguntar
 antes (qual arquivo? qual ambiente?). Os botões:
 
 | Botão | O que faz |
 |---|---|
-| **Enviar ao Codex** / **Enviar ao Claude** / suas ferramentas | Abre aquele app (ou a sua ferramenta) com o prompt escrito, na pasta da tarefa. O primeiro, em destaque, é o *Botão principal*. O prompt também é copiado. |
-| **Copiar prompt** | Copia o prompt, para colar onde quiser. |
+| **Codex** / **Claude** / suas ferramentas | Abre aquele app (ou a sua ferramenta) com o prompt escrito, na pasta da tarefa. O primeiro, em destaque, é o *Botão principal*. O prompt também é copiado. |
+| **Copiar** | Copia o prompt, para colar onde quiser. |
 | **Descartar** | Deixa a tarefa de lado (**Restaurar** traz de volta). |
 
 Ao lado da reunião em gravação, um botão liga/desliga a detecção **só naquela reunião**. Durante a reunião, o
 atalho **Shift+Win+K** diz "tem uma tarefa aqui": um cartão aparece na hora e o minuto anterior é lido de novo
 para preenchê-lo.
 
-**Configurações na página**
+**Configurações** (página **Tarefas com IA**)
+
+![Página Tarefas com IA](images/pt-BR/app-tasksettings.jpg)
 
 - *Modelo de linguagem*: **O mesmo dos Resumos com IA** (o provedor e a chave da página
   [Resumos com IA](#resumos-com-ia), com um modelo rápido: o Claude Haiku 5.5 custa cerca de US$ 0,10 por hora de
@@ -306,7 +309,9 @@ para preenchê-lo.
   são enviadas a ele a cada poucos segundos** enquanto a reunião acontece; o áudio nunca é enviado.
 - *Sensibilidade*: estrita (só pedidos claros), normal, ou ampla (também sugestões que alguém aceitou).
 - *Notificações*: uma por tarefa, uma quando a reunião termina, ou nenhuma.
-- *Codex* e *Claude*: mostram ou escondem o botão de cada um. *O Claude abre*: a aba Code na pasta, ou um chat.
+- *Guardar as tarefas por (dias)*: depois desses dias a lista de tarefas de uma reunião é apagada, mesmo que a
+  transcrição continue (30 por padrão; 0 guarda enquanto a transcrição existir).
+- *Botão do Codex* e *Botão do Claude*: mostram ou escondem cada um. *O Claude abre*: a aba Code na pasta, ou um chat.
 - **Outras ferramentas**: um botão seu em cada tarefa, com um nome e um link que abre a sua ferramenta com o prompt.
   Coloque `{prompt}` onde o prompt entra (também `{folder}` e `{title}`), por exemplo
   `https://chatgpt.com/?q={prompt}`. Só links são aceitos, nunca um arquivo ou programa. Com um link da web o prompt
@@ -320,8 +325,10 @@ para preenchê-lo.
   transcrição final é a mesma.
 
 Na primeira vez que o Codex abre numa pasta em que ainda não confia, ele pergunta: responda **sim**, ou ele
-descarta o prompt (que continua copiado). As tarefas de cada reunião ficam ao lado da transcrição
-(`<nome>.tasks.json`) e são apagadas junto com ela.
+descarta o prompt (que continua copiado). As tarefas de cada reunião são um arquivo ao lado da transcrição
+(`<nome>.tasks.json`; durante a reunião, `tasks.json` na pasta da gravação); não há banco de dados. O arquivo é
+apagado depois de *Guardar as tarefas por*, ou junto com a transcrição pela limpeza da página
+[Arquivos](#arquivos), o que vier primeiro.
 
 ## Arquivos
 
