@@ -134,6 +134,13 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
         }
 
         Save(meeting, f => f.State = TaskFileState.Finishing);
+
+        // The model is not needed until the final reading (it may be a local server holding graphics memory while the
+        // meeting is transcribed, or forever if that transcription fails): stopped now, started again when needed.
+        lock (_gate)
+        {
+            meeting.Running = meeting.Running.ContinueWith(_ => meeting.DisposeModelAsync(), TaskScheduler.Default).Unwrap();
+        }
     }
 
     public async Task OnTranscribedAsync(SessionInfo session, string transcriptPath, CancellationToken cancellationToken)
