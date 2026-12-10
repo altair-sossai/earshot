@@ -84,7 +84,7 @@ public class AgentHandoffTests
         using var temp = new TempDirectory();
         var path = temp.Combine("x.tasks.json");
         TaskStore.Update(path, f => f.Tasks.Add(new DetectedTask { Id = "abc" }), () => new TaskFile());
-        AgentHandoff.MarkSent(path, "abc", "claude");
+        TaskStore.Update(path, f => AgentHandoff.MarkSent(f, "abc", "claude"));
         var task = TaskStore.Load(path)!.Find("abc")!;
         Assert.Equal(TaskState.Sent, task.State);
         Assert.Equal("claude", task.SentTo);

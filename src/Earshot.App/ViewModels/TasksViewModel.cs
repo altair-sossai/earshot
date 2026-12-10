@@ -357,15 +357,7 @@ public sealed partial class TasksViewModel : SettingsPage, IPageShown
             return;
         }
 
-        Change(card.FilePath, card.Meeting, f =>
-        {
-            if (f.Find(card.Id) is { } task)
-            {
-                task.State = TaskState.Sent;
-                task.SentTo = target;
-                task.SentAt = DateTimeOffset.Now;
-            }
-        });
+        Change(card.FilePath, card.Meeting, f => AgentHandoff.MarkSent(f, card.Id, target));
         var trustNote = target == TaskDetectionOptions.CodexTarget && card.Task.Folder is { } folder && !AgentHandoff.CodexTrusts(folder)
             ? " " + Loc.T("tasks.send.trust")
             : "";

@@ -65,10 +65,10 @@ public sealed class TaskDetectionOptions
     /// </summary>
     public string Target { get; set; } = CodexTarget;
 
-    /// <summary>Show the "Send to Codex" button on each task.</summary>
+    /// <summary>Show the "Codex" button on each task.</summary>
     public bool ShowCodex { get; set; } = true;
 
-    /// <summary>Show the "Send to Claude" button on each task.</summary>
+    /// <summary>Show the "Claude" button on each task.</summary>
     public bool ShowClaude { get; set; } = true;
 
     /// <summary>
@@ -77,7 +77,7 @@ public sealed class TaskDetectionOptions
     /// </summary>
     public List<TaskTool> Tools { get; set; } = [];
 
-    /// <summary>Where "Send to Claude" opens: the Claude app's "code" tab (in the task's folder) or a "chat".</summary>
+    /// <summary>Where the "Claude" button opens: the Claude app's "code" tab (in the task's folder) or a "chat".</summary>
     public string ClaudeApp { get; set; } = ClaudeCode;
 
     /// <summary>Folder the agent works in when no project matches the task (null: the agent asks).</summary>
@@ -88,7 +88,7 @@ public sealed class TaskDetectionOptions
 
     /// <summary>
     /// The prompt sent to the agent; null uses the app's, in its language. Placeholders: {title}, {description},
-    /// {quote}, {requestedBy}, {meeting}, {time}, {id}, {folder}.
+    /// {quote}, {requestedBy}, {meeting}, {time}, {id}, {folder}, {questions}.
     /// </summary>
     public string? PromptTemplate { get; set; }
 

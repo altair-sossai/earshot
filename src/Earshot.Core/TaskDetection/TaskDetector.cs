@@ -197,7 +197,7 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
     }
 
     /// <summary>
-    /// The shortcut "there is a task here": a placeholder card right away, and the minute before it is read again
+    /// The shortcut "there is a task here": a placeholder card right away, and the 90 seconds before it are read again
     /// (at the next pass) for the task that was just discussed. Returns the placeholder, or null when no meeting is followed.
     /// </summary>
     public DetectedTask? MarkHere()

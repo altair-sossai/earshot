@@ -286,17 +286,16 @@ public static partial class AgentHandoff
     [GeneratedRegex("""^trust_level\s*=\s*"trusted"$""")]
     private static partial Regex TrustedLine();
 
-    /// <summary>Marks the task sent to <paramref name="target"/> in its file.</summary>
-    public static void MarkSent(string taskFile, string id, string target) =>
-        TaskStore.Update(taskFile, f =>
+    /// <summary>Marks the task <paramref name="id"/> of <paramref name="meeting"/> sent to <paramref name="target"/> (inside a <see cref="TaskStore"/> change).</summary>
+    public static void MarkSent(TaskFile meeting, string id, string target)
+    {
+        if (meeting.Find(id) is { } task)
         {
-            if (f.Find(id) is { } task)
-            {
-                task.State = TaskState.Sent;
-                task.SentTo = target;
-                task.SentAt = DateTimeOffset.Now;
-            }
-        });
+            task.State = TaskState.Sent;
+            task.SentTo = target;
+            task.SentAt = DateTimeOffset.Now;
+        }
+    }
 
     /// <summary>"[00:12:34] Ana: …" lines of a task's surroundings in the meeting, for the MCP tool "get_task".</summary>
     public static string Describe(DetectedTask task, TaskFile meeting)
