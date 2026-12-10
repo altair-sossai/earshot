@@ -71,6 +71,7 @@ public static class TaskPrompt
         return $"""
             You follow a work meeting while it happens, from a live speech-recognition transcript, and point out the tasks that come up in it, so that the user can hand each one to an AI agent (Codex or Claude) that works on their computer: code, spreadsheets, documents, files, queries, e-mails.
             The user is the person running the recorder: their lines are labelled "{output.MeLabel}". Other people are "{output.OthersLabel}" or "{output.SpeakerLabelTemplate.Replace("{n}", "N", StringComparison.Ordinal)}", or their names.
+            These labels are not names: in "title", "description" and "questions" write "the user" (in the output language) for "{output.MeLabel}" and "another participant" for the others, unless their name was said.
 
             A task is something concrete that someone asked to be done or committed to do: change, add, fix, create, check, send, find or prepare something. What counts here: {sensitivity}
             Not tasks: opinions, status reports of work already done, things being done right now on the call, questions answered in the meeting itself, scheduling small talk, and tasks already in the list of tasks found.
