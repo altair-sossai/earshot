@@ -2,7 +2,7 @@ using System.Diagnostics;
 using Earshot.Core.Configuration;
 using Earshot.Core.Pipeline;
 using Earshot.Core.Transcription;
-using NAudio.Wave;
+using Earshot.Core.Audio;
 
 namespace Earshot.Core.TaskDetection;
 
@@ -138,45 +138,6 @@ public static class TaskReplay
             {
                 await Task.Delay(wait, cancellationToken);
             }
-        }
-    }
-
-    /// <summary>A recorded track written again into the replay's folder, up to a moment.</summary>
-    private sealed class ReplayTrack : IDisposable
-    {
-        private readonly WaveFileReader _reader;
-        private readonly WaveFileWriter _writer;
-        private readonly byte[] _buffer = new byte[64 * 1024];
-
-        public ReplayTrack(string from, string to)
-        {
-            _reader = new WaveFileReader(from);
-            _writer = new WaveFileWriter(to, _reader.WaveFormat);
-        }
-
-        public TimeSpan Length => _reader.TotalTime;
-
-        public void WriteUpTo(TimeSpan at)
-        {
-            var target = Math.Min(_reader.Length, (long)(at.TotalSeconds * _reader.WaveFormat.AverageBytesPerSecond) / _reader.WaveFormat.BlockAlign * _reader.WaveFormat.BlockAlign);
-            while (_reader.Position < target)
-            {
-                var read = _reader.Read(_buffer, 0, (int)Math.Min(_buffer.Length, target - _reader.Position));
-                if (read <= 0)
-                {
-                    break;
-                }
-
-                _writer.Write(_buffer, 0, read);
-            }
-
-            _writer.Flush();
-        }
-
-        public void Dispose()
-        {
-            _writer.Dispose();
-            _reader.Dispose();
         }
     }
 }

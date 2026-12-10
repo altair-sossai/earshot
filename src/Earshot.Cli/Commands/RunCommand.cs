@@ -279,13 +279,15 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
 
         // Task detection: does nothing unless turned on (TaskDetection.Enabled), and can be turned on and off live.
         await using var tasks = new TaskDetector(options);
+        // A test copy may play a recorded meeting again as the meeting being recorded (EARSHOT_REPLAY): never the real install.
+        var replay = ReplayRecording.FromEnvironment();
         var engine = new RecordingEngine(
             options,
-            new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
-            () => new DualTrackRecorder(options.Audio),
+            replay ?? (IMicUsageSource)new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
+            replay is null ? () => new DualTrackRecorder(options.Audio) : replay.CreateRecorder,
             () => new WhisperTranscriber(options.Model, options.Transcription),
             stateDirectory: EarshotPaths.LocalDir,
-            titleSource: new WindowTitleSource(),
+            titleSource: replay ?? (IMeetingTitleSource)new WindowTitleSource(),
             voices: () => Earshot.Core.Diarization.VoiceLibrary.Load())
         {
             Companion = tasks,
