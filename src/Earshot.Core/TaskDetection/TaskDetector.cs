@@ -459,7 +459,8 @@ public sealed class TaskDetector : IMeetingCompanion, IAsyncDisposable
             Log.Debug($"Task check of {meeting.Session.Id} up to {TranscriptWriter.FormatTime(meeting.ReadUpTo)}: {fresh.Count} new line(s), {added.Count} task(s), answered in {answered:0.0}s.");
             foreach (var task in added)
             {
-                Log.Info($"Task found in {meeting.Session.Id} at {task.At} ({task.DelaySeconds:0}s after it was said): {task.Title}");
+                var when = task.DelaySeconds is { } delay ? $"{delay:0}s after it was said" : "in the final reading";
+                Log.Info($"Task found in {meeting.Session.Id} at {task.At} ({when}): {task.Title}");
                 if (file is not null)
                 {
                     Notify(() => Found?.Invoke(file, task));
