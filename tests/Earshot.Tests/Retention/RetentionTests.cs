@@ -3,6 +3,7 @@ using Earshot.Core.Output;
 using Earshot.Core.Pipeline;
 using Earshot.Core.Retention;
 using Earshot.Core.TaskDetection;
+using Earshot.Core.Transcription;
 using Earshot.Tests.Support;
 
 namespace Earshot.Tests.Retention;
@@ -152,6 +153,44 @@ public class RetentionTests
         Assert.Equal(dry.Bytes, result.Bytes);
         Assert.False(File.Exists(oldAudio));
         Assert.All([old, recent, recentAudio, summary, music, notes, notesAudio], p => Assert.True(File.Exists(p), p));
+    }
+
+    [Theory]
+    [InlineData(OutputFormat.Markdown, "recordings")]
+    [InlineData(OutputFormat.Markdown, null)]
+    [InlineData(OutputFormat.Text, "recordings")]
+    [InlineData(OutputFormat.Text, null)]
+    public void A_kept_transcript_no_longer_links_the_audio_that_was_deleted(OutputFormat format, string? recordings)
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        options.Retention.DeleteTranscripts = false;
+        options.Retention.DeleteTranscriptAudio = true;
+        options.Output.Format = format;
+        var start = Now.AddDays(-10);
+        var metadata = new TranscriptMetadata("teams", start, start.AddMinutes(30), "pt", "m", null, recordings);
+        TranscriptSegment[] said = [new(TimeSpan.Zero, TimeSpan.FromSeconds(2), "Me", "Audio: [nota](x.mp3)")];
+        var path = TranscriptWriter.Write(options.Output, metadata, said, writeAudio: name =>
+        {
+            File.WriteAllBytes(name + ".mp3", new byte[1000]);
+            return [name + ".mp3"];
+        });
+        Assert.Contains(Path.GetFileNameWithoutExtension(path) + ".mp3", File.ReadAllText(path), StringComparison.Ordinal);
+        File.SetLastWriteTimeUtc(path, start.UtcDateTime);
+
+        RetentionService.Run(options, Now, dryRun: true);
+        Assert.Contains(Path.GetFileNameWithoutExtension(path) + ".mp3", File.ReadAllText(path), StringComparison.Ordinal);
+
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read)) // open in another program
+        {
+            Assert.Empty(RetentionService.Run(options, Now).AudioFiles);
+        }
+
+        Assert.Single(RetentionService.Run(options, Now).AudioFiles);
+
+        // Exactly the transcript of a meeting that never had audio next to it, as old as it was.
+        Assert.Equal(format == OutputFormat.Markdown ? TranscriptWriter.RenderMarkdown(metadata, said) : TranscriptWriter.RenderText(metadata, said), File.ReadAllText(path));
+        Assert.Equal(start.UtcDateTime, File.GetLastWriteTimeUtc(path));
     }
 
     [Fact]

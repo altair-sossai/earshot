@@ -295,6 +295,54 @@ public static class TranscriptWriter
         return true;
     }
 
+    /// <summary>
+    /// Undoes <see cref="LinkAudioFiles"/> before the audio is deleted and the transcript kept: the links would open nothing.
+    /// Every other line stays, and so does the date of the file, which says how old the meeting is.
+    /// </summary>
+    public static void UnlinkAudioFiles(string transcriptPath)
+    {
+        var content = File.ReadAllText(transcriptPath);
+        var newLine = content.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var lines = content.Split(newLine).ToList();
+        if (lines[0] == "---")
+        {
+            var heading = lines.FindIndex(l => l.StartsWith("# Transcript ", StringComparison.Ordinal));
+            var links = heading < 0 ? -1 : lines.FindIndex(heading + 1, l => l.Length > 0);
+            if (links >= 0 && lines[links].StartsWith("Audio: [", StringComparison.Ordinal))
+            {
+                lines.RemoveAt(links);
+                if (links < lines.Count && lines[links].Length == 0)
+                {
+                    lines.RemoveAt(links); // the blank line after it
+                }
+            }
+
+            var end = lines.IndexOf("---", 1);
+            var yaml = lines.FindIndex(l => l.StartsWith("audio_files:", StringComparison.Ordinal));
+            if (yaml >= 0 && yaml < end)
+            {
+                lines.RemoveAt(yaml);
+            }
+        }
+        else
+        {
+            // The second line, or the third one when the recordings' folder comes first.
+            var links = lines.FindIndex(0, Math.Min(3, lines.Count), l => l.StartsWith("Audio files: ", StringComparison.Ordinal));
+            if (links >= 0)
+            {
+                lines.RemoveAt(links);
+            }
+        }
+
+        var updated = string.Join(newLine, lines);
+        if (updated != content)
+        {
+            var written = File.GetLastWriteTimeUtc(transcriptPath);
+            SafeFile.WriteAllTextAtomic(transcriptPath, updated);
+            File.SetLastWriteTimeUtc(transcriptPath, written);
+        }
+    }
+
     private static string AudioFilesYaml(IReadOnlyList<string> files) =>
         "audio_files: [" + string.Join(", ", files.Select(TranscriptFormat.YamlQuote)) + "]";
 

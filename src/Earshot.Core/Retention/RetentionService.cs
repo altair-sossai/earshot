@@ -142,8 +142,8 @@ public static partial class RetentionService
     }
 
     /// <summary>
-    /// Deletes the audio next to the transcripts last written before <paramref name="cutoff"/>, which stay. Adds each file
-    /// to <paramref name="deleted"/>; returns the bytes.
+    /// Deletes the audio next to the transcripts last written before <paramref name="cutoff"/>, which stay without the
+    /// links to it. Adds each file to <paramref name="deleted"/>; returns the bytes.
     /// </summary>
     private static long DeleteOldTranscriptAudio(string root, DateTimeOffset cutoff, Deleter deleter, List<string> deleted)
     {
@@ -159,6 +159,13 @@ public static partial class RetentionService
             var files = MeetingAudioExporter.FilesOf(transcript.FullName).Select(f => new FileInfo(f)).ToList();
             if (files.Count == 0 || !IsEarshotTranscript(transcript.FullName))
             {
+                continue;
+            }
+
+            // The links first: a transcript that cannot be changed now (open in another program) keeps its audio until next time.
+            if (!deleter.DryRun && !SafeFile.Try(() => TranscriptWriter.UnlinkAudioFiles(transcript.FullName)))
+            {
+                Log.Warning($"Retention: {transcript.Name} could not be changed; its audio stays for now.");
                 continue;
             }
 
