@@ -33,6 +33,9 @@ public abstract partial class DownloadableModel : ObservableObject
 
     public bool CanUse => IsDownloaded && !IsInUse;
 
+    /// <summary>In use and on this computer (the check): the chosen model can still be waiting for its download.</summary>
+    public bool IsReady => IsDownloaded && IsInUse;
+
     partial void OnIsDownloadedChanged(bool value) => Changed();
 
     partial void OnIsInUseChanged(bool value) => Changed();
@@ -55,6 +58,7 @@ public abstract partial class DownloadableModel : ObservableObject
     {
         OnPropertyChanged(nameof(CanDownload));
         OnPropertyChanged(nameof(CanUse));
+        OnPropertyChanged(nameof(IsReady));
     }
 
     /// <summary>

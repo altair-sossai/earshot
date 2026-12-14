@@ -607,7 +607,7 @@
                     <Button Style="{StaticResource E.AccentButton}" Content="{l:T models.use}" Command="{Binding UseCommand}"
                             Visibility="{Binding CanUse, Converter={StaticResource BoolToVisibility}}" />
                     <icons:PackIconMaterial Kind="CheckCircle" Width="18" Height="18" Foreground="{DynamicResource E.Ok}"
-                                            Visibility="{Binding IsInUse, Converter={StaticResource BoolToVisibility}}" />
+                                            Visibility="{Binding IsReady, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
             </Grid>
         </Border>

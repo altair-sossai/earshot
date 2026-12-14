@@ -27,6 +27,21 @@ public sealed class DownloadableModelTests
 
         model.IsInUse = true;
         Assert.False(model.CanUse);
+        Assert.True(model.IsReady);
+    }
+
+    [Fact]
+    public void AChosenModelThatWasNotDownloadedHasNoCheck()
+    {
+        var model = new FakeModel { IsInUse = true };
+        Assert.Equal((true, false), (model.CanDownload, model.IsReady));
+
+        var changed = new List<string?>();
+        model.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        model.IsDownloaded = true;
+
+        Assert.True(model.IsReady);
+        Assert.Contains(nameof(DownloadableModel.IsReady), changed);
     }
 
     [Fact]
