@@ -228,6 +228,10 @@ Section "-un.Program"
   nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "Get-Process earshot-app -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '$INSTDIR\earshot-app.exe*' } | Stop-Process -Force"`
   Pop $0
 
+  ; Claude and Codex no longer look for the meetings here (only the entries that point to this installation).
+  nsExec::Exec '"$INSTDIR\earshot.exe" connect all --remove'
+  Pop $0
+
   Delete "$INSTDIR\earshot.exe"
   Delete "$INSTDIR\earshot.exe.old*"
   Delete "$INSTDIR\earshot-app.exe"

@@ -39,3 +39,28 @@ internal sealed class StartingEngine : EngineClient
         return true;
     }
 }
+
+/// <summary>An engine whose command line only writes down what it was asked, and answers <see cref="Answer"/>.</summary>
+internal sealed class RecordingCli(string cliPath) : EngineClient
+{
+    public override string? CliPath => cliPath;
+
+    public override bool IsRunning => false;
+
+    public List<string> Calls { get; } = [];
+
+    public Func<string, bool> Answer { get; set; } = _ => true;
+
+    public override bool Start()
+    {
+        Calls.Add("start");
+        return Answer("start");
+    }
+
+    public override bool RunCli(params string[] arguments)
+    {
+        var call = string.Join(' ', arguments);
+        Calls.Add(call);
+        return Answer(call);
+    }
+}

@@ -71,7 +71,7 @@ app.Configure(config =>
         .WithDescription("Find what was said in past meetings (transcripts and summaries).")
         .WithExample("search", "deploy", "\"nota fiscal\"", "--since", "7d");
     config.AddCommand<McpCommand>("mcp")
-        .WithDescription("Let AI agents (Claude Code, Claude Desktop...) search and read your meetings: an MCP server over stdio.");
+        .WithDescription("The MCP server AI agents start to search and read your meetings ('earshot connect' sets it up).");
     config.AddBranch("voices", branch =>
     {
         branch.SetDescription("People Earshot names by voice instead of \"Speaker N\" (needs diarization).");
@@ -114,6 +114,11 @@ app.Configure(config =>
         branch.AddCommand<StartupStatusCommand>("status").WithDescription("Show whether start-up is enabled.");
     });
     config.AddCommand<UpdateCommand>("update").WithDescription("Check for and install a new version.");
+    config.AddCommand<ConnectCommand>("connect")
+        .WithDescription("Connect Claude or Codex to your meetings: they can search and read them when you ask (MCP server and skill).")
+        .WithExample("connect", "claude")
+        .WithExample("connect", "all")
+        .WithExample("connect", "codex", "--remove");
     config.AddBranch("skill", branch =>
     {
         branch.SetDescription("Agent skill (Claude Code, Codex, Copilot, Gemini CLI, Cursor, Antigravity) that turns a transcript into the work to do in your project.");

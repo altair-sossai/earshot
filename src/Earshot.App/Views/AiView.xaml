@@ -229,13 +229,19 @@
                 </c:SettingRow>
             </c:SettingsCard>
 
-            <!-- AI agents: their summaries, and Claude Code searching the meetings. -->
+            <!-- AI agents: their summaries, and Claude, Codex and others searching the meetings. -->
             <TextBlock Text="{l:T ai.section.agents, Upper=True}" Style="{StaticResource E.SectionHeader}" />
             <c:SettingsCard>
                 <c:SettingRow Label="{l:T details.fromsummary}" Info="{l:T details.fromsummary.info}">
                     <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding Agents.FromSummary}" AutomationProperties.Name="{l:T details.fromsummary}" />
                 </c:SettingRow>
-                <c:SettingRow Label="{l:T ai.mcp}" Info="{l:T ai.mcp.info}" Description="{Binding Agents.McpCommand}">
+                <c:SettingRow Label="{l:T ai.agent.claude}" Info="{l:T ai.agent.info}" Description="{Binding Agents.Claude.StatusText}">
+                    <Button Style="{StaticResource E.Button}" Command="{Binding Agents.Claude.ToggleCommand}" Content="{Binding Agents.Claude.ButtonText}" IsEnabled="{Binding Agents.Claude.CanChange}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T ai.agent.codex}" Info="{l:T ai.agent.info}" Description="{Binding Agents.Codex.StatusText}">
+                    <Button Style="{StaticResource E.Button}" Command="{Binding Agents.Codex.ToggleCommand}" Content="{Binding Agents.Codex.ButtonText}" IsEnabled="{Binding Agents.Codex.CanChange}" />
+                </c:SettingRow>
+                <c:SettingRow Label="{l:T ai.mcp}" Info="{l:T ai.mcp.info}">
                     <Button Style="{StaticResource E.Button}" Command="{Binding Agents.CopyMcpCommand}" AutomationProperties.Name="{l:T common.copy}">
                         <c:IconLabel Kind="ContentCopy" Text="{l:T common.copy}" IconSize="13" />
                     </Button>

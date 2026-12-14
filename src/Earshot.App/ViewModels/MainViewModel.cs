@@ -52,7 +52,7 @@ public sealed partial class MainViewModel : ObservableObject
         Recording = new RecordingViewModel(settings, notifier, monitor.Engine);
         Transcription = new TranscriptionViewModel(settings, notifier);
         Models = new ModelsViewModel(settings, notifier, monitor.Engine);
-        Ai = new AiViewModel(settings, notifier, details, dialogs: dialogs);
+        Ai = new AiViewModel(settings, notifier, details, dialogs: dialogs, engine: monitor.Engine);
         Tasks = new TasksViewModel(settings, notifier, monitor);
         TaskSettings = new TaskSettingsViewModel(settings, notifier, monitor, dialogs);
         People = new PeopleViewModel(settings, notifier, dialogs, Models);

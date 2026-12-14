@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Earshot.App.Localization;
 using Earshot.App.Services;
+using Earshot.Core.Agents;
 using Earshot.Core.Configuration;
 using Earshot.Core.Details;
 using Earshot.Core.Diagnostics;
@@ -495,22 +496,34 @@ public sealed partial class DescribeAllSection : AiSection
     private void Cancel() => Service.Cancel();
 }
 
-/// <summary>AI agents: whether their summaries count as details, and the command that lets Claude Code search the meetings.</summary>
-public sealed partial class AgentsSection(AiViewModel page) : AiSection(page)
+/// <summary>AI agents: whether their summaries count as details, and Claude, Codex and other tools searching the meetings.</summary>
+public sealed partial class AgentsSection(AiViewModel page, EngineClient engine, AgentConnector connector) : AiSection(page)
 {
+    public AgentLink Claude { get; } = new(AgentConnector.Claude, "Claude", engine, page.Notifier, connector);
+
+    public AgentLink Codex { get; } = new(AgentConnector.Codex, "Codex", engine, page.Notifier, connector);
+
     public bool FromSummary
     {
         get => O.Details.FromSummary;
         set => Set(o => o.Details.FromSummary = value);
     }
 
-    /// <summary>The command that lets Claude Code search the meetings (Earshot's MCP server).</summary>
-    public string McpCommand => $"claude mcp add earshot --scope user -- \"{Executables.FindCli() ?? Executables.CliFileName}\" mcp";
+    /// <summary>Earshot's MCP server as other tools (Cursor, VS Code...) take it in their settings.</summary>
+    public string McpEntry =>
+        $"\"earshot\": {{ \"command\": {System.Text.Json.JsonSerializer.Serialize(engine.CliPath ?? Executables.CliFileName)}, \"args\": [\"mcp\"] }}";
+
+    /// <summary>Looks again at whether the agents are connected.</summary>
+    internal void Refresh()
+    {
+        Claude.Refresh();
+        Codex.Refresh();
+    }
 
     [RelayCommand]
     private void CopyMcp()
     {
-        System.Windows.Clipboard.SetText(McpCommand);
+        System.Windows.Clipboard.SetText(McpEntry);
         Notifier.Info(Loc.T("ai.mcp.copied"));
     }
 }

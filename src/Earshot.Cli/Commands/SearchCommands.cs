@@ -170,11 +170,12 @@ public sealed class McpCommand : AsyncCommand<EmptyCommandSettings>
             var exe = Environment.ProcessPath ?? "earshot.exe";
             var json = System.Text.Json.JsonSerializer.Serialize(exe);
             AnsiConsole.MarkupLine("Earshot's MCP server lets AI agents search and read your meetings (read-only, on this computer).");
-            AnsiConsole.MarkupLine("Agents start it themselves. [bold]Claude Code[/]:");
+            AnsiConsole.MarkupLine("Agents start it themselves. [bold]Claude[/] and [bold]Codex[/]:");
             AnsiConsole.WriteLine();
-            AnsiConsole.WriteLine($"  claude mcp add earshot --scope user -- \"{exe}\" mcp");
+            AnsiConsole.WriteLine("  earshot connect claude");
+            AnsiConsole.WriteLine("  earshot connect codex");
             AnsiConsole.WriteLine();
-            AnsiConsole.MarkupLine("[bold]Claude Desktop[/], Cursor, VS Code and others (their MCP JSON configuration):");
+            AnsiConsole.MarkupLine("Cursor, VS Code and others (their MCP JSON configuration):");
             AnsiConsole.WriteLine();
             AnsiConsole.WriteLine($"  \"earshot\": {{ \"command\": {json}, \"args\": [\"mcp\"] }}");
             AnsiConsole.WriteLine();

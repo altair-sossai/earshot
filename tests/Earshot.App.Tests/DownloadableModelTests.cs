@@ -4,6 +4,7 @@ using Earshot.App.ViewModels;
 namespace Earshot.App.Tests;
 
 /// <summary>The rows of the Models and AI summaries pages: their buttons and the download they run.</summary>
+[Collection("Language")]
 public sealed class DownloadableModelTests
 {
     [Fact]

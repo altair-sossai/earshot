@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Earshot.App.Localization;
 using Earshot.App.Services;
+using Earshot.Core.Agents;
 using Earshot.Core.Details;
 using Earshot.Core.Platform;
 using MahApps.Metro.IconPacks;
@@ -76,7 +77,7 @@ public sealed partial class AiViewModel : SettingsPage, IPageShown
     [ObservableProperty]
     private bool _isContactingProvider;
 
-    public AiViewModel(SettingsService settings, Notifier notifier, DetailsService details, ApiKeyVault? vault = null, IDialogs? dialogs = null)
+    public AiViewModel(SettingsService settings, Notifier notifier, DetailsService details, ApiKeyVault? vault = null, IDialogs? dialogs = null, EngineClient? engine = null, AgentConnector? connector = null)
         : base(settings, notifier)
     {
         Vault = vault ?? new ApiKeyVault();
@@ -89,7 +90,7 @@ public sealed partial class AiViewModel : SettingsPage, IPageShown
         Model = new ApiModelPicker(this);
         Local = new LocalModels(this);
         All = new DescribeAllSection(this, details);
-        Agents = new AgentsSection(this);
+        Agents = new AgentsSection(this, engine ?? new EngineClient(), connector ?? AgentConnector.ForThisUser());
         settings.Reloaded += () =>
         {
             foreach (var section in new AiSection[] { Key, Model, Local, All, Agents })
@@ -113,7 +114,7 @@ public sealed partial class AiViewModel : SettingsPage, IPageShown
     /// <summary>Writing the details of every meeting that has none.</summary>
     public DescribeAllSection All { get; }
 
-    /// <summary>AI agents: their summaries, and Claude Code searching the meetings.</summary>
+    /// <summary>AI agents: their summaries, and Claude and Codex searching the meetings.</summary>
     public AgentsSection Agents { get; }
 
     /// <summary>Where the API keys are (the Windows Credential Manager).</summary>
@@ -205,7 +206,11 @@ public sealed partial class AiViewModel : SettingsPage, IPageShown
     /// <summary>Hands a typed key to <see cref="Key"/>, which saves it in the Windows Credential Manager and tests it.</summary>
     public Task SaveKeyAsync(string key) => Key.SaveKeyAsync(key);
 
-    void IPageShown.OnShown() => Refresh();
+    void IPageShown.OnShown()
+    {
+        Refresh();
+        Agents.Refresh();
+    }
 
     public void Refresh()
     {

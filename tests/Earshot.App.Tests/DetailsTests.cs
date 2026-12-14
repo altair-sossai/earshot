@@ -8,6 +8,7 @@ using Earshot.Tests.Support;
 
 namespace Earshot.App.Tests;
 
+[Collection("Language")]
 public sealed class DetailsTests : IDisposable
 {
     private readonly TempDirectory _temp = new();

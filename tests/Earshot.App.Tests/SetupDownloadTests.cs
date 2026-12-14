@@ -11,6 +11,7 @@ using Earshot.Tests.Support;
 namespace Earshot.App.Tests;
 
 /// <summary>A first run that is closed or fails halfway comes back; failed downloads are explained in plain words.</summary>
+[Collection("Language")]
 public sealed class SetupDownloadTests
 {
     private static SettingsService NewSettings(TempDirectory temp)
