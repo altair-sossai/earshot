@@ -33,7 +33,7 @@ src/Earshot.Cli/
     ├── GpuCommands.cs         ← "gpu status | install | remove": el runtime opcional de CUDA
     ├── DetailsCommands.cs     ← "details models | download | run | key": detalles de las reuniones (LLM local o API)
     ├── TasksCommands.cs       ← "tasks replay": la detección de tareas probada en una reunión grabada, como si fuera en vivo
-    └── SkillCommand.cs        ← "skill install": escribe la skill analyze-meeting incrustada para agentes de código
+    └── SkillCommand.cs        ← "skill install": escribe la skill analyze-meeting incrustada para agentes de código; "skill remove": la quita
 ```
 
 Piezas fuera de la carpeta que participan en la misma función:
@@ -219,6 +219,7 @@ La lista completa de comandos, ramas y sus valores por defecto:
 | `update` | `UpdateCommand` | |
 | `connect` | `ConnectCommand` | |
 | `skill install` | `SkillInstallCommand` | `skill` → install |
+| `skill remove` | `SkillRemoveCommand` | `skill` → remove |
 | `vocabulary list / add / remove` | `VocabularyListCommand`, `VocabularyAddCommand`, `VocabularyRemoveCommand` | `vocabulary` → list |
 | `gpu status / install / remove` | `GpuStatusCommand`, `GpuInstallCommand`, `GpuRemoveCommand` | `gpu` → status |
 | `details models / download / run / key` | `DetailsModelsCommand`, `DetailsDownloadCommand`, `DetailsRunCommand`, `DetailsKeyCommand` | `details` → models |
@@ -1612,7 +1613,7 @@ lenguaje local (llama.cpp) o por la API de un proveedor de IA. Estos comandos so
 sin pegar nada en un terminal. `AGENT` es `claude`, `codex` o `all`; `Validate()` rechaza cualquier otra cosa. El comando
 le pasa la ruta del `earshot.exe` instalado a `AgentConnector`, imprime una línea por lugar cambiado e instala también la
 skill para ese agente. Lo ejecutan la configuración inicial de la app y sus botones *Conectar*, y el desinstalador
-ejecuta `connect all --remove`. Ver [agent-skill.md](agent-skill.md#conectar-claude-y-codex-earshot-connect).
+ejecuta `connect all --remove` y `skill remove`. Ver [agent-skill.md](agent-skill.md#conectar-claude-y-codex-earshot-connect).
 
 ## SkillInstallSettings, SkillTarget, SkillTargets, SkillInstallCommand
 

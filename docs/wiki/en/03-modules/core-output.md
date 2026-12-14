@@ -323,6 +323,7 @@ First line `Transcript <start> - <end HH:mm> (<app>, <language>, <model>)[: <tit
 | `TryParseTime(text, out time)` | `754`, `12:34` or `1:02:34`; only the last part may have decimals; minutes and seconds below 60. Used by `earshot transcribe --from/--to`. |
 | `RelinkAudio(transcript, old, new)` | After `recordings move`: replaces `audio: <old>` / `Audio: <old>` with the new folder (exact string replace). |
 | `LinkAudioFiles(transcript, files)` | After `recordings export`: inserts `audio_files:` before the marker and the `Audio:` link after the heading (Markdown), or `Audio files:` after the header (text). Returns false for a file that is not Earshot's or already has audio files. Keeps the file's line endings. |
+| `UnlinkAudioFiles(transcript)` | Before the retention deletes the audio of a transcript that stays: removes those same lines, and nothing else. Keeps the line endings and the file's date. |
 | `MarkdownAlt(image)` | `Screenshot hh:mm:ss - Window`, window on one line, `\`, `[`, `]` escaped (they would end the alt text). |
 | `MarkdownLink(link)` | Plain link, or `<link>` (CommonMark angle brackets) when it has spaces or parentheses, with `<`/`>` percent-encoded. |
 | `OneLine(text)` | Collapses all whitespace (including newlines in window titles) to single spaces. |

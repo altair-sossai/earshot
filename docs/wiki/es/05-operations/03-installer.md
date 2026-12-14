@@ -11,7 +11,7 @@ Carpeta: [`installer/`](../../../../installer)
 
 ```
 installer/
-├── earshot.nsi   ← el script de NSIS: lo que hacen earshot-setup.exe y uninstall.exe (298 líneas)
+├── earshot.nsi   ← el script de NSIS: lo que hacen earshot-setup.exe y uninstall.exe (301 líneas)
 ├── build.ps1     ← encuentra/instala NSIS, compila earshot.nsi y, en la CI, instala + comprueba + desinstala el resultado
 └── path.ps1      ← agrega o quita la carpeta de instalación del PATH del usuario sin alterar nada más
 ```
@@ -494,7 +494,7 @@ FunctionEnd
   compila, pero nunca se alcanza.
 - `ExecShell "open" <url>` abre el navegador predeterminado.
 
-### La sección `-un.Program` (líneas 229–263)
+### La sección `-un.Program` (líneas 229–266)
 
 ```nsis
 Section "-un.Program"
@@ -535,11 +535,16 @@ la ventana es seguro: el grabador es un proceso aparte (`earshot.exe`), ya deten
   ; Claude and Codex no longer look for the meetings here (only the entries that point to this installation).
   nsExec::Exec '"$INSTDIR\earshot.exe" connect all --remove'
   Pop $0
+  ; Nor do the agents keep Earshot's skill (one the user changed stays).
+  nsExec::Exec '"$INSTDIR\earshot.exe" skill remove'
+  Pop $0
 ```
 
 Deshace [`earshot connect`](../03-modules/agent-skill.md#conectar-claude-y-codex-earshot-connect), mientras `earshot.exe`
-todavía existe: la entrada de Earshot sale de la configuración de Claude y de Codex, y todo lo demás se queda. El
-resultado se ignora: un fallo aquí no detiene la desinstalación.
+todavía existe: la entrada de Earshot sale de la configuración de Claude y de Codex, y todo lo demás se queda.
+Después, [`earshot skill remove`](../03-modules/agent-skill.md#quitar-la-skill-earshot-skill-remove) quita la skill
+`analyze-meeting` de sus carpetas, salvo que el usuario la haya cambiado. Los dos resultados se ignoran: un fallo aquí no
+detiene la desinstalación.
 
 ```nsis
   Delete "$INSTDIR\earshot.exe"
@@ -567,7 +572,7 @@ SectionEnd
   de un usuario cuando la carpeta de instalación se eligió mal.)
 - Los accesos directos, App Paths y la entrada de desinstalación van al final.
 
-### La sección `SecData`: borrado opcional de datos (líneas 265–284)
+### La sección `SecData`: borrado opcional de datos (líneas 268–287)
 
 ```nsis
 ; Unticked by default (and in a silent uninstall). Transcripts are never deleted: they may be anywhere.
@@ -605,7 +610,7 @@ SectionEnd
   `Documents\Earshot\Transcripts`). Los modelos o grabaciones movidos a una carpeta personalizada desde los ajustes
   tampoco se borran (README: "logs and recordings kept in the default place").
 
-### `un.onInit` y la descripción (líneas 286–298)
+### `un.onInit` y la descripción (líneas 289–301)
 
 ```nsis
 Function un.onInit

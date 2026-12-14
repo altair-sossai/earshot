@@ -329,6 +329,7 @@ Primera línea `Transcript <start> - <end HH:mm> (<app>, <language>, <model>)[: 
 | `TryParseTime(text, out time)` | `754`, `12:34` o `1:02:34`; solo la última parte puede tener decimales; minutos y segundos por debajo de 60. Lo usa `earshot transcribe --from/--to`. |
 | `RelinkAudio(transcript, old, new)` | Después de `recordings move`: reemplaza `audio: <old>` / `Audio: <old>` por la carpeta nueva (reemplazo exacto de texto). |
 | `LinkAudioFiles(transcript, files)` | Después de `recordings export`: inserta `audio_files:` antes del marcador y el enlace `Audio:` después del título (Markdown), o `Audio files:` después de la cabecera (texto). Devuelve false para un archivo que no es de Earshot o que ya tiene archivos de audio. Conserva los finales de línea del archivo. |
+| `UnlinkAudioFiles(transcript)` | Antes de que la retención borre el audio de una transcripción que se queda: quita esas mismas líneas, y nada más. Conserva los finales de línea y la fecha del archivo. |
 | `MarkdownAlt(image)` | `Screenshot hh:mm:ss - Window`, la ventana en una sola línea, `\`, `[`, `]` escapados (cerrarían el texto alternativo). |
 | `MarkdownLink(link)` | Enlace simple, o `<link>` (corchetes angulares de CommonMark) cuando tiene espacios o paréntesis, con `<`/`>` codificados con porcentaje. |
 | `OneLine(text)` | Reduce todo el espacio en blanco (incluidos los saltos de línea en los títulos de ventana) a espacios simples. |

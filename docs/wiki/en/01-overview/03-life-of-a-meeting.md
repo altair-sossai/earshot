@@ -671,8 +671,8 @@ shortcut's `MarkHere`) through `TrayIcon.ShowForPage`, and a click opens the app
 `RunCommand.RetentionLoopAsync` runs `RetentionService.Run` at start-up and then every hour (on a pool thread,
 `Task.Run`). With `Retention.Days = 30` and the rest as in a new install, it deletes:
 
-- the MP3s of transcripts older than 30 days (`DeleteTranscriptAudio`). The transcript itself stays, with its
-  screenshots, `.summary.md` and `.details.json`; with `DeleteTranscripts` on, it is deleted with all of them (only the
+- the MP3s of transcripts older than 30 days (`DeleteTranscriptAudio`). The transcript itself stays, without the link to the MP3
+  and with its screenshots, `.summary.md` and `.details.json`; with `DeleteTranscripts` on, it is deleted with all of them (only the
   ones written by Earshot: it checks the `generator: Earshot` marker inside the file);
 - session folders older than 30 days that are **done**. Sessions not yet transcribed, including `Failed` ones,
   are never deleted ("their audio is all there is", commit `1faac82`);

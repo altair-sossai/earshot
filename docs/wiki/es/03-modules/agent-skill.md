@@ -13,7 +13,7 @@ skills/analyze-meeting/
 src/Earshot.Cli/
 ├── Earshot.Cli.csproj     ← incrusta SKILL.md en earshot.exe como "Earshot.Skills.analyze-meeting.SKILL.md"
 └── Commands/
-    ├── SkillCommand.cs    ← "earshot skill install": SkillInstallSettings, SkillTarget, SkillTargets, SkillInstallCommand
+    ├── SkillCommand.cs    ← "earshot skill install" y "skill remove": SkillInstallSettings, SkillTarget, SkillTargets, SkillInstallCommand, SkillRemoveCommand
     └── ConnectCommand.cs  ← "earshot connect": Claude y Codex buscan en las reuniones, y reciben también la skill
 src/Earshot.Core/Agents/
 ├── AgentConnector.cs      ← quién está en este ordenador, quién está conectado; conecta y desconecta
@@ -320,7 +320,8 @@ mismo comando: al final de su configuración inicial y detrás de los botones *C
 | Miembro | Comportamiento |
 |---|---|
 | `IsFound(agent)` | Su app, su carpeta de ajustes o su comando está en este ordenador. |
-| `IsConnected(agent, exe)` | Una entrada de ese agente ejecuta **este** `earshot.exe`. En Claude basta con uno de sus lugares. |
+| `Places(agent, exe)` | Un `AgentPlace(Name, Connected)` por cada lugar en que se usa el agente aquí: conectado cuando su entrada ejecuta **este** `earshot.exe`. Claude tiene dos, la app y Claude Code. |
+| `IsConnected(agent, exe)` | Todos esos lugares están conectados. |
 | `Connect(agent, exe)` | Un `AgentStep(Name, Ok, Detail)` por lugar; vacío cuando el agente no está en este ordenador. Una entrada que apunta a otra ruta (Earshot se movió o se reinstaló) se sustituye. |
 | `Disconnect(agent, exe)` | Quita la entrada solo donde ejecuta este `earshot.exe`: la entrada de otra instalación nunca se toca. |
 | `UserHome` | El perfil del usuario, o `<EARSHOT_HOME>\profile` para una copia con su propia carpeta de datos, que nunca llega a los agentes de verdad. |
@@ -333,7 +334,15 @@ MCP escritos en una sola línea en el TOML) se deja como está, con un error que
 [`ConnectCommand`](../../../../src/Earshot.Cli/Commands/ConnectCommand.cs) imprime una línea por paso y después instala
 la skill para el agente que conectó. Un agente pedido por su nombre y no encontrado es un error (código de salida 1); con
 `all`, el que no está se salta. `--remove` deshace las entradas, no la skill; el desinstalador ejecuta
-`earshot connect all --remove` ([Instalador](../05-operations/03-installer.md)).
+`earshot connect all --remove` y después `earshot skill remove` ([Instalador](../05-operations/03-installer.md)).
+
+## Quitar la skill (`earshot skill remove`)
+
+[`SkillRemoveCommand`](../../../../src/Earshot.Cli/Commands/SkillCommand.cs) borra la skill del perfil del usuario, en las
+carpetas de todos los agentes, y cada carpeta `analyze-meeting` que quede vacía. Un archivo que el usuario cambió es suyo y
+se queda. Para saberlo, compara el SHA-256 del archivo (sin contar los finales de línea) con `Published`, la lista de todos
+los `SKILL.md` que Earshot ha publicado: **un cambio en la skill añade ahí su hash**, y una prueba falla hasta que se hace.
+Las copias instaladas con `--project` son de los proyectos y no se buscan.
 
 ## ¿Y si...?
 
@@ -341,7 +350,7 @@ la skill para el agente que conectó. Un agente pedido por su nombre y no encont
 |---|---|
 | No hay ninguna carpeta de agente en el perfil | Instala para Claude Code y en la carpeta compartida `.agents/skills`. |
 | `--agent notepad` | `Validate` falla: `✗ Unknown agent 'notepad'. Use: ...`, código de salida 1, no se escribe nada. |
-| El usuario editó su SKILL.md instalado | Se sobrescribe en el siguiente `skill install`. |
+| El usuario editó su SKILL.md instalado | Se sobrescribe en el siguiente `skill install`; `skill remove` y el desinstalador lo dejan. |
 | `--project` sin carpeta | La carpeta actual. |
 | Un agente distinto de los seis | `--print` y pegar el texto como instrucciones del asistente. |
 | El front matter del resumen está mal formado | El parser de Earshot no obtiene los detalles; la transcripción sigue funcionando. Ver [core-output.md](core-output.md). |
@@ -372,7 +381,7 @@ la skill para el agente que conectó. Un agente pedido por su nombre y no encont
 | `SkillInstallTests.Detects_the_agents_installed_in_the_profile` | Valor por defecto, `.codex` solo, los tres. |
 | `SkillInstallTests.Folders_are_written_once_per_path` | Tres carpetas de usuario; dos carpetas de proyecto, la segunda compartida con Antigravity. |
 | `ConnectTests` (9 pruebas) | La tabla de Codex y la entrada de Claude se crean, cambian de ruta y se quitan mientras lo demás se queda; una ruta con comilla es TOML válido; lo que no se puede cambiar con seguridad se deja como está; un agente que no está aquí no crea nada; Claude Code se conecta con su propio comando (uno falso). |
-| `AgentLinkTests` (App, 3 pruebas) | Un botón conecta y desconecta; un fallo se muestra; un agente que no está aquí no se puede conectar. |
+| `AgentLinkTests` (App, 4 pruebas) | Un botón conecta y desconecta; un fallo se muestra; Claude conectado en un solo lugar dice dónde y ofrece los dos botones; un agente que no está aquí no se puede conectar. |
 
 ## Autoevaluación
 

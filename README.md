@@ -420,7 +420,7 @@ unclear. To record and keep the audio on another drive, for example next to the 
 including any still waiting to be transcribed, and records there from then on. The recordings take about
 230 MB per hour of meeting (two 16 kHz tracks); turn them off with `Audio.KeepAudio = false` (the audio
 next to the transcript stays). Retention deletes the audio next to a transcript together with it, or
-before it with `Retention.DeleteTranscriptAudio`.
+before it with `Retention.DeleteTranscriptAudio` (the transcript then loses its link to the audio).
 
 ## Accuracy and speed
 
@@ -549,6 +549,7 @@ or pass on to someone who was not there.
 earshot skill install                        # for the agents found on this computer
 earshot skill install --agent codex,claude   # specific agents, or --agent all
 earshot skill install --project .            # versioned with one project
+earshot skill remove                         # out of your profile (a file you changed stays)
 ```
 
 | Agent | For every project | With `--project` |
@@ -577,7 +578,7 @@ earshot connect claude            # or codex, or all; --remove undoes it
 
 It adds Earshot to the agent's own settings (`claude_desktop_config.json` and Claude Code's user scope;
 `~/.codex/config.toml`), keeps a copy of each file it changes (`.earshot-backup`) and installs the skill above.
-Restart the agent if it was open. Uninstalling Earshot disconnects them. Cursor, VS Code and others take the same
+Restart the agent if it was open. Uninstalling Earshot disconnects them and removes the skill, unless you changed it. Cursor, VS Code and others take the same
 entry in their MCP JSON configuration (`earshot mcp` in a terminal prints it with your path):
 `"earshot": { "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Earshot\\earshot.exe", "args": ["mcp"] }`.
 

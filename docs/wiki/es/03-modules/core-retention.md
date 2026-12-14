@@ -62,7 +62,7 @@ flowchart TD
     OT --> Each["borra transcripción + capturas + audio + resumen + detalles + tareas"]
     Each --> Empty["RemoveEmptyDirectories (no en dry run)"]
     T -- no --> TA{"¿DeleteTranscriptAudio?"}
-    TA -- sí --> AF["DeleteOldTranscriptAudio: el audio junto a las transcripciones antiguas"]
+    TA -- sí --> AF["DeleteOldTranscriptAudio: el audio junto a las transcripciones antiguas, y los enlaces a él"]
     AF --> Log
     Cut --> A{"¿DeleteAudio?"}
     A -- sí --> OS["SessionStore.All(): Status == Done y terminada < cutoff"]
@@ -280,6 +280,13 @@ foreach (var transcript in TranscriptFiles.Enumerate(root, skipInaccessible: tru
         continue;
     }
 
+    // The links first: a transcript that cannot be changed now (open in another program) keeps its audio until next time.
+    if (!deleter.DryRun && !SafeFile.Try(() => TranscriptWriter.UnlinkAudioFiles(transcript.FullName)))
+    {
+        Log.Warning($"Retention: {transcript.Name} could not be changed; its audio stays for now.");
+        continue;
+    }
+
     foreach (var file in files) { /* deleter.Delete(file), add to deleted, sum the bytes */ }
 }
 ```
@@ -287,8 +294,9 @@ foreach (var transcript in TranscriptFiles.Enumerate(root, skipInaccessible: tru
 Solo se ejecuta cuando las transcripciones se conservan. La antigüedad y la regla del marcador son las de
 `OldTranscripts`; lo que cambia es lo que se va: los archivos `.mp3`/`.wav`, no la transcripción, ni sus capturas, su
 resumen o sus detalles. Como ahora las transcripciones se acumulan para siempre, la pregunta barata ("¿tiene audio?")
-va antes de leer el archivo en busca del marcador. Los enlaces al audio al principio de la transcripción se quedan y ya
-no abren nada.
+va antes de leer el archivo en busca del marcador. Los enlaces al audio al principio de la transcripción se van
+antes (`UnlinkAudioFiles`, que conserva la fecha del archivo, para que la transcripción no parezca reciente). Cuando no se
+puede cambiar, porque otro programa la tiene abierta, su audio espera a la siguiente ejecución.
 
 ### `DeleteOldTaskLists`
 
@@ -495,7 +503,7 @@ Imprime cada ruta (transcripciones, audio de las transcripciones conservadas, gr
 | Grabaciones `Failed` | Su audio es todo lo que hay: reintentar o `earshot retry --discard`. |
 | Cualquier cosa bloqueada o protegida | `SafeFile.Try`: se reintenta a la hora siguiente. |
 | La lista de tareas de una reunión que aún no terminó (`State` distinto de `Done`) | El grabador y la app todavía escriben en ella. |
-| Las transcripciones, cuando `DeleteTranscripts = false` (una instalación nueva) | Solo se va su audio, con `DeleteTranscriptAudio`. |
+| Las transcripciones, cuando `DeleteTranscripts = false` (una instalación nueva) | Solo se va su audio, con `DeleteTranscriptAudio`, y los enlaces a él. |
 | Todo, cuando `Days = 0` y `TaskDetection.KeepDays = 0` | "Conservar para siempre". |
 
 ## ¿Y si...?
@@ -549,6 +557,7 @@ days". Prueba: `Audio_and_transcripts_are_kept_for_30_days_by_default`.
 | `The_summary_an_agent_wrote_goes_with_its_transcript_and_is_never_one_itself` | Un resumen con un marcador copiado no es una transcripción; se va con su transcripción antigua; uno reciente se queda. |
 | `Task_lists_go_after_their_own_days_even_when_the_transcripts_stay` | Con `Days = 0` y `KeepDays = 30`: la lista de 40 días se va (el dry run lista la misma), su transcripción se queda; una lista reciente y una `Live` de 60 días se quedan; `KeepDays = 0` no borra nada; el valor por defecto es 30. |
 | `A_new_install_keeps_the_texts_and_deletes_only_old_audio` | Con `ForNewInstall()`: el MP3 antiguo se va, su transcripción se queda, igual que un MP3 reciente y un MP3 junto a una nota que no es de Earshot; el dry run es igual a la ejecución real. |
+| `A_kept_transcript_no_longer_links_the_audio_that_was_deleted` | En Markdown y en texto: borrado el MP3, la transcripción es exactamente la de una reunión que nunca tuvo uno, con la fecha que tenía; la que está abierta en otro programa conserva su MP3. |
 | `A_configuration_of_an_older_version_keeps_meaning_what_it_meant` | Un archivo sin `DeleteTranscriptAudio`: si conserva las transcripciones, sus MP3 no se borran; si está vacío (`{}`), las transcripciones se siguen borrando. |
 | `Audio_and_transcripts_are_kept_for_30_days_by_default` | Los valores por defecto de la clase de opciones. |
 

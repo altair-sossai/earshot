@@ -12,7 +12,7 @@ Folders: [`tests/Earshot.Tests`](../../../../tests/Earshot.Tests) and
 
 ```
 tests/
-├── Earshot.Tests/                       ← Core and command line: 463 [Fact]/[Theory] + 2 [LocalModelFact]
+├── Earshot.Tests/                       ← Core and command line: 466 [Fact]/[Theory] + 2 [LocalModelFact]
 │   ├── Earshot.Tests.csproj             ← references Earshot.Core and Earshot.Cli (so earshot.exe is built next to the tests)
 │   ├── Support/
 │   │   ├── AudioFactory.cs              ← synthetic audio: sine tones, "words", silence, as 16 kHz WAV files
@@ -28,7 +28,7 @@ tests/
 │   ├── Audio/ Cli/ Configuration/ Details/ Detection/ Diagnostics/ Diarization/
 │   ├── Output/ Pipeline/ Platform/ Retention/ Screenshots/ TaskDetection/ Transcription/ Updates/
 │   └── DurationsTests.cs
-└── Earshot.App.Tests/                   ← the WPF app: 90 [Fact]/[Theory]
+└── Earshot.App.Tests/                   ← the WPF app: 92 [Fact]/[Theory]
     ├── Earshot.App.Tests.csproj         ← UseWPF, references Earshot.Core and Earshot.App, links TempDirectory.cs
     ├── Support/
     │   ├── Fakes.cs                     ← StoppedEngine, StartingEngine, RecordingCli (no recorder is ever started), NoDialogs (every dialog says "no")
@@ -557,7 +557,7 @@ after another. Tests that share global state must be put in the same collection,
 ## Catalog of test classes
 
 Counts are `[Fact]`/`[Theory]` attributes per class (a `[Theory]` with several `[InlineData]` rows counts once
-here but runs once per row). Total: **553** (463 in `Earshot.Tests`, 90 in `Earshot.App.Tests`), plus 2
+here but runs once per row). Total: **558** (466 in `Earshot.Tests`, 92 in `Earshot.App.Tests`), plus 2
 `[LocalModelFact]` that are skipped unless configured.
 
 ### Audio ([module](../03-modules/core-audio.md))
@@ -694,7 +694,7 @@ variable is missing, so these tests show as *skipped* (not silently passing) in 
 | `SafeFileTests` (`Platform/SafeFileTests.cs`) | 7 | Quiet deletes (present, absent, in use), folder delete, `Try`, atomic UTF-8 write without BOM and without leftovers, tried again while somebody is reading the file ([atomic file writes](../08-concepts/atomic-file-writes.md)) |
 | `ShellTests` | 1 | Opening something missing is logged, not thrown |
 | `StartupRegistrationTests` | 1 | The installed Earshot keeps the `Earshot` entry; a copy with its own home gets `Earshot.<hash>`; the test override name (commit `ffd3ac5`) |
-| `RetentionTests` (`Retention/RetentionTests.cs`) | 12 | Old transcripts deleted, recent kept; files Earshot did not write never touched; pending/failed recordings never deleted; companions go with their transcript; dry run counts the same; `0` days keeps everything; 30-day defaults, and a new install that keeps the texts and deletes only old audio; an older version's configuration means the same as before; task lists go after their own days (`TaskDetection.KeepDays`) even when the transcripts stay |
+| `RetentionTests` (`Retention/RetentionTests.cs`) | 13 | Old transcripts deleted, recent kept; files Earshot did not write never touched; pending/failed recordings never deleted; companions go with their transcript; dry run counts the same; `0` days keeps everything; 30-day defaults, and a new install that keeps the texts and deletes only old audio; an older version's configuration means the same as before; task lists go after their own days (`TaskDetection.KeepDays`) even when the transcripts stay |
 | `HotkeyTests` (`Screenshots/ScreenshotTests.cs`) | 3 | Shortcut parsing and rejection; validated only when screenshots are enabled |
 | `ScreenshotTranscriptTests` | 5 | Screenshots placed and linked (angle brackets for spaces), copied next to the transcript, deleted with old transcripts |
 | `ToneTests` | 1 | Feedback sounds are short valid WAV files |
@@ -712,7 +712,7 @@ variable is missing, so these tests show as *skipped* (not silently passing) in 
 | `CtrlCCancellationTests` | 3 | Ctrl+C cancels the current scope, a second press ends the process, outer tokens cancel too |
 | `DashboardWindowTests` | 2 | One dashboard window at a time (test kernel object name); an older recorder never makes it reopen |
 | `RunCommandTests` | 3 | The live status loop redraws after each wait and once at the end |
-| `SkillInstallTests` | 9 | Embedded skill front matter valid; **repository copy equals the embedded one**; description fits every agent; agents map to folders; installed agents detected |
+| `SkillInstallTests` | 11 | Embedded skill front matter valid; **repository copy equals the embedded one**; description fits every agent; agents map to folders; installed agents detected; removing takes out only what Earshot wrote, and this version's skill is on the list that says so |
 | `StaMessageLoopTests` | 4 | The message-loop thread is STA, background, named, and ends on dispose; the tray icon starts and goes away; a screenshot shortcut already taken is reported without waiting |
 | `TrayIconTests` | 12 | Badge, step and tooltip for each state (pure function `TrayIcon.Describe`); menu items; tooltip cut to Windows' limit; balloons announced in order, nothing announced about the initial state |
 
@@ -725,13 +725,13 @@ variable is missing, so these tests show as *skipped* (not silently passing) in 
 | `ThemeTests` | 7 | Follows Windows until the user picks; choices remembered; damaged file → defaults; any accent stays readable; contrast matches WCAG |
 | `SettingsTests` | 10 | Valid changes saved, invalid ones undone; restart banner; reload of changes made by the CLI; audio choices map to the config |
 | `DetailsTests` | 6 | The meeting list reads details as configured; tags searchable; provider key stays in the vault only |
-| `DownloadableModelTests` | 5 | Model rows: buttons, progress, failures explained per exception type, other errors not swallowed |
+| `DownloadableModelTests` | 6 | Model rows: buttons, the check, progress, failures explained per exception type, other errors not swallowed |
 | `EngineClientTests` | 3 | Running the CLI reports success; without it nothing runs; "install update" runs `earshot update` (with `cmd.exe` standing in) |
 | `ExecutablesTests` | 2 | An updated window (`.old`, `.old2`) finds its installed file; the app and CLI find each other |
 | `FrontWindowTests` | 4 | One Earshot window at a time across processes, with test kernel object names |
 | `SetupTests` | 4 | First run writes speaker names in the meetings' language |
 | `SetupDownloadTests` | 14 | The first run, with a fake download: settings saved only after it; failures said and tried again; what is kept, the assistant and the languages become the right settings; texts of the progress, of each failure and of the missing files' banner |
-| `AgentLinkTests` | 3 | The *Connect* / *Disconnect* button of Claude and Codex |
+| `AgentLinkTests` | 4 | The *Connect* / *Disconnect* button of Claude and Codex, and Claude connected in one place only |
 | `StateTests` | 4 | How the status file is shown; the pages that show what changes (*Tasks* and *AI tasks* among them) refresh when opened |
 | `TasksTests` | 11 | A check that changes nothing shown keeps the cards; the tasks of recent meetings shown as cards; the prompt is written in the meetings' language whatever the app's; sending opens the chosen app with the prompt, copies it and marks the task sent; the second button sends to the other app; the buttons follow the settings, the main one first; a tool of the user's becomes a button that opens its link with the prompt; without the app only the prompt is copied; dismissing and restoring is saved; off it says so and turning it on is saved; a project is saved once it has a name and a folder |
 
@@ -813,7 +813,7 @@ dotnet test tests/Earshot.Tests --filter "FullyQualifiedName~LocalModelTests"
 | You add a XAML binding with a typo | `ViewsTests` fails with the binding error line |
 | You log something about a task found | `TaskDetectorTests.The_log_never_holds_what_was_said` fails if words of the meeting (a title, a quote) reach the log |
 | You bump Whisper.net | `AccuracyAndGpuTests.Cuda_runtime_matches_the_whisper_net_version_the_app_is_built_with` fails until `CudaRuntime.Packages` is updated (URL, hash, size) |
-| You edit `skills/analyze-meeting/SKILL.md` | The embedded copy is rebuilt from it; `SkillInstallTests` checks they match and that the description fits every agent |
+| You edit `skills/analyze-meeting/SKILL.md` | The embedded copy is rebuilt from it; `SkillInstallTests` checks they match, that the description fits every agent and that the new hash is in `SkillRemoveCommand.Published` |
 
 ---
 

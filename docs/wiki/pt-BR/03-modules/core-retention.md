@@ -61,7 +61,7 @@ flowchart TD
     OT --> Each["apaga transcrição + capturas + áudio + resumo + detalhes + tarefas"]
     Each --> Empty["RemoveEmptyDirectories (não no dry run)"]
     T -- não --> TA{"DeleteTranscriptAudio?"}
-    TA -- sim --> AF["DeleteOldTranscriptAudio: o áudio ao lado das transcrições antigas"]
+    TA -- sim --> AF["DeleteOldTranscriptAudio: o áudio ao lado das transcrições antigas, e os links para ele"]
     AF --> Log
     Cut --> A{"DeleteAudio?"}
     A -- sim --> OS["SessionStore.All(): Status == Done e terminou < cutoff"]
@@ -279,6 +279,13 @@ foreach (var transcript in TranscriptFiles.Enumerate(root, skipInaccessible: tru
         continue;
     }
 
+    // The links first: a transcript that cannot be changed now (open in another program) keeps its audio until next time.
+    if (!deleter.DryRun && !SafeFile.Try(() => TranscriptWriter.UnlinkAudioFiles(transcript.FullName)))
+    {
+        Log.Warning($"Retention: {transcript.Name} could not be changed; its audio stays for now.");
+        continue;
+    }
+
     foreach (var file in files) { /* deleter.Delete(file), add to deleted, sum the bytes */ }
 }
 ```
@@ -286,7 +293,9 @@ foreach (var transcript in TranscriptFiles.Enumerate(root, skipInaccessible: tru
 Só roda quando as transcrições são mantidas. A idade e a regra do marcador são as de `OldTranscripts`; o que muda é o
 que vai embora: os arquivos `.mp3`/`.wav`, e não a transcrição, as capturas de tela, o resumo ou os detalhes. Como
 agora as transcrições se acumulam para sempre, a pergunta barata ("tem áudio?") vem antes de ler o arquivo atrás do
-marcador. Os links para o áudio no topo da transcrição ficam e já não abrem nada.
+marcador. Os links para o áudio no topo da transcrição saem antes (`UnlinkAudioFiles`, que mantém a data do arquivo, para a
+transcrição não parecer recente). Quando ela não pode ser mudada, porque outro programa a tem aberta, o áudio dela espera
+a próxima execução.
 
 ### `DeleteOldTaskLists`
 
@@ -492,7 +501,7 @@ Ele imprime cada caminho (transcrições, áudio das transcrições mantidas, gr
 | Gravações `Failed` | O áudio é tudo o que existe delas: tentar de novo ou `earshot retry --discard`. |
 | Qualquer coisa bloqueada ou protegida | `SafeFile.Try`: tentada de novo na próxima hora. |
 | A lista de tarefas de uma reunião que ainda não terminou (`State` diferente de `Done`) | O gravador e o app ainda escrevem nela. |
-| As transcrições, quando `DeleteTranscripts = false` (uma instalação nova) | Só o áudio delas vai embora, com `DeleteTranscriptAudio`. |
+| As transcrições, quando `DeleteTranscripts = false` (uma instalação nova) | Só o áudio delas vai embora, com `DeleteTranscriptAudio`, e os links para ele. |
 | Tudo, quando `Days = 0` e `TaskDetection.KeepDays = 0` | "Manter para sempre". |
 
 ## E se...?
@@ -546,6 +555,7 @@ days". Teste: `Audio_and_transcripts_are_kept_for_30_days_by_default`.
 | `The_summary_an_agent_wrote_goes_with_its_transcript_and_is_never_one_itself` | Um resumo com um marcador copiado não é transcrição; vai embora junto com a transcrição antiga; um recente fica. |
 | `Task_lists_go_after_their_own_days_even_when_the_transcripts_stay` | Com `Days = 0` e `KeepDays = 30`: a lista de 40 dias vai embora (o dry run lista a mesma), a transcrição dela fica; uma lista recente e uma `Live` de 60 dias ficam; `KeepDays = 0` não apaga nada; o padrão é 30. |
 | `A_new_install_keeps_the_texts_and_deletes_only_old_audio` | Com `ForNewInstall()`: o MP3 antigo vai embora, a transcrição dele fica, assim como um MP3 recente e um MP3 ao lado de uma anotação que não é do Earshot; dry run igual à execução real. |
+| `A_kept_transcript_no_longer_links_the_audio_that_was_deleted` | Em Markdown e em texto: apagado o MP3, a transcrição é exatamente a de uma reunião que nunca teve um, com a data que tinha; a que está aberta em outro programa mantém o MP3. |
 | `A_configuration_of_an_older_version_keeps_meaning_what_it_meant` | Um arquivo sem `DeleteTranscriptAudio`: se mantém as transcrições, os MP3s delas não são apagados; se está vazio (`{}`), as transcrições continuam sendo apagadas. |
 | `Audio_and_transcripts_are_kept_for_30_days_by_default` | Os padrões da classe de opções. |
 

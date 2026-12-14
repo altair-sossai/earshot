@@ -685,8 +685,8 @@ detected*, *Tasks from the meeting*, *Task marked*) vienen directamente de `Task
 `RunCommand.RetentionLoopAsync` ejecuta `RetentionService.Run` al arrancar y después cada hora (en un thread del
 pool, `Task.Run`). Con `Retention.Days = 30` y lo demás como en una instalación nueva, borra:
 
-- los MP3 de las transcripciones de más de 30 días (`DeleteTranscriptAudio`). La transcripción en sí se queda, con sus
-  capturas de pantalla, `.summary.md` y `.details.json`; con `DeleteTranscripts` activado, se borra junto con todo eso
+- los MP3 de las transcripciones de más de 30 días (`DeleteTranscriptAudio`). La transcripción en sí se queda, sin el
+  enlace al MP3 y con sus capturas de pantalla, `.summary.md` y `.details.json`; con `DeleteTranscripts` activado, se borra junto con todo eso
   (solo las escritas por Earshot: comprueba la marca `generator: Earshot` dentro del archivo);
 - las carpetas de sesión de más de 30 días que están **terminadas**. Las sesiones que aún no se han transcrito,
   incluidas las `Failed`, nunca se borran ("their audio is all there is", commit `1faac82`);

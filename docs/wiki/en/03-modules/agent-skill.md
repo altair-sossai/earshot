@@ -13,7 +13,7 @@ skills/analyze-meeting/
 src/Earshot.Cli/
 ├── Earshot.Cli.csproj     ← embeds SKILL.md in earshot.exe as "Earshot.Skills.analyze-meeting.SKILL.md"
 └── Commands/
-    ├── SkillCommand.cs    ← "earshot skill install": SkillInstallSettings, SkillTarget, SkillTargets, SkillInstallCommand
+    ├── SkillCommand.cs    ← "earshot skill install" and "skill remove": SkillInstallSettings, SkillTarget, SkillTargets, SkillInstallCommand, SkillRemoveCommand
     └── ConnectCommand.cs  ← "earshot connect": Claude and Codex search the meetings, and get the skill too
 src/Earshot.Core/Agents/
 ├── AgentConnector.cs      ← who is on this computer, who is connected; connects and disconnects
@@ -313,7 +313,8 @@ Connecting sends nothing to anyone: the agent starts `earshot.exe mcp` itself, w
 | Member | Behaviour |
 |---|---|
 | `IsFound(agent)` | Its app, its settings folder or its command is on this computer. |
-| `IsConnected(agent, exe)` | An entry of that agent runs **this** `earshot.exe`. For Claude, one of its places is enough. |
+| `Places(agent, exe)` | An `AgentPlace(Name, Connected)` for each place the agent is used in here: connected when its entry runs **this** `earshot.exe`. Claude has two, the app and Claude Code. |
+| `IsConnected(agent, exe)` | All of those places are connected. |
 | `Connect(agent, exe)` | One `AgentStep(Name, Ok, Detail)` per place; empty when the agent is not on this computer. An entry that points to another path (Earshot was moved or installed again) is replaced. |
 | `Disconnect(agent, exe)` | Removes the entry only where it runs this `earshot.exe`: another install's entry is never touched. |
 | `UserHome` | The user's profile, or `<EARSHOT_HOME>\profile` for a copy with its own data folder, which never reaches the real agents. |
@@ -326,7 +327,15 @@ written inline in the TOML) is left as it is, with an error that names it.
 [`ConnectCommand`](../../../../src/Earshot.Cli/Commands/ConnectCommand.cs) prints one line per step, then installs the
 skill for the agent it connected. One agent asked by name and not found is an error (exit 1); with `all`, whoever is not
 there is skipped. `--remove` undoes the entries, not the skill; the uninstaller runs `earshot connect all --remove`
-([Installer](../05-operations/03-installer.md)).
+and then `earshot skill remove` ([Installer](../05-operations/03-installer.md)).
+
+## Removing the skill (`earshot skill remove`)
+
+[`SkillRemoveCommand`](../../../../src/Earshot.Cli/Commands/SkillCommand.cs) deletes the skill from the user's profile, in
+the folders of every agent, and each `analyze-meeting` folder left empty. A file the user changed is theirs and stays. To
+tell, it compares the file's SHA-256 (line ends aside) with `Published`, the list of every `SKILL.md` Earshot has shipped:
+**a change to the skill adds its hash there**, and a test fails until it does. Copies installed with `--project` belong to
+the projects and are not looked for.
 
 ## What if...?
 
@@ -334,7 +343,7 @@ there is skipped. `--remove` undoes the entries, not the skill; the uninstaller 
 |---|---|
 | No agent folder in the profile | Installs for Claude Code and the shared `.agents/skills`. |
 | `--agent notepad` | `Validate` fails: `✗ Unknown agent 'notepad'. Use: ...`, exit 1, nothing written. |
-| The user edited their installed SKILL.md | It is overwritten by the next `skill install`. |
+| The user edited their installed SKILL.md | It is overwritten by the next `skill install`; `skill remove` and the uninstaller leave it. |
 | `--project` without a folder | The current folder. |
 | An agent other than the six | `--print` and paste the text as the assistant's instructions. |
 | The summary's front matter is malformed | Earshot's parser does not get the details; the transcript still works. See [core-output.md](core-output.md). |
@@ -365,7 +374,7 @@ there is skipped. `--remove` undoes the entries, not the skill; the uninstaller 
 | `SkillInstallTests.Detects_the_agents_installed_in_the_profile` | Fallback, `.codex` alone, all three. |
 | `SkillInstallTests.Folders_are_written_once_per_path` | Three user folders; two project folders, the second shared with Antigravity. |
 | `ConnectTests` (9 tests) | Codex's table and Claude's entry are added, moved to a new path and removed while everything else stays; a path with a quote is valid TOML; what cannot be changed safely is left alone; an agent that is not here creates nothing; Claude Code is connected with its own command (a fake one). |
-| `AgentLinkTests` (App, 3 tests) | One button connects and disconnects; a failure is shown; an agent that is not here cannot be connected. |
+| `AgentLinkTests` (App, 4 tests) | One button connects and disconnects; a failure is shown; Claude connected in one place only says where and offers both buttons; an agent that is not here cannot be connected. |
 
 ## Self-check
 

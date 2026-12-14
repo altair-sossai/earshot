@@ -542,6 +542,7 @@ um resumo em linguagem simples de cada reunião ao lado da transcrição (`1400-
 earshot skill install                        # para os agentes encontrados neste computador
 earshot skill install --agent codex,claude   # agentes específicos, ou --agent all
 earshot skill install --project .            # versionada junto com um projeto
+earshot skill remove                         # tira do seu perfil (um arquivo que você mudou fica)
 ```
 
 | Agente | Para todos os projetos | Com `--project` |
@@ -572,7 +573,7 @@ earshot connect claude            # ou codex, ou all; --remove desfaz
 
 Ele acrescenta o Earshot às configurações do próprio agente (`claude_desktop_config.json` e o escopo de usuário do
 Claude Code; `~/.codex/config.toml`), guarda uma cópia de cada arquivo que muda (`.earshot-backup`) e instala a
-skill acima. Reinicie o agente se ele estava aberto. Desinstalar o Earshot desfaz a conexão. Cursor, VS Code e
+skill acima. Reinicie o agente se ele estava aberto. Desinstalar o Earshot desfaz a conexão e remove a skill, a não ser que você a tenha mudado. Cursor, VS Code e
 outros aceitam a mesma entrada na configuração MCP em JSON (`earshot mcp` no Terminal a mostra com o seu caminho):
 `"earshot": { "command": "C:\\Users\\voce\\AppData\\Local\\Programs\\Earshot\\earshot.exe", "args": ["mcp"] }`.
 As ferramentas são `search_meetings` (busca com filtros `since`, `until` e `app`), `list_meetings` (com os

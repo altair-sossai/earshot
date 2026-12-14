@@ -11,7 +11,7 @@ Pasta: [`installer/`](../../../../installer)
 
 ```
 installer/
-├── earshot.nsi   ← o script NSIS: o que o earshot-setup.exe e o uninstall.exe fazem (298 linhas)
+├── earshot.nsi   ← o script NSIS: o que o earshot-setup.exe e o uninstall.exe fazem (301 linhas)
 ├── build.ps1     ← encontra/instala o NSIS, compila o earshot.nsi e, na CI, instala + confere + desinstala o resultado
 └── path.ps1      ← adiciona ou remove a pasta de instalação no PATH do usuário sem mexer em mais nada
 ```
@@ -495,7 +495,7 @@ FunctionEnd
   nunca é alcançado.
 - `ExecShell "open" <url>` abre o navegador padrão.
 
-### Seção `-un.Program` (linhas 229–263)
+### Seção `-un.Program` (linhas 229–266)
 
 ```nsis
 Section "-un.Program"
@@ -536,11 +536,16 @@ separado (`earshot.exe`), já parado acima.
   ; Claude and Codex no longer look for the meetings here (only the entries that point to this installation).
   nsExec::Exec '"$INSTDIR\earshot.exe" connect all --remove'
   Pop $0
+  ; Nor do the agents keep Earshot's skill (one the user changed stays).
+  nsExec::Exec '"$INSTDIR\earshot.exe" skill remove'
+  Pop $0
 ```
 
 Desfaz o [`earshot connect`](../03-modules/agent-skill.md#conectar-o-claude-e-o-codex-earshot-connect), enquanto o
-`earshot.exe` ainda existe: a entrada do Earshot sai das configurações do Claude e do Codex, e todo o resto delas fica. O
-resultado é ignorado: uma falha aqui não para a desinstalação.
+`earshot.exe` ainda existe: a entrada do Earshot sai das configurações do Claude e do Codex, e todo o resto delas fica.
+Depois, o [`earshot skill remove`](../03-modules/agent-skill.md#remover-a-skill-earshot-skill-remove) tira a skill
+`analyze-meeting` das pastas deles, a não ser que o usuário a tenha mudado. Os dois resultados são ignorados: uma falha
+aqui não para a desinstalação.
 
 ```nsis
   Delete "$INSTDIR\earshot.exe"
@@ -567,7 +572,7 @@ SectionEnd
   de um usuário quando a pasta de instalação foi mal escolhida.)
 - Atalhos, App Paths e a entrada de desinstalação saem por último.
 
-### Seção `SecData`: apagar dados, opcional (linhas 265–284)
+### Seção `SecData`: apagar dados, opcional (linhas 268–287)
 
 ```nsis
 ; Unticked by default (and in a silent uninstall). Transcripts are never deleted: they may be anywhere.
@@ -605,7 +610,7 @@ SectionEnd
   padrão, `Documents\Earshot\Transcripts`). Modelos ou gravações movidos para uma pasta personalizada pelas
   configurações também não são apagados (README: "logs e gravações guardados no local padrão").
 
-### `un.onInit` e a descrição (linhas 286–298)
+### `un.onInit` e a descrição (linhas 289–301)
 
 ```nsis
 Function un.onInit

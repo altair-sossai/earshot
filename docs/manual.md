@@ -262,7 +262,8 @@ because it does not know who each "Speaker" is.
   it saves a summary next to the transcript. Those details are usually the best, so they are shown instead.
 - *Search from Claude* and *Search from Codex*: **Connect**, and it can search and read your meetings when you ask
   ("what did we decide on Monday?"). If it is open, close and open it again. **Disconnect** undoes it. It cannot
-  change or delete anything, and nothing is sent until you ask.
+  change or delete anything, and nothing is sent until you ask. *Connected only in: Claude app* (or Claude Code)
+  means the other one still cannot search: **Connect** again does what is missing.
 - *Search from another tool*: **Copy** copies what Cursor, VS Code and others need in their MCP settings.
 
 ## Task detection
@@ -332,7 +333,7 @@ Where everything is kept, and for how long.
 |---|---|
 | **Transcripts** | The *Transcripts folder* (**Change...**) and which *Audio next to the text* (the whole meeting in one file, by default). |
 | **Recordings** | *Keep the recordings* (needed to teach voices from a meeting and to transcribe it again) and where they are. |
-| **Clean-up** | After how many days what is old is deleted (default: 30; 0 = never), and what: the recordings, the MP3s, the transcripts. A new Earshot deletes old audio and keeps the transcripts forever. Only what Earshot created is deleted. |
+| **Clean-up** | After how many days what is old is deleted (default: 30; 0 = never), and what: the recordings, the MP3s, the transcripts. A new Earshot deletes old audio and keeps the transcripts forever (without the link to the MP3 that is gone). Only what Earshot created is deleted. |
 | **Earshot's files** | Opens the settings file (every option, including those not shown in the window) and the logs, useful to understand a problem. |
 
 ## Preferences
@@ -422,7 +423,7 @@ your settings and meetings stay.
 
 **Windows Settings → Apps → Installed apps → Earshot → Uninstall.**
 
-The uninstaller closes Earshot, disconnects Claude and Codex from your meetings and removes the program. By default it **keeps** the settings, downloaded models,
+The uninstaller closes Earshot, disconnects Claude and Codex from your meetings, takes the meeting skill out of them (unless you changed it) and removes the program. By default it **keeps** the settings, downloaded models,
 voices and recordings, in case you install it again. To delete those too, tick **Also delete settings, models,
 voices and recordings**. Your **transcripts are never deleted** by the uninstaller: delete their folder yourself
 if you want.

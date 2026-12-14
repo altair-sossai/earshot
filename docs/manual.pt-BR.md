@@ -275,6 +275,8 @@ pessoa errada, porque ele não sabe quem é cada "Pessoa".
 - *Pesquisar pelo Claude* e *Pesquisar pelo Codex*: clique em **Conectar** e ele passa a pesquisar e ler suas
   reuniões quando você pedir ("o que decidimos na segunda?"). Se ele estiver aberto, feche e abra de novo.
   **Desconectar** desfaz. Ele não consegue mudar nem apagar nada, e nada é enviado até você pedir.
+  *Conectado só em: aplicativo Claude* (ou Claude Code) quer dizer que o outro ainda não pesquisa: clique em
+  **Conectar** para fazer o que falta.
 - *Pesquisar por outra ferramenta*: **Copiar** copia o que o Cursor, o VS Code e outras precisam nas
   configurações de MCP delas.
 
@@ -346,7 +348,7 @@ Onde tudo fica guardado, e por quanto tempo.
 |---|---|
 | **Transcrições** | A *Pasta das transcrições* (**Alterar...**) e qual *Áudio junto do texto* (a reunião inteira num arquivo, por padrão). |
 | **Gravações** | *Guardar as gravações* (necessário para ensinar vozes a partir de uma reunião e para transcrevê-la de novo) e onde elas ficam. |
-| **Limpeza** | Depois de quantos dias o que é antigo é apagado (padrão: 30; 0 = nunca), e o quê: as gravações, os MP3, as transcrições. Um Earshot novo apaga o áudio antigo e guarda as transcrições para sempre. Só é apagado o que o próprio Earshot criou. |
+| **Limpeza** | Depois de quantos dias o que é antigo é apagado (padrão: 30; 0 = nunca), e o quê: as gravações, os MP3, as transcrições. Um Earshot novo apaga o áudio antigo e guarda as transcrições para sempre (sem o link para o MP3 que foi apagado). Só é apagado o que o próprio Earshot criou. |
 | **Arquivos do Earshot** | Abre o arquivo de configurações (todas as opções, inclusive as que não aparecem na janela) e os registros, úteis para entender um problema. |
 
 ## Preferências
@@ -437,7 +439,7 @@ cima: as suas configurações e reuniões continuam lá.
 
 **Configurações do Windows → Aplicativos → Aplicativos instalados → Earshot → Desinstalar.**
 
-O desinstalador fecha o Earshot, desconecta o Claude e o Codex das suas reuniões e remove o programa. Por padrão ele **mantém** as configurações, os modelos
+O desinstalador fecha o Earshot, desconecta o Claude e o Codex das suas reuniões, tira deles a skill de reuniões (a não ser que você a tenha mudado) e remove o programa. Por padrão ele **mantém** as configurações, os modelos
 baixados, as vozes e as gravações, para o caso de você instalar de novo. Para apagar isso também, marque
 **Apagar também configurações, modelos, vozes e gravações**. As suas **transcrições nunca são apagadas** pelo
 desinstalador: apague a pasta delas você mesmo, se quiser.

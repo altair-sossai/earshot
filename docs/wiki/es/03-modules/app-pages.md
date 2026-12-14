@@ -758,7 +758,8 @@ Un `ObservableObject` abstracto para una fila de la plantilla `E.ModelRow`. Subc
 |---|---|
 | `IsDownloaded`, `IsInUse`, `IsDownloading`, `Progress` | `[ObservableProperty]`; los tres primeros llaman a `Changed()` desde sus hooks `On...Changed` |
 | `CanDownload` | `!IsDownloaded && !IsDownloading` (botón Descargar) |
-| `CanUse` | `IsDownloaded && !IsInUse` (botón Usar; un icono de marca cuando está en uso) |
+| `CanUse` | `IsDownloaded && !IsInUse` (botón Usar) |
+| `IsReady` | `IsDownloaded && IsInUse` (la marca verde: el modelo elegido todavía puede estar esperando su descarga) |
 | `Name`, `Description`, `Size` | Abstractos |
 | `DownloadCommand`, `UseCommand` | Llaman a los abstractos `DownloadThisAsync()` / `UseThis()`, "que ejecuta la página dueña de la lista" |
 
@@ -1023,7 +1024,7 @@ después quién puede buscar en las reuniones:
 
 | Miembro | Significado |
 |---|---|
-| `Claude`, `Codex` | Un `AgentLink` cada uno ([`AgentLink.cs`](../../../../src/Earshot.App/ViewModels/AgentLink.cs)): `IsFound`, `IsConnected`, `StatusText` ("Conectado", "No conectado", "… no se encontró en este equipo") y `ToggleCommand`, el botón *Conectar* / *Desconectar* |
+| `Claude`, `Codex` | Un `AgentLink` cada uno ([`AgentLink.cs`](../../../../src/Earshot.App/ViewModels/AgentLink.cs)): `IsFound`, `IsConnected`, `StatusText` ("Conectado", "Conectado solo en: …", "No conectado", "… no se encontró en este equipo") y `ToggleCommand`, el botón *Conectar* / *Desconectar*. Con `IsPartial` (Claude conectado en su app y no en Claude Code, o al revés), *Conectar* hace el lugar que falta y un segundo botón, `DisconnectCommand`, deshace el otro |
 | `McpEntry`, `CopyMcpCommand` | Para otras herramientas (Cursor, VS Code...): la entrada JSON del servidor MCP de Earshot, puesta en el portapapeles |
 
 `AgentLink` solo mira a través de `AgentConnector`; para cambiar algo ejecuta `earshot connect <agente>` (`--remove` para
@@ -1396,10 +1397,10 @@ Todas en [`tests/Earshot.App.Tests/`](../../../../tests/Earshot.App.Tests/).
 | `StateTests` | `StatusMonitor.Describe`, los textos de `HomeViewModel.Describe`, `Durations.Short`, qué páginas implementan `IPageShown` |
 | `SettingsTests` (a nivel de página) | La asociación de `FilesViewModel.TranscriptAudio`; un `Speakers` inválido se deshace con un error; el modo de grabación muestra el banner de reinicio; un micrófono desconectado aparece como faltante; las reuniones antiguas no ofrecen al usuario como hablante |
 | `DetailsTests` | `WithDetails`; títulos y fuentes de `MeetingItem`; comillas en la búsqueda por etiqueta; los interruptores de la página de IA guardan y hay que descargar un modelo; el flujo completo proveedor/clave/modelo con una bóveda privada y `TestKey`/`ListModels` falsos |
-| `DownloadableModelTests` | Reglas de `CanDownload`/`CanUse` y notificaciones; los comandos llaman al dueño; `RunDownloadAsync` con éxito, los fallos esperados y los errores inesperados relanzados |
+| `DownloadableModelTests` | Reglas de `CanDownload`/`CanUse`/`IsReady` y notificaciones; los comandos llaman al dueño; `RunDownloadAsync` con éxito, los fallos esperados y los errores inesperados relanzados |
 | `SetupTests` | `UseLabelsFor` para pt, es, otros idiomas y etiquetas ya cambiadas |
 | `SetupDownloadTests` | La configuración inicial con una descarga y un grabador falsos: los ajustes se guardan solo después de la descarga; un fallo mantiene la ventana abierta y se reintenta; otro modelo detiene la descarga y empieza la suya; por defecto solo se va el audio antiguo y no se conecta ningún asistente; el asistente se conecta al final y es el botón principal de las tareas; las reuniones siguen el idioma de la aplicación. También los textos del progreso, de cada fallo y del banner de los archivos que faltan |
-| `AgentLinkTests` | Un solo botón conecta y desconecta; un fallo se dice; un agente que no está aquí no se puede conectar |
+| `AgentLinkTests` | Un solo botón conecta y desconecta; un fallo se dice; Claude conectado en un solo lugar; un agente que no está aquí no se puede conectar |
 | `TasksTests` | Tarjetas de una reunión reciente y la línea de estado en el idioma de la app; una verificación que no cambia nada de lo que se ve conserva las tarjetas; enviar abre `codex://` o `claude://code/new?` con el prompt, lo copia y marca la tarea como enviada; los botones siguen los ajustes, el principal primero; una herramienta del usuario se vuelve botón solo con un enlace válido; sin la app solo se copia el prompt; Descartar y Restaurar se guardan; desactivada lo dice, y activarla se guarda; un proyecto se guarda cuando tiene nombre y carpeta |
 
 Las dos vistas de tareas no están en `Every_page_loads`; las presenta (con la comprobación de errores de binding)

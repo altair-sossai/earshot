@@ -274,7 +274,8 @@ frase a la persona equivocada, porque no sabe quién es cada "Persona".
   muestran ellos.
 - *Buscar desde Claude* y *Buscar desde Codex*: haz clic en **Conectar** y podrá buscar y leer tus reuniones cuando
   se lo pidas ("¿qué decidimos el lunes?"). Si está abierto, ciérralo y ábrelo de nuevo. **Desconectar** lo
-  deshace. No puede cambiar ni borrar nada, y no se envía nada hasta que lo pidas.
+  deshace. No puede cambiar ni borrar nada, y no se envía nada hasta que lo pidas. *Conectado solo en: aplicación
+  Claude* (o Claude Code) significa que el otro todavía no busca: haz clic en **Conectar** para hacer lo que falta.
 - *Buscar desde otra herramienta*: **Copiar** copia lo que Cursor, VS Code y otras necesitan en su configuración
   de MCP.
 
@@ -346,7 +347,7 @@ Dónde se guarda todo, y durante cuánto tiempo.
 |---|---|
 | **Transcripciones** | La *Carpeta de transcripciones* (**Cambiar...**) y qué *Audio junto al texto* (la reunión completa en un archivo, por defecto). |
 | **Grabaciones** | *Guardar las grabaciones* (necesario para enseñar voces desde una reunión y para transcribirla de nuevo) y dónde están. |
-| **Limpieza** | Después de cuántos días se borra lo antiguo (por defecto: 30; 0 = nunca), y qué: las grabaciones, los MP3, las transcripciones. Un Earshot nuevo borra el audio antiguo y guarda las transcripciones para siempre. Solo se borra lo que el propio Earshot creó. |
+| **Limpieza** | Después de cuántos días se borra lo antiguo (por defecto: 30; 0 = nunca), y qué: las grabaciones, los MP3, las transcripciones. Un Earshot nuevo borra el audio antiguo y guarda las transcripciones para siempre (sin el enlace al MP3 que se borró). Solo se borra lo que el propio Earshot creó. |
 | **Archivos de Earshot** | Abre el archivo de configuración (todas las opciones, incluso las que no aparecen en la ventana) y los registros, útiles para entender un problema. |
 
 ## Preferencias
@@ -438,7 +439,7 @@ descargar y ejecutar el nuevo instalador encima del anterior: tu configuración 
 
 **Configuración de Windows → Aplicaciones → Aplicaciones instaladas → Earshot → Desinstalar.**
 
-El desinstalador cierra Earshot, desconecta Claude y Codex de tus reuniones y elimina el programa. Por defecto **conserva** la configuración, los modelos
+El desinstalador cierra Earshot, desconecta Claude y Codex de tus reuniones, les quita la skill de reuniones (salvo que la hayas cambiado) y elimina el programa. Por defecto **conserva** la configuración, los modelos
 descargados, las voces y las grabaciones, por si lo vuelves a instalar. Para borrarlos también, marca la opción
 de borrar también la configuración, los modelos, las voces y las grabaciones. Tus **transcripciones nunca las
 borra** el desinstalador: borra su carpeta tú mismo si quieres.

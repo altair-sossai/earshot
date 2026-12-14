@@ -12,7 +12,7 @@ Pastas: [`tests/Earshot.Tests`](../../../../tests/Earshot.Tests) e
 
 ```
 tests/
-├── Earshot.Tests/                       ← Core e linha de comando: 463 [Fact]/[Theory] + 2 [LocalModelFact]
+├── Earshot.Tests/                       ← Core e linha de comando: 466 [Fact]/[Theory] + 2 [LocalModelFact]
 │   ├── Earshot.Tests.csproj             ← referencia Earshot.Core e Earshot.Cli (para o earshot.exe ser compilado junto dos testes)
 │   ├── Support/
 │   │   ├── AudioFactory.cs              ← áudio sintético: tons senoidais, "palavras", silêncio, como arquivos WAV de 16 kHz
@@ -28,7 +28,7 @@ tests/
 │   ├── Audio/ Cli/ Configuration/ Details/ Detection/ Diagnostics/ Diarization/
 │   ├── Output/ Pipeline/ Platform/ Retention/ Screenshots/ TaskDetection/ Transcription/ Updates/
 │   └── DurationsTests.cs
-└── Earshot.App.Tests/                   ← o app WPF: 90 [Fact]/[Theory]
+└── Earshot.App.Tests/                   ← o app WPF: 92 [Fact]/[Theory]
     ├── Earshot.App.Tests.csproj         ← UseWPF, referencia Earshot.Core e Earshot.App, faz link do TempDirectory.cs
     ├── Support/
     │   ├── Fakes.cs                     ← StoppedEngine, StartingEngine, RecordingCli (nenhum gravador é iniciado de verdade), NoDialogs (todo diálogo responde "não")
@@ -564,7 +564,7 @@ sozinha:
 ## Catálogo das classes de teste
 
 As contagens são de atributos `[Fact]`/`[Theory]` por classe (uma `[Theory]` com várias linhas `[InlineData]` conta uma
-vez aqui, mas roda uma vez por linha). Total: **553** (463 no `Earshot.Tests`, 90 no `Earshot.App.Tests`), mais 2
+vez aqui, mas roda uma vez por linha). Total: **558** (466 no `Earshot.Tests`, 92 no `Earshot.App.Tests`), mais 2
 `[LocalModelFact]` que são pulados a não ser que estejam configurados.
 
 ### Áudio ([módulo](../03-modules/core-audio.md))
@@ -701,7 +701,7 @@ está ausente, para que esses testes apareçam como *pulados* (e não passando e
 | `SafeFileTests` (`Platform/SafeFileTests.cs`) | 7 | Deletes silenciosos (presente, ausente, em uso), delete de pasta, `Try`, escrita UTF-8 atômica sem BOM e sem sobras, tentada de novo enquanto alguém está lendo o arquivo ([escritas atômicas de arquivo](../08-concepts/atomic-file-writes.md)) |
 | `ShellTests` | 1 | Abrir algo que não existe é registrado no log, não lança exceção |
 | `StartupRegistrationTests` | 1 | O Earshot instalado mantém a entrada `Earshot`; uma cópia com a sua própria pasta ganha `Earshot.<hash>`; o nome de substituição para testes (commit `ffd3ac5`) |
-| `RetentionTests` (`Retention/RetentionTests.cs`) | 12 | Transcrições antigas apagadas, recentes mantidas; arquivos que o Earshot não escreveu nunca são tocados; gravações pendentes/com falha nunca apagadas; os acompanhantes vão junto com a sua transcrição; o dry run conta o mesmo; `0` dias mantém tudo; padrões de 30 dias, e uma instalação nova que mantém os textos e apaga só o áudio antigo; a configuração de uma versão anterior continua valendo o mesmo; as listas de tarefas vão embora depois dos seus próprios dias (`TaskDetection.KeepDays`) mesmo quando as transcrições ficam |
+| `RetentionTests` (`Retention/RetentionTests.cs`) | 13 | Transcrições antigas apagadas, recentes mantidas; arquivos que o Earshot não escreveu nunca são tocados; gravações pendentes/com falha nunca apagadas; os acompanhantes vão junto com a sua transcrição; o dry run conta o mesmo; `0` dias mantém tudo; padrões de 30 dias, e uma instalação nova que mantém os textos e apaga só o áudio antigo; a configuração de uma versão anterior continua valendo o mesmo; as listas de tarefas vão embora depois dos seus próprios dias (`TaskDetection.KeepDays`) mesmo quando as transcrições ficam |
 | `HotkeyTests` (`Screenshots/ScreenshotTests.cs`) | 3 | Leitura e rejeição de atalhos; validado só quando as capturas de tela estão ligadas |
 | `ScreenshotTranscriptTests` | 5 | Capturas de tela posicionadas e com link (sinais de menor/maior para espaços), copiadas ao lado da transcrição, apagadas junto com as transcrições antigas |
 | `ToneTests` | 1 | Os sons de retorno são arquivos WAV curtos e válidos |
@@ -719,7 +719,7 @@ está ausente, para que esses testes apareçam como *pulados* (e não passando e
 | `CtrlCCancellationTests` | 3 | O Ctrl+C cancela o escopo atual, um segundo aperto termina o processo, tokens de fora também cancelam |
 | `DashboardWindowTests` | 2 | Uma janela do painel por vez (nome de objeto do kernel de teste); um gravador mais antigo nunca a faz reabrir |
 | `RunCommandTests` | 3 | O laço de status ao vivo redesenha depois de cada espera e uma vez no fim |
-| `SkillInstallTests` | 9 | Front matter da skill embutida válido; **a cópia do repositório é igual à embutida**; a descrição cabe em todo agente; agentes mapeados para pastas; agentes instalados detectados |
+| `SkillInstallTests` | 11 | Front matter da skill embutida válido; **a cópia do repositório é igual à embutida**; a descrição cabe em todo agente; agentes mapeados para pastas; agentes instalados detectados; remover tira só o que o Earshot escreveu, e a skill desta versão está na lista que diz isso |
 | `StaMessageLoopTests` | 4 | A thread do message loop é STA, de segundo plano, com nome, e termina no dispose; o ícone perto do relógio inicia e some; um atalho de captura de tela já ocupado é informado sem esperar |
 | `TrayIconTests` | 12 | Selo, etapa e tooltip para cada estado (função pura `TrayIcon.Describe`); itens do menu; tooltip cortado no limite do Windows; balões anunciados em ordem, nada anunciado sobre o estado inicial |
 
@@ -732,13 +732,13 @@ está ausente, para que esses testes apareçam como *pulados* (e não passando e
 | `ThemeTests` | 7 | Segue o Windows até o usuário escolher; escolhas lembradas; arquivo danificado → padrões; qualquer cor de destaque continua legível; o contraste atende ao WCAG |
 | `SettingsTests` | 10 | Mudanças válidas salvas, inválidas desfeitas; banner de reinício; recarga das mudanças feitas pela CLI; as escolhas de áudio são mapeadas para a configuração |
 | `DetailsTests` | 6 | A lista de reuniões lê os detalhes conforme configurado; tags pesquisáveis; a chave do provedor fica só no cofre |
-| `DownloadableModelTests` | 5 | Linhas de modelo: botões, progresso, falhas explicadas por tipo de exceção, outros erros não engolidos |
+| `DownloadableModelTests` | 6 | Linhas de modelo: botões, o check, progresso, falhas explicadas por tipo de exceção, outros erros não engolidos |
 | `EngineClientTests` | 3 | Rodar a CLI informa sucesso; sem ela nada roda; "install update" roda `earshot update` (com o `cmd.exe` fazendo o papel) |
 | `ExecutablesTests` | 2 | Uma janela atualizada (`.old`, `.old2`) encontra o seu arquivo instalado; o app e a CLI se encontram |
 | `FrontWindowTests` | 4 | Uma janela do Earshot por vez entre processos, com nomes de objetos do kernel de teste |
 | `SetupTests` | 4 | A primeira execução escreve os nomes dos falantes no idioma das reuniões |
 | `SetupDownloadTests` | 14 | A primeira execução, com um download falso: as configurações só são salvas depois dele; falhas são ditas e tentadas de novo; o que fica guardado, o assistente e os idiomas viram as configurações certas; os textos do progresso, de cada falha e do banner dos arquivos que faltam |
-| `AgentLinkTests` | 3 | O botão *Conectar* / *Desconectar* do Claude e do Codex |
+| `AgentLinkTests` | 4 | O botão *Conectar* / *Desconectar* do Claude e do Codex, e o Claude conectado em um lugar só |
 | `StateTests` | 4 | Como o arquivo de status é mostrado; as páginas que mostram o que muda (*Tarefas* e *Tarefas com IA* entre elas) se atualizam quando abertas |
 | `TasksTests` | 11 | Uma verificação que não muda nada do que é mostrado mantém os cartões; as tarefas das reuniões recentes mostradas como cartões; o prompt é escrito no idioma das reuniões, seja qual for o do app; enviar abre o app escolhido com o prompt, copia-o e marca a tarefa como enviada; o segundo botão envia para o outro app; os botões seguem as configurações, o principal primeiro; uma ferramenta do usuário vira um botão que abre o link dela com o prompt; sem o app só o prompt é copiado; descartar e restaurar é salvo; desligada ela diz isso, e ligá-la é salvo; um projeto é salvo assim que tem um nome e uma pasta |
 
@@ -820,7 +820,7 @@ dotnet test tests/Earshot.Tests --filter "FullyQualifiedName~LocalModelTests"
 | Você acrescenta um binding XAML com erro de digitação | O `ViewsTests` falha com a linha do erro de binding |
 | Você atualiza o Whisper.net | O `AccuracyAndGpuTests.Cuda_runtime_matches_the_whisper_net_version_the_app_is_built_with` falha até o `CudaRuntime.Packages` ser atualizado (URL, hash, tamanho) |
 | Você registra no log algo sobre uma tarefa encontrada | O `TaskDetectorTests.The_log_never_holds_what_was_said` falha se palavras da reunião (um título, uma citação) chegarem ao log |
-| Você edita o `skills/analyze-meeting/SKILL.md` | A cópia embutida é recompilada a partir dele; o `SkillInstallTests` confere se elas batem e se a descrição cabe em todo agente |
+| Você edita o `skills/analyze-meeting/SKILL.md` | A cópia embutida é recompilada a partir dele; o `SkillInstallTests` confere se elas batem, se a descrição cabe em todo agente e se o hash novo está em `SkillRemoveCommand.Published` |
 
 ---
 

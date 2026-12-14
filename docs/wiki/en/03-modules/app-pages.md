@@ -739,7 +739,8 @@ An abstract `ObservableObject` for one row of the `E.ModelRow` template. Subclas
 |---|---|
 | `IsDownloaded`, `IsInUse`, `IsDownloading`, `Progress` | `[ObservableProperty]`; the first three call `Changed()` from their `On...Changed` hooks |
 | `CanDownload` | `!IsDownloaded && !IsDownloading` (Download button) |
-| `CanUse` | `IsDownloaded && !IsInUse` (Use button; a check icon when in use) |
+| `CanUse` | `IsDownloaded && !IsInUse` (Use button) |
+| `IsReady` | `IsDownloaded && IsInUse` (the green check: the chosen model can still be waiting for its download) |
 | `Name`, `Description`, `Size` | Abstract |
 | `DownloadCommand`, `UseCommand` | Call the abstract `DownloadThisAsync()` / `UseThis()` — "which the page that owns the list carries out" |
 
@@ -999,7 +1000,7 @@ the meetings:
 
 | Member | Meaning |
 |---|---|
-| `Claude`, `Codex` | An `AgentLink` each ([`AgentLink.cs`](../../../../src/Earshot.App/ViewModels/AgentLink.cs)): `IsFound`, `IsConnected`, `StatusText` ("Connected", "Not connected", "… was not found on this computer") and `ToggleCommand`, the button *Connect* / *Disconnect* |
+| `Claude`, `Codex` | An `AgentLink` each ([`AgentLink.cs`](../../../../src/Earshot.App/ViewModels/AgentLink.cs)): `IsFound`, `IsConnected`, `StatusText` ("Connected", "Connected only in: …", "Not connected", "… was not found on this computer") and `ToggleCommand`, the button *Connect* / *Disconnect*. With `IsPartial` (Claude connected in its app and not in Claude Code, or the other way round), *Connect* does the missing place and a second button, `DisconnectCommand`, undoes the other |
 | `McpEntry`, `CopyMcpCommand` | For other tools (Cursor, VS Code...): the JSON entry of Earshot's MCP server, put on the clipboard |
 
 `AgentLink` only looks through `AgentConnector`; to change something it runs `earshot connect <agent>` (`--remove` to
@@ -1360,10 +1361,10 @@ All in [`tests/Earshot.App.Tests/`](../../../../tests/Earshot.App.Tests/).
 | `StateTests` | `StatusMonitor.Describe`, `HomeViewModel.Describe` strings, `Durations.Short`, which pages implement `IPageShown` |
 | `SettingsTests` (page-level) | `FilesViewModel.TranscriptAudio` mapping; invalid `Speakers` is undone with an error; trigger mode raises the restart banner; an unplugged microphone is listed as missing; older meetings do not offer the user as a speaker |
 | `DetailsTests` | `WithDetails`; `MeetingItem` titles and sources; tag search quoting; the AI page's switches save and a model must be downloaded; the full provider/key/model flow with a private vault and fake `TestKey`/`ListModels` |
-| `DownloadableModelTests` | `CanDownload`/`CanUse` rules and notifications; commands call the owner; `RunDownloadAsync` success, the expected failures, and unexpected errors re-thrown |
+| `DownloadableModelTests` | `CanDownload`/`CanUse`/`IsReady` rules and notifications; commands call the owner; `RunDownloadAsync` success, the expected failures, and unexpected errors re-thrown |
 | `SetupTests` | `UseLabelsFor` for pt, es, other languages and labels already changed |
 | `SetupDownloadTests` | The setup with a fake download and recorder: settings saved only after the download; a failure keeps the setup open and is tried again; another model stops the download and starts its own; by default only old audio goes and no assistant is connected; the assistant is connected at the end and is the tasks' main button; the meetings follow the app's language. Also the texts of the progress, of each failure and of the missing files' banner |
-| `AgentLinkTests` | One button connects and disconnects; a failure is said; an agent that is not here cannot be connected |
+| `AgentLinkTests` | One button connects and disconnects; a failure is said; Claude connected in one place only; an agent that is not here cannot be connected |
 | `TasksTests` | Cards of a recent meeting and the status line in the app's language; a check that changes nothing shown keeps the cards; sending opens `codex://` or `claude://code/new?` with the prompt, copies it and marks the task sent; buttons follow the settings, main one first; a tool of the user's becomes a button only with a valid link; without the app only the prompt is copied; Dismiss and Restore are saved; Off says so and turning it on is saved; a project is saved once it has a name and a folder |
 
 The two task views are not in `Every_page_loads`; they are laid out (with the binding-error check) by

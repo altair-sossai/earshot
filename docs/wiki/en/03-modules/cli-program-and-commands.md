@@ -33,7 +33,7 @@ src/Earshot.Cli/
     ├── GpuCommands.cs         ← "gpu status | install | remove": the optional CUDA runtime
     ├── DetailsCommands.cs     ← "details models | download | run | key": meeting details (local LLM or API)
     ├── TasksCommands.cs       ← "tasks replay": task detection tried on a recorded meeting, as if it were live
-    └── SkillCommand.cs        ← "skill install": writes the embedded analyze-meeting skill for coding agents
+    └── SkillCommand.cs        ← "skill install": writes the embedded analyze-meeting skill for coding agents; "skill remove": takes it out
 ```
 
 Pieces outside the folder that take part in the same feature:
@@ -219,6 +219,7 @@ The full list of commands, branches and their defaults:
 | `update` | `UpdateCommand` | |
 | `connect` | `ConnectCommand` | |
 | `skill install` | `SkillInstallCommand` | `skill` → install |
+| `skill remove` | `SkillRemoveCommand` | `skill` → remove |
 | `vocabulary list / add / remove` | `VocabularyListCommand`, `VocabularyAddCommand`, `VocabularyRemoveCommand` | `vocabulary` → list |
 | `gpu status / install / remove` | `GpuStatusCommand`, `GpuInstallCommand`, `GpuRemoveCommand` | `gpu` → status |
 | `details models / download / run / key` | `DetailsModelsCommand`, `DetailsDownloadCommand`, `DetailsRunCommand`, `DetailsKeyCommand` | `details` → models |
@@ -1598,7 +1599,7 @@ AI provider's API. These commands are the terminal side of [core-details.md](cor
 pasting anything in a terminal. `AGENT` is `claude`, `codex` or `all`; `Validate()` refuses anything else. The command
 hands the path of the installed `earshot.exe` to `AgentConnector`, prints one line per place changed and installs the
 skill for that agent too. The app's setup and its *Connect* buttons run it, and the uninstaller runs
-`connect all --remove`. See [agent-skill.md](agent-skill.md#connecting-claude-and-codex-earshot-connect).
+`connect all --remove` and `skill remove`. See [agent-skill.md](agent-skill.md#connecting-claude-and-codex-earshot-connect).
 
 ## SkillInstallSettings, SkillTarget, SkillTargets, SkillInstallCommand
 

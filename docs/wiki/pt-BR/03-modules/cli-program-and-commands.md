@@ -33,7 +33,7 @@ src/Earshot.Cli/
     ├── GpuCommands.cs         ← "gpu status | install | remove": o runtime CUDA opcional
     ├── DetailsCommands.cs     ← "details models | download | run | key": detalhes da reunião (LLM local ou API)
     ├── TasksCommands.cs       ← "tasks replay": a detecção de tarefas testada numa reunião gravada, como se fosse ao vivo
-    └── SkillCommand.cs        ← "skill install": grava a skill analyze-meeting embutida para agentes de código
+    └── SkillCommand.cs        ← "skill install": grava a skill analyze-meeting embutida para agentes de código; "skill remove": tira-a
 ```
 
 Peças fora da pasta que participam da mesma funcionalidade:
@@ -220,6 +220,7 @@ A lista completa de comandos, ramos e seus padrões:
 | `update` | `UpdateCommand` | |
 | `connect` | `ConnectCommand` | |
 | `skill install` | `SkillInstallCommand` | `skill` → install |
+| `skill remove` | `SkillRemoveCommand` | `skill` → remove |
 | `vocabulary list / add / remove` | `VocabularyListCommand`, `VocabularyAddCommand`, `VocabularyRemoveCommand` | `vocabulary` → list |
 | `gpu status / install / remove` | `GpuStatusCommand`, `GpuInstallCommand`, `GpuRemoveCommand` | `gpu` → status |
 | `details models / download / run / key` | `DetailsModelsCommand`, `DetailsDownloadCommand`, `DetailsRunCommand`, `DetailsKeyCommand` | `details` → models |
@@ -1613,7 +1614,7 @@ local (llama.cpp) ou pela API de um provedor de IA. Estes comandos são o lado d
 colar nada num terminal. `AGENT` é `claude`, `codex` ou `all`; o `Validate()` recusa qualquer outra coisa. O comando
 passa o caminho do `earshot.exe` instalado para o `AgentConnector`, imprime uma linha por lugar alterado e instala
 também a skill para aquele agente. A configuração inicial do app e os botões *Conectar* dele o executam, e o
-desinstalador roda `connect all --remove`. Veja [agent-skill.md](agent-skill.md#conectar-o-claude-e-o-codex-earshot-connect).
+desinstalador roda `connect all --remove` e `skill remove`. Veja [agent-skill.md](agent-skill.md#conectar-o-claude-e-o-codex-earshot-connect).
 
 ## SkillInstallSettings, SkillTarget, SkillTargets, SkillInstallCommand
 

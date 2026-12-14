@@ -61,7 +61,7 @@ flowchart TD
     OT --> Each["delete transcript + screenshots + audio + summary + details + tasks"]
     Each --> Empty["RemoveEmptyDirectories (not in dry run)"]
     T -- no --> TA{"DeleteTranscriptAudio?"}
-    TA -- yes --> AF["DeleteOldTranscriptAudio: the audio next to old transcripts"]
+    TA -- yes --> AF["DeleteOldTranscriptAudio: the audio next to old transcripts, and the links to it"]
     AF --> Log
     Cut --> A{"DeleteAudio?"}
     A -- yes --> OS["SessionStore.All(): Status == Done and ended < cutoff"]
@@ -278,6 +278,13 @@ foreach (var transcript in TranscriptFiles.Enumerate(root, skipInaccessible: tru
         continue;
     }
 
+    // The links first: a transcript that cannot be changed now (open in another program) keeps its audio until next time.
+    if (!deleter.DryRun && !SafeFile.Try(() => TranscriptWriter.UnlinkAudioFiles(transcript.FullName)))
+    {
+        Log.Warning($"Retention: {transcript.Name} could not be changed; its audio stays for now.");
+        continue;
+    }
+
     foreach (var file in files) { /* deleter.Delete(file), add to deleted, sum the bytes */ }
 }
 ```
@@ -285,7 +292,8 @@ foreach (var transcript in TranscriptFiles.Enumerate(root, skipInaccessible: tru
 Runs only when the transcripts are kept. The age and the marker rule are those of `OldTranscripts`; what changes is
 what goes: the `.mp3`/`.wav` files, not the transcript, its screenshots, summary or details. As transcripts now pile
 up forever, the cheap question ("does it have audio?") comes before reading the file for the marker. The links to the
-audio at the top of the transcript stay and no longer open anything.
+audio at the top of the transcript go first (`UnlinkAudioFiles`, which keeps the file's date, so the transcript does not
+look recent). When the transcript cannot be changed, because another program has it open, its audio waits for the next run.
 
 ### `DeleteOldTaskLists`
 
@@ -491,7 +499,7 @@ it says retention is disabled and exits.
 | Recordings `Failed` | Their audio is all there is: retry or `earshot retry --discard`. |
 | Anything locked or protected | `SafeFile.Try`: retried next hour. |
 | The task list of a meeting not ended yet (`State` not `Done`) | Still written by the recorder and the app. |
-| Transcripts, when `DeleteTranscripts = false` (a new install) | Only their audio goes, with `DeleteTranscriptAudio`. |
+| Transcripts, when `DeleteTranscripts = false` (a new install) | Only their audio goes, with `DeleteTranscriptAudio`, and the links to it. |
 | Everything, when `Days = 0` and `TaskDetection.KeepDays = 0` | "Keep forever". |
 
 ## What if...?
@@ -545,6 +553,7 @@ days". Test: `Audio_and_transcripts_are_kept_for_30_days_by_default`.
 | `The_summary_an_agent_wrote_goes_with_its_transcript_and_is_never_one_itself` | A summary with a copied marker is not a transcript; it goes with its old transcript; a recent one stays. |
 | `Task_lists_go_after_their_own_days_even_when_the_transcripts_stay` | With `Days = 0` and `KeepDays = 30`: the 40-day-old list goes (dry run lists the same), its transcript stays; a recent list and a 60-day-old `Live` one stay; `KeepDays = 0` deletes nothing; the default is 30. |
 | `A_new_install_keeps_the_texts_and_deletes_only_old_audio` | With `ForNewInstall()`: the old MP3 goes, its transcript stays, so does a recent MP3 and an MP3 next to a note that is not Earshot's; dry run equals real run. |
+| `A_kept_transcript_no_longer_links_the_audio_that_was_deleted` | In Markdown and in text: once the MP3 is gone, the transcript is exactly that of a meeting that never had one, with the date it had; one that is open in another program keeps its MP3. |
 | `A_configuration_of_an_older_version_keeps_meaning_what_it_meant` | A file without `DeleteTranscriptAudio`: when it keeps the transcripts, their MP3s are not deleted; when it is empty (`{}`), transcripts are still deleted. |
 | `Audio_and_transcripts_are_kept_for_30_days_by_default` | The defaults of the option class. |
 
