@@ -11,7 +11,8 @@ namespace Earshot.Core.Detection;
 /// Finds applications capturing from any active microphone by enumerating WASAPI audio sessions
 /// (the same information the Windows volume mixer uses). Works on every Windows 10/11 build and
 /// for every kind of app (Store, desktop, browsers), unlike the privacy registry, whose usage
-/// timestamps are not maintained on some builds.
+/// timestamps are not maintained on some builds. The same sessions on the outputs tell where each of
+/// those apps plays the other participants (<see cref="MicUsage.OutputDeviceIds"/>).
 /// </summary>
 public sealed class AudioSessionMicUsageSource : IMicUsageSource
 {
@@ -31,6 +32,20 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
                     CollectActiveSessions(device, result);
                 }
             }
+
+            if (result.Count > 0)
+            {
+                var playing = new List<(int ProcessId, string DeviceId)>();
+                foreach (var device in enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
+                {
+                    using (device)
+                    {
+                        CollectPlayingSessions(device, playing);
+                    }
+                }
+
+                return WithOutputs(result, playing, Describe);
+            }
         }
         catch (COMException ex)
         {
@@ -38,6 +53,77 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
         }
 
         return result.Values.ToList();
+    }
+
+    /// <summary>
+    /// Adds to each app capturing the microphone the outputs it plays on. A playing process belongs to an app
+    /// when it describes as the same executable or package: Teams captures and plays from different WebView2
+    /// processes, Chrome from its audio service.
+    /// </summary>
+    internal static IReadOnlyList<MicUsage> WithOutputs(
+        IReadOnlyDictionary<int, MicUsage> capturing,
+        IEnumerable<(int ProcessId, string DeviceId)> playing,
+        Func<int, MicUsage?> describe)
+    {
+        var known = capturing.ToDictionary(pair => pair.Key, pair => (MicUsage?)pair.Value);
+        var outputs = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (processId, deviceId) in playing)
+        {
+            if (!known.TryGetValue(processId, out var usage))
+            {
+                usage = describe(processId);
+                known[processId] = usage;
+            }
+
+            if (usage is null || !capturing.Values.Any(app => string.Equals(app.Key, usage.Key, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            if (!outputs.TryGetValue(usage.Key, out var devices))
+            {
+                devices = [];
+                outputs[usage.Key] = devices;
+            }
+
+            if (!devices.Contains(deviceId, StringComparer.OrdinalIgnoreCase))
+            {
+                devices.Add(deviceId);
+            }
+        }
+
+        return capturing.Values
+            .Select(app => outputs.TryGetValue(app.Key, out var devices) ? app with { OutputDeviceIds = devices } : app)
+            .ToList();
+    }
+
+    /// <summary>The processes playing on this output right now (a stream open, even while it is silent).</summary>
+    private void CollectPlayingSessions(MMDevice device, List<(int ProcessId, string DeviceId)> playing)
+    {
+        try
+        {
+            var manager = device.AudioSessionManager;
+            manager.RefreshSessions();
+            var sessions = manager.Sessions;
+            for (var i = 0; i < sessions.Count; i++)
+            {
+                using var session = sessions[i];
+                if (session.State != AudioSessionState.AudioSessionStateActive || session.IsSystemSoundsSession)
+                {
+                    continue;
+                }
+
+                var processId = (int)session.GetProcessID;
+                if (processId != 0 && processId != _ownProcessId)
+                {
+                    playing.Add((processId, device.ID));
+                }
+            }
+        }
+        catch (COMException ex)
+        {
+            LogThrottled($"Could not read sessions of '{device.FriendlyName}': {ex.Message}");
+        }
     }
 
     private void CollectActiveSessions(MMDevice device, Dictionary<int, MicUsage> result)

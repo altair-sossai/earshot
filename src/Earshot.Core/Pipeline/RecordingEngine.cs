@@ -73,6 +73,7 @@ public sealed partial class RecordingEngine
     private IAudioRecorder? _recorder;
     private SessionInfo? _current;
     private string? _micDeviceId;
+    private string? _outputDeviceId;
 
     private readonly MeetingTitleSampler _titles;
     private bool _skipCurrentMeeting;
@@ -301,8 +302,8 @@ public sealed partial class RecordingEngine
                     // A previous start failed (e.g. device busy): try again.
                     StartMeetingSession(tracker);
                     break;
-                case MicActivityEvent.None when tracker.CurrentDeviceId is { } deviceId:
-                    FollowMicrophone(deviceId);
+                case MicActivityEvent.None:
+                    FollowDevices(tracker.CurrentDeviceId, tracker.CurrentOutputDeviceId);
                     break;
             }
 
@@ -339,11 +340,11 @@ public sealed partial class RecordingEngine
         while (await timer.WaitForNextTickAsync(cancellationToken));
     }
 
-    /// <summary>Starts recording the meeting of the app that holds the microphone, from the microphone it uses.</summary>
+    /// <summary>Starts recording the meeting of the app that holds the microphone, from the microphone and output it uses.</summary>
     private void StartMeetingSession(MicActivityTracker tracker) =>
-        StartSession(tracker.CurrentApp ?? "unknown", continuous: false, tracker.CurrentDeviceId);
+        StartSession(tracker.CurrentApp ?? "unknown", continuous: false, tracker.CurrentDeviceId, tracker.CurrentOutputDeviceId);
 
-    private void StartSession(string app, bool continuous, string? micDeviceId = null)
+    private void StartSession(string app, bool continuous, string? micDeviceId = null, string? outputDeviceId = null)
     {
         lock (_gate)
         {
@@ -358,12 +359,13 @@ public sealed partial class RecordingEngine
             {
                 session = _store.Create(app, _time.GetLocalNow(), continuous);
                 recorder = _recorderFactory();
-                var tracks = recorder.Start(session.Directory, micDeviceId);
+                var tracks = recorder.Start(session.Directory, micDeviceId, outputDeviceId);
                 session.Tracks.AddRange(tracks.Select(t => new SessionTrack(t.Kind, t.FileName)));
                 _store.Save(session);
                 _current = session;
                 _recorder = recorder;
                 _micDeviceId = micDeviceId;
+                _outputDeviceId = outputDeviceId;
                 _titles.Reset();
                 _state = EngineState.Recording;
                 _lastError = null;
@@ -383,24 +385,43 @@ public sealed partial class RecordingEngine
         }
     }
 
-    /// <summary>The meeting app now captures from another microphone: move the recording there too.</summary>
-    private void FollowMicrophone(string deviceId)
+    /// <summary>
+    /// The meeting app now captures from another microphone, or plays on another output (speakers to headset):
+    /// move the recording there too.
+    /// </summary>
+    private void FollowDevices(string? micDeviceId, string? outputDeviceId)
     {
         lock (_gate)
         {
-            if (_recorder is null || string.Equals(_micDeviceId, deviceId, StringComparison.OrdinalIgnoreCase))
+            if (_recorder is null)
             {
                 return;
             }
 
-            _micDeviceId = deviceId;
-            try
+            if (micDeviceId is not null && !string.Equals(_micDeviceId, micDeviceId, StringComparison.OrdinalIgnoreCase))
             {
-                _recorder.SwitchMicrophone(deviceId);
+                _micDeviceId = micDeviceId;
+                try
+                {
+                    _recorder.SwitchMicrophone(micDeviceId);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Could not follow the meeting app to its new microphone.", ex);
+                }
             }
-            catch (Exception ex)
+
+            if (outputDeviceId is not null && !string.Equals(_outputDeviceId, outputDeviceId, StringComparison.OrdinalIgnoreCase))
             {
-                Log.Error("Could not follow the meeting app to its new microphone.", ex);
+                _outputDeviceId = outputDeviceId;
+                try
+                {
+                    _recorder.SwitchOutput(outputDeviceId);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Could not follow the meeting app to its new output.", ex);
+                }
             }
         }
     }
@@ -689,6 +710,7 @@ public sealed partial class RecordingEngine
                 _recorder = null;
                 _current = null;
                 _micDeviceId = null;
+                _outputDeviceId = null;
                 if (_state == EngineState.Recording)
                 {
                     _state = EngineState.Listening;

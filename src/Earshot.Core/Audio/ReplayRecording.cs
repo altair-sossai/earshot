@@ -146,7 +146,7 @@ public sealed class ReplayRecording : IMicUsageSource, IMeetingTitleSource
 
         public float SystemLevel => _tracks.Count > 1 ? _tracks[1].Level : 0;
 
-        public IReadOnlyList<RecordedTrack> Start(string directory, string? micDeviceId = null)
+        public IReadOnlyList<RecordedTrack> Start(string directory, string? micDeviceId = null, string? outputDeviceId = null)
         {
             var recorded = new List<RecordedTrack>();
             foreach (var track in replay._source.Tracks.Where(t => File.Exists(replay._source.TrackPath(t))))

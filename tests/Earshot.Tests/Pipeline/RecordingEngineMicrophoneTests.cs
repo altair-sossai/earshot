@@ -42,4 +42,42 @@ public class RecordingEngineMicrophoneTests
 
         await harness.StopAsync();
     }
+
+    [Fact]
+    public async Task Records_the_other_participants_from_the_output_the_meeting_app_uses()
+    {
+        using var temp = new TempDirectory();
+        var mic = new FakeMicSource { Active = [TestApps.Teams with { OutputDeviceIds = ["{headphones}"] }] };
+        FakeRecorder? recorder = null;
+        var engine = new RecordingEngine(Options(temp), mic, () => recorder = new FakeRecorder(), () => ScriptedTranscriber.Meeting());
+        await using var harness = Start(engine, mic);
+
+        await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
+        Assert.Equal("{headphones}", recorder?.LastOutputDeviceId);
+        await harness.StopAsync();
+    }
+
+    [Fact]
+    public async Task Follows_the_meeting_app_to_another_output_without_a_new_session()
+    {
+        using var temp = new TempDirectory();
+        var teams = TestApps.Teams with { DeviceId = "{desk-mic}" };
+        var mic = new FakeMicSource { Active = [teams with { OutputDeviceIds = ["{speakers}"] }] };
+        FakeRecorder? recorder = null;
+        var starts = 0;
+        var engine = new RecordingEngine(Options(temp), mic, () => { starts++; return recorder = new FakeRecorder(); }, () => ScriptedTranscriber.Meeting());
+        await using var harness = Start(engine, mic);
+
+        await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
+
+        // Mid-call the user puts on the headset: its microphone and its headphones.
+        mic.Active = [teams with { DeviceId = "{headset-mic}", OutputDeviceIds = ["{headphones}"] }];
+        await harness.WaitUntil(() => recorder!.OutputSwitches.Count > 0 && recorder.Switches.Count > 0);
+        Assert.Equal(["{headphones}"], recorder!.OutputSwitches);
+        Assert.Equal(["{headset-mic}"], recorder.Switches);
+        Assert.Equal(1, starts);
+        Assert.Equal(EngineState.Recording, engine.Status.State);
+
+        await harness.StopAsync();
+    }
 }

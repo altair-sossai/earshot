@@ -267,13 +267,19 @@ public sealed class TriggerOptions
 
 public sealed class AudioOptions
 {
-    /// <summary>Microphone device id or part of its name. Empty = Windows default communications microphone.</summary>
+    /// <summary>
+    /// Microphone device id or part of its name. Empty = the one the meeting app captures from (followed when it
+    /// changes), else the Windows default communications microphone.
+    /// </summary>
     public string? MicDevice { get; set; }
 
     /// <summary>Record what the computer plays (the other participants).</summary>
     public bool CaptureSystemAudio { get; set; } = true;
 
-    /// <summary>Output device id or part of its name to loop back. Empty = Windows default output.</summary>
+    /// <summary>
+    /// Output device id or part of its name to loop back. Empty = the one the meeting app plays on (followed when
+    /// it changes), else the Windows default output.
+    /// </summary>
     public string? SystemDevice { get; set; }
 
     /// <summary>

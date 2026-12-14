@@ -54,6 +54,12 @@ public sealed class MicActivityTracker
     /// <summary>The microphone that application captures from, when known (kept up to date while it is seen).</summary>
     public string? CurrentDeviceId { get; private set; }
 
+    /// <summary>
+    /// The output that application plays the other participants on, when known (kept up to date while it is seen;
+    /// the last one is kept while the app plays nowhere).
+    /// </summary>
+    public string? CurrentOutputDeviceId { get; private set; }
+
     public bool IsRelevant(MicUsage usage)
     {
         if (_ownExecutable is not null && usage.ExecutablePath is { } path &&
@@ -102,6 +108,9 @@ public sealed class MicActivityTracker
                     CurrentDeviceId = deviceId;
                 }
 
+                // And to another output (speakers to headset).
+                CurrentOutputDeviceId = PickOutput(current, CurrentOutputDeviceId);
+
                 return MicActivityEvent.None;
             }
 
@@ -123,6 +132,7 @@ public sealed class MicActivityTracker
             CurrentApp = null;
             CurrentUsage = null;
             CurrentDeviceId = null;
+            CurrentOutputDeviceId = null;
             _lastSeen = null;
             _currentLastSeen = null;
             return MicActivityEvent.Ended;
@@ -136,7 +146,24 @@ public sealed class MicActivityTracker
         CurrentApp = relevant[0].AppName;
         CurrentUsage = relevant[0];
         CurrentDeviceId = relevant.Select(u => u.DeviceId).FirstOrDefault(id => id is not null);
+        CurrentOutputDeviceId = PickOutput(relevant.Where(u => string.Equals(u.AppName, CurrentApp, StringComparison.OrdinalIgnoreCase)), current: null);
         _currentLastSeen = now;
+    }
+
+    /// <summary>
+    /// The output the app plays on: the current one while the app still plays there (it may briefly play on two,
+    /// a ringtone on the speakers), else the first one it plays on, else the current one (the app plays nowhere
+    /// right now: it will most likely come back to it).
+    /// </summary>
+    private static string? PickOutput(IEnumerable<MicUsage> app, string? current)
+    {
+        var outputs = app.SelectMany(u => u.OutputDeviceIds).ToList();
+        if (current is not null && outputs.Contains(current, StringComparer.OrdinalIgnoreCase))
+        {
+            return current;
+        }
+
+        return outputs.Count > 0 ? outputs[0] : current;
     }
 
     /// <summary>

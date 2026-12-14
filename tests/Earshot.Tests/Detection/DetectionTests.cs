@@ -58,6 +58,33 @@ public class MicUsageSourceTests
     public void Unknown_process_ids_are_skipped() => Assert.Null(AudioSessionMicUsageSource.Describe(int.MaxValue));
 
     [Fact]
+    public void Outputs_are_matched_to_the_capturing_app_by_executable()
+    {
+        var teams = MicUsage.FromExecutablePath(@"C:\Apps\Teams\ms-teams.exe") with { DeviceId = "{headset-mic}" };
+        var zoom = MicUsage.FromExecutablePath(@"C:\Apps\Zoom\Zoom.exe");
+        var player = MicUsage.FromExecutablePath(@"C:\Apps\Music\player.exe");
+        var described = new Dictionary<int, MicUsage>
+        {
+            [20] = teams, // another WebView2 process of Teams: plays where the capturing one does not
+            [30] = player,
+        };
+        var describes = 0;
+
+        var active = AudioSessionMicUsageSource.WithOutputs(
+            new Dictionary<int, MicUsage> { [10] = teams, [11] = zoom },
+            [(20, "{headphones}"), (30, "{speakers}"), (10, "{headphones}"), (20, "{HEADPHONES}"), (20, "{monitor}"), (40, "{speakers}")],
+            processId => { describes++; return described.GetValueOrDefault(processId); });
+
+        var teamsNow = Assert.Single(active, u => u.AppName == "ms-teams");
+        Assert.Equal(["{headphones}", "{monitor}"], teamsNow.OutputDeviceIds);
+        Assert.Equal("{headset-mic}", teamsNow.DeviceId);
+        Assert.Empty(Assert.Single(active, u => u.AppName == "Zoom").OutputDeviceIds);
+
+        // A capturing process is not described again, and each other process only once.
+        Assert.Equal(3, describes);
+    }
+
+    [Fact]
     public void Finds_the_parent_process()
     {
         var parent = AudioSessionMicUsageSource.GetParentProcessId(Environment.ProcessId);
@@ -198,6 +225,40 @@ public class MicActivityTrackerTests
         // A source that does not know the device (registry) keeps the last known one.
         Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(6), [Teams]));
         Assert.Equal("{headset}", tracker.CurrentDeviceId);
+    }
+
+    [Fact]
+    public void Remembers_the_output_of_the_triggering_app()
+    {
+        var tracker = Create();
+        tracker.Update(T0, [Handy with { OutputDeviceIds = ["{speakers}"] }, Chrome with { OutputDeviceIds = ["{headphones}"] }]);
+        Assert.Equal("{headphones}", tracker.CurrentOutputDeviceId);
+        tracker.Update(T0.AddMinutes(1), []);
+        Assert.Null(tracker.CurrentOutputDeviceId);
+    }
+
+    [Fact]
+    public void Follows_the_triggering_app_to_another_output()
+    {
+        var tracker = Create();
+        tracker.Update(T0, [Teams with { OutputDeviceIds = ["{speakers}"] }]);
+        Assert.Equal("{speakers}", tracker.CurrentOutputDeviceId);
+
+        // Another app playing elsewhere does not move the meeting.
+        tracker.Update(T0.AddSeconds(2), [Teams with { OutputDeviceIds = ["{speakers}"] }, Chrome with { OutputDeviceIds = ["{headphones}"] }]);
+        Assert.Equal("{speakers}", tracker.CurrentOutputDeviceId);
+
+        // Playing on two outputs for a moment (a ringtone): the current one stays.
+        tracker.Update(T0.AddSeconds(4), [Teams with { OutputDeviceIds = ["{headphones}", "{speakers}"] }]);
+        Assert.Equal("{speakers}", tracker.CurrentOutputDeviceId);
+
+        // The user picks the headphones in Teams: same meeting, new output.
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(6), [Teams with { OutputDeviceIds = ["{headphones}"] }]));
+        Assert.Equal("{headphones}", tracker.CurrentOutputDeviceId);
+
+        // The app plays nowhere for a moment: the last output is kept.
+        tracker.Update(T0.AddSeconds(8), [Teams]);
+        Assert.Equal("{headphones}", tracker.CurrentOutputDeviceId);
     }
 
     [Fact]

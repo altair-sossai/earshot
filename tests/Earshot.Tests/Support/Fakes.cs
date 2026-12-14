@@ -43,7 +43,13 @@ internal sealed class FakeRecorder(bool fail = false, Func<TimeSpan>? elapsed = 
 
     public void SwitchMicrophone(string micDeviceId) => Switches.Add(micDeviceId);
 
-    public IReadOnlyList<RecordedTrack> Start(string directory, string? micDeviceId = null)
+    public string? LastOutputDeviceId { get; private set; }
+
+    public List<string> OutputSwitches { get; } = [];
+
+    public void SwitchOutput(string outputDeviceId) => OutputSwitches.Add(outputDeviceId);
+
+    public IReadOnlyList<RecordedTrack> Start(string directory, string? micDeviceId = null, string? outputDeviceId = null)
     {
         if (fail)
         {
@@ -51,6 +57,7 @@ internal sealed class FakeRecorder(bool fail = false, Func<TimeSpan>? elapsed = 
         }
 
         LastMicDeviceId = micDeviceId;
+        LastOutputDeviceId = outputDeviceId;
         _directory = directory;
         if (elapsed is not null)
         {
