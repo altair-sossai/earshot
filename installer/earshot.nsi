@@ -95,25 +95,36 @@ VIAddVersionKey /LANG=0 "LegalCopyright" "MIT No Attribution (MIT-0)"
 
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "PortugueseBR"
+!insertmacro MUI_LANGUAGE "Spanish"
 
 LangString WelcomeText ${LANG_ENGLISH} "This installs ${APP} ${VERSION}, which records your online meetings and transcribes them on this computer.$\r$\n$\r$\nNo administrator rights are needed. If ${APP} is open, it is closed while it is updated and opened again at the end; a meeting being recorded is kept and transcribed afterwards."
 LangString WelcomeText ${LANG_PORTUGUESEBR} "Isto instala o ${APP} ${VERSION}, que grava suas reuniões online e as transcreve neste computador.$\r$\n$\r$\nNão precisa de permissão de administrador. Se o ${APP} estiver aberto, ele é fechado durante a atualização e aberto de novo no fim; uma reunião sendo gravada é guardada e transcrita depois."
-LangString FinishText ${LANG_ENGLISH} "${APP} is installed.$\r$\n$\r$\nThe first time it opens, a short setup asks the language of your meetings and where to save transcripts, then downloads the speech model once (about 1 GB). After that it waits near the clock and records meetings by itself."
-LangString FinishText ${LANG_PORTUGUESEBR} "O ${APP} está instalado.$\r$\n$\r$\nNa primeira vez que abrir, uma configuração rápida pergunta o idioma das reuniões e onde salvar as transcrições, e baixa o modelo de voz uma única vez (cerca de 1 GB). Depois ele fica perto do relógio e grava as reuniões sozinho."
+LangString WelcomeText ${LANG_SPANISH} "Esto instala ${APP} ${VERSION}, que graba tus reuniones en línea y las transcribe en este equipo.$\r$\n$\r$\nNo necesita permisos de administrador. Si ${APP} está abierto, se cierra mientras se actualiza y se abre de nuevo al final; una reunión que se esté grabando se guarda y se transcribe después."
+; Short: the page cuts what does not fit above its two boxes.
+LangString FinishText ${LANG_ENGLISH} "${APP} is installed.$\r$\n$\r$\nThe first time it opens, three quick steps prepare it and the speech recognition is downloaded (about 1 GB, only once)."
+LangString FinishText ${LANG_PORTUGUESEBR} "O ${APP} está instalado.$\r$\n$\r$\nNa primeira vez que abrir, três passos rápidos preparam tudo e o reconhecimento de fala é baixado (cerca de 1 GB, só uma vez)."
+LangString FinishText ${LANG_SPANISH} "${APP} está instalado.$\r$\n$\r$\nLa primera vez que se abra, tres pasos rápidos lo preparan todo y se descarga el reconocimiento de voz (cerca de 1 GB, solo una vez)."
 LangString LaunchText ${LANG_ENGLISH} "Open ${APP}"
 LangString LaunchText ${LANG_PORTUGUESEBR} "Abrir o ${APP}"
+LangString LaunchText ${LANG_SPANISH} "Abrir ${APP}"
 LangString ManualText ${LANG_ENGLISH} "Read the user guide"
 LangString ManualText ${LANG_PORTUGUESEBR} "Ler o manual de uso"
+LangString ManualText ${LANG_SPANISH} "Leer el manual de uso"
 LangString ManualName ${LANG_ENGLISH} "${APP} user guide"
 LangString ManualName ${LANG_PORTUGUESEBR} "Manual do ${APP}"
+LangString ManualName ${LANG_SPANISH} "Manual de ${APP}"
 LangString ManualUrl ${LANG_ENGLISH} "${REPO}/blob/main/docs/manual.md"
 LangString ManualUrl ${LANG_PORTUGUESEBR} "${REPO}/blob/main/docs/manual.pt-BR.md"
+LangString ManualUrl ${LANG_SPANISH} "${REPO}/blob/main/docs/manual.es.md"
 LangString UninstallName ${LANG_ENGLISH} "Uninstall ${APP}"
 LangString UninstallName ${LANG_PORTUGUESEBR} "Desinstalar o ${APP}"
+LangString UninstallName ${LANG_SPANISH} "Desinstalar ${APP}"
 LangString DataSection ${LANG_ENGLISH} "Also delete settings, models, voices and recordings"
 LangString DataSection ${LANG_PORTUGUESEBR} "Apagar também configurações, modelos, vozes e gravações"
+LangString DataSection ${LANG_SPANISH} "Borrar también la configuración, los modelos, las voces y las grabaciones"
 LangString DataDescription ${LANG_ENGLISH} "Deletes ${APP}'s own folders (settings, downloaded models, known voices, logs and recordings kept in the default place). Your transcripts are never deleted."
 LangString DataDescription ${LANG_PORTUGUESEBR} "Apaga as pastas do próprio ${APP} (configurações, modelos baixados, vozes conhecidas, logs e gravações no local padrão). Suas transcrições nunca são apagadas."
+LangString DataDescription ${LANG_SPANISH} "Borra las carpetas propias de ${APP} (configuración, modelos descargados, voces conocidas, registros y grabaciones en el lugar predeterminado). Tus transcripciones nunca se borran."
 
 Var WasRunning
 
@@ -161,6 +172,9 @@ Section "-Install"
   !insertmacro UserPath add
 
   CreateDirectory "$SMPROGRAMS\${APP}"
+  ; Their names are in the language of the installer, which an update can bring in another one.
+  Delete "$SMPROGRAMS\${APP}\*.lnk"
+  Delete "$SMPROGRAMS\${APP}\*.url"
   CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\${SHORTCUT_EXE}" "" "$INSTDIR\${SHORTCUT_EXE}" 0
   WriteINIStr "$SMPROGRAMS\${APP}\$(ManualName).url" "InternetShortcut" "URL" "$(ManualUrl)"
   CreateShortcut "$SMPROGRAMS\${APP}\$(UninstallName).lnk" "$INSTDIR\uninstall.exe"
