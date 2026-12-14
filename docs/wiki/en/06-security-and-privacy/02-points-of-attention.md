@@ -206,9 +206,9 @@ The items marked ✅ below were checked a second time against the code while thi
 - **Where:** [`DualTrackRecorder.cs`](../../../../src/Earshot.Core/Audio/DualTrackRecorder.cs) lines 397–417
   (`ScheduleRestart`).
 - **What:** if the delayed restart throws (no device yet one second after an unplug), it is logged and no
-  further restart is scheduled; the restart budget of 20 is never used. A pinned microphone or the meeting
-  app's microphone does not come back. The test `A_restart_that_fails_counts_as_one_in_a_row` describes a
-  retry this path never produces. The `catch` also calls `DisposeCapture()` outside the `_sync` lock.
+  further restart is scheduled; the restart budget of 20 is never used. A pinned device, or the meeting
+  app's microphone or output, does not come back. The test `A_restart_that_fails_counts_as_one_in_a_row` describes
+  a retry this path never produces. The `catch` also calls `DisposeCapture()` outside the `_sync` lock.
 - **Severity:** medium. **Confidence:** sure about the code path, not tested on hardware.
 
 ### 2.4 The local model's 20-minute timeout ends the whole batch, silently in the recorder
@@ -336,7 +336,6 @@ The items marked ✅ below were checked a second time against the code while thi
 | `EarshotOptions.cs` 109 | `DeleteAudio` deletes audio of "transcribed or failed" sessions | Failed sessions are kept (commit `1faac82`); the README agrees with the code |
 | `EarshotOptions.cs` 314 | MP3 is "about 20 MB per hour" | About 21 MB (README); 21.6 MB measured |
 | README, *The app and the command line* | `app.json` lives "next to `config.json`" | `%LOCALAPPDATA%\Earshot` (`EarshotPaths.LocalDir`); `config.json` is in `%APPDATA%\Earshot` |
-| README, configuration table | — | `Audio.SystemDevice` exists but is not listed |
 | README, `Trigger.GraceSeconds` | "Microphone silence before a session ends" | The time the microphone stays **released** by every relevant app, not audio silence |
 | README, *What it does for you* | "Back-to-back meetings become separate transcripts" | True for different apps; with the same app and the microphone never free for 20 s, it is one session |
 | README, sample transcript | — | Lacks the `generator:` and `runtime:` lines the code always writes |

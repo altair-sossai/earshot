@@ -158,7 +158,7 @@ Quando o Earshot grava e o que ele grava.
 | Seção | O que dá para fazer |
 |---|---|
 | **Quando gravar** | *Iniciar com o Windows*. *Modo de gravação*: automático, quando uma reunião usa o microfone, ou sempre. *Começar depois de*: ignora testes de microfone e áudios curtos. *Esperar antes de encerrar*: não corta a reunião numa pausa. *Reunião mais curta*: descarta gravações muito curtas. *Apps ignorados*: aplicativos que nunca devem iniciar uma gravação (um jogo, um chat de voz). |
-| **O que gravar** | O *Microfone* (o padrão do Windows ou um específico) e *Gravar as outras pessoas* (deixe ligado: é assim que a voz dos outros é gravada). |
+| **O que gravar** | O *Microfone* (*O mesmo do app da reunião* ou um específico) e *Gravar as outras pessoas* (deixe ligado: é assim que a voz dos outros é gravada). O Earshot grava o microfone e a caixa de som ou fone que o app da reunião está usando, mesmo que não sejam os padrões do Windows, e acompanha a troca durante a chamada (do microfone de mesa para o headset, da caixa de som para o fone). |
 | **Capturas de tela** | Liga ou desliga as capturas durante reuniões, a *Combinação de teclas* (padrão `Shift + Win + X`) e o *Som de câmera*. |
 
 ### Capturas de tela durante a reunião

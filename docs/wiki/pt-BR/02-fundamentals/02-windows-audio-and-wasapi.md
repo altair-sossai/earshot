@@ -88,7 +88,8 @@ Então você pode ter os alto-falantes como dispositivo padrão e o headset como
 padrão. Teams, Zoom e similares usam o dispositivo de comunicação por padrão; um player de mídia usa o de
 multimídia.
 
-**No Earshot:** quando ninguém escolheu um dispositivo, o microfone é o dispositivo de captura de
+**No Earshot:** o gravador usa os dispositivos que o próprio app de reunião usa, como a Detecção os vê nas sessões
+dele. Quando eles são desconhecidos e ninguém escolheu um dispositivo, o microfone é o dispositivo de captura de
 **comunicação** padrão (onde um app de reunião mais provavelmente fala) e o loopback é tirado do dispositivo de
 render **multimídia** padrão (onde o som do app mais provavelmente toca). `AudioDevices.List` marca "padrão" com
 esses mesmos papéis, e `DualTrackRecorder.OnDefaultDeviceChanged` só reage a mudanças desses dois papéis:
@@ -150,13 +151,15 @@ Propriedades que vale conhecer:
 - Ele segue **um** endpoint. Se o Windows trocar a saída padrão para um headset Bluetooth, um loopback aberto nos
   alto-falantes passa a gravar silêncio.
 
-**No Earshot:** o `others.wav` é um loopback da saída multimídia padrão (ou de `Audio.SystemDevice`). Os dois
-problemas acima têm respostas explícitas no `DualTrackRecorder` (commit `0d850aa` para o segundo):
+**No Earshot:** o `others.wav` é um loopback da saída em que o app de reunião toca (ou de `Audio.SystemDevice`; da
+saída multimídia padrão enquanto a saída do app é desconhecida). Os dois problemas acima têm respostas explícitas no
+`DualTrackRecorder` (commit `0d850aa` para a saída padrão):
 
 | Problema | Resposta |
 |---|---|
 | Nenhum dado durante o silêncio | Um timer preenche o `others.wav` com zeros a cada 2 s; `TrackWriter.Write` preenche qualquer lacuna acima de 300 ms antes de acrescentar ([Áudio digital § 9](01-digital-audio.md#9-relógios-e-deriva)). |
-| A saída padrão muda no meio da reunião | O gravador escuta as mudanças de dispositivo padrão e move o loopback para a nova saída. |
+| O app de reunião passa para outra saída no meio da reunião | A Detecção vê a sessão dele na nova saída na próxima consulta; o motor chama `SwitchOutput` e o loopback passa para lá. |
+| A saída padrão muda no meio da reunião (saída do app desconhecida) | O gravador escuta as mudanças de dispositivo padrão e move o loopback para a nova saída. |
 | Nenhum dispositivo de saída / o loopback falha | A reunião é gravada só com o microfone ("tolerate missing loopback", tolerar a falta de loopback, commit `73aeb10`). |
 
 > 💡 **Analogia.** O loopback é um cabo de gravação ligado na saída dos alto-falantes *dentro* do computador. Você
@@ -261,9 +264,10 @@ esperem em locks — bloqueá-los pode travar o sistema de áudio.
 trata `DefaultDeviceChanged`, só para os dois papéis que usa, e só para as faixas que seguem o padrão. O handler lê
 o seu estado sob um lock e entrega a troca de fato ao `Task.Run` — "never block it" (nunca o bloqueie). Uma captura
 parada é reiniciada por `CaptureTrack.HandleStopped` depois de 1 s, dentro de um orçamento de 20 reinícios seguidos
-([`RestartBudget`](../03-modules/core-audio.md#restartbudget)). As mudanças de microfone **do app de reunião** não
-são eventos do Windows: a Detecção vê a sessão do app em outro endpoint na próxima consulta, e o motor chama
-`SwitchMicrophone`.
+([`RestartBudget`](../03-modules/core-audio.md#restartbudget)). As mudanças de microfone e de saída **do app de
+reunião** não são eventos do Windows: a Detecção vê a sessão do app em outro endpoint na próxima consulta, e o motor
+chama `SwitchMicrophone` ou `SwitchOutput`. O diagrama abaixo é o caso de um loopback que segue o padrão (saída do app
+desconhecida).
 
 ```mermaid
 sequenceDiagram
@@ -346,16 +350,15 @@ sequenceDiagram
     participant Rec as DualTrackRecorder
     Eng->>Det: GetActive()
     Det->>Win: enumera os endpoints de captura → sessões (estado, id do processo)
+    Det->>Win: alguém captura: enumera os endpoints de render → quem toca onde
     Det->>Win: lê ConsentStore\microphone (registro)
-    Det-->>Eng: [ms-teams em {headset mic id}]
-    Eng->>Rec: Start(folder, "{headset mic id}")
+    Det-->>Eng: [ms-teams em {headset mic id}, tocando em {headphones id}]
+    Eng->>Rec: Start(folder, "{headset mic id}", "{headphones id}")
     Rec->>Win: WasapiCapture(microfone do headset), compartilhado, orientado a eventos
-    Rec->>Win: WasapiLoopbackCapture(saída multimídia padrão)
-    Rec->>Win: registra IMMNotificationClient
+    Rec->>Win: WasapiLoopbackCapture(fones do headset)
     Win-->>Rec: buffers DataAvailable (formato de mixagem)
-    Win-->>Rec: DefaultDeviceChanged → move o loopback
-    Eng->>Det: GetActive() → ms-teams agora em {laptop mic id}
-    Eng->>Rec: SwitchMicrophone("{laptop mic id}")
+    Eng->>Det: GetActive() → ms-teams agora em {laptop mic id}, tocando em {speakers id}
+    Eng->>Rec: SwitchMicrophone("{laptop mic id}"), SwitchOutput("{speakers id}")
     Eng->>Det: GetActive() → ninguém por 20 s
     Eng->>Rec: Stop()
 ```
@@ -366,9 +369,9 @@ sequenceDiagram
 | Papéis (comunicação, multimídia) | Escolher os padrões | `AudioDevices.Find`, `DualTrackRecorder.OnDefaultDeviceChanged` |
 | Captura WASAPI em modo compartilhado | Gravar o microfone ao lado do app de reunião | `CaptureTrack` (`WasapiCapture`) |
 | Loopback WASAPI | Gravar os outros participantes | `CaptureTrack` (`WasapiLoopbackCapture`) |
-| Sessões de áudio (`IAudioSessionManager2`) | Detectar qual app captura, e de qual microfone | `AudioSessionMicUsageSource` |
+| Sessões de áudio (`IAudioSessionManager2`) | Detectar qual app captura, de qual microfone, e em qual saída ele toca | `AudioSessionMicUsageSource` |
 | Registro ConsentStore | Segunda fonte da detecção | `RegistryMicUsageSource` |
-| `IMMNotificationClient` | Seguir uma nova saída padrão (ou um novo microfone padrão) | `DualTrackRecorder.WatchDefaultDevices` |
+| `IMMNotificationClient` | Seguir uma nova saída padrão (ou um novo microfone padrão) enquanto a do app de reunião é desconhecida | `DualTrackRecorder.WatchDefaultDevices` |
 | APIs de processo (`QueryFullProcessImageName`, `NtQueryInformationProcess`) | Dar nome ao app por trás de uma sessão, mesmo protegido ou hospedado em WebView2 | `AudioSessionMicUsageSource` |
 | Enumeração de janelas (`EnumWindows`, `GetWindowText`) | Ler o nome da reunião | `WindowTitleSource` |
 | Media Foundation | Decodificar arquivos importados, codificar MP3 | `WavFile`, `MeetingAudioExporter` |
@@ -402,8 +405,8 @@ sequenceDiagram
    dois.</details>
 2. Você definiu os alto-falantes como "Dispositivo Padrão" e um headset como "Dispositivo de Comunicação Padrão".
    De qual dispositivo o Earshot grava por padrão para *Me* e para *Others*?
-   <details><summary>Resposta</summary>A não ser que o microfone do app de reunião seja conhecido (normalmente é,
-   pela sessão dele), *Me* vem do microfone do headset (captura de comunicação padrão); *Others* é um loopback dos
+   <details><summary>Resposta</summary>A não ser que os dispositivos do app de reunião sejam conhecidos (normalmente são,
+   pelas sessões dele), *Me* vem do microfone do headset (captura de comunicação padrão); *Others* é um loopback dos
    alto-falantes (render multimídia padrão).</details>
 3. O que o loopback entrega enquanto ninguém fala e nada toca, e o que o Earshot faz a respeito?
    <details><summary>Resposta</summary>Absolutamente nada (nenhum pacote). O Earshot preenche o `others.wav` com

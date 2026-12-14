@@ -40,8 +40,9 @@ No bot, no account, no upload.
    hold an *active capture session* on a microphone (the same data the volume mixer shows), plus the privacy
    registry that drives the taskbar's microphone icon. When a relevant app appears, a **session** starts.
    See [Detection](../03-modules/core-detection.md).
-2. **Records both sides.** The microphone ("Me", `me.wav`) and a *loopback* copy of what the speakers play
-   ("Others", `others.wav`) are written as two 16 kHz mono WAV files that share one clock.
+2. **Records both sides.** The microphone the meeting app uses ("Me", `me.wav`) and a *loopback* copy of what
+   it plays on the speakers or headset ("Others", `others.wav`) are written as two 16 kHz mono WAV files that
+   share one clock; both follow the app if it moves to another device mid-call.
    See [Audio](../03-modules/core-audio.md) and [Windows audio and WASAPI](../02-fundamentals/02-windows-audio-and-wasapi.md).
 3. **Transcribes while recording.** Every 2 minutes of a meeting, what was recorded so far is transcribed (a
    little behind), so that when it ends only the last minutes are left. With task detection on, every 15 s

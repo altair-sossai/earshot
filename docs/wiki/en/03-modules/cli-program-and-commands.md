@@ -1264,7 +1264,7 @@ each in its own small method, always **starting from the current value** so pres
 | 2 | `AskModel` | `SelectionPrompt<ModelInfo>`, page size 12, downloaded ones marked `[downloaded]` | `Model.Name` (and `Model.Path = null`) |
 | 3 | `AskModelsFolder` | `TextPrompt<string>` with a default and "Required" validation | `Model.Directory` |
 | 4 | `AskTrigger` | `SelectionPrompt<TriggerMode>` | `Trigger.Mode` |
-| 5 | `AskMicrophone` | `SelectionPrompt<MicChoice>`: "Windows default" + every input device | `Audio.MicDevice` |
+| 5 | `AskMicrophone` | `SelectionPrompt<MicChoice>`: "Same as the meeting app (the Windows default when it is unknown)" + every input device | `Audio.MicDevice` |
 | 6 | `AskSystemAudio` | `Confirm` | `Audio.CaptureSystemAudio` |
 | 7 | `AskDiarization` | `Confirm`, then a `TextPrompt` that must contain `{n}` | `Transcription.Diarization`, `Output.SpeakerLabelTemplate` |
 | 8 | `AskFolders` | two `TextPrompt`s | `Output.TranscriptsDir`, `Output.AudioDir` |
@@ -1305,7 +1305,7 @@ Some details worth studying:
 - **OfferStartup.** After saving, when the build can update itself (it is the installed single file) and start-up
   is not enabled yet, it asks "Start Earshot automatically when you log on to Windows?".
 - `MicChoice(AudioDeviceInfo? Device)` is a tiny private record so the selection list can hold "no device" (the
-  Windows default) next to real devices.
+  meeting app's microphone, else the Windows default) next to real devices.
 
 ## ConfigShowCommand, ConfigSetSettings, ConfigSetCommand, ConfigPathCommand
 

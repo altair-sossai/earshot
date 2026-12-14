@@ -8,7 +8,7 @@ Carpeta: [`src/Earshot.Core/Detection/`](../../../../src/Earshot.Core/Detection/
 
 ```
 src/Earshot.Core/Detection/
-├── MicUsage.cs                     ← record "la aplicación X tiene el micrófono (en el dispositivo Y)" + la interfaz IMicUsageSource
+├── MicUsage.cs                     ← record "la aplicación X tiene el micrófono (en el dispositivo Y, suena en las salidas Z)" + la interfaz IMicUsageSource
 ├── AudioSessionMicUsageSource.cs   ← quién captura de un micrófono, enumerando las sesiones de audio WASAPI (+ CompositeMicUsageSource)
 ├── RegistryMicUsageSource.cs       ← quién usa el micrófono, según el ConsentStore de privacidad del registro
 ├── MicActivityTracker.cs           ← máquina de estados pura: instantáneas → Started / Ended / Switched (retraso de inicio, gracia, filtros)
@@ -28,7 +28,7 @@ Piezas fuera de la carpeta que participan en la misma funcionalidad:
 | `TriggerOptions` | [`Configuration/EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotOptions.cs) | `Mode`, `PollSeconds`, `StartSeconds`, `GraceSeconds`, `MinSessionSeconds`, `IgnoredApps`, `OnlyApps`. |
 | `FileNameTemplate` | [`Configuration/FileNameTemplate.cs`](../../../../src/Earshot.Core/Configuration/FileNameTemplate.cs) | Convierte el título de la reunión en la parte `{title}` del nombre de archivo con `MeetingTitle.Slug`. |
 | `TranscriptWriter` | [`Output/TranscriptWriter.cs`](../../../../src/Earshot.Core/Output/TranscriptWriter.cs) | Escribe `title:` en el front matter de la transcripción. |
-| `DualTrackRecorder` | [`Audio/DualTrackRecorder.cs`](../../../../src/Earshot.Core/Audio/DualTrackRecorder.cs) | Graba desde el id de dispositivo que encontró la detección (`MicUsage.DeviceId`). Consulta [Audio](core-audio.md). |
+| `DualTrackRecorder` | [`Audio/DualTrackRecorder.cs`](../../../../src/Earshot.Core/Audio/DualTrackRecorder.cs) | Graba desde los dispositivos que encontró la detección (`MicUsage.DeviceId` para el micrófono, `MicUsage.OutputDeviceIds` para el loopback). Consulta [Audio](core-audio.md). |
 | Pruebas | [`tests/Earshot.Tests/Detection/DetectionTests.cs`](../../../../tests/Earshot.Tests/Detection/DetectionTests.cs), [`Pipeline/MeetingTitleSamplerTests.cs`](../../../../tests/Earshot.Tests/Pipeline/MeetingTitleSamplerTests.cs), pruebas del motor | Consulta [Pruebas](#pruebas). |
 
 ## Para qué sirve
@@ -56,14 +56,14 @@ La detección convierte esa señal en decisiones:
   Un periodo de gracia mantiene una reunión en una sola transcripción. Un retraso de inicio opcional omite una prueba de micrófono de 3 segundos.
 - **¿Pasaste de una reunión a otra?** Salir de una llamada de Meet y entrar en una de Teams debería dar dos
   transcripciones, no una.
-- **¿Qué micrófono usa la reunión?** Para que la grabación use el mismo.
+- **¿Qué micrófono usa la reunión, y en qué salida suenan los demás?** Para que la grabación use los mismos.
 - **¿Cómo se llama la reunión?** La ventana de Teams dice "Sprint Review | Microsoft Teams": la transcripción puede
   llamarse `1400-ms-teams-sprint-review.md`.
 
 ```mermaid
 flowchart LR
     subgraph Windows
-        S["Sesiones de audio WASAPI<br/>(por micrófono)"]
+        S["Sesiones de audio WASAPI<br/>(por micrófono y por salida)"]
         R["Registro ConsentStore<br/>\\microphone"]
         W["Ventanas de nivel superior<br/>(títulos)"]
     end
@@ -72,7 +72,7 @@ flowchart LR
     A --> C[CompositeMicUsageSource]
     G --> C
     C -->|"lista de MicUsage<br/>cada PollSeconds"| T[MicActivityTracker]
-    T -->|"Started / Ended / Switched<br/>CurrentDeviceId"| E[RecordingEngine]
+    T -->|"Started / Ended / Switched<br/>CurrentDeviceId, CurrentOutputDeviceId"| E[RecordingEngine]
     W --> WT[WindowTitleSource]
     T -->|CurrentUsage| MS[MeetingTitleSampler]
     WT --> MS
@@ -91,6 +91,8 @@ public sealed record MicUsage(string Key, string AppName, bool IsPackaged)
 {
     public string? DeviceId { get; init; }
 
+    public IReadOnlyList<string> OutputDeviceIds { get; init; } = [];
+
     public static MicUsage FromExecutablePath(string path) => FromRegistryKey(path.Replace('\\', '#'), isPackaged: false);
 
     public static MicUsage FromRegistryKey(string key, bool isPackaged) { /* ... */ }
@@ -105,8 +107,8 @@ public interface IMicUsageSource
 ```
 
 Un `MicUsage` dice "esta aplicación tiene el micrófono ahora mismo". Es un **record**, así que dos instancias con la misma
-`Key`, `AppName`, `IsPackaged` y `DeviceId` son iguales, y `usage with { DeviceId = ... }` hace una copia con una
-propiedad cambiada.
+`Key`, `AppName`, `IsPackaged` y `DeviceId` son iguales (`OutputDeviceIds` es una lista, comparada por referencia), y
+`usage with { DeviceId = ... }` hace una copia con una propiedad cambiada.
 
 | Propiedad | Significado | Ejemplo |
 |---|---|---|
@@ -114,6 +116,7 @@ propiedad cambiada.
 | `AppName` | Un nombre amigable corto, que se usa en los logs, en el id y el nombre de carpeta de la sesión (`20261203-090200-ms-teams`), y en `{app}` del nombre de archivo. | `MSTeams`, `chrome`, `ms-teams` |
 | `IsPackaged` | True para las aplicaciones de la Store/MSIX. | |
 | `DeviceId` | El micrófono del que captura la aplicación, **cuando se conoce**. Solo la fuente de sesiones de audio lo conoce. | `{0.0.1.00000000}.{GUID}` |
+| `OutputDeviceIds` | Las salidas (altavoces, auriculares) en las que la aplicación suena **ahora mismo**: donde se oye a los demás participantes. Vacía cuando no se conoce o cuando no suena en ninguna; solo la fuente de sesiones de audio la rellena. | `[{0.0.0.00000000}.{GUID}]` |
 | `ExecutablePath` | Para las aplicaciones de escritorio, la ruta reconstruida a partir de la clave. Null para las aplicaciones empaquetadas. | `C:\Program Files\Google\Chrome\Application\chrome.exe` |
 
 ¿Por qué las dos fuentes usan el formato de clave del registro? Porque la fuente del registro llegó primero (commit `3bd2d91`,
@@ -223,7 +226,7 @@ internal static bool IsInUse(long? start, long? stop) => start is > 0 && stop is
 - `ToLong` acepta valores `long` (QWORD) o `int` (DWORD); cualquier otra cosa es "desconocido" → no está en uso.
 - Cada `RegistryKey` se libera (`using`). El acceso de solo lectura a tu propia rama de usuario no necesita permisos, pero los errores
   se capturan y se registran igualmente.
-- Esta fuente **nunca conoce el dispositivo**: `DeviceId` queda en null.
+- Esta fuente **nunca conoce el dispositivo**: `DeviceId` queda en null y `OutputDeviceIds` vacío.
 
 ¿Por qué conservarla, si las sesiones son mejores? El comentario XML de `AudioSessionMicUsageSource` dice que las
 "usage timestamps are not maintained on some builds" del registro; las dos fuentes se combinan para que cada una cubra los huecos de la otra.
@@ -235,7 +238,8 @@ internal static bool IsInUse(long? start, long? stop) => start is > 0 && stop is
 
 > Finds applications capturing from any active microphone by enumerating WASAPI audio sessions (the same
 > information the Windows volume mixer uses). Works on every Windows 10/11 build and for every kind of app (Store,
-> desktop, browsers), unlike the privacy registry, whose usage timestamps are not maintained on some builds.
+> desktop, browsers), unlike the privacy registry, whose usage timestamps are not maintained on some builds. The
+> same sessions on the outputs tell where each of those apps plays the other participants.
 > — comentario XML de la clase
 
 ### Estado
@@ -261,6 +265,20 @@ public IReadOnlyList<MicUsage> GetActive()
                 CollectActiveSessions(device, result);
             }
         }
+
+        if (result.Count > 0)
+        {
+            var playing = new List<(int ProcessId, string DeviceId)>();
+            foreach (var device in enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
+            {
+                using (device)
+                {
+                    CollectPlayingSessions(device, playing);
+                }
+            }
+
+            return WithOutputs(result, playing, Describe);
+        }
     }
     catch (COMException ex)
     {
@@ -274,6 +292,10 @@ public IReadOnlyList<MicUsage> GetActive()
 Se recorre cada **endpoint de captura activo** (cada micrófono conectado), no solo el predeterminado: una aplicación
 de reuniones puede usar los auriculares mientras el predeterminado es el micrófono del portátil. El resultado se indexa por **id de proceso**, así que un
 proceso con sesiones en dos micrófonos se informa una sola vez (con el primer dispositivo visto).
+
+Solo cuando alguna aplicación captura el micrófono se recorren también los **endpoints de render** (salidas): quién suena
+dónde (consulta [`WithOutputs`](#withoutputs-y-collectplayingsessions-dónde-suena-la-aplicación) más abajo). Sin nadie en el
+micrófono no hay reunión, y las salidas ni se leen.
 
 ```csharp
 private void CollectActiveSessions(MMDevice device, Dictionary<int, MicUsage> result)
@@ -324,6 +346,62 @@ Línea por línea:
   **qué micrófono**: la información que permite al grabador grabar el micrófono de la aplicación de reuniones (commit
   `73aeb10`, "WASAPI detection now reports which microphone the app captures from").
 - Cada objeto de sesión se libera (`using var session`): cada uno envuelve interfaces COM.
+
+### `WithOutputs` y `CollectPlayingSessions`: dónde suena la aplicación
+
+`CollectPlayingSessions(device, playing)` lee las sesiones de una salida exactamente como `CollectActiveSessions` lee las
+de un micrófono (activas, no la sesión de sonidos del sistema, no el proceso 0, no el propio Earshot), pero solo reúne pares
+`(processId, device.ID)`: "este proceso tiene un stream abierto en esta salida ahora mismo, aunque esté en silencio". Después
+una función pura los asigna a las aplicaciones que capturan:
+
+```csharp
+internal static IReadOnlyList<MicUsage> WithOutputs(
+    IReadOnlyDictionary<int, MicUsage> capturing,
+    IEnumerable<(int ProcessId, string DeviceId)> playing,
+    Func<int, MicUsage?> describe)
+{
+    var known = capturing.ToDictionary(pair => pair.Key, pair => (MicUsage?)pair.Value);
+    var outputs = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+    foreach (var (processId, deviceId) in playing)
+    {
+        if (!known.TryGetValue(processId, out var usage))
+        {
+            usage = describe(processId);
+            known[processId] = usage;
+        }
+
+        if (usage is null || !capturing.Values.Any(app => string.Equals(app.Key, usage.Key, StringComparison.OrdinalIgnoreCase)))
+        {
+            continue;
+        }
+
+        if (!outputs.TryGetValue(usage.Key, out var devices))
+        {
+            devices = [];
+            outputs[usage.Key] = devices;
+        }
+
+        if (!devices.Contains(deviceId, StringComparer.OrdinalIgnoreCase))
+        {
+            devices.Add(deviceId);
+        }
+    }
+
+    return capturing.Values
+        .Select(app => outputs.TryGetValue(app.Key, out var devices) ? app with { OutputDeviceIds = devices } : app)
+        .ToList();
+}
+```
+
+- El proceso que suena a menudo **no** es el que captura: el nuevo Teams captura y suena desde procesos WebView2
+  distintos, Chrome suena desde su servicio de audio. Así que un proceso que suena pertenece a una aplicación que captura
+  cuando `Describe` le da la misma `Key` (ruta del ejecutable o paquete), no el mismo id de proceso.
+- `known` guarda las descripciones: un proceso que captura nunca se vuelve a describir, cualquier otro una vez por sondeo.
+- Cada aplicación recibe sus salidas en el orden en que se vieron, sin duplicados (ids comparados sin distinguir mayúsculas).
+  Cuál grabar lo decide el tracker ([`PickOutput`](#update-now-active-la-máquina-de-estados)).
+- `internal static` con `describe` pasado como parámetro, para que la prueba use procesos y dispositivos falsos
+  (`Outputs_are_matched_to_the_capturing_app_by_executable`): otro proceso de Teams que suena en los auriculares se asigna a
+  Teams, un reproductor de música en los altavoces no, y una aplicación que no suena en ninguna salida conserva la lista vacía.
 
 ### `Describe(processId)`: id de proceso → aplicación
 
@@ -458,7 +536,7 @@ public sealed class CompositeMicUsageSource(params IMicUsageSource[] sources) : 
 
 La unión de varias fuentes: una aplicación que informan las dos cuenta una sola vez (mismo `AppName`, sin distinguir mayúsculas). **El orden
 importa**: `RunCommand` pasa primero la fuente de sesiones, así que cuando las dos informan de `chrome`, la entrada que se conserva es la
-**que tiene `DeviceId`**. `GroupBy` mantiene el orden de primera aparición, así que las aplicaciones de la fuente de sesiones también van primero en
+**que tiene `DeviceId`** (y sus `OutputDeviceIds`). `GroupBy` mantiene el orden de primera aparición, así que las aplicaciones de la fuente de sesiones también van primero en
 la lista, y el rastreador inicia una sesión para la **primera** aplicación relevante.
 
 > ⚠️ **Cuidado.** Las dos fuentes no siempre nombran igual a una aplicación. El nuevo Teams es `MSTeams` en el
@@ -504,6 +582,7 @@ public enum MicActivityEvent
 | `CurrentApp` | El `AppName` de la aplicación que inició la sesión. |
 | `CurrentUsage` | El último `MicUsage` de esa aplicación (el muestreador de títulos lee sus ventanas). |
 | `CurrentDeviceId` | El micrófono que usa esa aplicación, siempre actualizado. |
+| `CurrentOutputDeviceId` | La salida en la que esa aplicación reproduce a los demás participantes, siempre actualizada; se conserva la última mientras la aplicación no suena en ninguna. |
 
 `Configure(...)` sustituye los filtros, la gracia y el retraso de inicio. El motor lo llama cuando el archivo de configuración
 cambió (`LiveConfig` sustituye la sección `Trigger`; el bucle lo detecta con `ReferenceEquals(trigger, _options.Trigger)`).
@@ -634,14 +713,19 @@ sigue a la **primera** aplicación relevante. Con `StartSeconds = 0` (por defect
                 CurrentDeviceId = deviceId;
             }
 
+            // And to another output (speakers to headset).
+            CurrentOutputDeviceId = PickOutput(current, CurrentOutputDeviceId);
+
             return MicActivityEvent.None;
         }
 ```
 
 **En curso.** La aplicación de la sesión sigue ahí: actualiza su hora de última vez vista y su `MicUsage`, y **actualiza su
 micrófono** si una fuente lo conoce. Una fuente que no lo conoce (el registro) deja el último dispositivo conocido
-(prueba `Follows_the_triggering_app_to_another_microphone`). El motor compara después `CurrentDeviceId` con el
-dispositivo que se está grabando y llama a `FollowMicrophone` (commit `0d850aa`).
+(prueba `Follows_the_triggering_app_to_another_microphone`). Lo mismo con su **salida**, mediante `PickOutput` (más abajo;
+prueba `Follows_the_triggering_app_to_another_output`). El motor compara después `CurrentDeviceId` y
+`CurrentOutputDeviceId` con los dispositivos que se están grabando y llama a `FollowDevices` (seguimiento del micrófono:
+commit `0d850aa`).
 
 ```csharp
         // Only other apps hold the mic. Within the grace period it may still be a mic drop of the
@@ -669,6 +753,7 @@ first transcript"*).
         CurrentApp = null;
         CurrentUsage = null;
         CurrentDeviceId = null;
+        CurrentOutputDeviceId = null;
         _lastSeen = null;
         _currentLastSeen = null;
         return MicActivityEvent.Ended;
@@ -689,6 +774,7 @@ private void Follow(IReadOnlyList<MicUsage> relevant, DateTimeOffset now)
     CurrentApp = relevant[0].AppName;
     CurrentUsage = relevant[0];
     CurrentDeviceId = relevant.Select(u => u.DeviceId).FirstOrDefault(id => id is not null);
+    CurrentOutputDeviceId = PickOutput(relevant.Where(u => string.Equals(u.AppName, CurrentApp, StringComparison.OrdinalIgnoreCase)), current: null);
     _currentLastSeen = now;
 }
 ```
@@ -696,7 +782,28 @@ private void Follow(IReadOnlyList<MicUsage> relevant, DateTimeOffset now)
 > ⚠️ **Cuidado.** `Follow` toma el primer `DeviceId` conocido entre **todas** las aplicaciones relevantes, no solo el de `relevant[0]`.
 > Si la primera aplicación viene del registro (sin dispositivo) y una segunda aplicación relevante tiene dispositivo, la sesión
 > grabaría el micrófono de la segunda aplicación. En la práctica la fuente de sesiones va primero (consulta
-> [CompositeMicUsageSource](#compositemicusagesource)), así que `relevant[0]` suele tener su propio dispositivo.
+> [CompositeMicUsageSource](#compositemicusagesource)), así que `relevant[0]` suele tener su propio dispositivo. La salida,
+> en cambio, se toma solo de las entradas de la aplicación de la sesión (prueba `Remembers_the_output_of_the_triggering_app`:
+> la reunión recibe la salida de Chrome, no la de una herramienta de dictado ignorada, y la pierde cuando termina).
+
+```csharp
+private static string? PickOutput(IEnumerable<MicUsage> app, string? current)
+{
+    var outputs = app.SelectMany(u => u.OutputDeviceIds).ToList();
+    if (current is not null && outputs.Contains(current, StringComparer.OrdinalIgnoreCase))
+    {
+        return current;
+    }
+
+    return outputs.Count > 0 ? outputs[0] : current;
+}
+```
+
+¿En qué salida suena la reunión? En **la actual mientras la aplicación siga sonando ahí**: una aplicación puede sonar en dos
+salidas un momento (un tono de llamada en los altavoces mientras la llamada va por los auriculares), y eso no debe mover la
+grabación. Si no, en la **primera** salida en la que suena la aplicación. Si no (la aplicación no suena en ninguna ahora mismo,
+por ejemplo nadie habla y cerró su stream) se conserva la **actual**: lo más probable es que vuelva a ella. Con `Ended` vuelve
+a null.
 
 ### La máquina de estados como diagrama
 
@@ -707,7 +814,7 @@ stateDiagram-v2
     Idle --> Active: aplicación relevante vista (StartSeconds = 0) / Started
     Waiting --> Idle: ninguna aplicación relevante (prueba de micrófono)
     Waiting --> Active: mantenido ≥ StartSeconds / Started
-    Active --> Active: aplicación de la sesión vista (actualiza el dispositivo)
+    Active --> Active: aplicación de la sesión vista (actualiza el micrófono y la salida)
     Active --> OthersOnly: solo otras aplicaciones relevantes
     OthersOnly --> Active: la aplicación de la sesión vuelve antes de la gracia
     OthersOnly --> Active: aplicación de la sesión ausente ≥ gracia / Switched (nueva aplicación)
@@ -771,8 +878,8 @@ switch (change)
         // A previous start failed (e.g. device busy): try again.
         StartMeetingSession(tracker);
         break;
-    case MicActivityEvent.None when tracker.CurrentDeviceId is { } deviceId:
-        FollowMicrophone(deviceId);
+    case MicActivityEvent.None:
+        FollowDevices(tracker.CurrentDeviceId, tracker.CurrentOutputDeviceId);
         break;
 }
 
@@ -786,7 +893,8 @@ Puntos que vale la pena notar:
   reintenta cada 30 s. Ese mismo caso es el que inicia una nueva sesión justo después de una suspensión: el motor terminó la
   reunión al suspenderse, pero el rastreador sigue viendo la aplicación con el micrófono.
 - Una sesión que terminó con menos de `MinSessionSeconds` (60 s) y sin capturas de pantalla se borra (`discardIfShort`).
-- El micrófono solo se sigue cuando no pasó nada más en esa consulta.
+- El micrófono y la salida solo se siguen cuando no pasó nada más en esa consulta (`FollowDevices` no hace nada sin
+  grabador, e ignora un dispositivo desconocido o que no cambió).
 
 ---
 
@@ -1086,7 +1194,8 @@ El `SampleTitle` del motor guarda el mejor nombre en `session.Title` (y guarda `
 | Un juego de Steam con chat de voz | Se graba, salvo que añadas `steam` a `IgnoredApps` (el README lo recomienda); la fuente de sesiones lee la ruta con acceso limitado, así que incluso los juegos protegidos coinciden. | `Describe`, `Matches` |
 | Dos aplicaciones tienen el micrófono cuando empieza una sesión | Gana la primera de la lista (primero las aplicaciones de la fuente de sesiones, después las que solo están en el registro). | `Follow` |
 | Sales de una llamada de Meet en Chrome y entras en Teams | Después de `GraceSeconds` solo con Teams: `Switched`, dos transcripciones. | rama de cambio de `Update` |
-| La aplicación de reuniones pasa a otro micrófono | `CurrentDeviceId` cambia → el motor llama a `SwitchMicrophone`. | `Update`, `FollowMicrophone` |
+| La aplicación de reuniones pasa a otro micrófono | `CurrentDeviceId` cambia → el motor llama a `SwitchMicrophone`. | `Update`, `FollowDevices` |
+| La aplicación de reuniones cambia a otra salida (altavoces → auriculares) | Su sesión aparece en la nueva salida → `CurrentOutputDeviceId` cambia → el motor llama a `SwitchOutput`. Sonar en dos salidas un momento (un tono de llamada) conserva la actual; no sonar en ninguna conserva la última. | `WithOutputs`, `PickOutput`, `FollowDevices` |
 | El proceso termina entre la enumeración de sesiones y `Describe` | `ArgumentException` → esa sesión se omite en esta consulta. | `Describe` |
 | La ruta de un proceso no se puede leer ni siquiera con acceso limitado | El nombre recurre a `ProcessName + ".exe"`, sin carpeta: las reglas de ignorar basadas en la ruta (`steam` en la carpeta) no pueden coincidir. | `Describe` |
 | El servicio de audio se está reiniciando (errores COM) | Se registra como mucho una vez cada 10 minutos; la instantánea está vacía en esa consulta (cuenta como "liberado"). | `LogThrottled` |
@@ -1108,6 +1217,7 @@ El `SampleTitle` del motor guarda el mejor nombre en `session.Title` (y guarda `
 | `Trigger.IgnoredApps` | `earshot, handy, typeless, SpeechUXWiz, WindowsSoundRecorder, VoiceRecorder` | — | Patrones de inicio de palabra sobre el nombre de la aplicación o la clave. | Siguiente consulta |
 | `Trigger.OnlyApps` | vacío | — | Cuando está definida, solo estas aplicaciones inician sesiones. | Siguiente consulta |
 | `Audio.MicDevice` | vacío | — | Cuando está definido, el grabador ignora el `DeviceId` detectado. | Siguiente reunión |
+| `Audio.SystemDevice` | vacío | — | Cuando está definido, el grabador ignora los `OutputDeviceIds` detectados. | Siguiente reunión |
 | `Output.FileNameTemplate` | `{date:yyyy-MM-dd}/{time:HHmm}-{app}-{title}` | tokens | Dónde va el nombre de la reunión. | Siguiente transcripción |
 
 > ⚠️ **Cuidado.** Los comentarios XML de `IgnoredApps` y `OnlyApps` en `EarshotOptions.cs` todavía dicen
@@ -1125,11 +1235,12 @@ El `SampleTitle` del motor guarda el mejor nombre en `session.Title` (y guarda `
 | `MicUsageSourceTests.Finds_the_parent_process`, `A_child_process_leads_back_to_its_parent` | ídem | `NtQueryInformationProcess` da el padre real de un hijo `cmd.exe`; `FindOwnerApp` devuelve la ruta del ejecutor de las pruebas. |
 | `MicUsageSourceTests.Recognizes_generic_webview_hosts`, `A_desktop_app_is_known_by_its_executable_path` | ídem | `msedgewebview2.exe` es un host; `FromExecutablePath` es igual a `FromRegistryKey` con `#`. |
 | `MicUsageSourceTests.Audio_session_enumeration_does_not_throw` | ídem | La enumeración WASAPI real funciona en la máquina (se admite una lista vacía). |
-| `MicActivityTrackerTests` (15 pruebas) | ídem | Inicio/final con gracia; cortes breves; aplicaciones ignoradas; proceso propio; `OnlyApps`; dispositivo recordado y seguido; gracia cero; retraso de inicio (y cambiado en vivo, y prueba de micrófono más corta que él); `steam` frente a Teams; tabla de inicio de palabra; cambio entre reuniones; un corte breve mientras otra aplicación tiene el micrófono no provoca un cambio. |
+| `MicUsageSourceTests.Outputs_are_matched_to_the_capturing_app_by_executable` | ídem | `WithOutputs`: otro proceso de Teams que suena en los auriculares (y en un monitor) le da a Teams esas salidas, sin duplicados (sin distinguir mayúsculas); la salida de un reproductor de música no va a nadie; Zoom, que no suena en ninguna, conserva la lista vacía; cada proceso se describe como mucho una vez. |
+| `MicActivityTrackerTests` (17 pruebas) | ídem | Inicio/final con gracia; cortes breves; aplicaciones ignoradas; proceso propio; `OnlyApps`; dispositivo recordado y seguido; salida recordada y seguida (`Remembers_the_output_of_the_triggering_app`, `Follows_the_triggering_app_to_another_output`: la salida de otra aplicación, un tono de llamada en dos salidas y un momento sin sonar en ninguna no la mueven); gracia cero; retraso de inicio (y cambiado en vivo, y prueba de micrófono más corta que él); `steam` frente a Teams; tabla de inicio de palabra; cambio entre reuniones; un corte breve mientras otra aplicación tiene el micrófono no provoca un cambio. |
 | `MeetingTitleTests` | ídem | La tabla de títulos de ventana de arriba; slugs (acentos, espacios, `???`, null); títulos largos cortados en una palabra; el visto más veces; `Belongs`. |
 | `MeetingTitleSamplerTests` (4 pruebas) | [`Pipeline/MeetingTitleSamplerTests.cs`](../../../../tests/Earshot.Tests/Pipeline/MeetingTitleSamplerTests.cs) | Límite de 10 segundos; null sin fuente/aplicación/ventanas legibles (un `Win32Exception(5)` = acceso denegado); el visto más veces se conserva hasta `Reset`; `Reset` vuelve a leer de inmediato. |
 | `RecordingEngineLifecycleTests.Switching_from_one_meeting_app_to_another_writes_two_transcripts` | [`Pipeline/RecordingEngineLifecycleTests.cs`](../../../../tests/Earshot.Tests/Pipeline/RecordingEngineLifecycleTests.cs) | `Switched` de principio a fin a través del motor. |
-| `RecordingEngineMicrophoneTests` | [`Pipeline/RecordingEngineMicrophoneTests.cs`](../../../../tests/Earshot.Tests/Pipeline/RecordingEngineMicrophoneTests.cs) | El dispositivo detectado llega al grabador, y un cambio de dispositivo se convierte en `SwitchMicrophone`. |
+| `RecordingEngineMicrophoneTests` | [`Pipeline/RecordingEngineMicrophoneTests.cs`](../../../../tests/Earshot.Tests/Pipeline/RecordingEngineMicrophoneTests.cs) | El micrófono y la salida detectados llegan al grabador, y un cambio de cualquiera de los dos se convierte en `SwitchMicrophone` / `SwitchOutput` en la misma sesión. |
 
 ## Autoevaluación
 

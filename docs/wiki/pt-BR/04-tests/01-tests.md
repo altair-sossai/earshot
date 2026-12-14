@@ -247,7 +247,7 @@ testes nunca usam gravações reais.)
 | Fake | Substitui | Comportamento |
 |---|---|---|
 | `FakeMicSource : IMicUsageSource` | Detecção pelo registro / sessões de áudio | `Active` é a lista de apps "usando o microfone", definida pelo teste. Conta os `Polls` (cada chamada de `GetActive`), que o `EngineHarness.WaitForPolls` usa |
-| `FakeRecorder : IAudioRecorder` | `DualTrackRecorder` (WASAPI) | `Start` devolve duas faixas, `me.wav` e `others.wav`; `Stop` grava um segundo de silêncio em cada. `fail: true` lança "no microphone"; `elapsed:` simula uma gravação já em andamento. Registra as chamadas de `SwitchMicrophone` |
+| `FakeRecorder : IAudioRecorder` | `DualTrackRecorder` (WASAPI) | `Start` devolve duas faixas, `me.wav` e `others.wav`; `Stop` grava um segundo de silêncio em cada. `fail: true` lança "no microphone"; `elapsed:` simula uma gravação já em andamento. Registra os dispositivos com que foi iniciado (`LastMicDeviceId`, `LastOutputDeviceId`) e as chamadas de `SwitchMicrophone` / `SwitchOutput` (`Switches`, `OutputSwitches`) |
 | `ScriptedTranscriber : ITranscriber` | `WhisperTranscriber` | Responde a cada faixa a partir de um roteiro `(fileName, speaker) → segments`. Informa 50 % e depois 100 % de progresso; pode esperar numa task `Gate` para que um teste segure uma transcrição "em andamento". `Meeting()` dá a "Me" uma linha em 1 s e a "Others" uma em 2 s |
 | `LiveFakeTranscriber : ITranscriber` | `WhisperTranscriber` durante a transcrição ao vivo | Escreve cada passada ao vivo, a passada final e o dispose numa lista de eventos compartilhada, marcados com um número de instância, para que um teste confira a ordem |
 | `StubDiarizer : ISpeakerDiarizer` | Diarização do sherpa-onnx | Devolve os mesmos turnos para toda faixa (ou lança "model broken") e anota cada faixa que recebeu |
@@ -582,8 +582,8 @@ vez aqui, mas roda uma vez por linha). Total: **558** (466 no `Earshot.Tests`, 9
 | Classe | Testes | O que ela prova |
 |---|---|---|
 | `MicUsageTests` (`Detection/DetectionTests.cs`) | 3 | Nomes amigáveis a partir das chaves de registro (apps empacotados e caminhos `C:#...#exe`); em uso só quando iniciado e não parado |
-| `MicUsageSourceTests` | 9 | A fonte composta mescla sem duplicatas; um processo em execução é descrito pelo seu executável; PIDs desconhecidos são pulados; busca do processo pai; hosts WebView genéricos reconhecidos; um processo filho leva de volta ao pai; resolução de caminho com acesso limitado; a enumeração de sessões de áudio não lança exceção (sistema real) |
-| `MicActivityTrackerTests` | 15 | A sessão começa e termina depois do período de tolerância; quedas curtas não dividem; apps ignorados e o próprio Earshot nunca disparam; `OnlyApps`; segue o dispositivo do app que disparou; atraso de início; `steam` não esconde `MSTeams`; os padrões casam no começo de uma palavra; trocar de reunião inicia uma sessão nova |
+| `MicUsageSourceTests` | 10 | A fonte composta mescla sem duplicatas; um processo em execução é descrito pelo seu executável; PIDs desconhecidos são pulados; busca do processo pai; hosts WebView genéricos reconhecidos; um processo filho leva de volta ao pai; resolução de caminho com acesso limitado; a enumeração de sessões de áudio não lança exceção (sistema real); saídas ligadas ao app que captura pelo executável (outro processo do mesmo app conta) |
+| `MicActivityTrackerTests` | 17 | A sessão começa e termina depois do período de tolerância; quedas curtas não dividem; apps ignorados e o próprio Earshot nunca disparam; `OnlyApps`; segue o dispositivo e a saída do app que disparou (a saída é lembrada, mantida durante um toque de chamada em duas saídas e num momento sem tocar em lugar nenhum); atraso de início; `steam` não esconde `MSTeams`; os padrões casam no começo de uma palavra; trocar de reunião inicia uma sessão nova |
 | `MeetingTitleTests` | 5 | Nomes de reunião lidos dos títulos de janela do Teams, do Meet (Chrome/Edge) e do Zoom (e janelas genéricas rejeitadas); slugs seguros; títulos longos cortados numa palavra; o nome mais visto ganha; as janelas pertencem ao app pelo executável |
 
 ### Configuração ([módulo](../03-modules/core-configuration.md))
@@ -636,7 +636,7 @@ vez aqui, mas roda uma vez por linha). Total: **558** (466 no `Earshot.Tests`, 9
 | Classe | Testes | O que ela prova |
 |---|---|---|
 | `RecordingEngineLifecycleTests` | 9 | Grava enquanto o microfone está em uso e escreve uma transcrição mesclada; o áudio mantido fica ligado; trocar de app escreve duas transcrições; capturas de tela salvas e mantêm reuniões curtas; sessões curtas demais descartadas; parar no meio da gravação deixa a sessão pendente; modo contínuo; transcrição com o nome da janela da reunião; falhas do gravador informadas sem quebrar |
-| `RecordingEngineMicrophoneTests` | 2 | Grava do microfone que o app de reunião usa; segue-o para outro sem uma sessão nova |
+| `RecordingEngineMicrophoneTests` | 4 | Grava do microfone e da saída que o app de reunião usa; segue cada um para outro sem uma sessão nova |
 | `RecordingEnginePauseTests` | 4 | A suspensão termina a reunião onde a pausa começou; descartar apaga a reunião; pausar mantém o que foi gravado; uma pausa termina sozinha (com `JumpingTime`) |
 | `RecordingEngineRetryTests` | 3 | Sessões interrompidas por uma falha são retomadas; uma reunião que continua quebrando é marcada como falha em vez de tentada para sempre; tentar de novo transcreve as reuniões que falharam outra vez |
 | `RecordingEngineLiveTranscriptionTests` | 2 | Uma reunião longa é transcrita enquanto grava e o modelo é descarregado antes da passada final; nenhuma passada ao vivo quando desligada ou curta |

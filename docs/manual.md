@@ -153,7 +153,7 @@ When Earshot records and what it records.
 | Section | What you can do |
 |---|---|
 | **When to record** | *Start with Windows*. *Recording mode*: automatic, when a meeting uses the microphone, or always. *Start after*: ignores microphone tests and short clips. *Wait before ending*: does not cut a meeting at a pause. *Shortest meeting*: drops very short recordings. *Ignored apps*: apps that must never start a recording (a game, a voice chat). |
-| **What to record** | The *Microphone* (Windows default, or a specific one) and *Record the other people* (leave it on: this is how the others' voices are recorded). |
+| **What to record** | The *Microphone* (*Same as the meeting app*, or a specific one) and *Record the other people* (leave it on: this is how the others' voices are recorded). Earshot records the microphone and the speakers or headphones the meeting app is using, even when they are not the Windows default, and follows them if you switch during the call (from the desk microphone to the headset, from the speakers to headphones). |
 | **Screenshots** | Turns screenshots during meetings on or off, the *Key combination* (default `Shift + Win + X`) and the *Camera sound*. |
 
 ### Screenshots during a meeting

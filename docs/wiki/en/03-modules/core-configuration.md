@@ -207,9 +207,9 @@ comments, not from a test.
 
 | Key | Type | Default | Meaning | Rule | Live? |
 |---|---|---|---|---|---|
-| `MicDevice` | `string?` | `null` | Microphone id or part of its name; empty = the default communications microphone | — | yes |
+| `MicDevice` | `string?` | `null` | Microphone id or part of its name; empty = the meeting app's microphone (followed), else the default communications microphone | — | yes |
 | `CaptureSystemAudio` | `bool` | `true` | Record what the computer plays (loopback) | — | yes |
-| `SystemDevice` | `string?` | `null` | Output device to loop back; empty = default output | — | yes |
+| `SystemDevice` | `string?` | `null` | Output device to loop back; empty = the output the meeting app plays on (followed), else the default output | — | yes |
 | `KeepAudio` | `bool` | `true` | Keep the WAV files after a successful transcription | — | yes |
 
 #### `Output` — `OutputOptions`

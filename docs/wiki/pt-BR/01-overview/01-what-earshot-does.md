@@ -41,9 +41,10 @@ Sem bot, sem conta, sem upload.
    processos seguram uma *sessão de captura ativa* num microfone (os mesmos dados que o mixer de volume mostra),
    além do registro de privacidade que controla o ícone de microfone da barra de tarefas. Quando um app relevante
    aparece, uma **sessão** começa. Veja [Detecção](../03-modules/core-detection.md).
-2. **Grava os dois lados.** O microfone ("Me", `me.wav`) e uma cópia de *loopback* (captura do som do
-   computador) do que os alto-falantes tocam ("Others", `others.wav`) são escritos como dois arquivos WAV mono de
-   16 kHz que compartilham um único relógio.
+2. **Grava os dois lados.** O microfone que o app de reunião usa ("Me", `me.wav`) e uma cópia de *loopback*
+   (captura do som do computador) do que ele toca nos alto-falantes ou no headset ("Others", `others.wav`) são
+   escritos como dois arquivos WAV mono de 16 kHz que compartilham um único relógio; os dois acompanham o app se ele
+   passar para outro dispositivo no meio da chamada.
    Veja [Áudio](../03-modules/core-audio.md) e [Áudio do Windows e WASAPI](../02-fundamentals/02-windows-audio-and-wasapi.md).
 3. **Transcreve enquanto grava.** A cada 2 minutos de reunião, o que foi gravado até ali é transcrito (com um
    pequeno atraso), para que, quando ela terminar, só faltem os últimos minutos. Com a detecção de tarefas

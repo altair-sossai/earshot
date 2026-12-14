@@ -701,13 +701,13 @@ Archivos: [`ViewModels/RecordingViewModel.cs`](../../../../src/Earshot.App/ViewM
 | `TriggerMode` | `Trigger.Mode` (`MicActivity` / `Continuous`): **solo con reinicio** | Combo box |
 | `StartSeconds`, `GraceSeconds`, `MinSessionSeconds` | `Trigger.*` (convertidos a `int`) | `NumericUpDown` 0–600, 0–600, 0–3600 de 5 en 5 |
 | `IgnoredApps` | `Trigger.IgnoredApps`, mostrado como `"a, b"`, separado por `,` `;` o salto de línea (`Split`) | Cuadro de texto |
-| `Microphone` | `Audio.MicDevice` (`null` = predeterminado de Windows) | Combo box de `Microphones` |
+| `Microphone` | `Audio.MicDevice` (`null` = el micrófono de la app de reunión, si no el predeterminado de Windows) | Combo box de `Microphones` |
 | `CaptureSystemAudio` | `Audio.CaptureSystemAudio` | Interruptor |
 | `ScreenshotsEnabled`, `ScreenshotHotkey`, `ScreenshotSound` | `Screenshots.*`: **solo con reinicio** | Interruptor, cuadro de texto, interruptor (los dos últimos deshabilitados cuando las capturas están desactivadas) |
 
 **La lista de micrófonos** (constructor). `SafeInputs()` lista los dispositivos de entrada con `AudioDevices.List()`
-y devuelve una lista vacía si COM falla. `Microphones` es "Predeterminado de Windows" más cada dispositivo por su
-nombre. Un dispositivo configurado desde el CLI por **id o parte de su nombre**
+y devuelve una lista vacía si COM falla. `Microphones` es "El mismo de la aplicación de reunión" (`recording.mic.default`)
+más cada dispositivo por su nombre. Un dispositivo configurado desde el CLI por **id o parte de su nombre**
 (`earshot config set Audio.MicDevice jabra`) se resuelve al nombre completo del dispositivo que coincide
 (`_configuredMic`); si ninguno coincide (desconectado), se **agrega a la lista, marcado** ("… (no encontrado)") en
 lugar de parecer en silencio el predeterminado. El getter de `Microphone` asocia el valor configurado a esa entrada.

@@ -185,7 +185,7 @@ do
             EndSession(discardIfShort: true);
             StartMeetingSession(tracker);
             break;
-        // ... retry a failed start, follow the meeting app's microphone ...
+        // ... retry a failed start, follow the meeting app's microphone and output ...
     }
 
     SampleTitle(now, tracker.CurrentUsage);
@@ -199,7 +199,8 @@ Cada tick pergunta **quem está usando o microfone**. `_micSource` é um `Compos
 
 - `AudioSessionMicUsageSource`: enumera cada dispositivo de captura ativo (`MMDeviceEnumerator`) e as suas
   **sessões de áudio**; uma sessão no estado `Active` pertence a um processo que está capturando agora. Isso
-  também dá o **id do dispositivo** que o app usa. Veja
+  também dá o **id do dispositivo** que o app usa. Quando algum app captura, as sessões nas saídas dizem onde ele
+  toca os outros participantes (`OutputDeviceIds`). Veja
   [Endpoints e sessões de áudio](../08-concepts/audio-endpoints-and-sessions.md).
 - `RegistryMicUsageSource`: o repositório de privacidade em
   `HKCU\...\CapabilityAccessManager\ConsentStore\microphone`, onde um app com `LastUsedTimeStop = 0` está usando o
@@ -236,12 +237,13 @@ try
 {
     session = _store.Create(app, _time.GetLocalNow(), continuous);
     recorder = _recorderFactory();
-    var tracks = recorder.Start(session.Directory, micDeviceId);
+    var tracks = recorder.Start(session.Directory, micDeviceId, outputDeviceId);
     session.Tracks.AddRange(tracks.Select(t => new SessionTrack(t.Kind, t.FileName)));
     _store.Save(session);
     _current = session;
     _recorder = recorder;
     _micDeviceId = micDeviceId;
+    _outputDeviceId = outputDeviceId;
     _titles.Reset();
     _state = EngineState.Recording;
     _lastError = null;
@@ -265,7 +267,8 @@ catch (Exception ex)
 2. `SessionStore.Create` cria a pasta `recordings\20261205-140002-ms-teams` (hora de início + nome do app
    higienizado; `-2`, `-3`... se ela já existir) e escreve o `session.json` com `Status = Recording` **antes** de
    qualquer áudio.
-3. Um `DualTrackRecorder` novo começa no microfone que o app de reunião usa (`micDeviceId`).
+3. Um `DualTrackRecorder` novo começa no microfone que o app de reunião usa (`micDeviceId`) e captura em loopback a
+   saída em que ele toca (`outputDeviceId`).
 4. A lista de faixas é salva, para que um crash daqui em diante ainda saiba quais arquivos pertencem à reunião.
 5. Se algo falhar (dispositivo ocupado, nenhum microfone), a sessão feita pela metade é apagada, o erro vai para o
    status e o loop **tenta de novo 30 s depois** (`RetryDelay`) enquanto o app ainda segurar o microfone.
@@ -282,7 +285,7 @@ O ícone perto do relógio percebe o `State` virando `Recording` na sua próxima
 | Faixa | Fonte | Arquivo |
 |---|---|---|
 | **Me** | o microfone, com `WasapiCapture` (orientado a eventos, buffers de 100 ms) | `me.wav` |
-| **Others** | um loopback da saída padrão com `WasapiLoopbackCapture` (`Audio.CaptureSystemAudio`) | `others.wav` |
+| **Others** | um loopback da saída em que o app de reunião toca (a saída padrão enquanto ela é desconhecida) com `WasapiLoopbackCapture` (`Audio.CaptureSystemAudio`) | `others.wav` |
 
 As duas compartilham **um relógio**, um `Stopwatch` iniciado em `Start`. Cada `TrackWriter` converte o que recebe
 (qualquer taxa, quaisquer canais, float ou int) para **PCM de 16 bits, mono, 16 kHz**, o formato que o Whisper
@@ -322,12 +325,13 @@ Cada tick da detecção faz mais do que vigiar o microfone.
 Microsoft Teams" → "Sprint Review"; chats e páginas do app não são nomes) e guarda o **visto mais vezes** em
 `session.Title`. Ele acaba no nome do arquivo (`1400-ms-teams-sprint-review.md`) e no cabeçalho da transcrição.
 
-### Seguindo o microfone
+### Seguindo o microfone e a saída
 
 Se o rastreador informa que o app de reunião agora captura de **outro dispositivo** (`tracker.CurrentDeviceId`
-mudou), `FollowMicrophone` chama `recorder.SwitchMicrophone(deviceId)`, que move a captura numa thread do pool.
-Se o Windows muda a **saída padrão** (um headset Bluetooth se conecta), o `OnDefaultDeviceChanged` do gravador
-move o loopback. Se um dispositivo desaparece, `RecordingStopped` dispara um reinício no padrão atual, no máximo 20
+mudou) ou toca em **outra saída** (`tracker.CurrentOutputDeviceId` mudou), `FollowDevices` chama
+`recorder.SwitchMicrophone(micDeviceId)` ou `recorder.SwitchOutput(outputDeviceId)`, que move essa captura numa
+thread do pool. Enquanto a saída do app é desconhecida, se o Windows muda a **saída padrão** (um headset Bluetooth se
+conecta), o `OnDefaultDeviceChanged` do gravador move o loopback. Se um dispositivo desaparece, `RecordingStopped` dispara um reinício no padrão atual, no máximo 20
 vezes seguidas (`RestartBudget`). Veja [Troca de dispositivo](#troca-de-dispositivo).
 
 ### Capturas de tela
@@ -850,8 +854,9 @@ congelamento com 22 s de áudio, e uma segunda gravou o resto).
 
 | Evento | Quem percebe | O que acontece |
 |---|---|---|
-| O app de reunião passa para outro microfone | `MicActivityTracker` (`CurrentDeviceId`) | `FollowMicrophone` → `SwitchMicrophone` → a captura do microfone reinicia nesse dispositivo; a faixa mantém o seu relógio. |
-| O Windows muda a saída padrão (um headset se conecta) | `DualTrackRecorder.OnDefaultDeviceChanged` (um `IMMNotificationClient`) | O loopback passa para a nova saída (commit `0d850aa`: antes, "the rest of the meeting had no 'Others' audio", o resto da reunião ficava sem o áudio de 'Others'). |
+| O app de reunião passa para outro microfone | `MicActivityTracker` (`CurrentDeviceId`) | `FollowDevices` → `SwitchMicrophone` → a captura do microfone reinicia nesse dispositivo; a faixa mantém o seu relógio. |
+| O app de reunião troca para outra saída (alto-falantes → headset) | `MicActivityTracker` (`CurrentOutputDeviceId`) | `FollowDevices` → `SwitchOutput` → o loopback reinicia nessa saída; a faixa mantém o seu relógio. |
+| O Windows muda a saída padrão (um headset se conecta), enquanto a saída do app é desconhecida e `Audio.SystemDevice` não está definido | `DualTrackRecorder.OnDefaultDeviceChanged` (um `IMMNotificationClient`) | O loopback passa para a nova saída (commit `0d850aa`: antes, "the rest of the meeting had no 'Others' audio", o resto da reunião ficava sem o áudio de 'Others'). |
 | Um dispositivo desaparece (desconectado) | `RecordingStopped` do NAudio | `HandleStopped` → reinicia no padrão depois de 1 s; no máximo 20 reinícios seguidos (`RestartBudget`), a contagem zera depois de um minuto de captura estável. |
 | Um dispositivo fixado (`Audio.MicDevice`, `Audio.SystemDevice`) | — | As fixações são respeitadas: não há acompanhamento. |
 

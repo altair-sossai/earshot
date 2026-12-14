@@ -259,7 +259,7 @@ terminar. Os testes passam fakes pelos mesmos parâmetros (`FakeRecorder`, `Scri
 | `_time` | `TimeProvider` (relógio do sistema em produção). | Construtor. |
 | `_queue` | `Channel<SessionInfo>`, ilimitado: a passagem entre as duas metades. | `Enqueue` escreve, `WorkerLoopAsync` lê. |
 | `_gate` | Um `System.Threading.Lock` que protege todos os campos abaixo. | — |
-| `_recorder`, `_current`, `_micDeviceId` | O gravador, a sessão sendo gravada e o microfone de onde ela grava. | `StartSession`, `DetachCurrent`, `FollowMicrophone`. |
+| `_recorder`, `_current`, `_micDeviceId`, `_outputDeviceId` | O gravador, a sessão sendo gravada e o microfone e a saída de onde ela grava. | `StartSession`, `DetachCurrent`, `FollowDevices`. |
 | `_titles` | O `MeetingTitleSampler`. | Laço de polling. |
 | `_skipCurrentMeeting` | Verdadeiro depois de "não gravar esta reunião", até o app soltar o microfone. | `DiscardCurrent`, laço de polling. |
 | `_lastTick`, `_lastTickElapsed` | Quando a consulta anterior rodou, e quanto já tinha sido gravado então (para detectar suspensão). | `RememberTick`. |
@@ -465,8 +465,8 @@ private async Task MicActivityLoopAsync(CancellationToken cancellationToken)
                 // A previous start failed (e.g. device busy): try again.
                 StartMeetingSession(tracker);
                 break;
-            case MicActivityEvent.None when tracker.CurrentDeviceId is { } deviceId:
-                FollowMicrophone(deviceId);
+            case MicActivityEvent.None:
+                FollowDevices(tracker.CurrentDeviceId, tracker.CurrentOutputDeviceId);
                 break;
         }
 
@@ -510,8 +510,8 @@ Linha por linha:
   termina ou de um "resume", a reunião que ainda está com o microfone volta a ser gravada. (`_lastStartFailure`
   começa em `DateTimeOffset.MinValue`, então a condição é verdadeira a menos que um início tenha realmente falhado
   há pouco.)
-- **`None` com um dispositivo conhecido** → `FollowMicrophone`: o app de reunião pode ter mudado para outro
-  microfone.
+- **Qualquer outro `None`** → `FollowDevices`: o app de reunião pode ter mudado para outro microfone ou para outra
+  saída.
 - Depois do switch: `SampleTitle` (nome da reunião), `TranscribeWhileRecording` (passada ao vivo), `RememberTick`
   (para a próxima verificação de suspensão).
 
@@ -583,7 +583,7 @@ relógio só pode limpá-lo, então o pior caso é um tick a mais.
 ### `StartSession`
 
 ```csharp
-private void StartSession(string app, bool continuous, string? micDeviceId = null)
+private void StartSession(string app, bool continuous, string? micDeviceId = null, string? outputDeviceId = null)
 {
     lock (_gate)
     {
@@ -598,12 +598,13 @@ private void StartSession(string app, bool continuous, string? micDeviceId = nul
         {
             session = _store.Create(app, _time.GetLocalNow(), continuous);
             recorder = _recorderFactory();
-            var tracks = recorder.Start(session.Directory, micDeviceId);
+            var tracks = recorder.Start(session.Directory, micDeviceId, outputDeviceId);
             session.Tracks.AddRange(tracks.Select(t => new SessionTrack(t.Kind, t.FileName)));
             _store.Save(session);
             _current = session;
             _recorder = recorder;
             _micDeviceId = micDeviceId;
+            _outputDeviceId = outputDeviceId;
             _titles.Reset();
             _state = EngineState.Recording;
             _lastError = null;
@@ -626,7 +627,7 @@ private void StartSession(string app, bool continuous, string? micDeviceId = nul
 
 - A **guarda** é o único lugar que garante "nunca gravar com pausa, com uma reunião já sendo gravada, ou quando o
   usuário disse para não gravar esta reunião". Todo caminho de início passa por ela (`StartMeetingSession` é um
-  invólucro de uma linha que passa o app e o id de dispositivo do tracker).
+  invólucro de uma linha que passa o app e os ids do microfone e da saída do tracker).
 - `_store.Create` cria a pasta (`20261205-140000-ms-teams`) e salva o `session.json` com status `Recording`
   **antes** de o gravador iniciar, então um crash durante o início deixa uma sessão recuperável.
 - `recorder.Start` devolve os arquivos de faixa que vai gravar (`me.wav`, e `others.wav` a menos que o áudio do
@@ -635,12 +636,54 @@ private void StartSession(string app, bool continuous, string? micDeviceId = nul
   tentativa em 30 s. `_lastError` aparece no dashboard e no ícone perto do relógio. Teste:
   `RecordingEngineLifecycleTests.Recorder_failures_are_reported_without_crashing`.
 
-### `FollowMicrophone`
+### `FollowDevices`
 
-Quando o app de reunião muda para outro microfone (um headset conectado), o tracker informa o novo id de
-dispositivo. Se ele for diferente de `_micDeviceId` (sem diferenciar maiúsculas), o motor chama
-`_recorder.SwitchMicrophone` dentro da mesma sessão (commit `0d850aa`). Uma falha só é registrada no log: a reunião
-continua com o microfone antigo. Testes: `RecordingEngineMicrophoneTests`.
+```csharp
+private void FollowDevices(string? micDeviceId, string? outputDeviceId)
+{
+    lock (_gate)
+    {
+        if (_recorder is null)
+        {
+            return;
+        }
+
+        if (micDeviceId is not null && !string.Equals(_micDeviceId, micDeviceId, StringComparison.OrdinalIgnoreCase))
+        {
+            _micDeviceId = micDeviceId;
+            try
+            {
+                _recorder.SwitchMicrophone(micDeviceId);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Could not follow the meeting app to its new microphone.", ex);
+            }
+        }
+
+        if (outputDeviceId is not null && !string.Equals(_outputDeviceId, outputDeviceId, StringComparison.OrdinalIgnoreCase))
+        {
+            _outputDeviceId = outputDeviceId;
+            try
+            {
+                _recorder.SwitchOutput(outputDeviceId);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Could not follow the meeting app to its new output.", ex);
+            }
+        }
+    }
+}
+```
+
+Quando o app de reunião muda para outro microfone (um headset conectado) ou passa a tocar em outra saída (o usuário
+escolhe o headset no Teams), o tracker informa o novo id de dispositivo (`CurrentDeviceId`, `CurrentOutputDeviceId`).
+Cada um é tratado por conta própria: se for conhecido e diferente de `_micDeviceId` / `_outputDeviceId` (sem
+diferenciar maiúsculas), o motor chama `_recorder.SwitchMicrophone` / `_recorder.SwitchOutput` dentro da mesma sessão
+(acompanhar o microfone: commit `0d850aa`). Uma falha só é registrada no log: a reunião continua com o dispositivo
+antigo. Testes: `RecordingEngineMicrophoneTests` (`Follows_the_meeting_app_to_another_microphone_without_a_new_session`,
+`Follows_the_meeting_app_to_another_output_without_a_new_session`).
 
 ### `SampleTitle`
 
@@ -913,8 +956,9 @@ private void EndSession(bool discardIfShort)
 ```
 
 `DetachCurrent` é o **único** lugar que tira a sessão do motor, sob `_gate`. Ele para o gravador (um erro é
-registrado no log, nunca lançado), sempre o libera (`finally`), limpa `_recorder`, `_current`, `_micDeviceId` e muda
-o estado de `Recording` de volta para `Listening` (mas deixa `Paused` como está). Como é atômico, dois chamadores
+registrado no log, nunca lançado), sempre o libera (`finally`), limpa `_recorder`, `_current`, `_micDeviceId`,
+`_outputDeviceId` e muda o estado de `Recording` de volta para `Listening` (mas deixa `Paused` como está). Como é
+atômico, dois chamadores
 competindo (o laço de polling encerrando uma reunião enquanto o ícone perto do relógio a descarta) não podem os dois
 pegar a sessão: o segundo recebe null e não faz nada.
 
@@ -1939,7 +1983,7 @@ fim de pausa). Veja [Testes](../04-tests/01-tests.md) e [Testes automatizados](.
 | `RecordingEnginePauseTests` | Corte por suspensão e reinício; descartar apaga e bloqueia até a próxima reunião; a pausa mantém a parte anterior, persiste entre reinícios, retomar apaga o `pause.json`; uma pausa com hora marcada termina sozinha. |
 | `RecordingEngineLiveTranscriptionTests` | As passadas ao vivo começam aos 2 minutos, se repetem a cada 2 minutos, o modelo ao vivo é liberado antes da passada final; nenhuma passada ao vivo quando desligada, curta demais ou no modo só gravar. |
 | `RecordingEngineCompanionTests` | Com o ritmo de um companheiro, as passadas ao vivo começam no seu `FirstPass` (não depois de 2 minutos) e se repetem no seu intervalo, mesmo com `WhileRecording` desligado, e o companheiro fica sabendo de cada passada, do fim da gravação e da transcrição; um ritmo `null` mantém o do motor; um companheiro que lança exceções nunca para a gravação nem a transcrição. |
-| `RecordingEngineMicrophoneTests` | Grava do microfone do app de reunião; segue-o para outro sem uma nova sessão. |
+| `RecordingEngineMicrophoneTests` | Grava do microfone e da saída do app de reunião; segue cada um para outro sem uma nova sessão. |
 | `RecordingEngineHandOffTests` | O modo só gravar exporta MP3s para a sessão, apaga os WAVs com `KeepAudio` desligado e roda o hook sem `EARSHOT_TRANSCRIPT`; o hook recebe o caminho da transcrição; os detalhes são escritos depois da transcrição e uma falha neles nunca para a fila. |
 | `QueueProgressTests` | Partes do `Overall`; `MinCovered`; `RecordedLength` é zero durante a gravação; estimativa de tempo restante; fases informadas em ordem e nunca para trás; a parte de cada faixa; o motor lista a reunião em transcrição e depois as que esperam; a fila sobrevive ao arquivo de status; renderização do dashboard. |
 | `SessionHookTests` | Configurações de hand-off desligadas por padrão; faixa de `StartSeconds`; sem comando, nada roda; códigos de saída devolvidos, nunca lança exceção; os argumentos e variáveis exatos do `cmd.exe`; o diretório de trabalho existe mesmo quando a pasta da sessão sumiu; sem transcrição → sem variável. |

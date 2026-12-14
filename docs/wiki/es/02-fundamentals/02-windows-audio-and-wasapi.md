@@ -88,7 +88,8 @@ Así, puedes tener los altavoces como dispositivo predeterminado y los auricular
 **comunicación** predeterminado. Teams, Zoom y similares usan por defecto el dispositivo de comunicaciones; un
 reproductor multimedia usa el multimedia.
 
-**En Earshot:** cuando nadie eligió un dispositivo, el micrófono es el dispositivo de captura predeterminado de
+**En Earshot:** el grabador usa los dispositivos que usa la propia app de reuniones, tal como Detección los ve en sus
+sesiones. Cuando no se conocen y nadie eligió un dispositivo, el micrófono es el dispositivo de captura predeterminado de
 **comunicaciones** (donde es más probable que hable una app de reuniones) y el loopback se toma del dispositivo de
 render predeterminado **multimedia** (donde es más probable que suene la app). `AudioDevices.List` marca
 "predeterminado" con esos mismos roles, y `DualTrackRecorder.OnDefaultDeviceChanged` solo reacciona a cambios de
@@ -153,13 +154,15 @@ Propiedades que conviene conocer:
 - Sigue a **un** endpoint. Si Windows cambia la salida predeterminada a unos auriculares Bluetooth, un loopback
   abierto sobre los altavoces pasa a grabar silencio.
 
-**En Earshot:** `others.wav` es un loopback de la salida multimedia predeterminada (o de `Audio.SystemDevice`). Los
-dos problemas anteriores tienen respuestas explícitas en `DualTrackRecorder` (commit `0d850aa` para el segundo):
+**En Earshot:** `others.wav` es un loopback de la salida en la que suena la app de reuniones (o de `Audio.SystemDevice`;
+de la salida multimedia predeterminada mientras la salida de la app no se conoce). Los dos problemas anteriores tienen
+respuestas explícitas en `DualTrackRecorder` (commit `0d850aa` para la salida predeterminada):
 
 | Problema | Respuesta |
 |---|---|
 | Sin datos durante el silencio | Un temporizador rellena `others.wav` con ceros cada 2 s; `TrackWriter.Write` llena cualquier hueco de más de 300 ms antes de añadir ([Audio digital § 9](01-digital-audio.md#9-relojes-y-deriva)). |
-| La salida predeterminada cambia en mitad de la reunión | El grabador escucha los cambios de dispositivo predeterminado y mueve el loopback a la nueva salida. |
+| La app de reuniones pasa a otra salida en mitad de la reunión | Detección ve su sesión en la nueva salida en el siguiente sondeo; el motor llama a `SwitchOutput` y el loopback se mueve ahí. |
+| La salida predeterminada cambia en mitad de la reunión (salida de la app desconocida) | El grabador escucha los cambios de dispositivo predeterminado y mueve el loopback a la nueva salida. |
 | No hay dispositivo de salida / el loopback falla | La reunión se graba solo con el micrófono ("tolerate missing loopback", commit `73aeb10`). |
 
 > 💡 **Analogía.** El loopback es un cable de grabación enchufado a la salida de los altavoces *dentro* del equipo.
@@ -263,9 +266,10 @@ Por otro lado, una captura en marcha cuyo dispositivo desaparece simplemente **s
 y solo maneja `DefaultDeviceChanged`, solo para los dos roles que usa y solo para las pistas que siguen al
 predeterminado. El manejador lee su estado bajo un lock y delega el cambio real a `Task.Run` — "never block it"
 (nunca bloquearlo). Una captura detenida la reinicia `CaptureTrack.HandleStopped` tras 1 s, dentro de un presupuesto
-de 20 reinicios seguidos ([`RestartBudget`](../03-modules/core-audio.md#restartbudget)). Los cambios de micrófono de
-la **app de reuniones** no son eventos de Windows en absoluto: Detección ve la sesión de la app en otro endpoint en
-el siguiente sondeo, y el motor llama a `SwitchMicrophone`.
+de 20 reinicios seguidos ([`RestartBudget`](../03-modules/core-audio.md#restartbudget)). Los cambios de micrófono y de
+salida de la **app de reuniones** no son eventos de Windows en absoluto: Detección ve la sesión de la app en otro
+endpoint en el siguiente sondeo, y el motor llama a `SwitchMicrophone` o a `SwitchOutput`. El diagrama de abajo es el
+caso de un loopback que sigue al predeterminado (salida de la app desconocida).
 
 ```mermaid
 sequenceDiagram
@@ -347,16 +351,15 @@ sequenceDiagram
     participant Rec as DualTrackRecorder
     Eng->>Det: GetActive()
     Det->>Win: enumera endpoints de captura → sesiones (estado, id de proceso)
+    Det->>Win: alguien captura: enumera endpoints de render → quién suena dónde
     Det->>Win: lee ConsentStore\microphone (registro)
-    Det-->>Eng: [ms-teams en {id del micrófono de los auriculares}]
-    Eng->>Rec: Start(carpeta, "{id del micrófono de los auriculares}")
+    Det-->>Eng: [ms-teams en {id del micrófono de los auriculares}, suena en {id de los auriculares}]
+    Eng->>Rec: Start(carpeta, "{id del micrófono de los auriculares}", "{id de los auriculares}")
     Rec->>Win: WasapiCapture(micrófono de los auriculares), compartido, por eventos
-    Rec->>Win: WasapiLoopbackCapture(salida multimedia predeterminada)
-    Rec->>Win: registra IMMNotificationClient
+    Rec->>Win: WasapiLoopbackCapture(auriculares)
     Win-->>Rec: buffers de DataAvailable (formato de mezcla)
-    Win-->>Rec: DefaultDeviceChanged → mueve el loopback
-    Eng->>Det: GetActive() → ms-teams ahora en {id del micrófono del portátil}
-    Eng->>Rec: SwitchMicrophone("{id del micrófono del portátil}")
+    Eng->>Det: GetActive() → ms-teams ahora en {id del micrófono del portátil}, suena en {id de los altavoces}
+    Eng->>Rec: SwitchMicrophone("{id del micrófono del portátil}"), SwitchOutput("{id de los altavoces}")
     Eng->>Det: GetActive() → nadie durante 20 s
     Eng->>Rec: Stop()
 ```
@@ -367,9 +370,9 @@ sequenceDiagram
 | Roles (comunicaciones, multimedia) | Elegir los predeterminados | `AudioDevices.Find`, `DualTrackRecorder.OnDefaultDeviceChanged` |
 | Captura WASAPI en modo compartido | Grabar el micrófono junto con la app de reuniones | `CaptureTrack` (`WasapiCapture`) |
 | Loopback de WASAPI | Grabar a los demás participantes | `CaptureTrack` (`WasapiLoopbackCapture`) |
-| Sesiones de audio (`IAudioSessionManager2`) | Detectar qué app captura, y desde qué micrófono | `AudioSessionMicUsageSource` |
+| Sesiones de audio (`IAudioSessionManager2`) | Detectar qué app captura, desde qué micrófono y en qué salida suena | `AudioSessionMicUsageSource` |
 | Registro ConsentStore | Segunda fuente de detección | `RegistryMicUsageSource` |
-| `IMMNotificationClient` | Seguir una nueva salida predeterminada (o micrófono) | `DualTrackRecorder.WatchDefaultDevices` |
+| `IMMNotificationClient` | Seguir una nueva salida predeterminada (o micrófono) mientras no se conoce la de la app de reuniones | `DualTrackRecorder.WatchDefaultDevices` |
 | APIs de procesos (`QueryFullProcessImageName`, `NtQueryInformationProcess`) | Nombrar la app detrás de una sesión, incluso protegida o alojada en WebView2 | `AudioSessionMicUsageSource` |
 | Enumeración de ventanas (`EnumWindows`, `GetWindowText`) | Leer el nombre de la reunión | `WindowTitleSource` |
 | Media Foundation | Decodificar archivos importados, codificar MP3 | `WavFile`, `MeetingAudioExporter` |
@@ -403,8 +406,8 @@ sequenceDiagram
    dos.</details>
 2. Pones los altavoces como "Dispositivo predeterminado" y unos auriculares como "Dispositivo de comunicación
    predeterminado". ¿De qué dispositivo graba Earshot por defecto para *Me* y para *Others*?
-   <details><summary>Respuesta</summary>A menos que se conozca el micrófono de la app de reuniones (normalmente se
-   conoce, por su sesión), *Me* viene del micrófono de los auriculares (captura predeterminada de comunicaciones);
+   <details><summary>Respuesta</summary>A menos que se conozcan los dispositivos de la app de reuniones (normalmente se
+   conocen, por sus sesiones), *Me* viene del micrófono de los auriculares (captura predeterminada de comunicaciones);
    *Others* es un loopback de los altavoces (render predeterminado multimedia).</details>
 3. ¿Qué entrega el loopback mientras nadie habla y no suena nada, y qué hace Earshot al respecto?
    <details><summary>Respuesta</summary>Nada en absoluto (ningún paquete). Earshot rellena `others.wav` con ceros

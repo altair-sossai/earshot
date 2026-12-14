@@ -1273,7 +1273,7 @@ en su propio método pequeño, siempre **partiendo del valor actual**, así puls
 | 2 | `AskModel` | `SelectionPrompt<ModelInfo>`, tamaño de página 12, los descargados marcados `[downloaded]` | `Model.Name` (y `Model.Path = null`) |
 | 3 | `AskModelsFolder` | `TextPrompt<string>` con un valor por defecto y validación "Required" | `Model.Directory` |
 | 4 | `AskTrigger` | `SelectionPrompt<TriggerMode>` | `Trigger.Mode` |
-| 5 | `AskMicrophone` | `SelectionPrompt<MicChoice>`: "Windows default" + todos los dispositivos de entrada | `Audio.MicDevice` |
+| 5 | `AskMicrophone` | `SelectionPrompt<MicChoice>`: "Same as the meeting app (the Windows default when it is unknown)" + todos los dispositivos de entrada | `Audio.MicDevice` |
 | 6 | `AskSystemAudio` | `Confirm` | `Audio.CaptureSystemAudio` |
 | 7 | `AskDiarization` | `Confirm`, luego un `TextPrompt` que debe contener `{n}` | `Transcription.Diarization`, `Output.SpeakerLabelTemplate` |
 | 8 | `AskFolders` | dos `TextPrompt` | `Output.TranscriptsDir`, `Output.AudioDir` |
@@ -1315,7 +1315,8 @@ Algunos detalles que vale la pena estudiar:
 - **OfferStartup.** Después de guardar, cuando el build puede actualizarse a sí mismo (es el single-file instalado) y
   el inicio con Windows todavía no está activado, pregunta "Start Earshot automatically when you log on to Windows?".
 - `MicChoice(AudioDeviceInfo? Device)` es un record privado diminuto para que la lista de selección pueda contener
-  "ningún dispositivo" (el predeterminado de Windows) junto a los dispositivos reales.
+  "ningún dispositivo" (el micrófono de la app de reunión, si no el predeterminado de Windows) junto a los dispositivos
+  reales.
 
 ## ConfigShowCommand, ConfigSetSettings, ConfigSetCommand, ConfigPathCommand
 

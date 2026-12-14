@@ -79,8 +79,17 @@ As sessões são listadas por meio de `IAudioSessionManager2` (ativado num endpo
 | Microphone Array (notebook) | `chrome.exe` | Inactive | ignorado (não está capturando) |
 | Microphone Array (notebook) | sons do sistema | — | ignorado |
 
+Como um app captura, os endpoints de render também são lidos:
+
+| Endpoint de render | Processo da sessão | Estado | Veredito do Earshot |
+|---|---|---|---|
+| Headphones (Jabra) | `msedgewebview2.exe` do Teams (pid 12400) | Active | **o Teams toca aqui** (descrito como `ms-teams.exe`, o mesmo app do processo que captura) |
+| Speakers (notebook) | `spotify.exe` | Active | ignorado (não é um app que captura) |
+
 Resultado: `MicUsage(Key = "C:#Program Files#WindowsApps#MSTeams_...#ms-teams.exe", AppName = "ms-teams", DeviceId =
-"{0.0.1.00000000}.{jabra}")`. O motor inicia uma sessão gravando **o microfone do Jabra**.
+"{0.0.1.00000000}.{jabra}", OutputDeviceIds = ["{0.0.0.00000000}.{jabra}"])`. O motor inicia uma sessão gravando
+**o microfone do Jabra** e fazendo loopback **dos fones do Jabra**, e não dos alto-falantes do notebook, que podem ser
+o padrão do Windows.
 
 ### A outra visão: o consent store
 
@@ -95,10 +104,10 @@ app, mas não o endpoint. Veja [Registro do Windows](windows-registry.md) e
 | Classe | O que faz com isso |
 |---|---|
 | [`AudioDevices`](../03-modules/core-audio.md#audiodevices) | Lista os endpoints ativos; encontra um pelo id, por parte do nome amigável, ou o padrão (communications para microfones, multimedia para saídas). |
-| [`DualTrackRecorder`](../03-modules/core-audio.md#dualtrackrecorder) | Captura um endpoint de captura (`me.wav`) e faz loopback de um endpoint de render (`others.wav`); acompanha as mudanças de endpoint padrão nessas funções. |
-| [`AudioSessionMicUsageSource`](../03-modules/core-detection.md#audiosessionmicusagesource) | Enumera as sessões de todos os endpoints de captura ativos, fica com as *Active* que não são sons do sistema nem o Earshot, e informa app + id do endpoint. |
+| [`DualTrackRecorder`](../03-modules/core-audio.md#dualtrackrecorder) | Captura um endpoint de captura (`me.wav`) e faz loopback de um endpoint de render (`others.wav`): os do app de reunião, acompanhados quando ele muda; enquanto eles são desconhecidos, o padrão nessas funções, acompanhado quando muda. |
+| [`AudioSessionMicUsageSource`](../03-modules/core-detection.md#audiosessionmicusagesource) | Enumera as sessões de todos os endpoints de captura ativos, fica com as *Active* que não são sons do sistema nem o Earshot, e informa app + id do endpoint; depois as sessões de todos os endpoints de render ativos, para informar onde cada um desses apps toca (`OutputDeviceIds`). |
 | [`RegistryMicUsageSource`](../03-modules/core-detection.md#registrymicusagesource) | Lê o consent store como uma segunda opinião. |
-| [`MicActivityTracker`](../03-modules/core-detection.md#micactivitytracker) | Transforma os retratos das sessões em início / fim / troca de reunião, e acompanha o endpoint do app (`CurrentDeviceId`). |
+| [`MicActivityTracker`](../03-modules/core-detection.md#micactivitytracker) | Transforma os retratos das sessões em início / fim / troca de reunião, e acompanha os endpoints do app (`CurrentDeviceId`, `CurrentOutputDeviceId`). |
 | `DevicesCommand`, assistente de configuração inicial, página Gravação do app | Mostram os endpoints ao usuário (`earshot devices`). |
 
 ## 🧪 Experimente

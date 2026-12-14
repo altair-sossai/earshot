@@ -87,9 +87,10 @@ Windows does not have one "default microphone"; it has one per **role**:
 So you can have the speakers as default device and the headset as default **communication** device. Teams, Zoom and
 the like use the communications device by default; a media player uses the multimedia one.
 
-**In Earshot:** when nobody chose a device, the microphone is the default **communications** capture device (where
-a meeting app most likely speaks) and the loopback is taken from the default **multimedia** render device (where
-the app's sound most likely plays). `AudioDevices.List` marks "default" with those same roles, and
+**In Earshot:** the recorder uses the devices the meeting app itself uses, as Detection sees them in its sessions.
+When those are unknown and nobody chose a device, the microphone is the default **communications** capture device
+(where a meeting app most likely speaks) and the loopback is taken from the default **multimedia** render device
+(where the app's sound most likely plays). `AudioDevices.List` marks "default" with those same roles, and
 `DualTrackRecorder.OnDefaultDeviceChanged` reacts only to changes of those two roles:
 
 ```csharp
@@ -146,13 +147,15 @@ Properties worth knowing:
 - It follows **one** endpoint. If Windows switches the default output to a Bluetooth headset, a loopback opened on
   the speakers now records silence.
 
-**In Earshot:** `others.wav` is a loopback of the default multimedia output (or of `Audio.SystemDevice`). The two
-problems above have explicit answers in `DualTrackRecorder` (commit `0d850aa` for the second):
+**In Earshot:** `others.wav` is a loopback of the output the meeting app plays on (or of `Audio.SystemDevice`; of the
+default multimedia output while the app's output is unknown). The two problems above have explicit answers in
+`DualTrackRecorder` (commit `0d850aa` for the default output):
 
 | Problem | Answer |
 |---|---|
 | No data while silent | A timer pads `others.wav` with zeros every 2 s; `TrackWriter.Write` fills any gap over 300 ms before appending ([Digital audio § 9](01-digital-audio.md#9-clocks-and-drift)). |
-| Default output changes mid-meeting | The recorder listens for default-device changes and moves the loopback to the new output. |
+| The meeting app moves to another output mid-meeting | Detection sees its session on the new output at the next poll; the engine calls `SwitchOutput` and the loopback moves there. |
+| Default output changes mid-meeting (app's output unknown) | The recorder listens for default-device changes and moves the loopback to the new output. |
 | No output device / loopback fails | The meeting is recorded with the microphone only ("tolerate missing loopback", commit `73aeb10`). |
 
 > 💡 **Analogy.** Loopback is a recording cable plugged into the speaker jack *inside* the computer. You get what
@@ -250,9 +253,10 @@ error.
 handles only `DefaultDeviceChanged`, only for the two roles it uses, and only for tracks that follow the default. The
 handler reads its state under a lock and hands the actual switch to `Task.Run` — "never block it". A stopped capture is
 restarted by `CaptureTrack.HandleStopped` after 1 s, within a budget of 20 restarts in a row
-([`RestartBudget`](../03-modules/core-audio.md#restartbudget)). The **meeting app's** microphone changes are not
-Windows events at all: Detection sees the app's session on another endpoint at the next poll, and the engine calls
-`SwitchMicrophone`.
+([`RestartBudget`](../03-modules/core-audio.md#restartbudget)). The **meeting app's** microphone and output changes
+are not Windows events at all: Detection sees the app's session on another endpoint at the next poll, and the engine
+calls `SwitchMicrophone` or `SwitchOutput`. The diagram below is the case of a loopback that follows the default
+(the app's output unknown).
 
 ```mermaid
 sequenceDiagram
@@ -332,16 +336,15 @@ sequenceDiagram
     participant Rec as DualTrackRecorder
     Eng->>Det: GetActive()
     Det->>Win: enumerate capture endpoints → sessions (state, process id)
+    Det->>Win: someone captures: enumerate render endpoints → who plays where
     Det->>Win: read ConsentStore\microphone (registry)
-    Det-->>Eng: [ms-teams on {headset mic id}]
-    Eng->>Rec: Start(folder, "{headset mic id}")
+    Det-->>Eng: [ms-teams on {headset mic id}, playing on {headphones id}]
+    Eng->>Rec: Start(folder, "{headset mic id}", "{headphones id}")
     Rec->>Win: WasapiCapture(headset mic), shared, event-driven
-    Rec->>Win: WasapiLoopbackCapture(default multimedia output)
-    Rec->>Win: register IMMNotificationClient
+    Rec->>Win: WasapiLoopbackCapture(headphones)
     Win-->>Rec: DataAvailable buffers (mix format)
-    Win-->>Rec: DefaultDeviceChanged → move loopback
-    Eng->>Det: GetActive() → ms-teams now on {laptop mic id}
-    Eng->>Rec: SwitchMicrophone("{laptop mic id}")
+    Eng->>Det: GetActive() → ms-teams now on {laptop mic id}, playing on {speakers id}
+    Eng->>Rec: SwitchMicrophone("{laptop mic id}"), SwitchOutput("{speakers id}")
     Eng->>Det: GetActive() → nobody for 20 s
     Eng->>Rec: Stop()
 ```
@@ -352,9 +355,9 @@ sequenceDiagram
 | Roles (communications, multimedia) | Choosing the defaults | `AudioDevices.Find`, `DualTrackRecorder.OnDefaultDeviceChanged` |
 | WASAPI shared-mode capture | Recording the microphone alongside the meeting app | `CaptureTrack` (`WasapiCapture`) |
 | WASAPI loopback | Recording the other participants | `CaptureTrack` (`WasapiLoopbackCapture`) |
-| Audio sessions (`IAudioSessionManager2`) | Detecting which app captures, and from which microphone | `AudioSessionMicUsageSource` |
+| Audio sessions (`IAudioSessionManager2`) | Detecting which app captures, from which microphone, and on which output it plays | `AudioSessionMicUsageSource` |
 | ConsentStore registry | Second detection source | `RegistryMicUsageSource` |
-| `IMMNotificationClient` | Following a new default output (or microphone) | `DualTrackRecorder.WatchDefaultDevices` |
+| `IMMNotificationClient` | Following a new default output (or microphone) while the meeting app's is unknown | `DualTrackRecorder.WatchDefaultDevices` |
 | Process APIs (`QueryFullProcessImageName`, `NtQueryInformationProcess`) | Naming the app behind a session, even protected or WebView2-hosted | `AudioSessionMicUsageSource` |
 | Window enumeration (`EnumWindows`, `GetWindowText`) | Reading the meeting's name | `WindowTitleSource` |
 | Media Foundation | Decoding imported files, encoding MP3 | `WavFile`, `MeetingAudioExporter` |
@@ -386,7 +389,7 @@ sequenceDiagram
    app could not both use the microphone. Shared mode lets the audio engine serve both.</details>
 2. You set the speakers as "Default Device" and a headset as "Default Communication Device". Which device does Earshot
    record from by default for *Me* and for *Others*?
-   <details><summary>Answer</summary>Unless the meeting app's microphone is known (it usually is, from its session),
+   <details><summary>Answer</summary>Unless the meeting app's devices are known (they usually are, from its sessions),
    *Me* comes from the headset microphone (default communications capture); *Others* is a loopback of the speakers
    (default multimedia render).</details>
 3. What does loopback deliver while nobody speaks and nothing plays, and what does Earshot do about it?
