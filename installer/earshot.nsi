@@ -1,7 +1,7 @@
 ; Earshot installer (NSIS 3, Unicode). Per-user: no administrator rights, installs to
 ; %LOCALAPPDATA%\Programs\Earshot (where "earshot update" keeps replacing the executable).
 ;
-; Build:  makensis /DVERSION=1.2.3 /DEXE=path\to\earshot.exe [/DAPPEXE=path\to\earshot-app.exe] /DOUTFILE=path\to\earshot-setup.exe installer\earshot.nsi
+; Build:  makensis /INPUTCHARSET UTF8 /DVERSION=1.2.3 /DEXE=path\to\earshot.exe [/DAPPEXE=path\to\earshot-app.exe] /DOUTFILE=path\to\earshot-setup.exe installer\earshot.nsi
 ;
 ; With APPEXE the Earshot app (a window over the same recorder, for people who prefer not to use a terminal)
 ; is installed next to earshot.exe and the shortcuts open it; "earshot" keeps working in terminals.

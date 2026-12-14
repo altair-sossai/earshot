@@ -24,7 +24,8 @@ if (-not $makensis) {
 $exePath = (Resolve-Path $Exe).Path
 New-Item -ItemType Directory -Force (Split-Path -Parent $Out) | Out-Null
 $outPath = Join-Path (Resolve-Path (Split-Path -Parent $Out)).Path (Split-Path -Leaf $Out)
-$defines = @("-DVERSION=$Version", "-DEXE=$exePath", "-DOUTFILE=$outPath")
+# The script is UTF-8 without a BOM: without saying so, makensis reads it as ANSI and the accents come out broken.
+$defines = @('-INPUTCHARSET', 'UTF8', "-DVERSION=$Version", "-DEXE=$exePath", "-DOUTFILE=$outPath")
 if ($AppExe) { $defines += "-DAPPEXE=$((Resolve-Path $AppExe).Path)" }
 & $makensis -V2 @defines (Join-Path $PSScriptRoot 'earshot.nsi')
 if ($LASTEXITCODE -ne 0) { throw "makensis failed ($LASTEXITCODE)" }
