@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using Earshot.Core.Diagnostics;
 using Whisper.net.Ggml;
 
@@ -63,8 +64,11 @@ public static class ModelDownloader
         Log.Info("Silero VAD model saved.");
     }
 
-    /// <summary>Downloads <paramref name="uri"/> to <paramref name="destination"/>; <paramref name="progress"/> gets the bytes so far and the total.</summary>
-    internal static async Task DownloadAsync(Uri uri, string destination, Action<long, long?>? progress, CancellationToken cancellationToken)
+    /// <summary>
+    /// Downloads <paramref name="uri"/> to <paramref name="destination"/>; <paramref name="progress"/> gets the bytes so far and
+    /// the total. With a <paramref name="sha256"/>, a file that does not match it is thrown away.
+    /// </summary>
+    internal static async Task DownloadAsync(Uri uri, string destination, Action<long, long?>? progress, CancellationToken cancellationToken, string? sha256 = null)
     {
         await using var target = await OpenPartialAsync(destination, progress is null ? null : new WaitProgress(uri, progress), cancellationToken);
         if (target is null)
@@ -104,6 +108,11 @@ public static class ModelDownloader
             {
                 throw new DownloadInterruptedException($"Download incomplete: {start + received} of {expected} bytes.");
             }
+        }
+
+        if (sha256 is not null)
+        {
+            await CheckAsync(target, sha256, cancellationToken);
         }
 
         await FinishAsync(target, destination, cancellationToken);
@@ -157,6 +166,23 @@ public static class ModelDownloader
             }
 
             await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+        }
+    }
+
+    /// <summary>The whole file, what an earlier try left included.</summary>
+    private static async Task CheckAsync(FileStream partial, string sha256, CancellationToken cancellationToken)
+    {
+        await partial.FlushAsync(cancellationToken);
+        string actual;
+        await using (var written = new FileStream(partial.Name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 20, useAsync: true))
+        {
+            actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(written, cancellationToken));
+        }
+
+        if (!string.Equals(actual, sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            partial.SetLength(0); // the next try starts over
+            throw new InvalidDataException($"{Path.GetFileNameWithoutExtension(partial.Name)}: the download does not match the expected SHA-256 (got {actual}).");
         }
     }
 

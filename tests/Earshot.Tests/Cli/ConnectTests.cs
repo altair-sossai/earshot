@@ -86,6 +86,9 @@ public class ConnectTests
         Assert.Equal(exe, ClaudeDesktopConfig.Command(File.ReadAllText(claude)));
         Assert.Equal(exe, ClaudeDesktopConfig.Command(File.ReadAllText(packaged)));
         Assert.Equal(Toml, File.ReadAllText(codex + ".earshot-backup"));
+        cli.Run("connect", "codex", "--remove");
+        cli.Run("connect", "codex");
+        Assert.Equal(Toml, File.ReadAllText(codex + ".earshot-backup")); // still the file as it was before Earshot
         Assert.True(File.Exists(cli.Combine("profile", ".claude", "skills", "analyze-meeting", "SKILL.md")));
         Assert.True(File.Exists(cli.Combine("profile", ".agents", "skills", "analyze-meeting", "SKILL.md")));
 

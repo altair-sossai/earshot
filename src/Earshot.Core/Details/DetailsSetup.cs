@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using Earshot.Core.Configuration;
 using Earshot.Core.Diagnostics;
+using Earshot.Core.Transcription;
 
 namespace Earshot.Core.Details;
 
@@ -26,22 +27,17 @@ public static class DetailsSetup
         }
     }
 
-    /// <summary>Downloads a language model to the models folder (through a ".partial" file, kept only when its SHA-256 matches).</summary>
+    /// <summary>
+    /// Downloads a language model to the models folder, through a ".partial" file: an interrupted download continues where
+    /// it stopped, and the file is kept only when its SHA-256 matches.
+    /// </summary>
     public static async Task DownloadModelAsync(ModelOptions model, LanguageModel language, IProgress<double>? progress, CancellationToken cancellationToken)
     {
-        var destination = DetailsCatalog.ModelPath(model, language);
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        var partial = destination + ".partial";
-        try
-        {
-            await DownloadAsync(language, partial, progress, cancellationToken);
-            File.Move(partial, destination, overwrite: true);
-            Log.Info($"Language model {language.Name} saved.");
-        }
-        finally
-        {
-            SafeFile.TryDelete(partial);
-        }
+        Log.Info($"Downloading {language.Name} from {language.Uri}.");
+        var report = Report(language, progress);
+        await ModelDownloader.DownloadAsync(language.Uri, DetailsCatalog.ModelPath(model, language), (received, _) => report(received), cancellationToken, language.Sha256);
+        progress?.Report(1);
+        Log.Info($"Language model {language.Name} saved.");
     }
 
     /// <summary>
@@ -113,16 +109,7 @@ public static class DetailsSetup
         using var response = await Http.GetAsync(file.Uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
 
-        var reported = -1.0;
-        var (received, actual) = await HashedDownload.ToFileAsync(response, destination, FileMode.Create, bytes =>
-        {
-            var value = Math.Min(1, (double)bytes / file.Size);
-            if (value - reported >= 0.005)
-            {
-                reported = value;
-                progress?.Report(value);
-            }
-        }, cancellationToken);
+        var (received, actual) = await HashedDownload.ToFileAsync(response, destination, FileMode.Create, Report(file, progress), cancellationToken);
         if (received != file.Size)
         {
             throw new DownloadInterruptedException($"{file.Name}: download incomplete ({received} of {file.Size} bytes).");
@@ -134,5 +121,20 @@ public static class DetailsSetup
         }
 
         progress?.Report(1);
+    }
+
+    /// <summary>Bytes received to 0 to 1, in steps of half a percent.</summary>
+    private static Action<long> Report(LanguageModel file, IProgress<double>? progress)
+    {
+        var reported = -1.0;
+        return bytes =>
+        {
+            var value = Math.Min(1, (double)bytes / file.Size);
+            if (value - reported >= 0.005)
+            {
+                reported = value;
+                progress?.Report(value);
+            }
+        };
     }
 }

@@ -218,9 +218,9 @@ public sealed class AgentConnector
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            if (before.Length > 0)
+            if (before.Length > 0 && !File.Exists(file + BackupSuffix)) // the copy is of the file as it was before Earshot
             {
-                File.Copy(file, file + BackupSuffix, overwrite: true);
+                File.Copy(file, file + BackupSuffix);
             }
 
             SafeFile.WriteAllTextAtomic(file, after);

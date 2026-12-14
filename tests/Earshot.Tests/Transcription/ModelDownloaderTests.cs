@@ -52,6 +52,29 @@ public class ModelDownloaderTests
     }
 
     [Fact]
+    public async Task A_file_with_a_known_hash_continues_and_is_checked_whole()
+    {
+        using var temp = new TempDirectory();
+        using var server = new FakeFileServer(Model) { DropAfter = 4 * Megabyte };
+        var file = temp.Combine("llm.gguf");
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Model));
+
+        await Assert.ThrowsAsync<DownloadInterruptedException>(() => ModelDownloader.DownloadAsync(server.Url, file, null, CancellationToken.None, hash));
+        await ModelDownloader.DownloadAsync(server.Url, file, null, CancellationToken.None, hash);
+        Assert.Equal(Model, File.ReadAllBytes(file));
+        Assert.True(server.Starts[^1] > 0, "it continued");
+
+        // What was on disk is the beginning of another file: refused, and the next try starts over.
+        File.Delete(file);
+        File.WriteAllBytes(file + ".partial", new byte[3 * Megabyte]);
+        await Assert.ThrowsAsync<InvalidDataException>(() => ModelDownloader.DownloadAsync(server.Url, file, null, CancellationToken.None, hash));
+        Assert.False(File.Exists(file));
+        await ModelDownloader.DownloadAsync(server.Url, file, null, CancellationToken.None, hash);
+        Assert.Equal(0, server.Starts[^1]);
+        Assert.Equal(Model, File.ReadAllBytes(file));
+    }
+
+    [Fact]
     public async Task Starts_over_when_the_server_does_not_continue_downloads()
     {
         using var temp = new TempDirectory();
