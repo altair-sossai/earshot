@@ -8,6 +8,7 @@ using Earshot.Core.Configuration;
 using Earshot.Core.Output;
 using Earshot.Core.Pipeline;
 using Earshot.Core.Platform;
+using Earshot.Core.Transcription;
 
 namespace Earshot.App.ViewModels;
 
@@ -160,7 +161,7 @@ public sealed partial class HomeViewModel : ObservableObject, IPageShown
         SystemLevel = status?.SystemLevel ?? 0;
         FailedCount = status?.Failed?.Count ?? 0;
         LastTranscript = status?.LastTranscript ?? RecentTranscripts.Latest(TranscriptsDir);
-        (StateTitle, StateDetail) = Describe(Kind, status);
+        (StateTitle, StateDetail) = Describe(Kind, status, Kind == EngineKind.Starting && IsDownloadingModel(_settings.Options));
         UpdateQueue(status);
         OnPropertyChanged(nameof(IsRecording));
         OnPropertyChanged(nameof(IsPaused));
@@ -198,10 +199,14 @@ public sealed partial class HomeViewModel : ObservableObject, IPageShown
         OnPropertyChanged(nameof(HasQueue));
     }
 
-    internal static (string Title, string Detail) Describe(EngineKind kind, StatusSnapshot? status) => kind switch
+    /// <summary>The recorder downloads the speech recognition before anything else when it is missing.</summary>
+    private static bool IsDownloadingModel(EarshotOptions options) =>
+        options.Transcription.Enabled && ModelRequirements.IsMissing(options, RequiredModel.Whisper);
+
+    internal static (string Title, string Detail) Describe(EngineKind kind, StatusSnapshot? status, bool downloading = false) => kind switch
     {
         EngineKind.Stopped => (Loc.T("state.stopped"), Loc.T("state.stopped.detail")),
-        EngineKind.Starting => (Loc.T("state.starting"), ""),
+        EngineKind.Starting => (Loc.T("state.starting"), downloading ? Loc.T("state.starting.download") : ""),
         EngineKind.Recording => (Loc.F("state.recording", status!.CurrentApp ?? "?"), Durations.Short(status.RecordingElapsed)),
         EngineKind.Paused => (Loc.T("state.paused"), status?.PausedUntil is { } until ? Loc.F("state.paused.until", until.ToString("t", Loc.Culture)) : ""),
         EngineKind.Working => (Loc.T("state.working"), Loc.F("state.working.detail", status!.QueueLength)),

@@ -1,3 +1,4 @@
+using Earshot.App.Services;
 using Earshot.App.ViewModels;
 
 namespace Earshot.App.Tests;
@@ -88,7 +89,7 @@ public sealed class DownloadableModelTests
         Assert.Equal(1, refreshed);
         Assert.Equal(0, downloaded);
         Assert.True(notifier.IsError);
-        Assert.Contains("no network", notifier.Message, StringComparison.Ordinal);
+        Assert.Contains(DownloadProblem.Describe((Exception)Activator.CreateInstance(error, "no network")!), notifier.Message, StringComparison.Ordinal);
     }
 
     [Fact]

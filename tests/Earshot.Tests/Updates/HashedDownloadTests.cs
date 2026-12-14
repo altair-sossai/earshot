@@ -46,6 +46,25 @@ public class HashedDownloadTests
     }
 
     [Fact]
+    public async Task A_download_that_goes_silent_fails_instead_of_hanging()
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new SilentStream()) };
+
+        await Assert.ThrowsAsync<DownloadInterruptedException>(() => HashedDownload.ToStreamAsync(
+            response, new MemoryStream(), null, CancellationToken.None, stallTimeout: TimeSpan.FromMilliseconds(50)).WaitAsync(TimeSpan.FromSeconds(30)));
+    }
+
+    /// <summary>A connection that stays open and never sends anything.</summary>
+    private sealed class SilentStream : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+    }
+
+    [Fact]
     public async Task A_file_that_must_be_new_is_never_overwritten()
     {
         using var temp = new TempDirectory();

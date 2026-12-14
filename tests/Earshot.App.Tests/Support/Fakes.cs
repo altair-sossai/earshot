@@ -23,3 +23,19 @@ internal sealed class NoDialogs : IDialogs
 
     public string? PickFile(string filter) => null;
 }
+
+/// <summary>An engine that says it started, without starting anything.</summary>
+internal sealed class StartingEngine : EngineClient
+{
+    public override string? CliPath => null;
+
+    public override bool IsRunning => Starts > 0;
+
+    public int Starts { get; private set; }
+
+    public override bool Start()
+    {
+        Starts++;
+        return true;
+    }
+}

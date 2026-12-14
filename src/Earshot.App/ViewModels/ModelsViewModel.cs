@@ -113,9 +113,9 @@ public sealed partial class ModelsViewModel : SettingsPage, IPageShown
             await ModelDownloader.DownloadDiarizationModelsAsync(O.Model, CancellationToken.None);
             Notifier.Info(Loc.T("models.speakers.downloaded"));
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (DownloadProblem.Is(ex))
         {
-            Notifier.Error(DownloadFailed(Loc.T("models.speakers.name"), ex.Message));
+            Notifier.Error(DownloadFailed(Loc.T("models.speakers.name"), DownloadProblem.Describe(ex)));
         }
         finally
         {
@@ -148,9 +148,9 @@ public sealed partial class ModelsViewModel : SettingsPage, IPageShown
             }), CancellationToken.None);
             Notifier.Info(Loc.T("models.all.ready"));
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception ex) when (DownloadProblem.Is(ex))
         {
-            Notifier.Error(DownloadFailed(null, ex.Message));
+            Notifier.Error(DownloadFailed(null, DownloadProblem.Describe(ex)));
         }
         finally
         {

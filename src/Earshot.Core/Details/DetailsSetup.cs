@@ -125,7 +125,7 @@ public static class DetailsSetup
         }, cancellationToken);
         if (received != file.Size)
         {
-            throw new IOException($"{file.Name}: download incomplete ({received} of {file.Size} bytes).");
+            throw new DownloadInterruptedException($"{file.Name}: download incomplete ({received} of {file.Size} bytes).");
         }
 
         if (!string.Equals(actual, file.Sha256, StringComparison.OrdinalIgnoreCase))

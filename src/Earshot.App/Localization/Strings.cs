@@ -61,6 +61,7 @@ internal static class Strings
         ["state.stopped"] = ("Stopped", "Parado", "Detenido"),
         ["state.stopped.detail"] = ("Meetings are not being recorded.", "As reuniões não estão sendo gravadas.", "Las reuniones no se están grabando."),
         ["state.starting"] = ("Starting…", "Iniciando…", "Iniciando…"),
+        ["state.starting.download"] = ("Downloading the speech recognition (only this once). It can take a few minutes.", "Baixando o reconhecimento de fala (só desta vez). Pode levar alguns minutos.", "Descargando el reconocimiento de voz (solo esta vez). Puede tardar unos minutos."),
         ["state.listening"] = ("Waiting for a meeting", "Aguardando uma reunião", "Esperando una reunión"),
         ["state.listening.detail"] = ("Recording starts by itself when an app uses the microphone.", "A gravação começa sozinha quando algum app usa o microfone.", "La grabación empieza sola cuando una aplicación usa el micrófono."),
         ["state.listening.continuous"] = ("Recording all the time (continuous mode).", "Gravando o tempo todo (modo contínuo).", "Grabando todo el tiempo (modo continuo)."),
@@ -251,6 +252,12 @@ internal static class Strings
         ["models.download.failed"] = ("Download {0} failed: {1}", "Falha ao baixar {0}: {1}", "No se pudo descargar {0}: {1}"),
         ["models.download.failed.any"] = ("Download failed: {0}", "Falha ao baixar: {0}", "No se pudo descargar: {0}"),
         ["models.using"] = ("Using {0} from the next meeting on.", "Usando {0} a partir da próxima reunião.", "Usando {0} a partir de la próxima reunión."),
+        ["download.problem.offline"] = ("no connection to the download server. Check the internet and try again.", "sem conexão com o servidor. Verifique a internet e tente de novo.", "sin conexión con el servidor. Revisa internet e inténtalo de nuevo."),
+        ["download.problem.server"] = ("the download server has a problem (error {0}). Try again in a few minutes.", "o servidor está com problema (erro {0}). Tente de novo em alguns minutos.", "el servidor tiene un problema (error {0}). Inténtalo de nuevo en unos minutos."),
+        ["download.problem.disk"] = ("the disk is full. Free some space and try again.", "o disco está cheio. Libere espaço e tente de novo.", "el disco está lleno. Libera espacio e inténtalo de nuevo."),
+        ["download.problem.busy"] = ("the file is in use, maybe by another download. Wait a little and try again.", "o arquivo está em uso, talvez por outro download. Espere um pouco e tente de novo.", "el archivo está en uso, quizá por otra descarga. Espera un poco e inténtalo de nuevo."),
+        ["download.problem.damaged"] = ("the file arrived damaged. Try again.", "o arquivo chegou com defeito. Tente de novo.", "el archivo llegó dañado. Inténtalo de nuevo."),
+        ["download.problem.save"] = ("the file could not be saved on this computer. The logs (Files page) say why.", "não foi possível salvar o arquivo neste computador. Os registros (página Arquivos) dizem por quê.", "no se pudo guardar el archivo en este equipo. Los registros (página Archivos) dicen por qué."),
         ["models.all.ready"] = ("Everything is downloaded.", "Tudo baixado.", "Todo descargado."),
         ["models.speakers.name"] = ("the speaker models", "os modelos de pessoas", "los modelos de personas"),
         ["models.speakers.downloaded"] = ("Speaker models downloaded.", "Modelos de pessoas baixados.", "Modelos de personas descargados."),
@@ -565,6 +572,6 @@ internal static class Strings
         ["setup.download.model"] = ("Downloading the model {0}…", "Baixando o modelo {0}…", "Descargando el modelo {0}…"),
         ["setup.download.vad"] = ("Downloading the silence detector…", "Baixando o detector de silêncio…", "Descargando el detector de silencio…"),
         ["setup.download.speakers"] = ("Downloading the speaker models…", "Baixando os modelos de pessoas…", "Descargando los modelos de personas…"),
-        ["setup.download.failed"] = ("Download failed: {0}. Check the internet connection and try again.", "Falha no download: {0}. Verifique a internet e tente de novo.", "Falló la descarga: {0}. Revisa la conexión a internet e inténtalo de nuevo."),
+        ["setup.download.failed"] = ("Download failed: {0} It continues where it stopped.", "Falha no download: {0} Ele continua de onde parou.", "Falló la descarga: {0} Continúa donde se quedó."),
     };
 }

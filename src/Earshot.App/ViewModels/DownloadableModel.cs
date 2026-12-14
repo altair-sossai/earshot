@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Earshot.App.Localization;
+using Earshot.App.Services;
 
 namespace Earshot.App.ViewModels;
 
@@ -70,9 +71,9 @@ public abstract partial class DownloadableModel : ObservableObject
             notifier.Info(Loc.F("models.downloaded", model.Name));
             downloaded?.Invoke();
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception ex) when (DownloadProblem.Is(ex))
         {
-            notifier.Error(Loc.F("models.download.failed", model.Name, ex.Message));
+            notifier.Error(Loc.F("models.download.failed", model.Name, DownloadProblem.Describe(ex)));
         }
         finally
         {

@@ -85,6 +85,14 @@ public class SettingsService(ConfigStore? store = null)
         return result;
     }
 
+    /// <summary>A copy of the settings with <paramref name="edit"/> applied, neither kept nor saved, and what is wrong with it.</summary>
+    public (EarshotOptions Options, IReadOnlyList<string> Errors) Preview(Action<EarshotOptions> edit)
+    {
+        var options = Clone(Options);
+        edit(options);
+        return (options, ConfigValidator.Validate(options));
+    }
+
     private static EarshotOptions Clone(EarshotOptions options) =>
         System.Text.Json.JsonSerializer.Deserialize<EarshotOptions>(ConfigStore.Serialize(options), ConfigStore.JsonOptions)!;
 }

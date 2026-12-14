@@ -14,6 +14,7 @@ public sealed partial class SetupViewModel : ObservableObject
     private readonly SettingsService _settings;
     private readonly EngineClient _engine;
     private readonly IDialogs _dialogs;
+    private readonly DownloadMissing _download;
 
     [ObservableProperty]
     private string _language;
@@ -42,8 +43,17 @@ public sealed partial class SetupViewModel : ObservableObject
     [ObservableProperty]
     private string? _error;
 
+    /// <summary>Downloads what a configuration needs (<see cref="ModelSetup.DownloadMissingAsync"/>, or a test's own).</summary>
+    internal delegate Task DownloadMissing(EarshotOptions options, IProgress<(string Step, double Value)>? progress, CancellationToken cancellationToken);
+
     public SetupViewModel(SettingsService settings, EngineClient engine, IDialogs dialogs)
+        : this(settings, engine, dialogs, ModelSetup.DownloadMissingAsync)
     {
+    }
+
+    internal SetupViewModel(SettingsService settings, EngineClient engine, IDialogs dialogs, DownloadMissing download)
+    {
+        _download = download;
         _settings = settings;
         _engine = engine;
         _dialogs = dialogs;
@@ -99,29 +109,31 @@ public sealed partial class SetupViewModel : ObservableObject
         };
     }
 
+    private void Apply(EarshotOptions o)
+    {
+        o.Transcription.Language = Language;
+        o.Model.Name = Model;
+        o.Model.Path = null;
+        o.Output.TranscriptsDir = TranscriptsDir;
+        o.Transcription.Diarization = Diarization;
+        UseLabelsFor(o, Language == "auto" ? Loc.Code(Loc.Language) : Language);
+    }
+
     [RelayCommand]
     private async Task Finish()
     {
         Error = null;
-        var result = _settings.Edit(o =>
+        var (options, errors) = _settings.Preview(Apply);
+        if (errors.Count > 0)
         {
-            o.Transcription.Language = Language;
-            o.Model.Name = Model;
-            o.Model.Path = null;
-            o.Output.TranscriptsDir = TranscriptsDir;
-            o.Transcription.Diarization = Diarization;
-            UseLabelsFor(o, Language == "auto" ? Loc.Code(Loc.Language) : Language);
-        });
-        if (!result.Saved)
-        {
-            Error = string.Join(" ", result.Errors);
+            Error = string.Join(" ", errors);
             return;
         }
 
         IsWorking = true;
         try
         {
-            await ModelSetup.DownloadMissingAsync(_settings.Options, new Progress<(string Step, double Value)>(p =>
+            await _download(options, new Progress<(string Step, double Value)>(p =>
             {
                 ProgressText = p.Step switch
                 {
@@ -132,6 +144,8 @@ public sealed partial class SetupViewModel : ObservableObject
                 Progress = p.Value;
             }), CancellationToken.None);
 
+            // Saved only now: a setup closed or interrupted before this comes back the next time the app opens.
+            _settings.Edit(Apply);
             if (StartWithWindows && _engine.CliPath is { } cli)
             {
                 StartupRegistration.Enable(cli);
@@ -146,9 +160,9 @@ public sealed partial class SetupViewModel : ObservableObject
 
             Completed?.Invoke();
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception ex) when (DownloadProblem.Is(ex))
         {
-            Error = Loc.F("setup.download.failed", ex.Message);
+            Error = Loc.F("setup.download.failed", DownloadProblem.Describe(ex));
         }
         finally
         {

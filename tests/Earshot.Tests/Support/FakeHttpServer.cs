@@ -17,29 +17,7 @@ internal sealed class FakeHttpServer : IDisposable
     public FakeHttpServer(Func<Request, (HttpStatusCode Status, string Body)> answer)
     {
         _answer = answer;
-        for (var attempt = 0; ; attempt++)
-        {
-            // A port that is free now (another process may still take it: then try again with a new listener,
-            // since a listener that failed to start is disposed).
-            var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
-            probe.Start();
-            var port = ((IPEndPoint)probe.LocalEndpoint).Port;
-            probe.Stop();
-            Url = new Uri($"http://localhost:{port}/");
-            var listener = new HttpListener();
-            listener.Prefixes.Add(Url.ToString());
-            try
-            {
-                listener.Start();
-                _listener = listener;
-                break;
-            }
-            catch (HttpListenerException) when (attempt < 10)
-            {
-                listener.Close();
-            }
-        }
-
+        (_listener, Url) = LocalListener.Start();
         _ = Task.Run(ServeAsync);
     }
 

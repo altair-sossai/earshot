@@ -1,31 +1,26 @@
+using System.Net;
+using System.Net.Http.Headers;
 using Earshot.Core.Diagnostics;
 using Whisper.net.Ggml;
 
 namespace Earshot.Core.Transcription;
 
+/// <summary>
+/// Downloads the models. The app and the recorder can need the same file at the same time, so whoever opens its
+/// ".partial" file first downloads it and the other waits for it; an interrupted download continues where it stopped.
+/// </summary>
 public static class ModelDownloader
 {
+    /// <summary>The end of an interrupted download is fetched again: a power cut can leave it unwritten.</summary>
+    internal const int ResumeOverlap = 1 << 20;
+
     private static readonly HttpClient Http = HashedDownload.CreateClient();
 
     /// <summary>Downloads a catalog model to <paramref name="destination"/> (via a ".partial" file).</summary>
     public static async Task DownloadAsync(ModelInfo model, string destination, Action<long, long?>? progress, CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        var partial = destination + ".partial";
-
         Log.Info($"Downloading model {model.Name} from {model.DownloadUri}.");
-        using var response = await Http.GetAsync(model.DownloadUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        response.EnsureSuccessStatusCode();
-        var total = response.Content.Headers.ContentLength;
-
-        var (received, _) = await HashedDownload.ToFileAsync(
-            response, partial, FileMode.Create, progress is null ? null : bytes => progress(bytes, total), cancellationToken);
-        if (total is { } expected && received != expected)
-        {
-            throw new IOException($"Download incomplete: {received} of {expected} bytes.");
-        }
-
-        File.Move(partial, destination, overwrite: true);
+        await DownloadAsync(model.DownloadUri, destination, progress, cancellationToken);
         Log.Info($"Model {model.Name} saved.");
     }
 
@@ -43,33 +38,164 @@ public static class ModelDownloader
                 continue;
             }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var partial = path + ".partial";
             Log.Info($"Downloading diarization model {Path.GetFileName(path)}.");
-            using (var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
-            {
-                response.EnsureSuccessStatusCode();
-                await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
-                await using var target = File.Create(partial);
-                await source.CopyToAsync(target, cancellationToken);
-            }
-
-            File.Move(partial, path, overwrite: true);
+            await DownloadAsync(uri, path, null, cancellationToken);
         }
     }
 
     /// <summary>Downloads the small Silero voice-activity-detection model used to skip silence.</summary>
     public static async Task DownloadVadAsync(string destination, CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        var partial = destination + ".partial";
+        await using var target = await OpenPartialAsync(destination, null, cancellationToken);
+        if (target is null)
+        {
+            return; // the other Earshot downloaded it meanwhile
+        }
+
+        target.SetLength(0);
         await using (var source = await WhisperGgmlDownloader.Default.GetGgmlSileroVadModelAsync(SileroVadType.V6_2_0, cancellationToken))
-        await using (var target = File.Create(partial))
         {
             await source.CopyToAsync(target, cancellationToken);
         }
 
-        File.Move(partial, destination, overwrite: true);
+        await FinishAsync(target, destination, cancellationToken);
         Log.Info("Silero VAD model saved.");
+    }
+
+    /// <summary>Downloads <paramref name="uri"/> to <paramref name="destination"/>; <paramref name="progress"/> gets the bytes so far and the total.</summary>
+    internal static async Task DownloadAsync(Uri uri, string destination, Action<long, long?>? progress, CancellationToken cancellationToken)
+    {
+        await using var target = await OpenPartialAsync(destination, progress is null ? null : new WaitProgress(uri, progress), cancellationToken);
+        if (target is null)
+        {
+            return; // the other Earshot downloaded it meanwhile
+        }
+
+        var start = Math.Max(0, target.Length - ResumeOverlap);
+        var response = await RequestAsync(uri, start, cancellationToken);
+        if (start > 0 && response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
+        {
+            // What is on disk is not the beginning of this file: start over.
+            response.Dispose();
+            start = 0;
+            response = await RequestAsync(uri, start, cancellationToken);
+        }
+
+        using (response)
+        {
+            response.EnsureSuccessStatusCode();
+            if (response.StatusCode != HttpStatusCode.PartialContent || response.Content.Headers.ContentRange?.From != start)
+            {
+                start = 0; // the server sends the whole file
+            }
+
+            long? total = response.Content.Headers.ContentLength is { } length ? start + length : null;
+            if (start > 0)
+            {
+                Log.Info($"Continuing the download of {Path.GetFileName(destination)} at {start / 1024 / 1024} MB.");
+            }
+
+            target.SetLength(start);
+            target.Position = start;
+            var (received, _) = await HashedDownload.ToStreamAsync(
+                response, target, progress is null ? null : bytes => progress(start + bytes, total), cancellationToken);
+            if (total is { } expected && start + received != expected)
+            {
+                throw new DownloadInterruptedException($"Download incomplete: {start + received} of {expected} bytes.");
+            }
+        }
+
+        await FinishAsync(target, destination, cancellationToken);
+    }
+
+    private static async Task<HttpResponseMessage> RequestAsync(Uri uri, long start, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        if (start > 0)
+        {
+            request.Headers.Range = new RangeHeaderValue(start, null);
+        }
+
+        return await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+    }
+
+    /// <summary>
+    /// Opens the ".partial" file of <paramref name="destination"/> for this process only, keeping what it holds. While
+    /// another Earshot has it, waits; null when that one finished the file.
+    /// </summary>
+    private static async Task<FileStream?> OpenPartialAsync(string destination, WaitProgress? progress, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        var partial = destination + ".partial";
+        for (var waited = false; ; waited = true)
+        {
+            try
+            {
+                // Deletion is shared so the finished file is renamed while still open: nobody can take it in between.
+                var file = new FileStream(partial, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read | FileShare.Delete, 1 << 20, useAsync: true);
+                if (!waited || !File.Exists(destination))
+                {
+                    return file;
+                }
+
+                await file.DisposeAsync();
+                SafeFile.Try(() => File.Delete(partial));
+                return null;
+            }
+            catch (IOException ex) when (IsInUse(ex))
+            {
+                if (!waited)
+                {
+                    Log.Info($"{Path.GetFileName(destination)} is already being downloaded: waiting for it.");
+                }
+            }
+
+            if (progress is not null)
+            {
+                await progress.ReportAsync(partial, cancellationToken);
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+        }
+    }
+
+    private static async Task FinishAsync(FileStream partial, string destination, CancellationToken cancellationToken)
+    {
+        await partial.FlushAsync(cancellationToken);
+        File.Move(partial.Name, destination, overwrite: true);
+    }
+
+    /// <summary>Another process has the file open (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION).</summary>
+    private static bool IsInUse(IOException ex) => (ex.HResult & 0xFFFF) is 32 or 33;
+
+    /// <summary>The progress of a file that another process is downloading: how big its ".partial" file already is.</summary>
+    private sealed class WaitProgress(Uri uri, Action<long, long?> progress)
+    {
+        private bool _asked;
+        private long? _total;
+
+        public async Task ReportAsync(string partial, CancellationToken cancellationToken)
+        {
+            if (!_asked)
+            {
+                _asked = true;
+                try
+                {
+                    using var response = await RequestAsync(uri, 0, cancellationToken);
+                    _total = response.IsSuccessStatusCode ? response.Content.Headers.ContentLength : null;
+                }
+                catch (HttpRequestException)
+                {
+                    // Only the percentage is missing: the other process says if the download fails.
+                }
+            }
+
+            // The folder listing can lag behind a file still open; opening it tells its real length.
+            SafeFile.Try(() =>
+            {
+                using var file = new FileStream(partial, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                progress(file.Length, _total);
+            });
+        }
     }
 }
