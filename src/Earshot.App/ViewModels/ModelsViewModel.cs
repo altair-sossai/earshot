@@ -135,7 +135,7 @@ public sealed partial class ModelsViewModel : SettingsPage, IPageShown
         IsDownloadingExtras = true;
         try
         {
-            await ModelSetup.DownloadMissingAsync(O, new Progress<(string Step, double Value)>(p =>
+            await ModelSetup.DownloadMissingAsync(O, new Progress<DownloadProgress>(p =>
             {
                 var name = p.Step switch
                 {

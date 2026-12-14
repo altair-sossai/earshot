@@ -95,13 +95,22 @@ public partial class App : Application
     /// <summary>The first run: the setup window, then the main one when it completes (closing it ends the app).</summary>
     private void ShowSetup(SettingsService settings, EngineClient engine)
     {
-        var setup = new SetupViewModel(settings, engine, new Dialogs());
+        var setup = new SetupViewModel(settings, engine, new Dialogs(), _preferences);
         var window = new SetupWindow { DataContext = setup };
         MainWindow = window;
         setup.Completed += () =>
         {
-            ShowMain(settings, engine);
+            var main = ShowMain(settings, engine);
             window.Close();
+            if (setup.Summaries && main.ModelsMissing)
+            {
+                main.DownloadMissingCommand.Execute(null); // the local summaries' model, while Earshot is already in use
+            }
+
+            if (setup.Notice is { } notice)
+            {
+                _ = new Dialogs().AlertAsync("Earshot", notice);
+            }
         };
         window.Closed += (_, _) =>
         {
@@ -114,7 +123,7 @@ public partial class App : Application
         BringToFront();
     }
 
-    private void ShowMain(SettingsService settings, EngineClient engine)
+    private MainViewModel ShowMain(SettingsService settings, EngineClient engine)
     {
         var notifier = new Notifier();
         var monitor = new StatusMonitor(engine);
@@ -128,6 +137,7 @@ public partial class App : Application
         MainWindow = _main;
         _main.Show();
         BringToFront();
+        return model;
     }
 
     /// <summary>

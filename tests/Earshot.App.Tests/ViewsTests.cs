@@ -14,6 +14,7 @@ namespace Earshot.App.Tests;
 /// Every page and window is built and laid out with the app's real styles, in both themes and with other accents: a broken style or
 /// binding target in the XAML only shows up at run time, so it fails here instead of in front of a user.
 /// </summary>
+[Collection("Language")]
 public sealed class ViewsTests(WpfApp app) : IClassFixture<WpfApp>, IDisposable
 {
     private readonly TempDirectory _temp = new();
@@ -108,9 +109,59 @@ public sealed class ViewsTests(WpfApp app) : IClassFixture<WpfApp>, IDisposable
     [MemberData(nameof(Looks))]
     public void The_first_run_window_loads(ThemeChoice theme, AccentChoice accent) => InLook(theme, accent, _ =>
     {
-        var setup = new SetupWindow { DataContext = new SetupViewModel(Settings(), new StoppedEngine(), new NoDialogs()) };
-        Layout(setup);
-        setup.Close();
+        var setup = new SetupViewModel(Settings(), new StoppedEngine(), new NoDialogs())
+        {
+            Download = (_, _, _) => Task.CompletedTask,
+            Connector = new Earshot.Core.Agents.AgentConnector(_temp.Path, isolated: true),
+            SavePreferences = _ => { },
+        };
+        var window = new SetupWindow { DataContext = setup };
+        Layout(window);
+        AssertEveryRowHasHelp(window);
+        for (var step = 0; step <= 2; step++)
+        {
+            setup.Step = step;
+            Layout(window);
+            AssertEveryButtonHasAName(window);
+            Assert.Equal(step, Descendants<StackPanel>(window).Where(p => p.Style?.BasedOn is { } style && style == ((FrameworkElement)window.Content).Resources["Step"]).ToList().FindIndex(p => p.Visibility == Visibility.Visible));
+        }
+
+        window.Close();
+    });
+
+    [Fact]
+    public void The_first_run_window_changes_its_language_at_once() => InLook(ThemeChoice.Light, AccentChoice.Blue, _ =>
+    {
+        var before = Earshot.App.Localization.Loc.Language;
+        try
+        {
+            Earshot.App.Localization.Loc.Language = Earshot.App.Localization.AppLanguage.English;
+            var setup = new SetupViewModel(Settings(), new StoppedEngine(), new NoDialogs())
+            {
+                Connector = new Earshot.Core.Agents.AgentConnector(_temp.Path, isolated: true),
+                SavePreferences = _ => { },
+            };
+            var window = new SetupWindow { DataContext = setup };
+            Layout(window);
+            var boxes = Descendants<ComboBox>(window).ToList();
+            Assert.Contains("Language of the app", Descendants<TextBlock>(window).Select(t => t.Text));
+
+            boxes[0].SelectedValue = Earshot.App.Localization.LanguageChoice.Portuguese; // what a click in the list does
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Layout(window);
+
+            Assert.Equal("Configurar o Earshot", window.Title);
+            Assert.Contains("Idioma do aplicativo", Descendants<TextBlock>(window).Select(t => t.Text));
+            boxes = Descendants<ComboBox>(window).ToList();
+            Assert.Equal(Earshot.App.Localization.LanguageChoice.Portuguese, boxes[0].SelectedValue);
+            Assert.Equal("pt", boxes[1].SelectedValue);
+            Assert.Equal("pt", setup.Language);
+            window.Close();
+        }
+        finally
+        {
+            Earshot.App.Localization.Loc.Language = before;
+        }
     });
 
     /// <summary>

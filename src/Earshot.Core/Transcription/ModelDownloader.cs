@@ -24,8 +24,9 @@ public static class ModelDownloader
         Log.Info($"Model {model.Name} saved.");
     }
 
-    /// <summary>Downloads the speaker-diarization models (segmentation + speaker embedding, ~32 MB).</summary>
-    public static async Task DownloadDiarizationModelsAsync(Earshot.Core.Configuration.ModelOptions model, CancellationToken cancellationToken)
+    /// <summary>Downloads the speaker-diarization models (segmentation + speaker embedding, ~32 MB); <paramref name="progress"/> gets each file's bytes.</summary>
+    public static async Task DownloadDiarizationModelsAsync(
+        Earshot.Core.Configuration.ModelOptions model, CancellationToken cancellationToken, Action<long, long?>? progress = null)
     {
         foreach (var (uri, path) in new[]
                  {
@@ -39,7 +40,7 @@ public static class ModelDownloader
             }
 
             Log.Info($"Downloading diarization model {Path.GetFileName(path)}.");
-            await DownloadAsync(uri, path, null, cancellationToken);
+            await DownloadAsync(uri, path, progress, cancellationToken);
         }
     }
 

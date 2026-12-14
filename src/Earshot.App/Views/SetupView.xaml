@@ -1,0 +1,179 @@
+<UserControl x:Class="Earshot.App.Views.SetupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+             xmlns:icons="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             xmlns:c="clr-namespace:Earshot.App.Controls"
+             xmlns:l="clr-namespace:Earshot.App.Localization">
+    <UserControl.Resources>
+        <!-- A step shows only while it is the current one (its own trigger says which). -->
+        <Style x:Key="Step" TargetType="StackPanel">
+            <Setter Property="Visibility" Value="Collapsed" />
+        </Style>
+        <Style x:Key="StepTitle" TargetType="TextBlock" BasedOn="{StaticResource E.PageTitle}">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="Margin" Value="0,18,0,0" />
+        </Style>
+        <Style x:Key="StepText" TargetType="TextBlock" BasedOn="{StaticResource E.SubTextStyle}">
+            <Setter Property="Margin" Value="0,4,0,12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel>
+        <!-- What is downloading, and the buttons. -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource E.Sidebar}" BorderBrush="{DynamicResource E.CardBorder}" BorderThickness="0,1,0,0" Padding="24,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource E.Button}" Padding="16,7" Margin="0,0,8,0" Content="{l:T setup.back}" Command="{Binding BackCommand}"
+                            Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Style="{StaticResource E.AccentButton}" Padding="20,7" Content="{Binding NextText}"
+                            Command="{Binding NextCommand}" IsEnabled="{Binding IsWorking, Converter={StaticResource Not}}" IsDefault="True" />
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0" MinHeight="34">
+                    <TextBlock Text="{Binding FooterText}" Style="{StaticResource E.SubTextStyle}" TextWrapping="Wrap" />
+                    <ProgressBar Style="{StaticResource E.Meter}" Value="{Binding Progress, Mode=OneWay}" Margin="0,6,0,0" AutomationProperties.Name="{Binding FooterText}"
+                                 Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock Text="{Binding Error}" Foreground="{DynamicResource E.Recording}" FontSize="12" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="24,18,24,20" IsEnabled="{Binding IsWorking, Converter={StaticResource Not}}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding StepText}" Style="{StaticResource E.SubTextStyle}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                    <Image DockPanel.Dock="Left" Source="pack://application:,,,/earshot-app;component/Assets/logo.png" Width="42" Height="42" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{l:T setup.welcome}" Style="{StaticResource E.PageTitle}" Margin="0" />
+                        <TextBlock Text="{l:T setup.intro}" Style="{StaticResource E.SubTextStyle}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- 1. Languages. -->
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel" BasedOn="{StaticResource Step}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Step}" Value="0">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <TextBlock Text="{l:T setup.languages}" Style="{StaticResource StepTitle}" />
+                    <TextBlock Text="{l:T setup.languages.text}" Style="{StaticResource StepText}" />
+                    <c:SettingsCard>
+                        <c:SettingRow Label="{l:T setup.language.app}" Info="{l:T setup.language.app.info}">
+                            <ComboBox x:Name="AppLanguageBox" Style="{StaticResource E.Combo}" MinWidth="210" ItemsSource="{Binding UiLanguages}" DisplayMemberPath="Label"
+                                      SelectedValuePath="Value" SelectedValue="{Binding UiLanguage}" AutomationProperties.Name="{l:T setup.language.app}" />
+                        </c:SettingRow>
+                        <c:SettingRow Label="{l:T setup.language.meetings}" Info="{l:T setup.language.meetings.info}">
+                            <ComboBox Style="{StaticResource E.Combo}" MinWidth="210" ItemsSource="{Binding Languages}" DisplayMemberPath="Label"
+                                      SelectedValuePath="Value" SelectedValue="{Binding Language}" AutomationProperties.Name="{l:T setup.language.meetings}" />
+                        </c:SettingRow>
+                    </c:SettingsCard>
+
+                    <Expander Margin="0,14,0,0" Header="{l:T setup.advanced}" Foreground="{DynamicResource E.Text}" Background="Transparent" BorderThickness="0"
+                              mah:HeaderedControlHelper.HeaderBackground="Transparent" mah:HeaderedControlHelper.HeaderForeground="{DynamicResource E.Text}"
+                              mah:ControlsHelper.ContentCharacterCasing="Normal" mah:HeaderedControlHelper.HeaderFontSize="13" Padding="0,8,0,0">
+                        <c:SettingsCard>
+                            <c:SettingRow Label="{l:T setup.model}" Info="{l:T setup.model.info}" Description="{Binding ModelDescription}">
+                                <ComboBox Style="{StaticResource E.Combo}" MinWidth="210" ItemsSource="{Binding Models}" DisplayMemberPath="Label"
+                                          SelectedValuePath="Value" SelectedValue="{Binding Model}" AutomationProperties.Name="{l:T setup.model}" />
+                            </c:SettingRow>
+                            <c:SettingRow Label="{l:T people.diarization}" Info="{l:T people.diarization.info}">
+                                <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding Diarization}" AutomationProperties.Name="{l:T people.diarization}" />
+                            </c:SettingRow>
+                        </c:SettingsCard>
+                    </Expander>
+                </StackPanel>
+
+                <!-- 2. The AI assistant. -->
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel" BasedOn="{StaticResource Step}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Step}" Value="1">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <TextBlock Text="{l:T setup.assistant}" Style="{StaticResource StepTitle}" />
+                    <TextBlock Text="{l:T setup.assistant.text}" Style="{StaticResource StepText}" />
+                    <ListBox Style="{StaticResource E.ChoiceList}" ItemContainerStyle="{StaticResource E.ChoiceCard}" Margin="0,0,-8,0"
+                             ItemsSource="{Binding Assistants}" SelectedValuePath="Id" SelectedValue="{Binding Assistant}" AutomationProperties.Name="{l:T setup.assistant}">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <icons:PackIconMaterial Kind="{Binding Icon}" Width="20" Height="20" Margin="0,1,12,0" VerticalAlignment="Top"
+                                                            Foreground="{DynamicResource E.Accent}" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource E.TextStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Note}" Style="{StaticResource E.SubTextStyle}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Border Style="{StaticResource E.Notice}" Margin="0,2,0,0">
+                        <DockPanel>
+                            <icons:PackIconMaterial Kind="ShieldCheckOutline" Width="16" Height="16" Margin="0,1,10,0" VerticalAlignment="Top" />
+                            <TextBlock Text="{Binding AssistantText}" Style="{StaticResource E.NoteText}" AutomationProperties.LiveSetting="Polite" />
+                        </DockPanel>
+                    </Border>
+                    <c:SettingsCard Margin="0,14,0,0">
+                        <c:SettingRow Label="{l:T setup.summaries}" Info="{l:T setup.summaries.info}" Description="{Binding SummariesText}">
+                            <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding Summaries}" AutomationProperties.Name="{l:T setup.summaries}" />
+                        </c:SettingRow>
+                    </c:SettingsCard>
+                </StackPanel>
+
+                <!-- 3. What is kept, and starting. -->
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel" BasedOn="{StaticResource Step}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Step}" Value="2">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <TextBlock Text="{l:T setup.keep}" Style="{StaticResource StepTitle}" />
+                    <TextBlock Text="{l:T setup.keep.text}" Style="{StaticResource StepText}" />
+                    <c:SettingsCard>
+                        <c:SettingRow Label="{l:T files.folder}" Info="{l:T files.folder.info}" Description="{Binding TranscriptsDir}">
+                            <Button Style="{StaticResource E.Button}" Content="{l:T common.change}" Command="{Binding ChooseFolderCommand}" />
+                        </c:SettingRow>
+                        <c:SettingRow Label="{l:T setup.keep.audio}" Info="{l:T setup.keep.audio.info}">
+                            <ComboBox Style="{StaticResource E.Combo}" MinWidth="180" ItemsSource="{Binding AudioChoices}" DisplayMemberPath="Label"
+                                      SelectedValuePath="Value" SelectedValue="{Binding AudioDays}" AutomationProperties.Name="{l:T setup.keep.audio}" />
+                        </c:SettingRow>
+                        <c:SettingRow Label="{l:T setup.keep.transcripts}" Info="{l:T setup.keep.transcripts.info}">
+                            <ComboBox Style="{StaticResource E.Combo}" MinWidth="180" ItemsSource="{Binding TranscriptChoices}" DisplayMemberPath="Label"
+                                      SelectedValuePath="Value" SelectedValue="{Binding KeepTranscripts}" IsEnabled="{Binding CanDeleteTranscripts}"
+                                      AutomationProperties.Name="{l:T setup.keep.transcripts}" />
+                        </c:SettingRow>
+                        <c:SettingRow Label="{l:T recording.startup}" Info="{l:T recording.startup.info}">
+                            <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding StartWithWindows}" AutomationProperties.Name="{l:T recording.startup}" />
+                        </c:SettingRow>
+                    </c:SettingsCard>
+                    <Border Style="{StaticResource E.Notice}" Margin="0,14,0,0">
+                        <DockPanel>
+                            <icons:PackIconMaterial Kind="AccountGroupOutline" Width="16" Height="16" Margin="0,1,10,0" VerticalAlignment="Top" />
+                            <TextBlock Text="{l:T setup.consent}" Style="{StaticResource E.NoteText}" />
+                        </DockPanel>
+                    </Border>
+                    <TextBlock Text="{l:T setup.later}" Style="{StaticResource E.SubTextStyle}" Margin="4,12,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>
