@@ -4,6 +4,7 @@ using Earshot.App.Localization;
 using Earshot.App.Services;
 using Earshot.Core;
 using Earshot.Core.Diagnostics;
+using Earshot.Core.Transcription;
 using MahApps.Metro.IconPacks;
 
 namespace Earshot.App.ViewModels;
@@ -40,6 +41,10 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool _modelsMissing;
 
+    /// <summary>The line of the "files missing" bar: what is missing (to transcribe, or only for the summaries), or its download.</summary>
+    [ObservableProperty]
+    private string _modelsText = "";
+
     public MainViewModel(SettingsService settings, StatusMonitor monitor, Notifier notifier, IDialogs dialogs, AppPreferences preferences)
     {
         _settings = settings;
@@ -52,6 +57,13 @@ public sealed partial class MainViewModel : ObservableObject
         Recording = new RecordingViewModel(settings, notifier, monitor.Engine);
         Transcription = new TranscriptionViewModel(settings, notifier);
         Models = new ModelsViewModel(settings, notifier, monitor.Engine);
+        Models.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ModelsViewModel.DownloadText) or nameof(ModelsViewModel.IsDownloadingExtras))
+            {
+                RefreshModels();
+            }
+        };
         Ai = new AiViewModel(settings, notifier, details, dialogs: dialogs, engine: monitor.Engine);
         Tasks = new TasksViewModel(settings, notifier, monitor);
         TaskSettings = new TaskSettingsViewModel(settings, notifier, monitor, dialogs);
@@ -219,11 +231,18 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    private void RefreshModels()
+    {
+        var missing = ModelSetup.Missing(_settings.Options);
+        ModelsMissing = missing.Count > 0;
+        ModelsText = Models.DownloadText ?? Loc.T(missing.All(m => m == RequiredModel.Details) ? "banner.summaries" : "banner.models");
+    }
+
     private void Refresh()
     {
         Kind = Monitor.Kind;
         FooterState = HomeViewModel.Describe(Kind, Monitor.Status).Title;
-        ModelsMissing = ModelSetup.Missing(_settings.Options).Count > 0;
+        RefreshModels();
         OnPropertyChanged(nameof(ModelText));
         OnPropertyChanged(nameof(IsStopped));
         if (Monitor.Status is not { } status || status.Version == _seenRecorderVersion)

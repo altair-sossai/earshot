@@ -7,6 +7,7 @@ using Earshot.App.ViewModels;
 using Earshot.Core;
 using Earshot.Core.Agents;
 using Earshot.Core.Configuration;
+using Earshot.Core.Transcription;
 using Earshot.Tests.Support;
 
 namespace Earshot.App.Tests;
@@ -211,7 +212,50 @@ public sealed class SetupDownloadTests : IDisposable
 
         Assert.True(completed);
         Assert.Equal(["start"], engine.Calls);
-        Assert.Equal(Loc.F("setup.assistant.later", "Claude"), setup.Notice);
+        Assert.Null(setup.Notice); // the step already said it
+    }
+
+    [Fact]
+    public async Task AnAssistantThatCouldNotBeConnectedIsSaidAtTheEnd()
+    {
+        Directory.CreateDirectory(_temp.Combine("profile", ".codex"));
+        var setup = Setup(new StartingEngine()); // no command line answers
+        setup.StartWithWindows = false;
+        setup.Assistant = "codex";
+        var completed = false;
+        setup.Completed += () => completed = true;
+
+        await ThroughAsync(setup);
+
+        Assert.True(completed);
+        Assert.Equal(Loc.F("setup.assistant.later", "Codex"), setup.Notice);
+    }
+
+    [Fact]
+    public void TheBarSaysWhenOnlyTheSummariesWait()
+    {
+        var preferences = new AppPreferences();
+        MainViewModel Main() => new(_settings, new StatusMonitor(new StoppedEngine(), poll: false), new Notifier(), new NoDialogs(), preferences);
+        var main = Main();
+        Assert.True(main.ModelsMissing);
+        Assert.Equal(Loc.T("banner.models"), main.ModelsText);
+
+        foreach (var file in new[]
+                 {
+                     ModelCatalog.FilePath(_settings.Options.Model, ModelCatalog.Find(_settings.Options.Model.Name)!), ModelCatalog.VadPath(_settings.Options.Model),
+                     ModelCatalog.SegmentationPath(_settings.Options.Model), ModelCatalog.SpeakerEmbeddingPath(_settings.Options.Model),
+                 })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, "model");
+        }
+
+        _settings.Options.Details.Generate = true;
+        main = Main();
+        Assert.True(main.ModelsMissing);
+        Assert.Equal(Loc.T("banner.summaries"), main.ModelsText);
+        main.Models.DownloadText = "Downloading 12%";
+        Assert.Equal("Downloading 12%", main.ModelsText);
     }
 
     [Fact]

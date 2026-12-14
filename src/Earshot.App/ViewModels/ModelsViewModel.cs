@@ -35,6 +35,10 @@ public sealed partial class ModelsViewModel : SettingsPage, IPageShown
     [ObservableProperty]
     private bool _isDownloadingExtras;
 
+    /// <summary>What <see cref="DownloadMissingAsync"/> is downloading and how far it is; null when it is not.</summary>
+    [ObservableProperty]
+    private string? _downloadText;
+
     private readonly EngineClient _engine;
 
     public ModelsViewModel(SettingsService settings, Notifier notifier, EngineClient? engine = null)
@@ -141,10 +145,13 @@ public sealed partial class ModelsViewModel : SettingsPage, IPageShown
                 {
                     "vad" => Loc.T("setup.download.vad"),
                     "diarization" => Loc.T("setup.download.speakers"),
-                    "details" => Loc.T("details.section"),
+                    "details" => Loc.T("banner.summaries.name"),
                     _ => Loc.F("setup.download.model", p.Step),
                 };
-                Notifier.Info($"{name} {p.Value:P0}");
+                if (IsDownloadingExtras)
+                {
+                    DownloadText = Loc.F("banner.downloading", name, p.Value.ToString("P0", Loc.Culture));
+                }
             }), CancellationToken.None);
             Notifier.Info(Loc.T("models.all.ready"));
         }
@@ -155,6 +162,7 @@ public sealed partial class ModelsViewModel : SettingsPage, IPageShown
         finally
         {
             IsDownloadingExtras = false;
+            DownloadText = null;
             Refresh();
         }
     }

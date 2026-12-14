@@ -99,8 +99,8 @@
                         Margin="0,0,0,8" Visibility="{Binding ModelsMissing, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource E.AccentButton}" Content="{l:T banner.models.download}"
-                                Command="{Binding DownloadMissingCommand}" />
-                        <TextBlock Style="{StaticResource E.TextStyle}" Text="{l:T banner.models}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                Command="{Binding DownloadMissingCommand}" IsEnabled="{Binding Models.IsDownloadingExtras, Converter={StaticResource Not}}" />
+                        <TextBlock Style="{StaticResource E.TextStyle}" Text="{Binding ModelsText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
                     </DockPanel>
                 </Border>
                 <Border Style="{StaticResource E.BannerCard}"

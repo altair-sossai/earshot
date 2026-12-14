@@ -462,15 +462,13 @@ public sealed partial class SetupViewModel : ObservableObject
         }
     }
 
-    /// <summary>Claude or Codex can search the meetings from now on. Not working is not a reason to stop: the AI page connects it later.</summary>
+    /// <summary>
+    /// Claude or Codex can search the meetings from now on. Not working is not a reason to stop: the AI page connects it
+    /// later (the step already said so about one that is not on this computer).
+    /// </summary>
     private async Task ConnectAssistantAsync()
     {
-        if (Assistant is not (AgentConnector.Claude or AgentConnector.Codex))
-        {
-            return;
-        }
-
-        if (!Connector.IsFound(Assistant) || !await AgentLink.ConnectAsync(_engine, Assistant))
+        if (Assistant is AgentConnector.Claude or AgentConnector.Codex && Connector.IsFound(Assistant) && !await AgentLink.ConnectAsync(_engine, Assistant))
         {
             Notice = Loc.F("setup.assistant.later", Name(Assistant));
         }
