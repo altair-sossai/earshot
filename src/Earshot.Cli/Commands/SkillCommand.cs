@@ -1,6 +1,9 @@
 using System.ComponentModel;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using Earshot.Cli.Infrastructure;
+using Earshot.Core.Agents;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
@@ -131,7 +134,7 @@ public sealed class SkillInstallCommand : Command<SkillInstallSettings>
             return 0;
         }
 
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var home = AgentConnector.UserHome;
         var project = settings.Project is { IsSet: true } p
             ? Path.GetFullPath(string.IsNullOrWhiteSpace(p.Value) ? Environment.CurrentDirectory : p.Value)
             : null;
@@ -177,4 +180,73 @@ public sealed class SkillInstallCommand : Command<SkillInstallSettings>
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }
+}
+
+/// <summary>
+/// "earshot skill remove": takes the skill out of the user's profile, for every agent (the uninstaller runs it). Only a file
+/// Earshot wrote goes: one the user changed stays, and so do the copies installed in projects, which are the projects' own.
+/// </summary>
+public sealed class SkillRemoveCommand : Command
+{
+    /// <summary>SHA-256 (with LF line ends) of every SKILL.md Earshot has published; a change to the skill adds its own.</summary>
+    internal static readonly IReadOnlySet<string> Published = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "648669f88c849fce69043f2c016d7885fddd7d1101640c41ee3cd22e1f827d52", // 0.1.9
+        "b45f366ce895bfe205f2b0e2c7d6be76f37b0e838f4126253342603ac946d63c", // 0.1.10
+        "d64b971b5b520a064fe0803254cd4ec7b42df1e4bdbfbb90e48ad9d7e0d37926", // 0.1.14
+        "c6280635c1773a0be5f423e066fc7f539a148ec61bd77ac9738226804bc39062", // 0.1.16
+        "a575df23c5c6b58a258bad2dfbce30d2b8226c710881580568c38c0f4061ecf9", // 0.1.18
+        "06a9a5c2f2289037cc0c59148b9a35fd04fa6cdc6bc21213c42e8c924d73e13d", // 0.1.19
+        "78b8da8f2b57a23137328a486243ee49207557576c1014e7c8cb07e5d2384f77", // 0.1.21
+        "955c17404c7dbaaca8ebdbce5cdbc02a16e73c214819c384310bb1573f1875af", // 0.1.24
+        "03b2bb2cf4540ab329ef80d3d28452f139cfe9e9c2878fa6f7a928e178a97666", // 0.1.30
+    };
+
+    public override int Execute(CommandContext context, CancellationToken cancellationToken)
+    {
+        var found = false;
+        var failed = false;
+        foreach (var (folder, agents) in SkillTargets.Folders(SkillTargets.All, project: null, AgentConnector.UserHome))
+        {
+            var directory = Path.Combine(folder, SkillInstallCommand.SkillName);
+            var file = Path.Combine(directory, "SKILL.md");
+            if (!File.Exists(file))
+            {
+                continue;
+            }
+
+            found = true;
+            try
+            {
+                if (!Published.Contains(HashOf(File.ReadAllText(file))))
+                {
+                    Ui.Info($"The skill of {agents} was changed after Earshot installed it, so it stays: {file}");
+                    continue;
+                }
+
+                File.Delete(file);
+                if (!Directory.EnumerateFileSystemEntries(directory).Any())
+                {
+                    Directory.Delete(directory);
+                }
+
+                Ui.Success($"Skill '{SkillInstallCommand.SkillName}' removed for {agents}: {file}");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Ui.Error($"{file}: {ex.Message}");
+                failed = true;
+            }
+        }
+
+        if (!found)
+        {
+            Ui.Info($"The '{SkillInstallCommand.SkillName}' skill is not installed in your profile.");
+        }
+
+        return failed ? 1 : 0;
+    }
+
+    internal static string HashOf(string skill) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(skill.ReplaceLineEndings("\n"))));
 }

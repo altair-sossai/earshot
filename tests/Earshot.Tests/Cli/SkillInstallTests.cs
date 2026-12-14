@@ -36,6 +36,36 @@ public class SkillInstallTests
     }
 
     [Fact]
+    public void The_skill_of_this_version_can_be_removed_later() =>
+        // Failing after a change to SKILL.md? Add its hash to SkillRemoveCommand.Published, or uninstalling leaves it behind.
+        Assert.Contains(SkillRemoveCommand.HashOf(SkillInstallCommand.ReadSkill()), SkillRemoveCommand.Published);
+
+    [Fact]
+    public void Remove_takes_out_only_what_earshot_wrote()
+    {
+        using var cli = new CliRunner();
+        Assert.Contains("is not installed", cli.Run("skill", "remove").Output, StringComparison.Ordinal);
+        Assert.Equal(0, cli.Run("skill", "install", "--agent", "all").ExitCode);
+        string Skill(params string[] folder) => cli.Combine(["profile", .. folder, "skills", "analyze-meeting", "SKILL.md"]);
+        var (claude, shared, antigravity) = (Skill(".claude"), Skill(".agents"), Skill(".gemini", "config"));
+        File.WriteAllText(claude, File.ReadAllText(claude).ReplaceLineEndings("\r\n")); // the same skill, saved by a Windows editor
+        File.AppendAllText(shared, "\nMy own rule.\n");
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(antigravity)!, "notes.md"), "mine");
+        var other = cli.Combine("profile", ".claude", "skills", "other", "SKILL.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        File.WriteAllText(other, "---\nname: other\n---");
+
+        var result = cli.Run("skill", "remove");
+
+        Assert.True(result.ExitCode == 0, result.ToString());
+        Assert.False(Directory.Exists(Path.GetDirectoryName(claude)));
+        Assert.True(File.Exists(shared)); // changed by the user
+        Assert.False(File.Exists(antigravity));
+        Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(antigravity)!, "notes.md")));
+        Assert.True(File.Exists(other));
+    }
+
+    [Fact]
     public void Repository_copy_matches_the_embedded_skill()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

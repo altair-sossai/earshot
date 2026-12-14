@@ -128,6 +128,8 @@ app.Configure(config =>
             .WithExample("skill", "install")
             .WithExample("skill", "install", "--agent", "all")
             .WithExample("skill", "install", "--project", @"D:\Projects\client-api");
+        branch.AddCommand<SkillRemoveCommand>("remove")
+            .WithDescription("Remove the skill from your user profile, for every agent (a file you changed stays).");
     });
     config.AddBranch("vocabulary", branch =>
     {

@@ -245,6 +245,9 @@ Section "-un.Program"
   ; Claude and Codex no longer look for the meetings here (only the entries that point to this installation).
   nsExec::Exec '"$INSTDIR\earshot.exe" connect all --remove'
   Pop $0
+  ; Nor do the agents keep Earshot's skill (one the user changed stays).
+  nsExec::Exec '"$INSTDIR\earshot.exe" skill remove'
+  Pop $0
 
   Delete "$INSTDIR\earshot.exe"
   Delete "$INSTDIR\earshot.exe.old*"
