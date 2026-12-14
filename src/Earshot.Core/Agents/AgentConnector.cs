@@ -9,6 +9,9 @@ namespace Earshot.Core.Agents;
 /// <summary>One place an agent was connected in: what it is for the user, whether it worked and where (or why not).</summary>
 public sealed record AgentStep(string Name, bool Ok, string Detail);
 
+/// <summary>One place on this computer where an agent is used (the Claude app, Claude Code, Codex), and whether it is connected there.</summary>
+public sealed record AgentPlace(string Name, bool Connected);
+
 /// <summary>
 /// Connects Claude and Codex to Earshot's MCP server ("earshot mcp"), so they can search and read the meetings when the
 /// user asks, without the user touching a terminal: the Claude app and Codex through their settings files (a copy of the
@@ -22,6 +25,10 @@ public sealed class AgentConnector
 
     /// <summary>The agents Earshot can connect.</summary>
     public static readonly IReadOnlyList<string> Agents = [Claude, Codex];
+
+    /// <summary>The names of Claude's places (<see cref="Places"/>).</summary>
+    public const string ClaudeApp = "Claude app";
+    public const string ClaudeCode = "Claude Code";
 
     private const string BackupSuffix = ".earshot-backup";
 
@@ -51,16 +58,42 @@ public sealed class AgentConnector
             ? ClaudeAppConfigs().Count > 0 || ClaudeCommand() is not null || HasApp(Claude)
             : Directory.Exists(CodexFolder) || HasApp(Codex);
 
-    /// <summary>Whether <paramref name="agent"/> already runs the Earshot at <paramref name="exe"/> to search meetings.</summary>
-    public bool IsConnected(string agent, string exe)
+    /// <summary>
+    /// Where <paramref name="agent"/> is used on this computer, and whether it runs the Earshot at <paramref name="exe"/> to
+    /// search meetings there: Claude has an app and Claude Code, each with its own settings.
+    /// </summary>
+    public IReadOnlyList<AgentPlace> Places(string agent, string exe)
     {
+        var places = new List<AgentPlace>();
         if (agent.Equals(Codex, StringComparison.OrdinalIgnoreCase))
         {
-            return Same(Read(CodexFile, CodexConfig.Command), exe);
+            var connected = Same(Read(CodexFile, CodexConfig.Command), exe);
+            if (connected || IsFound(Codex))
+            {
+                places.Add(new AgentPlace("Codex", connected));
+            }
+
+            return places;
         }
 
-        return ClaudeAppConfigs().Append(ClaudeCodeFile).Any(f => Same(Read(f, ClaudeDesktopConfig.Command), exe));
+        // The app can have two settings files (the usual one and the Windows package's); which one it reads is its business.
+        var app = ClaudeAppConfigs();
+        if (app.Count > 0)
+        {
+            places.Add(new AgentPlace(ClaudeApp, app.All(f => Same(Read(f, ClaudeDesktopConfig.Command), exe))));
+        }
+
+        var code = Same(Read(ClaudeCodeFile, ClaudeDesktopConfig.Command), exe);
+        if (code || ClaudeCommand() is not null)
+        {
+            places.Add(new AgentPlace(ClaudeCode, code));
+        }
+
+        return places;
     }
+
+    /// <summary>Whether <paramref name="agent"/> already runs the Earshot at <paramref name="exe"/> to search meetings, everywhere it is used here.</summary>
+    public bool IsConnected(string agent, string exe) => Places(agent, exe) is { Count: > 0 } places && places.All(p => p.Connected);
 
     /// <summary>Connects <paramref name="agent"/> to the Earshot at <paramref name="exe"/>: one step per place, empty when the agent is not on this computer.</summary>
     public IReadOnlyList<AgentStep> Connect(string agent, string exe)

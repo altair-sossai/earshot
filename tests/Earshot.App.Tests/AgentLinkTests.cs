@@ -55,6 +55,39 @@ public sealed class AgentLinkTests
     }
 
     [Fact]
+    public async Task ClaudeConnectedInOnePlaceOnlySaysWhereAndOffersBoth()
+    {
+        using var temp = new TempDirectory();
+        Directory.CreateDirectory(temp.Combine("AppData", "Roaming", "Claude"));
+        Directory.CreateDirectory(temp.Combine(".local", "bin"));
+        File.WriteAllText(temp.Combine(".local", "bin", "claude.cmd"), "@exit /b 1\r\n"); // Claude Code refuses
+        var connector = new AgentConnector(temp.Path, isolated: true);
+        var engine = new RecordingCli(Cli);
+        engine.Answer = call => (call.EndsWith("--remove", StringComparison.Ordinal) ? connector.Disconnect("claude", Cli) : connector.Connect("claude", Cli)).All(s => s.Ok);
+        var notifier = new Notifier();
+        var link = new AgentLink(AgentConnector.Claude, "Claude", engine, notifier, connector);
+        link.Refresh();
+        Assert.Equal((false, Loc.T("ai.agent.notconnected")), (link.IsPartial, link.StatusText));
+
+        await link.ToggleCommand.ExecuteAsync(null);
+        Assert.Equal((false, true), (link.IsConnected, link.IsPartial));
+        Assert.Equal(Loc.F("ai.agent.partial", Loc.T("ai.agent.claudeapp")), link.StatusText);
+        Assert.Equal(Loc.T("ai.agent.connect"), link.ButtonText);
+        Assert.Equal((true, Loc.F("ai.agent.failed.partial", "Claude", link.OnlyIn)), (notifier.IsError, notifier.Message));
+
+        // What "claude mcp add" writes.
+        File.WriteAllText(temp.Combine(".claude.json"), $$"""{ "mcpServers": { "earshot": { "command": "{{Cli.Replace(@"\", @"\\", StringComparison.Ordinal)}}" } } }""");
+        link.Refresh();
+        Assert.Equal((true, false, Loc.T("ai.agent.connected")), (link.IsConnected, link.IsPartial, link.StatusText));
+
+        File.Delete(temp.Combine(".claude.json"));
+        link.Refresh();
+        await link.DisconnectCommand.ExecuteAsync(null);
+        Assert.Equal((false, false, Loc.T("ai.agent.notconnected")), (link.IsConnected, link.IsPartial, link.StatusText));
+        Assert.Equal(["connect claude", "connect claude --remove"], engine.Calls);
+    }
+
+    [Fact]
     public void AnAgentThatIsNotHereCannotBeConnected()
     {
         using var temp = new TempDirectory();

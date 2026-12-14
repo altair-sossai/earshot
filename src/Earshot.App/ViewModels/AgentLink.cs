@@ -20,6 +20,11 @@ public sealed partial class AgentLink(string agent, string name, EngineClient en
     [NotifyPropertyChangedFor(nameof(StatusText))]
     private bool _isFound;
 
+    /// <summary>The places where it is connected, when there are others where it is not (Claude: the app and Claude Code); else empty.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusText), nameof(IsPartial))]
+    private string _onlyIn = "";
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanChange))]
     private bool _isBusy;
@@ -28,7 +33,14 @@ public sealed partial class AgentLink(string agent, string name, EngineClient en
 
     public bool CanChange => !IsBusy && (IsFound || IsConnected);
 
-    public string StatusText => IsConnected ? Loc.T("ai.agent.connected") : IsFound ? Loc.T("ai.agent.notconnected") : Loc.F("ai.agent.notfound", Name);
+    public string StatusText =>
+        IsConnected ? Loc.T("ai.agent.connected")
+        : IsPartial ? Loc.F("ai.agent.partial", OnlyIn)
+        : IsFound ? Loc.T("ai.agent.notconnected")
+        : Loc.F("ai.agent.notfound", Name);
+
+    /// <summary>Connected in one place and not in another: "Connect" does the missing one, and a second button disconnects.</summary>
+    public bool IsPartial => OnlyIn.Length > 0;
 
     public string ButtonText => IsConnected ? Loc.T("ai.agent.disconnect") : Loc.T("ai.agent.connect");
 
@@ -36,19 +48,26 @@ public sealed partial class AgentLink(string agent, string name, EngineClient en
     public void Refresh()
     {
         IsFound = connector.IsFound(agent);
-        IsConnected = engine.CliPath is { } cli && connector.IsConnected(agent, cli);
+        var places = engine.CliPath is { } cli ? connector.Places(agent, cli) : [];
+        var connected = places.Where(p => p.Connected).ToList();
+        IsConnected = connected.Count > 0 && connected.Count == places.Count;
+        OnlyIn = IsConnected ? "" : string.Join(", ", connected.Select(p => p.Name == AgentConnector.ClaudeApp ? Loc.T("ai.agent.claudeapp") : p.Name));
         OnPropertyChanged(nameof(CanChange));
     }
 
     [RelayCommand]
-    private async Task Toggle()
+    private Task Toggle() => ChangeAsync(connecting: !IsConnected);
+
+    [RelayCommand]
+    private Task Disconnect() => ChangeAsync(connecting: false);
+
+    private async Task ChangeAsync(bool connecting)
     {
         if (IsBusy)
         {
             return;
         }
 
-        var connecting = !IsConnected;
         IsBusy = true;
         try
         {
@@ -60,7 +79,7 @@ public sealed partial class AgentLink(string agent, string name, EngineClient en
             }
             else
             {
-                notifier.Error(Loc.F("ai.agent.failed", Name));
+                notifier.Error(IsPartial ? Loc.F("ai.agent.failed.partial", Name, OnlyIn) : Loc.F("ai.agent.failed", Name));
             }
         }
         finally

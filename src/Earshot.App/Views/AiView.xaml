@@ -236,7 +236,11 @@
                     <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding Agents.FromSummary}" AutomationProperties.Name="{l:T details.fromsummary}" />
                 </c:SettingRow>
                 <c:SettingRow Label="{l:T ai.agent.claude}" Info="{l:T ai.agent.info}" Description="{Binding Agents.Claude.StatusText}">
-                    <Button Style="{StaticResource E.Button}" Command="{Binding Agents.Claude.ToggleCommand}" Content="{Binding Agents.Claude.ButtonText}" IsEnabled="{Binding Agents.Claude.CanChange}" />
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource E.Button}" Command="{Binding Agents.Claude.DisconnectCommand}" Content="{l:T ai.agent.disconnect}" IsEnabled="{Binding Agents.Claude.CanChange}" Margin="0,0,8,0"
+                                Visibility="{Binding Agents.Claude.IsPartial, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Style="{StaticResource E.Button}" Command="{Binding Agents.Claude.ToggleCommand}" Content="{Binding Agents.Claude.ButtonText}" IsEnabled="{Binding Agents.Claude.CanChange}" />
+                    </StackPanel>
                 </c:SettingRow>
                 <c:SettingRow Label="{l:T ai.agent.codex}" Info="{l:T ai.agent.info}" Description="{Binding Agents.Codex.StatusText}">
                     <Button Style="{StaticResource E.Button}" Command="{Binding Agents.Codex.ToggleCommand}" Content="{Binding Agents.Codex.ButtonText}" IsEnabled="{Binding Agents.Codex.CanChange}" />
