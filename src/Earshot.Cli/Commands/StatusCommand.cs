@@ -37,8 +37,17 @@ public sealed class StatusCommand : Command<EmptyCommandSettings>
         grid.AddRow("[grey]Speakers[/]", options.Transcription.Diarization
             ? "told apart" + (ModelCatalog.DiarizationModelsPresent(options.Model) ? "" : " [yellow](models not downloaded yet)[/]")
             : "Me / Others");
-        grid.AddRow("[grey]Retention[/]", options.Retention.Days > 0 ? $"delete after {options.Retention.Days} day(s)" : "keep forever");
+        grid.AddRow("[grey]Retention[/]", DescribeRetention(options.Retention));
         AnsiConsole.Write(new Panel(grid).Header("Earshot").Border(BoxBorder.Rounded));
+    }
+
+    /// <summary>What is deleted and when: "audio after 30 day(s), transcripts kept", "keep forever"...</summary>
+    internal static string DescribeRetention(RetentionOptions retention)
+    {
+        var audio = retention.DeleteAudio || retention.DeleteTranscriptAudio;
+        return retention.Days <= 0 || (!retention.DeleteTranscripts && !audio) ? "keep forever"
+            : !retention.DeleteTranscripts ? $"delete audio after {retention.Days} day(s), keep transcripts"
+            : $"delete after {retention.Days} day(s)";
     }
 
     private static void ShowPendingSessions(EarshotOptions options)

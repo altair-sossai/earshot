@@ -47,6 +47,7 @@ public class ConfigWizardTests
         console.Input.PushTextWithEnter("me, others");
         console.Input.PushTextWithEnter("y"); // keep the original recordings
         console.Input.PushTextWithEnter("7");
+        console.Input.PushTextWithEnter("n"); // the transcripts too: no, only the audio
         console.Input.PushTextWithEnter("n"); // install updates: no
 
         EarshotOptions? saved;
@@ -79,6 +80,8 @@ public class ConfigWizardTests
         Assert.Equal(["me", "others"], read.Output.TranscriptAudio);
         Assert.True(read.Audio.KeepAudio);
         Assert.Equal(7, read.Retention.Days);
+        Assert.False(read.Retention.DeleteTranscripts);
+        Assert.True(read.Retention.DeleteTranscriptAudio);
         Assert.False(read.Updates.AutoInstall);
         Assert.Equal(start.Updates.AutoCheck, read.Updates.AutoCheck);
     }
@@ -160,6 +163,7 @@ public class ConfigWizardTests
         console.Input.PushTextWithEnter("me");
         console.Input.PushTextWithEnter("y"); // keep the original recordings
         console.Input.PushTextWithEnter("7");
+        console.Input.PushTextWithEnter("y"); // the transcripts too
         console.Input.PushTextWithEnter("n"); // install updates
         console.Input.PushTextWithEnter("n"); // start at logon, when asked
 

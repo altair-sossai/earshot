@@ -26,7 +26,7 @@ public class SettingsService(ConfigStore? store = null)
 
     public void Load()
     {
-        Options = _store.Exists ? _store.Load() : new EarshotOptions();
+        Options = _store.Load();
         _saved = Clone(Options);
         Reloaded?.Invoke();
     }

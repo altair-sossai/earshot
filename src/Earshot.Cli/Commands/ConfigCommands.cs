@@ -91,7 +91,7 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
         catch (InvalidOperationException ex)
         {
             Ui.Warning($"{ex.Message} Starting from defaults.");
-            return new EarshotOptions();
+            return EarshotOptions.ForNewInstall();
         }
     }
 
@@ -235,9 +235,19 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
     /// <summary>After how many days transcripts and recordings are deleted.</summary>
     private static void AskRetention(EarshotOptions options)
     {
-        options.Retention.Days = AnsiConsole.Prompt(new TextPrompt<int>("Delete transcripts and recordings after how many [green]days[/]? (0 = never)")
+        options.Retention.Days = AnsiConsole.Prompt(new TextPrompt<int>("Delete the audio of meetings after how many [green]days[/]? (0 = never)")
             .DefaultValue(options.Retention.Days)
             .Validate(days => days >= 0 ? ValidationResult.Success() : ValidationResult.Error("Use 0 or more")));
+        if (options.Retention.Days == 0)
+        {
+            return;
+        }
+
+        options.Retention.DeleteTranscripts = AnsiConsole.Confirm("Delete the [green]transcripts[/] (the text) then too?", options.Retention.DeleteTranscripts);
+        if (!options.Retention.DeleteTranscripts)
+        {
+            options.Retention.DeleteTranscriptAudio = true;
+        }
     }
 
     /// <summary>Whether updates are installed by themselves (and so looked for).</summary>

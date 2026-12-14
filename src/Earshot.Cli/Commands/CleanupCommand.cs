@@ -44,12 +44,12 @@ public sealed class CleanupCommand : Command<CleanupSettings>
         }
 
         var result = RetentionService.Run(options, DateTimeOffset.Now, settings.DryRun);
-        foreach (var path in result.Transcripts.Concat(result.Sessions).Concat(result.TaskLists))
+        foreach (var path in result.Transcripts.Concat(result.AudioFiles).Concat(result.Sessions).Concat(result.TaskLists))
         {
             AnsiConsole.MarkupLine($"  [grey]{(settings.DryRun ? "would delete" : "deleted")}[/] {Markup.Escape(path)}");
         }
 
-        var summary = (options.Retention.Days > 0 ? $"{result.Transcripts.Count} transcript(s) and {result.Sessions.Count} recording(s) older than {options.Retention.Days} day(s), " : "")
+        var summary = (options.Retention.Days > 0 ? $"{result.Transcripts.Count} transcript(s){(result.AudioFiles.Count > 0 ? $", {result.AudioFiles.Count} audio file(s)" : "")} and {result.Sessions.Count} recording(s) older than {options.Retention.Days} day(s), " : "")
             + (options.TaskDetection.KeepDays > 0 ? $"the tasks of {result.TaskLists.Count} meeting(s) older than {options.TaskDetection.KeepDays} day(s), " : "")
             + $"{result.Bytes / (1024d * 1024):0.0} MB";
         if (settings.DryRun)

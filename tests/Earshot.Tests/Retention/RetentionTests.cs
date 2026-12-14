@@ -119,6 +119,55 @@ public class RetentionTests
     }
 
     [Fact]
+    public void A_new_install_keeps_the_texts_and_deletes_only_old_audio()
+    {
+        using var temp = new TempDirectory();
+        var options = new ConfigStore(temp.Combine("config.json")).Load(); // no file yet
+        options.Output.TranscriptsDir = temp.Combine("transcripts");
+        options.Output.AudioDir = temp.Combine("recordings");
+        var old = WriteTranscript(options, Now.AddDays(-40));
+        var recent = WriteTranscript(options, Now.AddDays(-5));
+        var oldAudio = Path.ChangeExtension(old, ".mp3");
+        var recentAudio = Path.ChangeExtension(recent, ".mp3");
+        var summary = MeetingSummary.PathOf(old);
+        var music = Path.Combine(Path.GetDirectoryName(old)!, "music.mp3"); // the user's own
+        var notes = Path.Combine(Path.GetDirectoryName(old)!, "notes.md");
+        var notesAudio = Path.ChangeExtension(notes, ".mp3");
+        foreach (var path in new[] { oldAudio, recentAudio, summary, music, notesAudio })
+        {
+            File.WriteAllBytes(path, new byte[1000]);
+        }
+
+        File.WriteAllText(notes, "# My notes");
+        File.SetLastWriteTimeUtc(notes, Now.AddYears(-1).UtcDateTime);
+        var session = Session(new SessionStore(options.Output.AudioDir), Now.AddDays(-40), SessionStatus.Done);
+
+        var dry = RetentionService.Run(options, Now, dryRun: true);
+        Assert.True(File.Exists(oldAudio) && Directory.Exists(session.Directory));
+        var result = RetentionService.Run(options, Now);
+
+        Assert.Equal([oldAudio], result.AudioFiles);
+        Assert.Empty(result.Transcripts);
+        Assert.Single(result.Sessions);
+        Assert.Equal(dry.Bytes, result.Bytes);
+        Assert.False(File.Exists(oldAudio));
+        Assert.All([old, recent, recentAudio, summary, music, notes, notesAudio], p => Assert.True(File.Exists(p), p));
+    }
+
+    [Fact]
+    public void A_configuration_of_an_older_version_keeps_meaning_what_it_meant()
+    {
+        using var temp = new TempDirectory();
+        var file = temp.Combine("config.json");
+        File.WriteAllText(file, """{ "Retention": { "Days": 30, "DeleteTranscripts": false, "DeleteAudio": true } }""");
+        var kept = new ConfigStore(file).Load();
+        Assert.False(kept.Retention.DeleteTranscriptAudio); // its MP3s were never deleted
+
+        File.WriteAllText(file, "{}");
+        Assert.True(new ConfigStore(file).Load().Retention.DeleteTranscripts);
+    }
+
+    [Fact]
     public void What_belongs_to_an_old_transcript_goes_with_it_and_a_dry_run_counts_the_same()
     {
         using var temp = new TempDirectory();

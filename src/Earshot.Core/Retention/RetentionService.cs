@@ -7,12 +7,15 @@ using Earshot.Core.Pipeline;
 
 namespace Earshot.Core.Retention;
 
-public sealed record RetentionResult(IReadOnlyList<string> Transcripts, IReadOnlyList<string> Sessions, long Bytes, IReadOnlyList<string>? Tasks = null)
+public sealed record RetentionResult(IReadOnlyList<string> Transcripts, IReadOnlyList<string> Sessions, long Bytes, IReadOnlyList<string>? Tasks = null, IReadOnlyList<string>? Audio = null)
 {
     /// <summary>The task lists deleted on their own (older than TaskDetection.KeepDays); those of a transcript deleted go with it.</summary>
     public IReadOnlyList<string> TaskLists => Tasks ?? [];
 
-    public int Count => Transcripts.Count + Sessions.Count + TaskLists.Count;
+    /// <summary>The audio files deleted next to transcripts that were kept (Retention.DeleteTranscriptAudio); those of a transcript deleted go with it.</summary>
+    public IReadOnlyList<string> AudioFiles => Audio ?? [];
+
+    public int Count => Transcripts.Count + Sessions.Count + TaskLists.Count + AudioFiles.Count;
 }
 
 /// <summary>
@@ -54,9 +57,14 @@ public static partial class RetentionService
         var cutoff = now - TimeSpan.FromDays(retention.Days);
         var transcripts = new List<string>();
         var sessions = new List<string>();
+        var audio = new List<string>();
         if (retention.DeleteTranscripts)
         {
             bytes += DeleteOldTranscripts(options.Output.ExpandedTranscriptsDir, cutoff, deleter, transcripts);
+        }
+        else if (retention.DeleteTranscriptAudio)
+        {
+            bytes += DeleteOldTranscriptAudio(options.Output.ExpandedTranscriptsDir, cutoff, deleter, audio);
         }
 
         if (retention.DeleteAudio)
@@ -67,13 +75,13 @@ public static partial class RetentionService
         if (!dryRun)
         {
             Log.Prune(retention.Days);
-            if (transcripts.Count + sessions.Count > 0)
+            if (transcripts.Count + sessions.Count + audio.Count > 0)
             {
-                Log.Info($"Retention: deleted {transcripts.Count} transcript(s) and {sessions.Count} recording(s) older than {retention.Days} day(s).");
+                Log.Info($"Retention: deleted {transcripts.Count} transcript(s), {audio.Count} audio file(s) of kept transcripts and {sessions.Count} recording(s) older than {retention.Days} day(s).");
             }
         }
 
-        return new RetentionResult(transcripts, sessions, bytes, tasks);
+        return new RetentionResult(transcripts, sessions, bytes, tasks, audio);
     }
 
     /// <summary>
@@ -128,6 +136,41 @@ public static partial class RetentionService
         if (!deleter.DryRun)
         {
             RemoveEmptyDirectories(root);
+        }
+
+        return bytes;
+    }
+
+    /// <summary>
+    /// Deletes the audio next to the transcripts last written before <paramref name="cutoff"/>, which stay. Adds each file
+    /// to <paramref name="deleted"/>; returns the bytes.
+    /// </summary>
+    private static long DeleteOldTranscriptAudio(string root, DateTimeOffset cutoff, Deleter deleter, List<string> deleted)
+    {
+        if (!Directory.Exists(root))
+        {
+            return 0;
+        }
+
+        long bytes = 0;
+        foreach (var transcript in TranscriptFiles.Enumerate(root, skipInaccessible: true).Where(f => f.LastWriteTimeUtc < cutoff.UtcDateTime).ToList())
+        {
+            // The audio first: every transcript ever kept is looked at each time, and few of them still have any.
+            var files = MeetingAudioExporter.FilesOf(transcript.FullName).Select(f => new FileInfo(f)).ToList();
+            if (files.Count == 0 || !IsEarshotTranscript(transcript.FullName))
+            {
+                continue;
+            }
+
+            foreach (var file in files)
+            {
+                var size = file.Length;
+                if (deleter.Delete(file))
+                {
+                    deleted.Add(file.FullName);
+                    bytes += size;
+                }
+            }
         }
 
         return bytes;

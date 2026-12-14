@@ -16,6 +16,16 @@ public sealed class EarshotOptions
     public ScreenshotOptions Screenshots { get; set; } = new();
     public DetailsOptions Details { get; set; } = new();
     public TaskDetectionOptions TaskDetection { get; set; } = new();
+
+    /// <summary>
+    /// What an install that has no configuration yet starts with: the texts are kept forever and only the audio is deleted
+    /// after a while. The defaults of <see cref="RetentionOptions"/> stay as they were: they are what a configuration
+    /// saved by an older version, or written by hand without these keys, already means.
+    /// </summary>
+    public static EarshotOptions ForNewInstall() => new()
+    {
+        Retention = new RetentionOptions { DeleteTranscripts = false, DeleteTranscriptAudio = true },
+    };
 }
 
 /// <summary>
@@ -109,6 +119,12 @@ public sealed class RetentionOptions
 
     /// <summary>Delete old recordings (sessions already transcribed or failed; pending ones are always kept).</summary>
     public bool DeleteAudio { get; set; } = true;
+
+    /// <summary>
+    /// Delete the MP3s next to old transcripts even when the transcripts are kept (with <see cref="DeleteTranscripts"/>
+    /// they go together anyway).
+    /// </summary>
+    public bool DeleteTranscriptAudio { get; set; }
 }
 
 public sealed class ModelOptions

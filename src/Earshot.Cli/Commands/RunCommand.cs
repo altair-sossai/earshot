@@ -156,7 +156,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
 
         if (!store.Exists)
         {
-            store.Save(new EarshotOptions());
+            store.Save(EarshotOptions.ForNewInstall());
             Log.Info($"Created default configuration at {store.Path}.");
         }
     }

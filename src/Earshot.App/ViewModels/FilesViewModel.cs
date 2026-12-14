@@ -73,8 +73,22 @@ public sealed partial class FilesViewModel : SettingsPage
     public bool DeleteTranscripts
     {
         get => O.Retention.DeleteTranscripts;
-        set => Set(o => o.Retention.DeleteTranscripts = value);
+        set
+        {
+            Set(o => o.Retention.DeleteTranscripts = value);
+            OnPropertyChanged(nameof(DeleteMp3));
+            OnPropertyChanged(nameof(KeepsTranscripts));
+        }
     }
+
+    /// <summary>The MP3s always go with a deleted transcript; when the texts are kept, this says if they still go.</summary>
+    public bool DeleteMp3
+    {
+        get => O.Retention.DeleteTranscripts || O.Retention.DeleteTranscriptAudio;
+        set => Set(o => o.Retention.DeleteTranscriptAudio = value);
+    }
+
+    public bool KeepsTranscripts => !O.Retention.DeleteTranscripts;
 
     public string ConfigPath => Settings.Path;
 

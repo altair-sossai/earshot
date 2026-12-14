@@ -49,6 +49,9 @@
                 <c:SettingRow Label="{l:T files.deleteaudio}" Info="{l:T files.deleteaudio.info}">
                     <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding DeleteAudio}" AutomationProperties.Name="{l:T files.deleteaudio}" />
                 </c:SettingRow>
+                <c:SettingRow Label="{l:T files.deletemp3}" Info="{l:T files.deletemp3.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding DeleteMp3}" IsEnabled="{Binding KeepsTranscripts}" AutomationProperties.Name="{l:T files.deletemp3}" />
+                </c:SettingRow>
                 <c:SettingRow Label="{l:T files.deletetranscripts}" Info="{l:T files.deletetranscripts.info}">
                     <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding DeleteTranscripts}" AutomationProperties.Name="{l:T files.deletetranscripts}" />
                 </c:SettingRow>

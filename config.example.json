@@ -67,7 +67,8 @@
   "Retention": {
     "Days": 30,
     "DeleteTranscripts": true,
-    "DeleteAudio": true
+    "DeleteAudio": true,
+    "DeleteTranscriptAudio": false
   },
   "Screenshots": {
     "Enabled": true,

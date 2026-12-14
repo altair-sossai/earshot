@@ -170,7 +170,7 @@ app.Configure(config =>
             .WithExample("tasks", "replay", "20261209-090057-ms-teams", "--speed", "4");
     });
     config.AddCommand<CleanupCommand>("cleanup")
-        .WithDescription("Delete transcripts and recordings older than Retention.Days (runs automatically while 'run' is active).")
+        .WithDescription("Delete old audio, and old transcripts when they are not kept (Retention settings; runs automatically while 'run' is active).")
         .WithExample("cleanup", "--dry-run");
     config.AddCommand<StatusCommand>("status").WithDescription("Show configuration, pending sessions and recent transcripts.");
     config.AddCommand<PauseCommand>("pause")

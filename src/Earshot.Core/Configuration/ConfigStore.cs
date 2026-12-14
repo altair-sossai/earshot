@@ -22,12 +22,12 @@ public sealed class ConfigStore(string path)
 
     public bool Exists => File.Exists(Path);
 
-    /// <summary>Loads the configuration, or returns defaults when the file does not exist yet.</summary>
+    /// <summary>Loads the configuration, or returns a new install's when the file does not exist yet.</summary>
     public EarshotOptions Load()
     {
         if (!Exists)
         {
-            return new EarshotOptions();
+            return EarshotOptions.ForNewInstall();
         }
 
         try
