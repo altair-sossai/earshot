@@ -71,21 +71,24 @@ public class SafeFileTests
     }
 
     [Fact]
-    public async Task Writes_a_file_that_somebody_is_reading_at_that_moment()
+    public void Writes_a_file_that_somebody_is_reading_at_that_moment()
     {
         using var temp = new TempDirectory();
         var path = temp.Combine("tasks.json");
         SafeFile.WriteAllTextAtomic(path, "old");
         var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var closing = Task.Run(async () =>
+
+        // A thread of its own: a busy thread pool (the other tests, a small CI machine) could keep the file open for too long.
+        var closing = new Thread(() =>
         {
-            await Task.Delay(40);
-            await reader.DisposeAsync();
+            Thread.Sleep(40);
+            reader.Dispose();
         });
+        closing.Start();
 
         SafeFile.WriteAllTextAtomic(path, "new");
 
-        await closing;
+        closing.Join();
         Assert.Equal("new", File.ReadAllText(path));
         Assert.False(File.Exists(path + ".tmp"));
     }
