@@ -134,7 +134,7 @@ the [daily workflow with an AI agent](#daily-workflow), every [command](#command
 | **100% local** | Whisper (whisper.cpp) and the diarization models run on your machine. No account, no telemetry, no cloud (unless you choose an AI provider for [meeting details](#meeting-details)). |
 | **GPU accelerated** | Vulkan on any GPU out of the box, preferring the dedicated one; optional CUDA for NVIDIA (`earshot gpu install`), or CPU. |
 | **Clean output** | Voice-activity detection skips silence; echo from speakers and common Whisper hallucinations are removed. |
-| **Audio alongside, then cleaned up** | Each transcript gets the meeting's audio (`.mp3`, same name) to play back a doubtful passage; transcripts, screenshots and audio are kept for 30 days (configurable), then deleted automatically. |
+| **Audio alongside, then cleaned up** | Each transcript gets the meeting's audio (`.mp3`, same name) to play back a doubtful passage; audio is kept for 30 days and then deleted automatically, transcripts are kept forever (both configurable). |
 | **Crash safe** | Audio is written to disk while recording; interrupted sessions are transcribed on the next start. A meeting that cannot be transcribed keeps its audio and is flagged in the tray, ready for `earshot retry`. |
 | **Always up to date** | Updates itself from GitHub Releases (SHA-256 verified), only when no meeting is in progress. |
 | **Lives in the tray** | Runs as an icon near the clock (red dot while recording, orange badge that fills up while transcribing); a dashboard window opens on demand, with a progress bar for each meeting waiting to be transcribed. |
@@ -175,9 +175,10 @@ audio: "E:\\Earshot\\recordings\\20261202-140000-ms-teams"
    window, **`earshot-app-win-x64.exe`**), save them as `earshot.exe` and `earshot-app.exe` in the same folder
    and double-click either one. Releases are built from this repository by GitHub Actions: see the
    [code signing policy](#code-signing-policy).
-2. A short setup asks for the meeting language, the Whisper model, where to save
-   transcripts and whether to start with Windows (the app shows a welcome window; `earshot` asks in the
-   terminal, with a few more questions). The model is downloaded once (about 1 GB for the default).
+2. Three quick steps ask for the languages (the app's and the meetings'), the AI assistant you use (Claude and
+   Codex are connected to your meetings without a terminal) and what to keep, while the speech model is downloaded
+   once (about 1 GB; the model is chosen for your computer, and an interrupted download continues where it
+   stopped). The app shows them in a window; `earshot` asks in the terminal, with a few more questions.
 3. Earshot now records in the background as an **icon near the clock**, and the window shows what it is doing.
    Close it anytime: recording keeps working. Join a meeting: the icon gets a red dot; after the call
    an orange badge fills up while it is transcribed, and then the transcript appears in your folder.
@@ -264,7 +265,8 @@ earshot transcribe others.wav --from 12:20 --to 13:10 --no-save   # only a stret
 earshot status                # configuration, pending sessions, recent transcripts
 earshot retry                 # transcribe again the meetings whose transcription failed (--discard deletes them)
 earshot search deploy "nota fiscal" --since 7d   # what was said in past meetings (accents and case ignored)
-earshot mcp                   # how to let AI agents search and read your meetings (MCP server)
+earshot connect all           # let Claude and Codex search and read your meetings (--remove undoes it)
+earshot mcp                   # the MCP server behind it, for any other tool
 earshot voices add Ana --transcript 1400-ms-teams.md --speaker "Speaker 2"   # name a voice in future meetings
 earshot config                # interactive setup
 earshot config show           # every setting
@@ -331,8 +333,8 @@ stops safely: an ongoing recording is finalized and transcribed on the next star
    Teams tab), it goes into the file name and the transcript (`1400-ms-teams-sprint-review.md`,
    `title: "Sprint Review"`); chats, app pages and other browser tabs are never used.
 6. **Housekeeping.** The audio is kept (the transcript's `audio:` line points to it) unless
-   `Audio.KeepAudio` is off; transcripts, screenshots and recordings older than `Retention.Days` (30) are
-   deleted every hour.
+   `Audio.KeepAudio` is off; every hour, audio older than `Retention.Days` (30) is deleted. Transcripts and
+   their screenshots stay, unless `Retention.DeleteTranscripts` is on.
 
 `Trigger.Mode = Continuous` records all the time in chunks (`ChunkMinutes`) instead; silent chunks
 produce no file.
@@ -403,7 +405,7 @@ you can open the transcript and press play. `Output.TranscriptAudio` chooses wha
 in any combination, or nothing; `Output.TranscriptAudioFormat` is `Mp3` or `Wav`. For meetings
 transcribed before this existed, `earshot recordings export` saves their audio the same way.
 
-The original recordings are kept for 30 days (`Retention.Days`) too, in `Output.AudioDir`. The
+The original recordings are kept for 30 days (`Retention.Days`), in `Output.AudioDir`. The
 transcript's `audio:` line points to the meeting's folder: `me.wav` is your microphone, `others.wav`
 everyone else, both on the transcript's clock (`[00:12:31]` is 12 min 31 s into either file). To check a
 passage, play it, or transcribe just that stretch again, which prints it with the meeting's timestamps:
@@ -417,7 +419,8 @@ unclear. To record and keep the audio on another drive, for example next to the 
 `earshot recordings move E:\Earshot\recordings` with Earshot closed: it moves the existing recordings,
 including any still waiting to be transcribed, and records there from then on. The recordings take about
 230 MB per hour of meeting (two 16 kHz tracks); turn them off with `Audio.KeepAudio = false` (the audio
-next to the transcript stays). Retention deletes the audio next to a transcript together with it.
+next to the transcript stays). Retention deletes the audio next to a transcript together with it, or
+before it with `Retention.DeleteTranscriptAudio`.
 
 ## Accuracy and speed
 
@@ -564,15 +567,18 @@ it by name (e.g. `/analyze-meeting <file>` in Claude Code).
 `earshot mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server: an agent that has it can
 answer "what did we decide about the invoice last week?" or "when did the client mention the deadline?" on its
 own, by searching and reading your meetings. It only reads the transcripts folder (and their summaries), runs
-on your computer and sends nothing anywhere; the agent sees what it asks for. Run `earshot mcp` in a terminal
-for the command with your path (the app's AI summaries page copies it too, under *AI agents*), e.g. for
-Claude Code:
+on your computer and sends nothing anywhere; the agent sees what it asks for.
+
+The app connects Claude and Codex with one click (in the setup, or on the AI summaries page); in a terminal:
 
 ```powershell
-claude mcp add earshot --scope user -- "$env:LOCALAPPDATA\Programs\Earshot\earshot.exe" mcp
+earshot connect claude            # or codex, or all; --remove undoes it
 ```
 
-Claude Desktop, Cursor, VS Code and others take the same in their MCP JSON configuration:
+It adds Earshot to the agent's own settings (`claude_desktop_config.json` and Claude Code's user scope;
+`~/.codex/config.toml`), keeps a copy of each file it changes (`.earshot-backup`) and installs the skill above.
+Restart the agent if it was open. Uninstalling Earshot disconnects them. Cursor, VS Code and others take the same
+entry in their MCP JSON configuration (`earshot mcp` in a terminal prints it with your path):
 `"earshot": { "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Earshot\\earshot.exe", "args": ["mcp"] }`.
 
 | Tool | What it does |
@@ -650,8 +656,10 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `Output.TranscriptAudio` | `["Meeting"]` | Audio saved next to each transcript, same name: `Meeting` (both sides mixed, `.mp3`), `Me` (`.me.mp3`), `Others` (`.others.mp3`); `[]` = none. |
 | `Output.TranscriptAudioFormat` | `Mp3` | `Mp3` (about 21 MB/hour) or `Wav` (about 115 MB/hour). |
 | `Output.OnSessionComplete` | | Command run when a meeting is finished; see [Handing a meeting to another tool](#handing-a-meeting-to-another-tool). |
-| `Retention.Days` | `30` | Delete transcripts, screenshots and recordings older than this (`0` = keep forever). |
-| `Retention.DeleteTranscripts` / `DeleteAudio` | `true` / `true` | What retention applies to. |
+| `Retention.Days` | `30` | Delete what the next three say when it is older than this (`0` = keep forever). |
+| `Retention.DeleteTranscripts` | `true`; a new installation writes `false` | Delete old transcripts, with their screenshots, summaries and audio. |
+| `Retention.DeleteAudio` | `true` | Delete old original recordings (`Output.AudioDir`). |
+| `Retention.DeleteTranscriptAudio` | `false`; a new installation writes `true` | Delete the audio next to old transcripts even when the transcripts are kept. |
 | `Screenshots.Enabled` | `true` | Capture the foreground window with the shortcut during a meeting. |
 | `Screenshots.Hotkey` | `Shift+Win+X` | Global shortcut, e.g. `Ctrl+Alt+S`. |
 | `Screenshots.Sound` / `Flash` | `true` / `true` | Quiet sound / brief outline confirming each screenshot. |

@@ -884,6 +884,8 @@ copies of this loop.
 ```csharp
 private const int BufferSize = 1 << 20;
 
+private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(60);
+
 public static async Task<(long Received, string Sha256)> ToFileAsync(
     HttpResponseMessage response,
     string destination,
@@ -893,14 +895,26 @@ public static async Task<(long Received, string Sha256)> ToFileAsync(
     long maxBytes = long.MaxValue,
     Func<Exception>? tooLarge = null)
 {
+    await using var target = new FileStream(destination, mode, FileAccess.Write, FileShare.None, BufferSize, useAsync: true);
+    return await ToStreamAsync(response, target, progress, cancellationToken, maxBytes, tooLarge);
+}
+
+public static async Task<(long Received, string Sha256)> ToStreamAsync(
+    HttpResponseMessage response,
+    Stream target,
+    Action<long>? progress,
+    CancellationToken cancellationToken,
+    long maxBytes = long.MaxValue,
+    Func<Exception>? tooLarge = null,
+    TimeSpan? stallTimeout = null)
+{
     using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
     long received = 0;
     await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken))
-    await using (var target = new FileStream(destination, mode, FileAccess.Write, FileShare.None, BufferSize, useAsync: true))
     {
         var buffer = new byte[BufferSize];
         int read;
-        while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+        while ((read = await ReadAsync(source, buffer, stallTimeout ?? StallTimeout, cancellationToken)) > 0)
         {
             received += read;
             if (received > maxBytes)
@@ -920,10 +934,14 @@ public static async Task<(long Received, string Sha256)> ToFileAsync(
 
 1. `IncrementalHash` computes SHA-256 **while** the bytes pass through: no second read of a 1 GB file. Feeding
    pieces with `AppendData` gives exactly the same hash as hashing the whole file at once.
-2. The file is opened with the caller's `FileMode` (`CreateNew` for updates, `Create` for models),
+2. `ToFileAsync` opens the file with the caller's `FileMode` (`CreateNew` for updates, `Create` for CUDA and details),
    `FileShare.None` (nobody reads a half-written file), a 1 MB buffer and `useAsync: true` (overlapped I/O, so
-   no thread is blocked on the disk).
-3. Read up to 1 MB at a time. `ReadAsync` may return fewer bytes; `received` counts what really arrived.
+   no thread is blocked on the disk). `ToStreamAsync` writes into a file already open, from where it is: that is how
+   `ModelDownloader` continues an interrupted download.
+3. Read up to 1 MB at a time. `ReadAsync` may return fewer bytes; `received` counts what really arrived. The private
+   `ReadAsync` gives each read 60 seconds (`StallTimeout`, a linked token with `CancelAfter`): when nothing arrives, or
+   the connection drops, it throws `DownloadInterruptedException`. Without it, a connection that died silently would
+   hang forever.
 4. **The limit is checked before writing** the piece that crosses it, so the file never exceeds `maxBytes` (test
    `Stops_before_writing_past_the_limit`). The caller chooses the exception (`tooLarge`).
 5. Hash, write, report progress (bytes so far).
@@ -935,8 +953,8 @@ What each caller does with the result:
 |---|---|---|
 | `UpdateService.DownloadFileAsync` | `CreateNew` | 512 MB limit; hash = published `.sha256` |
 | `CudaRuntime` | `Create` | hash = pinned `package.Sha256` |
-| `DetailsSetup` (llama.cpp, language models) | `Create` | size = expected; hash = pinned `file.Sha256` |
-| `ModelDownloader` (Whisper models) | `Create`, to `.partial` | size = `Content-Length`; the hash is **discarded** (`var (received, _)`) |
+| `DetailsSetup` (llama.cpp) | `Create` | size = expected; hash = pinned `file.Sha256` |
+| `ModelDownloader` (Whisper, diarization and language models) | `ToStreamAsync`, into an open `.partial` | size = `Content-Length`; the hash of the piece is **discarded** (`var (received, _)`): a language model is hashed whole at the end (`CheckAsync`) |
 
 ```csharp
 public static HttpClient CreateClient()
@@ -948,7 +966,8 @@ public static HttpClient CreateClient()
 ```
 
 The client for large downloads (models, CUDA, llama.cpp) has **no timeout**: a 3 GB model on a slow line can
-take longer than any fixed limit; cancellation is through the `CancellationToken`. The updater uses its own
+take longer than any fixed limit. What is limited is the silence (60 seconds without a byte, above); cancellation is
+through the `CancellationToken`. The updater uses its own
 client (10-minute timeout, GitHub headers) instead.
 
 ## What if...?
@@ -1009,6 +1028,7 @@ The wizard asks only "Install updates automatically?" and turns `AutoCheck` on w
 | `HashedDownloadTests` ([HashedDownloadTests.cs](../../../../tests/Earshot.Tests/Updates/HashedDownloadTests.cs)) | `Saves_the_body_and_returns_its_size_and_sha256` | 2.5 MB payload: right bytes, right hash, at least 3 progress reports of at most 1 MB each |
 | | `Stops_before_writing_past_the_limit` | 1 MB limit: the caller's exception, file never above the limit |
 | | `A_file_that_must_be_new_is_never_overwritten` | `CreateNew` on an existing file → `IOException`, content intact |
+| | `A_download_that_goes_silent_fails_instead_of_hanging` | nothing arrives for the limit → `DownloadInterruptedException` |
 | `EngineClientTests` ([EngineClientTests.cs](../../../../tests/Earshot.App.Tests/EngineClientTests.cs)) | (with `CmdEngine`) | `AppUpdater.InstallAsync` runs `earshot update` and reports its failure |
 
 The service tests never touch the network: a `StubHandler` or `RoutingHandler` (custom `HttpMessageHandler`)

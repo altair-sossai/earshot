@@ -47,7 +47,8 @@ sequenceDiagram
     R->>FS: lê status.json (novo, completo)
 ```
 
-A implementação do Earshot tem quatro linhas, em [`SafeFile.cs`](../../../../src/Earshot.Core/SafeFile.cs):
+A implementação do Earshot, sem a nova tentativa (veja
+[a outra metade](#a-outra-metade-como-o-leitor-abre-o-arquivo)), está em [`SafeFile.cs`](../../../../src/Earshot.Core/SafeFile.cs):
 
 ```csharp
 public static void WriteAllTextAtomic(string path, string text)
@@ -98,7 +99,9 @@ return JsonSerializer.Deserialize<StatusSnapshot>(stream, Json);
 ```
 
 Com `FileShare.Delete`, o rename dá certo e o leitor continua lendo a versão antiga que abriu (os dados antigos
-continuam existindo até o leitor fechá-los). E, de todo modo, o escritor é defensivo:
+continuam existindo até o leitor fechá-los). Outros leitores, como um antivírus ou o `File.ReadAllText` de outro processo
+do Earshot, não pedem essa flag, então o `WriteAllTextAtomic` tenta o move de novo por um instante (a cada 10 ms, até 20
+vezes) antes de desistir. E, de todo modo, o escritor do status é defensivo:
 
 ```csharp
 try

@@ -60,8 +60,8 @@ No bot, no account, no upload.
    language model reads the lines just transcribed, each task someone asked for becomes a card in the app, and
    only a click opens it in the Codex or Claude app with the prompt written, **not sent**. See
    [Task detection](../03-modules/core-task-detection.md).
-10. **Cleans up** transcripts and recordings older than `Retention.Days` (default 30), and task lists older than
-    `TaskDetection.KeepDays` (default 30). See [Retention](../03-modules/core-retention.md).
+10. **Cleans up** recordings and MP3s older than `Retention.Days` (default 30), and task lists older than
+    `TaskDetection.KeepDays` (default 30). A new install keeps the transcripts; they can be set to go too. See [Retention](../03-modules/core-retention.md).
 
 The full story, step by step and with diagrams, is [The life of a meeting](03-life-of-a-meeting.md).
 
@@ -189,6 +189,7 @@ points to a specific configuration file.
 | `earshot.exe.new`, `earshot.exe.old` | install folder | `UpdateService` | the next start (cleanup) | The update being installed / the previous version. |
 | `HKCU\...\CurrentVersion\Run` value `Earshot` | registry | `StartupRegistration` | Windows at logon | `"...\earshot.exe" run --background`. See [Windows registry](../08-concepts/windows-registry.md). |
 | Credential `Earshot/<provider>` | Credential Manager | the app (`ApiKeyVault`) | `ApiDetails` | An AI provider's API key. See [Credential Manager](../08-concepts/credential-manager.md). |
+| An `earshot` entry in `claude_desktop_config.json`, `~\.claude.json` and `~\.codex\config.toml` | Claude's and Codex's settings | [`AgentConnector`](../03-modules/agent-skill.md#connecting-claude-and-codex-earshot-connect), only when you connect one of them | Claude, Codex | Where Earshot's MCP server is. A copy of the file stays next to it (`.earshot-backup`), except `.claude.json`, which Claude Code changes itself; disconnecting or uninstalling takes the entry out. |
 
 > 🧪 **Try it.** See the files a portable copy would create, without touching your real Earshot data:
 >
@@ -229,7 +230,7 @@ is your choice, and so is sending a task to the Codex or Claude app; the
 
 | What | Host (from the code) | When | Verified how |
 |---|---|---|---|
-| Whisper models | `huggingface.co/ggerganov/whisper.cpp` (`ModelInfo.DownloadUri`) | First run, or `earshot models download` | Size compared with `Content-Length` (no pinned hash). |
+| Whisper models | `huggingface.co/ggerganov/whisper.cpp` (`ModelInfo.DownloadUri`) | First run, or `earshot models download` | Size compared with `Content-Length` (no pinned hash). An interrupted download continues. |
 | Silero VAD model | via Whisper.net's `WhisperGgmlDownloader` | First run when `Model.UseVad` | — |
 | Diarization models | `huggingface.co` and `github.com/k2-fsa/sherpa-onnx` releases (`ModelCatalog`) | When diarization is turned on | — |
 | CUDA runtime | `api.nuget.org`, `developer.download.nvidia.com` (`CudaRuntime`) | Only `earshot gpu install` | Pinned SHA-256. |
@@ -238,7 +239,7 @@ is your choice, and so is sending a task to the Codex or Claude app; the
 | Update download | the release assets (HTTPS only) | When a newer version exists and `Updates.AutoInstall` | SHA-256 from the release's `.sha256` asset, when it is published. |
 | Meeting transcript text + vocabulary | `api.anthropic.com`, `api.openai.com`, `generativelanguage.googleapis.com` (`ApiDetails`) | Only with `Details.Provider` set and a key saved | HTTPS; any other host is refused. |
 | The lines just transcribed (and the `TaskDetection.ContextMinutes` before them), the meeting's title, the titles of the tasks already found, your projects' names and keywords | The same three hosts (`TaskModels` → `ApiDetails`) | While a meeting is recorded, every `TaskDetection.IntervalSeconds` (15 s), only with `TaskDetection.Enabled` and a provider: `TaskDetection.Provider`, or the default `summaries`, which follows `Details.Provider` | HTTPS; the same host check. With the local model, nothing leaves the computer. |
-| Nothing else | — | — | `llama-server` runs with `--offline` and listens on `127.0.0.1` only. The MCP server talks over stdio. A task sent to an agent is a `codex://` or `claude://` link opened by Windows on your click; what that app does next is its own. |
+| Nothing else | — | — | `llama-server` runs with `--offline` and listens on `127.0.0.1` only. The MCP server talks over stdio; what Claude or Codex reads through it goes to their makers, when you ask them something. A task sent to an agent is a `codex://` or `claude://` link opened by Windows on your click; what that app does next is its own. |
 
 > ⚠️ **Watch out.** "Verified" above means *integrity of the download*, not *authenticity of the author*: a
 > checksum published next to a file in the same release protects against a broken download, not against a

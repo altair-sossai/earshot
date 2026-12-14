@@ -560,8 +560,9 @@ public static IReadOnlyList<SearchHit> Search(string transcriptsDir, string quer
 5. `TotalMatches` counts every line with at least one term.
 6. Stop after `Limit` meetings.
 
-There is **no index**: each search reads the files. With retention at 30 days that is a few dozen files; the
-early `break` keeps common queries fast.
+There is **no index**: each search reads the files. That is a few dozen files with transcripts
+deleted after 30 days, and more each month on a new install, which keeps them forever; the early `break` keeps common
+queries fast.
 
 ### `Normalize`: accent and case folding
 
@@ -651,8 +652,8 @@ await server.RunAsync(input, output, cancellationToken);
   without restarting the agent's server.
 - The status comes from `status.json` (written by the recorder, another process).
 - UTF-8 without BOM in both directions; `NewLine = "\n"` because the protocol is one JSON message per line.
-- When stdin is **not** redirected (a person typed `earshot mcp` in a terminal), it prints how to register it
-  with Claude Code and in an MCP JSON configuration, with the real executable path, and exits.
+- When stdin is **not** redirected (a person typed `earshot mcp` in a terminal), it prints how to connect it:
+  `earshot connect claude` or `codex`, and for other tools the MCP JSON entry with the real executable path. Then it exits.
 
 The constructor takes `transcriptsDir`, an optional `status` function, an optional `now` function (tests
 fix the time) and an optional `tasksEnabled` function (`null` = off). Like the folder, `TaskDetection.Enabled` is

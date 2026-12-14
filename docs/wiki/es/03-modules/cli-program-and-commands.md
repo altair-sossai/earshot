@@ -25,6 +25,7 @@ src/Earshot.Cli/
     ├── DevicesCommand.cs      ← "devices": micrófonos y altavoces
     ├── StartupCommands.cs     ← "startup enable | disable | status" (clave Run de HKCU)
     ├── UpdateCommand.cs       ← "update [--check]": GitHub Releases, autosustitución
+    ├── ConnectCommand.cs      ← "connect claude | codex | all [--remove]": los agentes buscan en las reuniones por MCP
     ├── CleanupCommand.cs      ← "cleanup [--dry-run] [--days N]": la política de retención a mano
     ├── SearchCommands.cs      ← "search" (con resaltado) y "mcp" (servidor MCP por stdio)
     ├── VoicesCommands.cs      ← "voices list | add | remove": personas identificadas por la voz
@@ -160,7 +161,7 @@ devuelve el id del proceso viejo. El nuevo proceso espera entonces a que el viej
 `earshot.exe.old` que dejó el intercambio. En un arranque normal igualmente intenta borrar los restos
 (`CleanUpOldVersion`), porque una limpieza anterior pudo fallar mientras el archivo viejo estaba en uso.
 
-### El árbol de comandos (líneas 29–187)
+### El árbol de comandos (líneas 29–192)
 
 ```csharp
 var app = new CommandApp();
@@ -216,6 +217,7 @@ La lista completa de comandos, ramas y sus valores por defecto:
 | `recordings move / export` | `RecordingsMoveCommand`, `RecordingsExportCommand` | (sin valor por defecto) |
 | `startup enable / disable / status` | `StartupEnableCommand`, `StartupDisableCommand`, `StartupStatusCommand` | `startup` → status |
 | `update` | `UpdateCommand` | |
+| `connect` | `ConnectCommand` | |
 | `skill install` | `SkillInstallCommand` | `skill` → install |
 | `vocabulary list / add / remove` | `VocabularyListCommand`, `VocabularyAddCommand`, `VocabularyRemoveCommand` | `vocabulary` → list |
 | `gpu status / install / remove` | `GpuStatusCommand`, `GpuInstallCommand`, `GpuRemoveCommand` | `gpu` → status |
@@ -273,7 +275,7 @@ así que una errata llenaba el log de stack traces. Ahora todo error que ve el u
 `Wrong_input_is_reported_like_every_other_error` comprueba los dos casos (`cleanup --days 0` y `transcribe` de un
 archivo que no existe) y que el antiguo prefijo `Error:` ya no aparece.
 
-### Ejecutar, liberar y reiniciar (líneas 189–212)
+### Ejecutar, liberar y reiniciar (líneas 194–217)
 
 ```csharp
 int exitCode;
@@ -334,6 +336,7 @@ hubiera nada que hacer; **1 cuando no se cumple**, o la entrada era incorrecta.
 | `skip` sin `--yes` y sin una consola interactiva | 1 |
 | `record` / `run --foreground` cuando otro grabador tiene el lock | 1 |
 | Ctrl+C durante la transcripción de `record`, `retry` o `details run` | 1 |
+| `connect claude` cuando Claude no está en este ordenador, o algún lugar que no se pudo cambiar (`connect all` solo se salta al que no está) | 1 |
 | `voices remove` de un nombre desconocido | 1 |
 
 ## RunSettings
@@ -518,14 +521,14 @@ private static void EnsureConfigExists(bool interactive)
 
     if (!store.Exists)
     {
-        store.Save(new EarshotOptions());
+        store.Save(EarshotOptions.ForNewInstall());
         Log.Info($"Created default configuration at {store.Path}.");
     }
 }
 ```
 
 El segundo `if` cubre tanto "no interactivo" como "el asistente no guardó" (sus respuestas eran inválidas): en ambos
-casos se escriben los valores por defecto, así el grabador siempre tiene un archivo que leer y cuyos cambios vigilar.
+casos se escribe el punto de partida de una instalación nueva (textos para siempre, audio antiguo borrado), así el grabador siempre tiene un archivo que leer y cuyos cambios vigilar.
 
 ### DashboardAsync
 
@@ -933,7 +936,7 @@ while (!cts.IsCancellationRequested)
   nada transcribiéndose), comprobado cada 10 s.
 - Aquí no se intercambia el ejecutable. Se anota el deseo (`RestartRequest.Pending`) y se cancela todo el grabador
   **como si el usuario lo hubiera detenido**, así el cierre normal termina todo. Después `Program.cs` instala y
-  reinicia (ver [más arriba](#ejecutar-liberar-y-reiniciar-líneas-189212)).
+  reinicia (ver [más arriba](#ejecutar-liberar-y-reiniciar-líneas-194217)).
 - Los errores de red y de interpretación se registran en el log y se reintentan en el siguiente intervalo.
   `Updates.*` es una sección que solo se aplica al reiniciar (ver [core-configuration.md](core-configuration.md)).
 
@@ -1246,7 +1249,7 @@ Tres bloques, cada uno un método privado:
 
 | Método | Muestra |
 |---|---|
-| `ShowOverview` | Un `Panel` con un `Grid`: versión, ruta de configuración (o "(defaults, not saved yet)"), modo, idioma, modelo `(downloaded)`/`(missing)`, carpeta de transcripciones, inicio con Windows, personas que hablan ("told apart" / "Me / Others"), retención. |
+| `ShowOverview` | Un `Panel` con un `Grid`: versión, ruta de configuración (o "(defaults, not saved yet)"), modo, idioma, modelo `(downloaded)`/`(missing)`, carpeta de transcripciones, inicio con Windows, personas que hablan ("told apart" / "Me / Others"), retención en palabras (`DescribeRetention`: "keep forever", "delete audio after 30 day(s), keep transcripts" o "delete after 30 day(s)"). |
 | `ShowPendingSessions` | Una `Table` con cada sesión que no está `Done` (id, estado, duración, error), y una sugerencia sobre `earshot retry` cuando alguna falló. Nada cuando no hay ninguna. |
 | `ShowRecentTranscripts` | Las 5 transcripciones más recientes (`RecentTranscripts.List(dir, 5)`). |
 
@@ -1276,7 +1279,7 @@ en su propio método pequeño, siempre **partiendo del valor actual**, así puls
 | 9 | `AskVocabularyHint` | `TextPrompt`, `.AllowEmpty().HideDefaultValue()` | `Transcription.InitialPrompt` |
 | 10 | `AskTranscriptAudio` | `TextPrompt` validado por `TranscriptAudioKinds.TryParse` | `Output.TranscriptAudio` |
 | 11 | `AskKeepAudio` | `Confirm` | `Audio.KeepAudio` |
-| 12 | `AskRetention` | `TextPrompt<int>`, `days >= 0` | `Retention.Days` |
+| 12 | `AskRetention` | `TextPrompt<int>`, `days >= 0` ("Delete the audio of meetings after how many days?"), y luego, si es mayor que 0, `Confirm` "Delete the transcripts (the text) then too?" | `Retention.Days`, `Retention.DeleteTranscripts`; responder que no también activa `Retention.DeleteTranscriptAudio` |
 | 13 | `AskUpdates` | `Confirm` | `Updates.AutoInstall` (y `AutoCheck` activado si la instalación está activada) |
 
 Algunos detalles que vale la pena estudiar:
@@ -1460,10 +1463,10 @@ un comando corto, y Windows permite renombrar un ejecutable en ejecución.
 | `--dry-run` | Solo listar lo que se borraría | — |
 | `--days <DAYS>` | Sustituye `Retention.Days` en esta ejecución | `Days is < 1` → "--days must be at least 1." |
 
-`RetentionService.Run(options, now, dryRun)` devuelve las transcripciones, sesiones y listas de tareas borradas (o
+`RetentionService.Run(options, now, dryRun)` devuelve las transcripciones, los audios de transcripciones conservadas, las sesiones y las listas de tareas borradas (o
 que se borrarían) y su tamaño; cada ruta se imprime como `would delete` / `deleted`, y luego un resumen. El resumen
 nombra solo lo que está activado: "N transcript(s) and N recording(s) older than D day(s)" cuando
-`Retention.Days > 0`, "the tasks of N meeting(s) older than K day(s)" cuando `TaskDetection.KeepDays > 0`, y luego
+`Retention.Days > 0` (con ", N audio file(s)" en medio cuando hubo alguno), "the tasks of N meeting(s) older than K day(s)" cuando `TaskDetection.KeepDays > 0`, y luego
 los MB. `--days` cambia solo `Retention.Days`. Con `Retention.Days = 0` (y sin `--days`) y
 `TaskDetection.KeepDays = 0`, no se borra nada ("Retention is disabled ..."). Este es el comando que motivó la
 interpretación estricta.
@@ -1546,9 +1549,9 @@ Escapar por tramo, y no la línea entera, es importante: escapar primero e inser
 `earshot mcp` es un servidor del [Model Context Protocol](../08-concepts/json-rpc-and-mcp.md) para agentes de IA.
 Tiene dos comportamientos, elegidos según `Console.IsInputRedirected`:
 
-- **Iniciado por una persona** (stdin es el teclado): imprime cómo conectar un agente, con la ruta real del
-  ejecutable (`claude mcp add earshot --scope user -- "<exe>" mcp`, y el fragmento JSON con la ruta escapada para JSON
-  por `JsonSerializer.Serialize(exe)`, que duplica las barras invertidas).
+- **Iniciado por una persona** (stdin es el teclado): imprime cómo conectar un agente: `earshot connect claude` y
+  `earshot connect codex`, y para Cursor, VS Code y otros el fragmento JSON con la ruta real del ejecutable, escapada
+  para JSON por `JsonSerializer.Serialize(exe)`, que duplica las barras invertidas.
 - **Iniciado por un agente** (stdin es un pipe): ejecuta `McpServer.RunAsync(input, output, token)` sobre
   stdin/stdout con UTF-8 sin BOM y `NewLine = "\n"`. El comentario lo dice: *stdout carries the protocol only:
   nothing else may be written to it* (stdout solo lleva el protocolo: no se puede escribir nada más en él). La carpeta
@@ -1603,6 +1606,14 @@ lenguaje local (llama.cpp) o por la API de un proveedor de IA. Estos comandos so
 | `DetailsKeySettings` | `[provider]`, `--remove`, `--test`; `Validate` rechaza los dos flags juntos. |
 | `DetailsKeyCommand` | Lista, prueba o quita claves de API en el Administrador de credenciales de Windows. **Las claves nunca se escriben aquí**: se añaden en la app, para que queden fuera del historial del shell (comentario de la clase). `--test` envía una petición de una palabra por cada clave guardada; sin clave no se envía nada. `Win32Exception` del Administrador de credenciales → salida 1. Ver [administrador de credenciales](../08-concepts/credential-manager.md). |
 
+## ConnectSettings y ConnectCommand
+
+`earshot connect <AGENT> [--remove]` permite que Claude y Codex busquen y lean las reuniones cuando el usuario lo pide,
+sin pegar nada en un terminal. `AGENT` es `claude`, `codex` o `all`; `Validate()` rechaza cualquier otra cosa. El comando
+le pasa la ruta del `earshot.exe` instalado a `AgentConnector`, imprime una línea por lugar cambiado e instala también la
+skill para ese agente. Lo ejecutan la configuración inicial de la app y sus botones *Conectar*, y el desinstalador
+ejecuta `connect all --remove`. Ver [agent-skill.md](agent-skill.md#conectar-claude-y-codex-earshot-connect).
+
 ## SkillInstallSettings, SkillTarget, SkillTargets, SkillInstallCommand
 
 Se trata a fondo en [agent-skill.md](agent-skill.md#cómo-se-instala). En resumen: `--agent` (validado por
@@ -1635,7 +1646,7 @@ Se trata a fondo en [agent-skill.md](agent-skill.md#cómo-se-instala). En resume
 |---|---|---|
 | `Transcription.Enabled` | true | `run`, `record` (se saltan las comprobaciones de modelos cuando está desactivada). |
 | `Updates.AutoCheck`, `Updates.AutoInstall`, `Updates.CheckIntervalHours`, `Updates.Repository`, `Updates.IncludePrereleases` | ver [core-configuration.md](core-configuration.md) | `UpdateLoopAsync`, `update`. Solo al reiniciar. |
-| `Retention.Days` | 30 | `RetentionLoopAsync` (se lee cada hora), `cleanup`. |
+| `Retention.*` | 30 días; una instalación nueva conserva las transcripciones y borra solo el audio | `RetentionLoopAsync` (se lee cada hora), `cleanup`, `status`. |
 | `TaskDetection.KeepDays` | 30 | `RetentionLoopAsync`, `cleanup`: listas de tareas más antiguas que eso, una vez terminada la reunión. |
 | `TaskDetection.Enabled`, `TaskDetection.Hotkey` | false, `Shift+Win+K` | El atajo de tareas de `run`, registrado o cambiado en vivo. `tasks replay` activa la detección solo en su propia ejecución. |
 | `TaskDetection.Notify` | `each` | Globos de tareas: `each`, `quiet` (solo el recuento cuando termina la reunión) u `off`. Se lee en vivo. |
@@ -1673,6 +1684,8 @@ Se trata a fondo en [agent-skill.md](agent-skill.md#cómo-se-instala). En resume
 | `RunCommandTests.The_status_is_redrawn_after_each_wait_until_done_and_once_more_at_the_end` | `ShowLiveAsync`: primer fotograma antes del bucle, una lectura por vuelta, último fotograma con `showLast`. |
 | `RunCommandTests.Leaving_on_a_status_does_not_show_it_nor_read_another` | `leave` se detiene sin dibujar esa instantánea. |
 | `RunCommandTests.Nothing_but_the_first_frame_when_already_done` | Solo una lectura. |
+| `RetentionTextTests` | Lo que dice `status` sobre la retención en cuatro configuraciones. |
+| `ConnectTests.*` | Ver [agent-skill.md](agent-skill.md#pruebas). |
 | `SkillInstallTests.*` | Ver [agent-skill.md](agent-skill.md#pruebas). |
 
 [`CliRunner`](../../../../tests/Earshot.Tests/Support/CliRunner.cs) ejecuta el `earshot.exe` **real** compilado junto

@@ -96,7 +96,7 @@ funcione en cualquier equipo y para cualquier usuario.
 
 | Variable | La lee | Efecto | Enlace |
 |---|---|---|---|
-| `EARSHOT_HOME` | `EarshotPaths` | Todos los datos en una carpeta: `config.json`, logs, modelos, grabaciones, `transcripts`; además, un sufijo por carpeta en los nombres de objetos del kernel, el prefijo de la caja fuerte de claves y la entrada de inicio, para que la copia se ejecute junto a la instalada. El paso *Launch* del instalador y la opción *delete data* del desinstalador también la leen. | [Configuración](../03-modules/core-configuration.md#earshotpaths), [Plataforma](../03-modules/core-platform.md) |
+| `EARSHOT_HOME` | `EarshotPaths` | Todos los datos en una carpeta: `config.json`, logs, modelos, grabaciones, `transcripts`; además, un sufijo por carpeta en los nombres de objetos del kernel, el prefijo de la caja fuerte de claves y la entrada de inicio, para que la copia se ejecute junto a la instalada. `earshot connect` escribe entonces en una carpeta de usuario simulada, `<home>\profile`, nunca en la configuración real de Claude y de Codex. El paso *Launch* del instalador y la opción *delete data* del desinstalador también la leen. | [Configuración](../03-modules/core-configuration.md#earshotpaths), [Plataforma](../03-modules/core-platform.md) |
 | `EARSHOT_CONFIG` | `EarshotPaths.ConfigFile` | Solo la ruta del archivo de configuración; las demás carpetas no se mueven | [Configuración](../03-modules/core-configuration.md#earshotpaths) |
 | `EARSHOT_LOG_LEVEL` | `Log.MinimumLevel` | `Debug`, `Info` (por defecto), `Warning`, `Error`, en mayúsculas o minúsculas | [Helpers compartidos](../03-modules/core-shared.md#log) |
 | `EARSHOT_LANG` | el `Loc` de la app | `en`, `pt` o `es`: fuerza el idioma de la app (pruebas) | [Shell y servicios de la app](../03-modules/app-shell-and-services.md) |
@@ -105,6 +105,7 @@ funcione en cualquier equipo y para cualquier usuario.
 | `EARSHOT_REPLAY` | `ReplayRecording.FromEnvironment` (desde `RunCommand`) | La carpeta de una reunión grabada (con su `session.json`) se reproduce otra vez como la reunión que se está grabando: una app falsa, `meeting-replay`, ocupa el micrófono desde 3 s después del arranque hasta que la reunión termina de sonar, y el "grabador" escribe sus pistas poco a poco (cada 500 ms). El motor real, la transcripción en vivo, la detección de tareas, la bandeja y la app funcionan sobre ella. **Se ignora si no está definida también `EARSHOT_HOME`**, así que nunca toca la instalación real. Una carpeta sin reunión grabada lanza `InvalidOperationException` ("No recorded meeting in …"). | [Detección de tareas](../03-modules/core-task-detection.md#probarlo) |
 | `EARSHOT_REPLAY_SPEED` | ídem | Cuántas veces más rápido que el tiempo real se reproduce: un número invariante mayor que 0 y como mucho 20; cualquier otra cosa vale 1 | ídem |
 | `EARSHOT_REPLAY_MINUTES` | ídem | Reproduce solo los N primeros minutos (un número entero mayor que 0); si no, toda la reunión (la duración de su primera pista) | ídem |
+| `CODEX_HOME` (del propio Codex) | `AgentConnector` | Dónde guarda Codex su `config.toml`, cuando no es en `~\.codex`; se ignora con `EARSHOT_HOME` | [Skill para agentes](../03-modules/agent-skill.md#conectar-claude-y-codex-earshot-connect) |
 
 Un detalle de `EarshotPaths` que vale la pena notar:
 

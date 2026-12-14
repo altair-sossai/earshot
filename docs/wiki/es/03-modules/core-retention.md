@@ -18,7 +18,7 @@ Piezas fuera de la carpeta que participan en la misma funcionalidad:
 | [`Cli/Commands/RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunCommand.cs) (`RetentionLoopAsync`) | Ejecuta la retención al arrancar y después cada hora mientras el grabador está en marcha. |
 | [`Cli/Commands/CleanupCommand.cs`](../../../../src/Earshot.Cli/Commands/CleanupCommand.cs) | `earshot cleanup [--dry-run] [--days N]`: la ejecuta una vez, a mano. |
 | [`Cli/Commands/RetryCommand.cs`](../../../../src/Earshot.Cli/Commands/RetryCommand.cs) | `earshot retry --discard`: la única forma de borrar grabaciones fallidas. |
-| [`Core/Configuration/EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotOptions.cs) | `RetentionOptions`: `Days`, `DeleteTranscripts`, `DeleteAudio`. |
+| [`Core/Configuration/EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotOptions.cs) | `RetentionOptions`: `Days`, `DeleteTranscripts`, `DeleteTranscriptAudio`, `DeleteAudio`. |
 | [`Core/Output/TranscriptLibrary.cs`](../../../../src/Earshot.Core/Output/TranscriptLibrary.cs), `TranscriptFiles.cs`, `TranscriptWriter.cs`, `MeetingSummary.cs`, `MeetingDetails.cs` | La regla del marcador, el listado de archivos, la carpeta de capturas de pantalla, los archivos acompañantes. Consulta [Core: salida](core-output.md). |
 | [`Core/TaskDetection/TaskFile.cs`](../../../../src/Earshot.Core/TaskDetection/TaskFile.cs) | `TaskStore.All` (todo `*.tasks.json` bajo la carpeta de transcripciones), `TaskStore.Load`, `TaskStore.PathOf`; `TaskDetectionOptions.KeepDays`. Consulta [Detección de tareas](core-task-detection.md). |
 | [`Core/Audio/MeetingAudioExporter.cs`](../../../../src/Earshot.Core/Audio/MeetingAudioExporter.cs) | `FilesOf(transcript)`: el audio guardado junto a una transcripción. |
@@ -33,8 +33,11 @@ Piezas fuera de la carpeta que participan en la misma funcionalidad:
 
 Earshot graba todas las reuniones, todos los días. Sin limpieza, un año de reuniones son unos 230 MB de WAV por
 hora de reunión (README, "Going back to the audio"), más los MP3, las capturas de pantalla y las transcripciones. Las reuniones
-además son sensibles: guardarlas para siempre es un riesgo para la privacidad. Por eso, por defecto, Earshot conserva **30 días** y borra
-el resto.
+además son sensibles: guardarlas para siempre es un riesgo para la privacidad. Por eso Earshot borra lo que
+tiene más de **30 días**. En una instalación nueva eso es solo el audio (las grabaciones y los MP3 junto a las
+transcripciones): los textos ocupan poco, son lo que la gente vuelve a consultar y se conservan hasta que el usuario
+decida otra cosa. Una configuración guardada antes de que existiera `DeleteTranscriptAudio` sigue significando lo que
+significaba: las transcripciones también se van.
 
 Borrar archivos automáticamente en una carpeta que el usuario también usa es peligroso. Todo el diseño de este módulo
 gira en torno a **lo que nunca debe borrar**:
@@ -58,6 +61,9 @@ flowchart TD
     T -- sí --> OT["OldTranscripts: .md/.txt, última escritura < cutoff, IsEarshotTranscript"]
     OT --> Each["borra transcripción + capturas + audio + resumen + detalles + tareas"]
     Each --> Empty["RemoveEmptyDirectories (no en dry run)"]
+    T -- no --> TA{"¿DeleteTranscriptAudio?"}
+    TA -- sí --> AF["DeleteOldTranscriptAudio: el audio junto a las transcripciones antiguas"]
+    AF --> Log
     Cut --> A{"¿DeleteAudio?"}
     A -- sí --> OS["SessionStore.All(): Status == Done y terminada < cutoff"]
     OS --> Dir["borra la carpeta de la sesión"]
@@ -68,19 +74,22 @@ flowchart TD
 ## `RetentionResult` (record)
 
 ```csharp
-public sealed record RetentionResult(IReadOnlyList<string> Transcripts, IReadOnlyList<string> Sessions, long Bytes, IReadOnlyList<string>? Tasks = null)
+public sealed record RetentionResult(IReadOnlyList<string> Transcripts, IReadOnlyList<string> Sessions, long Bytes, IReadOnlyList<string>? Tasks = null, IReadOnlyList<string>? Audio = null)
 {
     public IReadOnlyList<string> TaskLists => Tasks ?? [];
 
-    public int Count => Transcripts.Count + Sessions.Count + TaskLists.Count;
+    public IReadOnlyList<string> AudioFiles => Audio ?? [];
+
+    public int Count => Transcripts.Count + Sessions.Count + TaskLists.Count + AudioFiles.Count;
 }
 ```
 
 Las transcripciones y las carpetas de sesión borradas (o que *se borrarían*, en un dry run), y los bytes liberados. `Bytes`
 incluye los acompañantes (capturas de pantalla, audio, resumen, detalles, tareas) de cada transcripción. `TaskLists`
 contiene las listas de tareas borradas **por sí solas** (más antiguas que `TaskDetection.KeepDays`); la lista de
-tareas de una transcripción borrada se va con ella y no aparece ahí. `Tasks` es opcional, así que la forma antigua
-con tres argumentos sigue compilando.
+tareas de una transcripción borrada se va con ella y no aparece ahí. `AudioFiles` es lo mismo para el audio borrado
+junto a transcripciones que se **conservaron** (`DeleteTranscriptAudio`). `Tasks` y `Audio` son opcionales, así que las
+formas antiguas siguen compilando.
 
 ## `RetentionService` (static partial class)
 
@@ -125,9 +134,14 @@ public static RetentionResult Run(EarshotOptions options, DateTimeOffset now, bo
     var cutoff = now - TimeSpan.FromDays(retention.Days);
     var transcripts = new List<string>();
     var sessions = new List<string>();
+    var audio = new List<string>();
     if (retention.DeleteTranscripts)
     {
         bytes += DeleteOldTranscripts(options.Output.ExpandedTranscriptsDir, cutoff, deleter, transcripts);
+    }
+    else if (retention.DeleteTranscriptAudio)
+    {
+        bytes += DeleteOldTranscriptAudio(options.Output.ExpandedTranscriptsDir, cutoff, deleter, audio);
     }
 
     if (retention.DeleteAudio)
@@ -138,13 +152,13 @@ public static RetentionResult Run(EarshotOptions options, DateTimeOffset now, bo
     if (!dryRun)
     {
         Log.Prune(retention.Days);
-        if (transcripts.Count + sessions.Count > 0)
+        if (transcripts.Count + sessions.Count + audio.Count > 0)
         {
-            Log.Info($"Retention: deleted {transcripts.Count} transcript(s) and {sessions.Count} recording(s) older than {retention.Days} day(s).");
+            Log.Info($"Retention: deleted {transcripts.Count} transcript(s), {audio.Count} audio file(s) of kept transcripts and {sessions.Count} recording(s) older than {retention.Days} day(s).");
         }
     }
 
-    return new RetentionResult(transcripts, sessions, bytes, tasks);
+    return new RetentionResult(transcripts, sessions, bytes, tasks, audio);
 }
 ```
 
@@ -157,7 +171,8 @@ public static RetentionResult Run(EarshotOptions options, DateTimeOffset now, bo
 3. `cutoff = now - Days`. `now` es un parámetro, no `DateTimeOffset.Now` dentro del método, así que las pruebas pasan una fecha fija
    (`2026-12-20 12:00 UTC` en `RetentionTests`).
 4. Un único `Deleter` para toda la ejecución: es lo único que sabe si se trata de un dry run.
-5. Transcripciones, después grabaciones, cada una tras su propio interruptor.
+5. Transcripciones, después grabaciones, cada una tras su propio interruptor. Cuando las transcripciones se conservan,
+   `DeleteTranscriptAudio` borra igualmente el audio junto a las antiguas; cuando se borran, su audio se va con ellas de todos modos.
 6. Solo una ejecución real poda los logs (`Log.Prune(Days)` borra los archivos `earshot-*.log` más antiguos que el mismo
    periodo) y escribe una línea de log, y solo cuando se borró algo (para que la ejecución de cada hora no llene el
    log de "deleted 0").
@@ -251,6 +266,29 @@ public static bool IsEarshotTranscript(string path)
      cuya primera línea es la cabecera de Earshot y cuyas últimas líneas llevan `Generated by Earshot`. Así, "las notas que solo
      mencionan el marcador no son transcripciones" (la prueba con ese nombre, con tres notas engañosas).
   3. Cualquier error de lectura o de análisis → "no es nuestra" → se conserva. **Ante la duda, conservar.**
+
+### `DeleteOldTranscriptAudio`
+
+```csharp
+long bytes = 0;
+foreach (var transcript in TranscriptFiles.Enumerate(root, skipInaccessible: true).Where(f => f.LastWriteTimeUtc < cutoff.UtcDateTime).ToList())
+{
+    // The audio first: every transcript ever kept is looked at each time, and few of them still have any.
+    var files = MeetingAudioExporter.FilesOf(transcript.FullName).Select(f => new FileInfo(f)).ToList();
+    if (files.Count == 0 || !IsEarshotTranscript(transcript.FullName))
+    {
+        continue;
+    }
+
+    foreach (var file in files) { /* deleter.Delete(file), add to deleted, sum the bytes */ }
+}
+```
+
+Solo se ejecuta cuando las transcripciones se conservan. La antigüedad y la regla del marcador son las de
+`OldTranscripts`; lo que cambia es lo que se va: los archivos `.mp3`/`.wav`, no la transcripción, ni sus capturas, su
+resumen o sus detalles. Como ahora las transcripciones se acumulan para siempre, la pregunta barata ("¿tiene audio?")
+va antes de leer el archivo en busca del marcador. Los enlaces al audio al principio de la transcripción se quedan y ya
+no abren nada.
 
 ### `DeleteOldTaskLists`
 
@@ -434,7 +472,7 @@ advertencia, y el bucle continúa. La app y `earshot cleanup` no necesitan que e
 | `--dry-run` | Lista líneas "would delete" y el total, no borra nada. |
 | `--days N` | Sustituye `Retention.Days` solo en esta ejecución (debe ser al menos 1; el archivo no cambia). `TaskDetection.KeepDays` no se sustituye. |
 
-Imprime cada ruta (transcripciones, grabaciones y luego listas de tareas) y un resumen en MB
+Imprime cada ruta (transcripciones, audio de las transcripciones conservadas, grabaciones y luego listas de tareas) y un resumen en MB
 (`Bytes / (1024 × 1024)`); el resumen nombra solo los tipos que están activados. Con `Days = 0` (y sin `--days`)
 **y** `TaskDetection.KeepDays = 0` dice que la retención está desactivada y termina.
 
@@ -457,6 +495,7 @@ Imprime cada ruta (transcripciones, grabaciones y luego listas de tareas) y un r
 | Grabaciones `Failed` | Su audio es todo lo que hay: reintentar o `earshot retry --discard`. |
 | Cualquier cosa bloqueada o protegida | `SafeFile.Try`: se reintenta a la hora siguiente. |
 | La lista de tareas de una reunión que aún no terminó (`State` distinto de `Done`) | El grabador y la app todavía escriben en ella. |
+| Las transcripciones, cuando `DeleteTranscripts = false` (una instalación nueva) | Solo se va su audio, con `DeleteTranscriptAudio`. |
 | Todo, cuando `Days = 0` y `TaskDetection.KeepDays = 0` | "Conservar para siempre". |
 
 ## ¿Y si...?
@@ -469,6 +508,7 @@ Imprime cada ruta (transcripciones, grabaciones y luego listas de tareas) y un r
 | `Audio.KeepAudio = false` | Las carpetas de sesión se borran justo después de la transcripción; a la retención le queda poco que hacer ahí. |
 | Una reunión falló hace 40 días | Su grabación sigue ahí; el icono junto al reloj sigue ofreciendo reintentarla. |
 | La configuración cambia `Days` a 0 con el grabador en marcha | La siguiente ejecución horaria borra solo listas de tareas antiguas, o nada si `TaskDetection.KeepDays` también es 0 (el bucle comprueba ambos cada vez). |
+| `DeleteTranscripts = false` y `DeleteTranscriptAudio = false` | Las transcripciones y los MP3 junto a ellas se quedan; solo se van las grabaciones antiguas. |
 | `Days = 0` y `TaskDetection.KeepDays = 30` | Las transcripciones se conservan para siempre; sus `.tasks.json` se van a los 30 días. |
 | La carpeta de transcripciones es la raíz de una unidad (`System Volume Information` no se puede leer) | `TaskStore.All` salta la carpeta (`IgnoreInaccessible`); cualquier otra `IOException` o `UnauthorizedAccessException` al recorrer las listas de tareas es una advertencia, y el resto de la limpieza se ejecuta igual. |
 | La carpeta de transcripciones no existe | No hay nada que hacer (comprobación `Directory.Exists`). |
@@ -480,9 +520,14 @@ Imprime cada ruta (transcripciones, grabaciones y luego listas de tareas) y un r
 |---|---|---|---|
 | `Retention.Days` | `30` | 0 (conservar para siempre) a 3650 | En vivo (siguiente ejecución horaria). |
 | `Retention.DeleteTranscripts` | `true` | — | En vivo. |
+| `Retention.DeleteTranscriptAudio` | `false` | — | En vivo. Solo importa con `DeleteTranscripts` desactivado. |
 | `Retention.DeleteAudio` | `true` | — | En vivo. |
 | `TaskDetection.KeepDays` | `30` | 0 (mientras exista la transcripción) a 3650 | En vivo (siguiente ejecución horaria). |
 | `Output.TranscriptsDir`, `Output.AudioDir` | consulta [Core: configuración](core-configuration.md) | — | Carpetas donde se busca (los cambios de `AudioDir` necesitan de todos modos reiniciar el grabador). |
+
+Estos son los valores por defecto de un archivo que no tiene las claves. Una instalación nueva se guarda con
+`DeleteTranscripts = false` y `DeleteTranscriptAudio = true`
+([`EarshotOptions.ForNewInstall`](core-configuration.md#earshotoptions-y-las-clases-de-opciones)).
 
 30 días por defecto desde el commit `8c72795` (antes eran 7): "the transcripts, screenshots and recordings stay 30
 days". Prueba: `Audio_and_transcripts_are_kept_for_30_days_by_default`.
@@ -503,7 +548,9 @@ days". Prueba: `Audio_and_transcripts_are_kept_for_30_days_by_default`.
 | `Zero_days_keeps_everything_and_switches_can_disable_each_kind` | `Days = 0`, y `DeleteTranscripts = false`. |
 | `The_summary_an_agent_wrote_goes_with_its_transcript_and_is_never_one_itself` | Un resumen con un marcador copiado no es una transcripción; se va con su transcripción antigua; uno reciente se queda. |
 | `Task_lists_go_after_their_own_days_even_when_the_transcripts_stay` | Con `Days = 0` y `KeepDays = 30`: la lista de 40 días se va (el dry run lista la misma), su transcripción se queda; una lista reciente y una `Live` de 60 días se quedan; `KeepDays = 0` no borra nada; el valor por defecto es 30. |
-| `Audio_and_transcripts_are_kept_for_30_days_by_default` | Los valores por defecto. |
+| `A_new_install_keeps_the_texts_and_deletes_only_old_audio` | Con `ForNewInstall()`: el MP3 antiguo se va, su transcripción se queda, igual que un MP3 reciente y un MP3 junto a una nota que no es de Earshot; el dry run es igual a la ejecución real. |
+| `A_configuration_of_an_older_version_keeps_meaning_what_it_meant` | Un archivo sin `DeleteTranscriptAudio`: si conserva las transcripciones, sus MP3 no se borran; si está vacío (`{}`), las transcripciones se siguen borrando. |
+| `Audio_and_transcripts_are_kept_for_30_days_by_default` | Los valores por defecto de la clase de opciones. |
 
 También: `TranscriptAudioTests.Retention_deletes_the_audio_next_to_old_transcripts_only` y
 `TranscriptFilesTests.Only_the_retention_skips_hidden_files`.

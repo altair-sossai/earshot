@@ -213,7 +213,7 @@ desconocida), no un error de herramienta: para el cliente, no existen. Detalles 
 | [`TaskStore`, `AgentHandoff`](../03-modules/core-task-detection.md) | Encuentran y describen las tareas para `list_tasks` y `get_task`. |
 | [`McpServerTests`](../../../../tests/Earshot.Tests/Output/TranscriptLibraryTests.cs) | Manejan el servidor con cadenas JSON literales, una por línea. |
 | [`TaskMcpTests`](../../../../tests/Earshot.Tests/TaskDetection/TaskMcpTests.cs) | Las herramientas de tareas solo con la detección activada; `get_task`, `list_tasks`, `live_transcript`. |
-| La página Resúmenes con IA de la app | Copia el comando `claude mcp add ...` para el usuario (consulta [App: páginas](../03-modules/app-pages.md)). |
+| La página Resúmenes con IA de la app | *Conectar* registra el servidor en Claude o en Codex ejecutando [`earshot connect`](../03-modules/agent-skill.md#conectar-claude-y-codex-earshot-connect); *Copiar* da la entrada JSON para otras herramientas (consulta [App: páginas](../03-modules/app-pages.md)). |
 
 ## 🧪 Pruébalo
 

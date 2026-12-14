@@ -210,7 +210,7 @@ a tool error: for the client, they do not exist. Details in [Output → the task
 | [`TaskStore`, `AgentHandoff`](../03-modules/core-task-detection.md) | Find and describe the tasks for `list_tasks` and `get_task`. |
 | [`McpServerTests`](../../../../tests/Earshot.Tests/Output/TranscriptLibraryTests.cs) | Drive the server with literal JSON strings, one per line. |
 | [`TaskMcpTests`](../../../../tests/Earshot.Tests/TaskDetection/TaskMcpTests.cs) | The task tools only while detection is on; `get_task`, `list_tasks`, `live_transcript`. |
-| The app's AI summaries page | Copies the `claude mcp add ...` command for the user (see [App: pages](../03-modules/app-pages.md)). |
+| The app's AI summaries page | *Connect* registers the server with Claude or Codex by running [`earshot connect`](../03-modules/agent-skill.md#connecting-claude-and-codex-earshot-connect); *Copy* gives the JSON entry for other tools (see [App: pages](../03-modules/app-pages.md)). |
 
 ## 🧪 Try it
 

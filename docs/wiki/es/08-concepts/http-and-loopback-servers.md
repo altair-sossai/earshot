@@ -151,7 +151,7 @@ ejemplo, una variable de entorno `OPENAI_BASE_URL` que apunte a otro sitio
 
 - `HttpClient.Timeout` limita una petición entera. Earshot usa 20 minutos para el servidor local (una petición en el
   procesador con un modelo grande puede ser lenta), 5 minutos para los proveedores e infinito para las descargas de
-  varios GB (que en su lugar informan del progreso).
+  varios GB (que en su lugar informan del progreso, y fallan cuando no llega nada durante un minuto).
 - `SocketsHttpHandler.PooledConnectionLifetime = 5 min` (proveedores y actualizaciones) hace que las conexiones del
   pool de larga duración se cierren y se reabran de vez en cuando, para que se note un cambio de DNS.
 
@@ -170,7 +170,7 @@ que una petición que llega al falso demuestra que iba dirigida a un host permit
 |---|---|
 | [`LlamaServer`](../03-modules/core-details.md#llamaserver) | Arranca un servidor HTTP loopback (llama-server) en un puerto libre con una bearer key de un solo uso; consulta `GET /health`; `POST /tokenize`; `POST /v1/chat/completions`. |
 | [`ApiDetails`](../03-modules/core-details.md#apidetails) y su `Guard` | HTTPS solo hacia tres hosts permitidos; recuerda el último código de estado para explicar los fallos. |
-| [`DetailsSetup`](../03-modules/core-details.md#detailssetup), [`HashedDownload`](../03-modules/core-shared.md), `ModelDownloader`, `CudaRuntime` | Hacen streaming de descargas HTTPS grandes y comprueban su SHA-256 ([Hash criptográfico](cryptographic-hash.md)). |
+| [`DetailsSetup`](../03-modules/core-details.md#detailssetup), [`HashedDownload`](../03-modules/core-shared.md), `ModelDownloader`, `CudaRuntime` | Hacen streaming de descargas HTTPS grandes. Todos menos los modelos Whisper, de diarización y el VAD comprueban su SHA-256 ([Hash criptográfico](cryptographic-hash.md)); `ModelDownloader` continúa una descarga interrumpida con la cabecera `Range` ("envía desde el byte N"), a la que el servidor responde con `206 Partial Content`. |
 | [`UpdateService`](../03-modules/core-updates.md) | Pregunta a la API de GitHub (`https://api.github.com/repos/…/releases`) si hay versiones nuevas. |
 | [`FakeHttpServer`](../../../../tests/Earshot.Tests/Support/FakeHttpServer.cs) | `HttpListener` loopback que hace de proveedores (y de GitHub) en las pruebas. |
 

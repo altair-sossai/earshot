@@ -29,7 +29,7 @@ la terminal, los comandos están al final, en [Para usuarios técnicos](#para-us
 - **Graba los dos lados de la llamada:** tu voz (el micrófono) y la de los demás (el sonido del equipo).
 - **Lo convierte en texto**, con la hora de cada frase y quién la dijo (*Yo*, *Persona 1*, *Persona 2*... o el
   nombre de alguien cuya voz le enseñaste a Earshot).
-- **Todo se queda en tu equipo.** Internet solo se usa para descargar el modelo de voz y las actualizaciones.
+- **Todo se queda en tu equipo.** Internet solo se usa para descargar el reconocimiento de voz y las actualizaciones.
 - **Después**, puedes buscar lo que se dijo, volver a escuchar un fragmento o pasarle la transcripción a un
   asistente de IA para el acta, la lista de tareas y las dudas por confirmar.
 
@@ -48,21 +48,24 @@ Una vez instalado, Earshot aparece en el menú Inicio y en el escritorio como **
 
 ## La primera vez
 
-La primera vez, Earshot hace unas pocas preguntas. Si dudas, déjalas como están y haz clic en **Descargar y
-empezar**: las respuestas sugeridas sirven para la mayoría.
+Son tres pasos rápidos. Si dudas, deja todo como está y haz clic en **Continuar**: las respuestas sugeridas sirven
+para la mayoría, y todo se puede cambiar después. El reconocimiento de voz (cerca de 1 GB, solo una vez) se
+descarga mientras respondes; la parte de abajo de la ventana muestra cuánto falta.
 
-![La ventana de bienvenida de Earshot](images/es/app-setup.jpg)
+![El primer paso de la configuración: los idiomas](images/es/app-setup.jpg)
 
-| Opción | Qué significa |
+| Paso | Qué pregunta |
 |---|---|
-| **Idioma de las reuniones** | El idioma que se habla en tus reuniones. Elegirlo da mejor resultado que *Detectar automáticamente*. |
-| **Modelo** | El "cerebro" que convierte la voz en texto. Con tarjeta gráfica, quédate con el sugerido. Sin ella (o en un portátil sencillo), elige **large-v3-turbo-q5_0**, que es más ligero. |
-| **Distinguir quién habló** | Activado, los demás participantes aparecen como *Persona 1*, *Persona 2*... en lugar de todos juntos como *Otros*. |
-| **Carpeta de transcripciones** | Dónde aparecen las transcripciones. Elige una carpeta fácil de encontrar. |
-| **Iniciar con Windows** | Activado, Earshot arranca solo cuando inicias sesión en Windows, así nunca te olvidas de abrirlo. |
+| **1. Idiomas** | *Idioma de la aplicación*: cambia la ventana al momento. *Idioma hablado en tus reuniones*: puede ser otro; elegirlo da un texto mejor que *Detectar automáticamente*. En **Avanzado**, el reconocimiento de voz (ya elegido para tu equipo) y *Distinguir quién habló*. |
+| **2. Asistente de IA** | Si usas **Claude**, **Codex**, **ChatGPT** u otro. Claude y Codex quedan conectados: buscan y leen tus reuniones cuando se lo pidas. Con **Ninguno por ahora** no falta nada: grabar y transcribir nunca necesitan uno. *Resumen de cada reunión* escribe el tema y un resumen en tu propio equipo, gratis (3 GB más, descargados mientras ya usas Earshot). |
+| **3. Tus reuniones** | La *Carpeta de transcripciones*, cuánto tiempo guardar el audio (30 días) y las transcripciones (para siempre), e *Iniciar con Windows*. |
 
-Earshot descarga el modelo una sola vez (cerca de 1 GB; unos minutos, según tu conexión) y abre la ventana
-principal. Listo: ya está esperando la próxima reunión.
+![El segundo paso: el asistente de IA](images/es/app-setup-assistant.jpg)
+
+Haz clic en **Empezar a usar** y listo: Earshot ya está esperando la próxima reunión.
+
+¿Cerraste la ventana o te quedaste sin internet a la mitad? Abre Earshot de nuevo: la configuración vuelve y la
+descarga continúa donde se quedó.
 
 ## El día a día
 
@@ -269,8 +272,11 @@ frase a la persona equivocada, porque no sabe quién es cada "Persona".
 - *Usar los resúmenes de los agentes*: cuando un agente de IA (Claude Code, Codex...) analiza una reunión con la
   skill de Earshot, guarda un resumen junto a la transcripción. Esos detalles suelen ser los mejores, así que se
   muestran ellos.
-- *Buscar desde Claude Code*: **Copiar** copia un comando; ejecútalo una vez en una terminal y Claude Code podrá
-  buscar y leer tus reuniones cuando se lo pidas ("¿qué decidimos el lunes?").
+- *Buscar desde Claude* y *Buscar desde Codex*: haz clic en **Conectar** y podrá buscar y leer tus reuniones cuando
+  se lo pidas ("¿qué decidimos el lunes?"). Si está abierto, ciérralo y ábrelo de nuevo. **Desconectar** lo
+  deshace. No puede cambiar ni borrar nada, y no se envía nada hasta que lo pidas.
+- *Buscar desde otra herramienta*: **Copiar** copia lo que Cursor, VS Code y otras necesitan en su configuración
+  de MCP.
 
 ## Detección de tareas
 
@@ -340,7 +346,7 @@ Dónde se guarda todo, y durante cuánto tiempo.
 |---|---|
 | **Transcripciones** | La *Carpeta de transcripciones* (**Cambiar...**) y qué *Audio junto al texto* (la reunión completa en un archivo, por defecto). |
 | **Grabaciones** | *Guardar las grabaciones* (necesario para enseñar voces desde una reunión y para transcribirla de nuevo) y dónde están. |
-| **Limpieza** | Después de cuántos días se borran las reuniones antiguas (por defecto: 30; 0 = nunca), y si se borran los audios y las transcripciones antiguos. Earshot solo borra lo que él mismo creó. |
+| **Limpieza** | Después de cuántos días se borra lo antiguo (por defecto: 30; 0 = nunca), y qué: las grabaciones, los MP3, las transcripciones. Un Earshot nuevo borra el audio antiguo y guarda las transcripciones para siempre. Solo se borra lo que el propio Earshot creó. |
 | **Archivos de Earshot** | Abre el archivo de configuración (todas las opciones, incluso las que no aparecen en la ventana) y los registros, útiles para entender un problema. |
 
 ## Preferencias
@@ -356,7 +362,7 @@ Cómo se ve la ventana y cómo te habla.
 | **Actualizaciones** | *Buscar actualizaciones* e *Instalar actualizaciones automáticamente* (solo cuando no hay una reunión en curso). |
 | **Avanzado** | *Comando después de cada reunión* ejecuta un programa o script tuyo cada vez que una transcripción está lista (para copiarla a otro lugar automáticamente). Déjalo vacío si no estás seguro. |
 
-Conectar Claude Code con tus reuniones está en la página [Resúmenes con IA](#resúmenes-con-ia), en **Agentes de
+Conectar Claude o Codex con tus reuniones está en la página [Resúmenes con IA](#resúmenes-con-ia), en **Agentes de
 IA**.
 
 Con *Igual que Windows*, un cambio en Windows (**Configuración → Personalización → Colores**) aparece en la
@@ -432,7 +438,7 @@ descargar y ejecutar el nuevo instalador encima del anterior: tu configuración 
 
 **Configuración de Windows → Aplicaciones → Aplicaciones instaladas → Earshot → Desinstalar.**
 
-El desinstalador cierra Earshot y elimina el programa. Por defecto **conserva** la configuración, los modelos
+El desinstalador cierra Earshot, desconecta Claude y Codex de tus reuniones y elimina el programa. Por defecto **conserva** la configuración, los modelos
 descargados, las voces y las grabaciones, por si lo vuelves a instalar. Para borrarlos también, marca la opción
 de borrar también la configuración, los modelos, las voces y las grabaciones. Tus **transcripciones nunca las
 borra** el desinstalador: borra su carpeta tú mismo si quieres.
@@ -445,13 +451,15 @@ borra** el desinstalador: borra su carpeta tú mismo si quieres.
   y buscar actualizaciones, salvo que elijas un proveedor de IA en la página
   [Resúmenes con IA](#resúmenes-con-ia): entonces el texto de cada transcripción se envía a ese proveedor. Con la
   [detección de tareas](#detección-de-tareas) activada y un proveedor elegido, las líneas recién transcritas se le
-  envían durante la reunión.
+  envían durante la reunión. Claude o Codex, si están [conectados](#resúmenes-con-ia), solo leen tus reuniones
+  cuando se lo pides, y lo que leen va a la empresa que los hace.
 - Los registros de Earshot nunca contienen lo que se dijo.
 
 ## Problemas comunes
 
 | Problema | Qué hacer |
 |---|---|
+| La configuración o un modelo dice que no hay conexión | Revisa internet e inténtalo de nuevo: la descarga continúa donde se quedó. En una red de empresa, pregunta si `huggingface.co` está bloqueado. |
 | La reunión no se grabó | En la página Inicio, comprueba que el recuadro **Ahora** no esté detenido ni en pausa. En la página Grabación, revisa el **Micrófono** y las *Aplicaciones ignoradas*. |
 | Aparece "no se pudieron transcribir" | El audio se guardó. Haz clic en **Reintentar** en la página Inicio. Si vuelve a fallar, abre los **Registros** (página Archivos); normalmente el disco está lleno. |
 | Cada frase aparece dos veces (Yo y Otros) | Estás usando altavoces: usa auriculares, o deja **Quitar eco** activado (página Transcripción). |
@@ -495,7 +503,7 @@ puede hacer en una terminal:
 | Detección de tareas en una reunión grabada | `earshot tasks replay <carpeta o ID de la reunión> [--speed 4]` (escribe en otro lugar; no cambia nada) |
 
 El [README](../README.md) (en inglés) explica cada comando, la arquitectura, las integraciones con agentes de IA
-(`earshot skill install`, `earshot mcp`) y cómo compilar el proyecto.
+(`earshot connect`, `earshot skill install`, `earshot mcp`) y cómo compilar el proyecto.
 
 ---
 

@@ -4,7 +4,7 @@
 
 > Checked against the code on 2026-12-10 (commit `94c0968`, released as `v0.1.38`).
 
-This page follows **one meeting** through the code, from the moment you log on to the moment its transcript is
+This page follows **one meeting** through the code, from the moment you log on to the moment its audio is
 deleted 30 days later. Each step says which class does the work, shows the important lines, and links to the
 module page that explains it in depth. The second half covers what happens when things do not go to plan:
 crashes, pause, skip, stop, sleep, device changes and meetings back to back.
@@ -58,7 +58,7 @@ flowchart LR
     W --> H["OnSessionComplete"]
     W --> I["Details (optional)"]
     W --> N["Tray: Transcript ready"]
-    W --> Z["Retention: deleted<br/>after 30 days"]
+    W --> Z["Retention: audio deleted<br/>after 30 days"]
     W -.-> TM["tasks.json moved<br/>next to the .md"]
 ```
 
@@ -669,10 +669,11 @@ shortcut's `MarkHere`) through `TrayIcon.ShowForPage`, and a click opens the app
 ## 11. Thirty days later: retention
 
 `RunCommand.RetentionLoopAsync` runs `RetentionService.Run` at start-up and then every hour (on a pool thread,
-`Task.Run`). With `Retention.Days = 30` it deletes:
+`Task.Run`). With `Retention.Days = 30` and the rest as in a new install, it deletes:
 
-- transcripts written by Earshot (it checks the `generator: Earshot` marker inside the file) older than 30 days,
-  with their screenshots folder, audio files, `.summary.md` and `.details.json`;
+- the MP3s of transcripts older than 30 days (`DeleteTranscriptAudio`). The transcript itself stays, with its
+  screenshots, `.summary.md` and `.details.json`; with `DeleteTranscripts` on, it is deleted with all of them (only the
+  ones written by Earshot: it checks the `generator: Earshot` marker inside the file);
 - session folders older than 30 days that are **done**. Sessions not yet transcribed, including `Failed` ones,
   are never deleted ("their audio is all there is", commit `1faac82`);
 - with `TaskDetection.KeepDays = 30`, the task lists (`<name>.tasks.json`) of ended meetings that started more than
@@ -703,7 +704,7 @@ An *illustrative* 45-minute Teams call, with default settings, on a computer wit
 | 14:46:31 | Hook started; tray balloon *Transcript ready* | `SessionHook`, `TrayIcon` |
 | 14:46:31 | (task detection on) Last check on the final transcript; `tasks.json` moved next to it | `TaskDetector` |
 | 14:46:40 | `.details.json` written (if on) | `DetailsGenerator` |
-| +30 days | Retention deletes it all | `RetentionService` |
+| +30 days | Retention deletes the audio (the transcript too, if so configured) | `RetentionService` |
 
 ---
 

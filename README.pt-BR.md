@@ -136,7 +136,7 @@ o [fluxo de trabalho com um agente de IA](#fluxo-de-trabalho-no-dia-a-dia), cada
 | **100% local** | Whisper e os modelos de diarização rodam na sua máquina. Sem conta, sem telemetria, sem nuvem (a menos que você escolha um provedor de IA para os [detalhes das reuniões](#detalhes-das-reuniões)). |
 | **Acelerado por GPU** | Vulkan em qualquer GPU, preferindo a dedicada; CUDA opcional para NVIDIA (`earshot gpu install`), ou CPU. |
 | **Saída limpa** | Detecção de voz pula o silêncio; eco dos alto-falantes e alucinações comuns do Whisper são removidos. |
-| **Áudio ao lado, depois limpo** | Cada transcrição ganha o áudio da reunião (`.mp3`, mesmo nome) para dar play num trecho duvidoso; transcrições, prints e áudio ficam 30 dias (configurável) e depois são apagados sozinhos. |
+| **Áudio ao lado, depois limpo** | Cada transcrição ganha o áudio da reunião (`.mp3`, mesmo nome) para dar play num trecho duvidoso; o áudio fica 30 dias e depois é apagado sozinho; as transcrições ficam para sempre (os dois são configuráveis). |
 | **À prova de falhas** | O áudio vai para o disco durante a gravação; sessões interrompidas são transcritas na próxima inicialização. Uma reunião que não consegue ser transcrita guarda o áudio e aparece na bandeja, pronta para `earshot retry`. |
 | **Sempre atualizado** | Atualiza-se sozinho pelas Releases do GitHub (com SHA-256), só quando não há reunião em andamento. |
 | **Fica na bandeja** | Roda como ícone perto do relógio (ponto vermelho ao gravar, selo laranja que vai enchendo ao transcrever); o painel abre quando você quiser, com uma barra de progresso para cada reunião na fila de transcrição. |
@@ -166,9 +166,11 @@ Uma transcrição fica assim:
    **`earshot-win-x64.exe`** (e, para a janela, o **`earshot-app-win-x64.exe`**), salve como `earshot.exe` e
    `earshot-app.exe` na mesma pasta e dê dois cliques em qualquer um. As releases são geradas a partir deste
    repositório pelo GitHub Actions: veja a [política de assinatura de código](#política-de-assinatura-de-código).
-2. Uma configuração rápida pergunta o idioma das reuniões, o modelo do Whisper, onde salvar
-   as transcrições e se deve iniciar com o Windows (o aplicativo mostra uma janela de boas-vindas; o `earshot`
-   pergunta no Terminal, com algumas perguntas a mais). O modelo é baixado uma única vez (cerca de 1 GB no padrão).
+2. Três passos rápidos perguntam os idiomas (o do aplicativo e o das reuniões), o assistente de IA que você usa (o
+   Claude e o Codex são conectados às suas reuniões sem terminal) e o que guardar, enquanto o modelo de fala é
+   baixado uma única vez (cerca de 1 GB; o modelo é escolhido para o seu computador, e um download interrompido
+   continua de onde parou). O aplicativo mostra os passos numa janela; o `earshot` pergunta no Terminal, com
+   algumas perguntas a mais.
 3. O Earshot passa a gravar em segundo plano, como **ícone perto do relógio**, e a janela mostra o que ele está
    fazendo. Feche a janela quando quiser: a gravação continua. Entre em uma reunião: o ícone ganha um ponto
    vermelho; depois da chamada, um selo laranja vai enchendo durante a transcrição e então ela aparece na
@@ -259,7 +261,8 @@ earshot transcribe others.wav --from 12:20 --to 13:10 --no-save   # só um trech
 earshot status                # configuração, sessões pendentes, transcrições recentes
 earshot retry                 # transcreve de novo as reuniões cuja transcrição falhou (--discard apaga)
 earshot search deploy "nota fiscal" --since 7d   # o que foi dito em reuniões anteriores (ignora acentos e maiúsculas)
-earshot mcp                   # como deixar agentes de IA buscarem e lerem suas reuniões (servidor MCP)
+earshot connect all           # o Claude e o Codex passam a buscar e ler suas reuniões (--remove desfaz)
+earshot mcp                   # o servidor MCP por trás disso, para qualquer outra ferramenta
 earshot voices add Ana --transcript 1400-ms-teams.md --speaker "Speaker 2"   # dá nome a uma voz nas próximas reuniões
 earshot config                # configuração interativa
 earshot config show           # todas as configurações
@@ -316,8 +319,8 @@ earshot skill install         # skill de reuniões para os seus agentes de IA (t
    no nome do arquivo e na transcrição (`1400-ms-teams-revisao-do-contrato.md`,
    `title: "Revisão do contrato"`); conversas, páginas do app e outras abas nunca são usadas.
 6. **Manutenção.** O áudio fica guardado (a linha `audio:` da transcrição aponta para ele), a menos que
-   `Audio.KeepAudio` esteja desligado; transcrições, prints e gravações mais antigos que `Retention.Days`
-   (30) são apagados de hora em hora.
+   `Audio.KeepAudio` esteja desligado; de hora em hora, o áudio mais antigo que `Retention.Days` (30) é
+   apagado. As transcrições e os prints delas ficam, a menos que `Retention.DeleteTranscripts` esteja ligado.
 
 ### Quem está falando?
 
@@ -393,7 +396,7 @@ abra a transcrição e dê play. `Output.TranscriptAudio` escolhe o que vai para
 combinação, ou nada; `Output.TranscriptAudioFormat` é `Mp3` ou `Wav`. Para reuniões transcritas antes
 disso existir, `earshot recordings export` salva o áudio delas do mesmo jeito.
 
-As gravações originais também ficam guardadas por 30 dias (`Retention.Days`), em `Output.AudioDir`. A linha
+As gravações originais ficam guardadas por 30 dias (`Retention.Days`), em `Output.AudioDir`. A linha
 `audio:` da transcrição aponta para a pasta da reunião: `me.wav` é o seu microfone e `others.wav` são os
 outros, ambos no relógio da transcrição (`[00:12:31]` é 12 min 31 s em qualquer um dos dois). Para conferir
 um trecho, ouça-o ou transcreva de novo só aquele pedaço, que sai na tela com os horários da reunião:
@@ -558,15 +561,19 @@ no Claude Code).
 `earshot mcp` é um servidor [Model Context Protocol](https://modelcontextprotocol.io): um agente que o tem
 responde sozinho "o que decidimos sobre a nota fiscal semana passada?" ou "quando o cliente falou do prazo?",
 buscando e lendo as suas reuniões. Ele só lê a pasta de transcrições (e os resumos), roda no seu computador e
-não envia nada para lugar nenhum; o agente vê o que pedir. Rode `earshot mcp` num terminal para ver o comando
-com o seu caminho (a página Resumos com IA do aplicativo também o copia, em *Agentes de IA*), por exemplo
-para o Claude Code:
+não envia nada para lugar nenhum; o agente vê o que pedir.
+
+O aplicativo conecta o Claude e o Codex com um clique (na configuração inicial ou na página Resumos com IA); no
+Terminal:
 
 ```powershell
-claude mcp add earshot --scope user -- "$env:LOCALAPPDATA\Programs\Earshot\earshot.exe" mcp
+earshot connect claude            # ou codex, ou all; --remove desfaz
 ```
 
-Claude Desktop, Cursor, VS Code e outros aceitam o mesmo na configuração MCP em JSON:
+Ele acrescenta o Earshot às configurações do próprio agente (`claude_desktop_config.json` e o escopo de usuário do
+Claude Code; `~/.codex/config.toml`), guarda uma cópia de cada arquivo que muda (`.earshot-backup`) e instala a
+skill acima. Reinicie o agente se ele estava aberto. Desinstalar o Earshot desfaz a conexão. Cursor, VS Code e
+outros aceitam a mesma entrada na configuração MCP em JSON (`earshot mcp` no Terminal a mostra com o seu caminho):
 `"earshot": { "command": "C:\\Users\\voce\\AppData\\Local\\Programs\\Earshot\\earshot.exe", "args": ["mcp"] }`.
 As ferramentas são `search_meetings` (busca com filtros `since`, `until` e `app`), `list_meetings` (com os
 [detalhes](#detalhes-das-reuniões) de cada reunião), `read_meeting` (transcrição inteira e resumo) e `recording_status` (se está gravando, pausado ou transcrevendo).
@@ -617,7 +624,8 @@ Só um Earshot observa e grava por vez: abrir outro (ou `earshot record`) com um
 ele já está em execução. Uma cópia iniciada com seu próprio `EARSHOT_HOME` é independente (trava,
 `earshot stop` e painel próprios), então uma cópia portátil ou de teste pode rodar ao lado da instalada.
 
-A retenção (`Retention.Days`, padrão 30; `0` = nunca apagar) só apaga transcrições escritas pelo Earshot,
+Uma instalação nova apaga o áudio depois de `Retention.Days` (30; `0` = nunca) e guarda as transcrições;
+`Retention.DeleteTranscripts` apaga as transcrições também. A retenção só apaga transcrições escritas pelo Earshot,
 junto com os prints, o áudio, o `.summary.md` e o `.details.json` delas
 (identificadas por uma marca no arquivo), nunca outros arquivos seus na mesma pasta, e nunca gravações que
 ainda não foram transcritas, inclusive as que falharam: essas esperam um `earshot retry` (ou

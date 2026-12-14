@@ -17,7 +17,8 @@ Transcription/
 ├── EchoFilter.cs             ← descarta linhas "Me" que repetem o que saiu dos alto-falantes
 ├── VocabularyList.cs         ← edita Transcription.Vocabulary; o orçamento de ~600 caracteres do prompt
 ├── ModelCatalog.cs           ← ModelInfo + a lista de modelos Whisper, nomes de arquivo, pastas, URLs de download
-├── ModelDownloader.cs        ← baixa o Whisper, o Silero VAD e os dois modelos de diarização
+├── ModelDownloader.cs        ← baixa o Whisper, o Silero VAD e os dois modelos de diarização; continua um download interrompido
+├── ModelRecommendation.cs    ← que modelo Whisper combina com este computador (a primeira execução não pergunta)
 ├── ModelRequirements.cs      ← RequiredModel + quais modelos uma configuração ainda precisa
 ├── ModelMover.cs             ← MovedModel + move a pasta de modelos (e CUDA, llama.cpp) para outro disco
 ├── GpuDevices.cs             ← GpuDevice + lê as GPUs do log do whisper.cpp; prefere uma GPU dedicada
@@ -1245,9 +1246,22 @@ Arquivo: [`ModelDownloader.cs`](../../../../src/Earshot.Core/Transcription/Model
 
 | Método | Origem | Segurança |
 |---|---|---|
-| `DownloadAsync(model, destination, progress, ct)` | `ModelInfo.DownloadUri` | Grava em `destination.partial` via `HashedDownload.ToFileAsync`; confere o número de bytes com o `Content-Length`; depois `File.Move` para o lugar final. |
-| `DownloadDiarizationModelsAsync(model, ct)` | `SegmentationUri`, `SpeakerEmbeddingUri` | Pula arquivos já presentes; `.partial` e depois move. |
-| `DownloadVadAsync(destination, ct)` | `WhisperGgmlDownloader.Default.GetGgmlSileroVadModelAsync(SileroVadType.V6_2_0)` | `.partial` e depois move. |
+| `DownloadAsync(model, destination, progress, ct)` | `ModelInfo.DownloadUri` | Grava em `destination.partial` via `HashedDownload.ToStreamAsync`, continuando o que já está lá; confere o número de bytes com o `Content-Length`; depois `File.Move` para o lugar final. |
+| `DownloadDiarizationModelsAsync(model, ct, progress)` | `SegmentationUri`, `SpeakerEmbeddingUri` | Pula arquivos já presentes; cada um como acima. |
+| `DownloadVadAsync(destination, ct)` | `WhisperGgmlDownloader.Default.GetGgmlSileroVadModelAsync(SileroVadType.V6_2_0)` | `.partial` e depois move, sempre do começo. |
+
+**Um download interrompido continua.** O arquivo `.partial` fica no disco. A tentativa seguinte o abre, volta 1 MB
+(`ResumeOverlap`: uma queda de energia pode deixar o fim sem gravar) e pede o resto com `Range: bytes=<start>-`.
+Se o servidor responde com o arquivo inteiro (sem `206 Partial Content`, ou a partir de outro ponto), ele recomeça, e
+também com `416`, que significa que o arquivo no disco é maior que o verdadeiro. Uma conexão que cai, ou que fica muda
+por 60 segundos, ou um arquivo que acaba antes da hora é uma `DownloadInterruptedException`: "trying again is enough"
+(basta tentar de novo).
+
+**Dois Earshots dividem um download.** O app e o gravador podem precisar do mesmo modelo ao mesmo tempo. Quem abre o
+`.partial` (só para si: `FileShare.Read | FileShare.Delete`) baixa; o outro recebe uma violação de compartilhamento,
+registra "... is already being downloaded: waiting for it" e olha de novo a cada 500 ms, mostrando o progresso do
+primeiro pelo tamanho do arquivo. Quando o modelo aparece, ele retorna; quando o primeiro desistiu, ele assume e
+continua. O arquivo pronto é renomeado ainda aberto, então ninguém consegue pegá-lo no meio do caminho.
 
 O padrão `.partial` garante que um download cancelado ou que falhou nunca deixe um arquivo truncado com o nome real
 (que então "existiria" e falharia ao carregar). `ModelCatalog.IsModelFile` ignora arquivos `.partial`, e o teste
@@ -1255,9 +1269,21 @@ O padrão `.partial` garante que um download cancelado ou que falhou nunca deixe
 mudança de pasta.
 
 > ⚠️ **Atenção.** Ao contrário do `CudaRuntime`, esses downloads **não** são conferidos contra hashes SHA-256
-> fixados: `DownloadAsync` calcula o hash (o `HashedDownload` sempre calcula), mas o ignora, e os downloads de
-> diarização e de VAD não conferem tamanhos. Eles confiam no HTTPS e na origem. Veja as constatações em
+> fixados: `DownloadAsync` calcula o hash (o `HashedDownload` sempre calcula), mas o ignora, e o download do VAD
+> nem confere o tamanho. Eles confiam no HTTPS e na origem. Veja as constatações em
 > [Pontos de atenção](../06-security-and-privacy/02-points-of-attention.md).
+
+---
+
+## `ModelRecommendation`
+
+Arquivo: [`ModelRecommendation.cs`](../../../../src/Earshot.Core/Transcription/ModelRecommendation.cs).
+
+A primeira execução do app não pergunta que modelo usar: `ForThisComputer()` responde. Com uma placa de vídeo de pelo
+menos 3,5 GB de memória própria ("a 4 GB card reports a little less than 4 GB") é o `large-v3-q5_0`, o mais preciso;
+senão, o `large-v3-turbo-q5_0`, quase tão preciso e várias vezes mais rápido. A memória é lida do registro, onde o
+driver de cada placa a escreve (`HardwareInformation.qwMemorySize`; vale a maior placa); quando não dá para ler, o
+modelo mais rápido é a escolha segura. `HasStrongGraphics()` é a mesma pergunta para o modelo dos resumos.
 
 ---
 
@@ -1473,6 +1499,8 @@ carregamento: a única forma de saber, a partir de outro processo, onde o gravad
 | Situação | O que acontece |
 |---|---|
 | O arquivo do modelo Whisper falta | `EnsureLoaded` lança `FileNotFoundException` com `earshot models download <name>`. O `SessionTranscriber` marca a sessão como falha ou pendente para nova tentativa. `ModelRequirements.Missing` permite que o app e a CLI ofereçam o download antes. |
+| O download de um modelo é cortado (rede, janela fechada, computador desligado) | O `.partial` fica; a tentativa seguinte continua 1 MB antes do fim dele. |
+| O app e o gravador baixam o mesmo modelo ao mesmo tempo | Um baixa, o outro espera e mostra o mesmo progresso; se o primeiro desiste, o segundo assume. |
 | O modelo Silero falta ou está quebrado | Aviso uma vez, detector de energia usado. Mais áudio chega ao Whisper; o filtro de alucinações faz a limpeza. |
 | CUDA instalado, mas o driver NVIDIA é antigo demais | `Prepare` registra `CUDA: could not load ...` e devolve false; o Vulkan é usado. |
 | Nenhuma GPU | CUDA e Vulkan falham ao carregar; `Cpu` (sempre acrescentado) carrega. Lento, mas funciona. |
@@ -1540,6 +1568,8 @@ Em [`tests/Earshot.Tests/Transcription`](../../../../tests/Earshot.Tests/Transcr
 | | `The_key_depends_on_every_setting_and_stays_the_same_across_versions` | `CacheKey.For` é estável (`A58671AD14EE9862`), `null` = `""`, o separador impede que `"ab","c"` = `"a","bc"`. |
 | | `The_file_keeps_its_format_and_is_written_only_when_something_changed` | JSON exato; nenhuma gravação sem mudança. |
 | | `A_track_can_be_read_while_it_is_being_recorded` | O `PcmTrackReader` enxerga um WAV que cresce. |
+| `ModelDownloaderTests` | oito testes, com um servidor de arquivos de verdade em localhost (`FakeFileServer`) | Salvo com progresso; um download que caiu continua onde parou; recomeça quando o servidor não continua downloads ou o arquivo no disco é maior; um segundo download do mesmo arquivo espera, e assume quando o primeiro desiste; um erro do servidor não é salvo como modelo. |
+| `ModelRecommendationTests` | `The_model_suits_the_graphics_card` (quatro quantidades de memória) | A partir de 3,5 GB o modelo preciso; abaixo disso, ou sem saber, o rápido. |
 | `ModelRequirementsTests` | seis testes | Modelos faltando em instalação nova, instalação completa, só gravar, VAD desligado, todos presentes, caminho personalizado. |
 | `ModelStorageTests` | `Default_directory_is_under_local_app_data`, `Custom_directory_applies_to_every_model_and_expands_variables`, `Recognizes_model_files`, `Move_*`, `Moving_to_the_same_folder_does_nothing` | Pastas, reconhecimento de arquivos, mudanças seguras (nenhum `.moving` sobrando, `.partial` intocado, mesma pasta ignorada). |
 | `TranscriptionTests.cs` → `SpeechRegionsTests` | junção, duração máxima, divisão, intervalos vazios, limite da margem | `Group` e `Pad`. |

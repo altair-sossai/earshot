@@ -20,12 +20,14 @@ src/Earshot.App/
 │   └── SettingRow.cs         ← SettingRow (one setting: name, "?", description, control; a named UI Automation group), PageHeader, SettingsCard
 ├── Localization/
 │   ├── Loc.cs                ← AppLanguage, LanguageChoice, Loc (language choice, T/F/Optional, culture), TExtension ({l:T key})
-│   └── Strings.cs            ← the 523 texts, each in English, Portuguese (Brazil) and Spanish
+│   └── Strings.cs            ← the 593 texts, each in English, Portuguese (Brazil) and Spanish
 ├── Services/
 │   ├── AppPreferences.cs     ← ThemeChoice, AccentChoice, AppPreferences (app.json: theme, accent, language)
 │   ├── AppUpdater.cs         ← "Check for updates": ask GitHub, run "earshot update", detect that the app on disk is newer
 │   ├── DetailsService.cs     ← writes meeting details from the app, one batch at a time, with progress and cancel
 │   ├── Dialogs.cs            ← IDialogs (confirm, alert, folder and file pickers) and its MahApps implementation
+│   ├── DownloadEstimate.cs   ← how much longer a download takes, and its size in words
+│   ├── DownloadProblem.cs    ← why a download failed, in the app's language, saying what to do
 │   ├── EngineClient.cs       ← talks to the recorder: status.json, start, stop, pause, skip, retry, run the CLI
 │   ├── ModelSetup.cs         ← downloads what a configuration needs (Whisper, VAD, speaker models, local LLM)
 │   ├── SettingsService.cs    ← SaveResult, SettingsService: edit config.json like "earshot config set"
@@ -215,7 +217,7 @@ protected override void OnStartup(StartupEventArgs e)
 | Method | What it does |
 |---|---|
 | `TryLoadSettings(settings)` | `settings.Load()`; on `InvalidOperationException` (how `ConfigStore` reports invalid JSON) shows `app.badconfig` with Yes/No; Yes opens the file with `Shell.Open`. Returns false. |
-| `ShowSetup(settings, engine)` | Creates `SetupViewModel` and `SetupWindow`, makes it `MainWindow`. On `Completed` it shows the main window **then** closes the setup window. On `Closed`, if no main window exists (the user closed setup), exits with 0. |
+| `ShowSetup(settings, engine)` | Creates `SetupViewModel` and `SetupWindow`, makes it `MainWindow`. On `Completed` it shows the main window **then** closes the setup window, starts the download of the summaries' model when the user asked for summaries (3 GB, while Earshot is already in use) and shows the setup's `Notice`, if any (an assistant that could not be connected). On `Closed`, if no main window exists (the user closed setup), exits with 0. |
 | `ShowMain(settings, engine)` | Creates `Notifier`, `StatusMonitor(engine)`, the `MainViewModel`; wires `RestartAppRequested` (update) and `Preferences.ReopenRequested` (language) to `Reopen`; navigates to `EARSHOT_APP_PAGE`, or else to the page the tray asked for (`AppPageRequest.Take()`), and clears that variable; shows the window; closing it exits the app. |
 | `ClaimWindow()` | See below. |
 | `BringToFront()` | First, if the tray asked for a page (`AppPageRequest.Take()`, e.g. `tasks` from a task balloon), navigates to it. Then restores a minimized window, `Show()`, `Activate()`, then `Topmost = true; Topmost = false;` — a common trick to force the window above others when Windows' focus rules would only flash the taskbar button. |
@@ -638,19 +640,20 @@ public static readonly IReadOnlyDictionary<string, (string En, string Pt, string
     // ...
 ```
 
-523 entries in sections (navigation, common, states, one per page, setup, task detection). Keys are `page.thing`;
-a `.info` key (85 of them) is the help behind a "?". The three translations sit **on the same line**, so a change to one is
+593 entries in sections (navigation, common, states, one per page, setup, task detection). Keys are `page.thing`;
+a `.info` key (92 of them) is the help behind a "?". The three translations sit **on the same line**, so a change to one is
 visibly a change to all three in review.
 
 | Prefix | Entries | Prefix | Entries |
 |---|---|---|---|
 | `tasks.*` (both task pages) | 113 | | |
 | `people.*` | 58 | `about.*` | 15 |
-| `details.*` | 53 | `setup.*` | 13 |
+| `details.*` | 53 | `setup.*` | 58 |
 | `recording.*`, `prefs.*` | 31 each | `nav.*` | 14 |
-| `files.*` | 27 | `state.*`, `model.*` | 11 each |
-| `meetings.*`, `home.*`, `ai.*` | 23 each | `common.*` | 7 |
-| `transcription.*` | 22 | `update.*`, `footer.*`, `banner.*`, `restart.*`, `phase.*`, `app.*`, `settings.*`, `language.*` | 24 together |
+| `files.*` | 29 | `state.*` / `model.*` | 12 / 11 |
+| `ai.*` | 34 | `download.*` | 8 |
+| `meetings.*`, `home.*` | 23 each | `common.*` | 7 |
+| `transcription.*` | 22 | `update.*`, `footer.*`, `banner.*`, `restart.*`, `phase.*`, `app.*`, `settings.*`, `language.*` | 31 together |
 | `models.*` | 20 | | |
 
 Some keys are built at run time: `"prefs.accent." + accent`, `"details.tier." + tier`, `"model." + name`,
@@ -815,7 +818,7 @@ flowchart LR
 | `IsRunning` | `EngineControl.IsRunningElsewhere()`: can the recorder's named mutex be opened? |
 | `Status()` | `null` if not running; else `StatusFile.Read()`, and `null` too if the snapshot is **stale** (older than 5 s: the recorder hung or died without cleaning up) |
 | `Start()` | See below |
-| `RunCli(params args)` | Runs `earshot.exe` with the arguments, no window, waits **up to 10 minutes**, true if it exited with 0. Used for `update`. |
+| `RunCli(params args)` | Runs `earshot.exe` with the arguments, no window, waits **up to 10 minutes**, true if it exited with 0. Used for `update` and `connect`. |
 | `Stop()` | `!EngineControl.RequestStop() \|\| WaitUntilStopped(30 s)` — if nobody listens to "stop", it is already stopped (true) |
 | `Restart()` | `Stop() && Start()` — so settings that need a restart take effect |
 | `Pause(duration)` | Writes the pause-until time (`PauseState.Write`) and signals the recorder to reload it |
@@ -867,10 +870,25 @@ app's banner, the setup window and the CLI agree.
 | `Missing(options)` | `ModelRequirements.Missing(options)`: Whisper and VAD when transcribing, speaker models when diarizing, the local language model when this computer writes details |
 | `Step(options, model)` | The step name reported with progress: the Whisper model's name, `"vad"`, `"diarization"` or `"details"` |
 | `DownloadModelAsync(options, model, progress, ct)` | Creates the folder, `ModelDownloader.DownloadAsync` with a `(received, total)` callback turned into 0–1 progress (only when the size is known), logs |
-| `DownloadMissingAsync(options, progress, ct)` | For each missing item: report `(step, 0)`, download (VAD, diarization, details via `DetailsSetup.DownloadMissingAsync`, Whisper via `DownloadModelAsync`), report `(step, 1)` |
+| `DownloadMissingAsync(options, progress, ct)` | For each missing item: report its step at 0, download (VAD, diarization, details via `DetailsSetup.DownloadMissingAsync`, Whisper via `DownloadModelAsync`), report it at 1. Each report is a `DownloadProgress(Step, Value, Received, Total)`; the bytes are there for Whisper, the big one |
 
 Progress uses `IProgress<T>` / `Progress<T>`: a `Progress<T>` created on the UI thread posts its callbacks back to
 the UI thread, so the setup window's progress bar can be updated from a download running on any thread.
+
+### DownloadProblem and DownloadEstimate
+
+Files: [`Services/DownloadProblem.cs`](../../../../src/Earshot.App/Services/DownloadProblem.cs),
+[`Services/DownloadEstimate.cs`](../../../../src/Earshot.App/Services/DownloadEstimate.cs).
+
+An exception's message is in English or in Windows' language and says what broke, not what to do. `Describe(ex)` logs
+it and returns one of six sentences in the app's language: the server refused (with its status), no connection (also
+`DownloadInterruptedException`), a damaged file, a full disk, a file in use, or a file that could not be saved. `Is(ex)`
+tells a failed download from a bug, which still surfaces. The setup, the models page, the AI page and the footer's
+download all use it.
+
+`DownloadEstimate` keeps the last 15 seconds of `(time, bytes)` and divides what is left by that speed; it says nothing
+in the first two seconds. `Describe` gives "about 5 min left" or "less than a minute left", `Size` gives "1.1 GB" or
+"574 MB" with the language's decimal separator.
 
 ### SaveResult and SettingsService
 
@@ -900,10 +918,11 @@ flowchart TB
 | Member | What it does |
 |---|---|
 | `Path`, `Exists` | The config file (`EARSHOT_CONFIG`, else `%APPDATA%\Earshot\config.json`, or `EARSHOT_HOME`) and whether it exists |
-| `Load()` | `Options = store.Exists ? store.Load() : new()`; `_saved = Clone(Options)`; raise `Reloaded` |
+| `Load()` | `Options = store.Load()`; `_saved = Clone(Options)`; raise `Reloaded` |
 | `ReloadIfChanged()` | Loads the file; if `LiveConfig.Changed(onDisk, _saved)` is empty, does nothing. A file being written or broken by hand (`InvalidOperationException`, `IOException`) is ignored — "keep what we have". Otherwise `Load()`. Called each time a page is selected, so a change made with `earshot config set` shows up. |
 | `Save()` | Validate; on errors return them **without touching the file**; else compute changed keys, save, update `_saved`, report whether any changed key is restart-only (`LiveConfig.IsRestartOnly`: `Trigger.Mode`, `Trigger.PollSeconds`, `Trigger.ChunkMinutes`, `Output.AudioDir`, `Screenshots.*`, `Updates.*`) |
 | `Edit(edit)` | Apply, `Save()`; if not saved, restore `Options` from `_saved` and raise `Reloaded` so every page re-reads |
+| `Preview(edit)` | A copy with the edit applied and the validator's errors, neither kept nor saved: how the setup checks the answers, and knows what to download, before `config.json` exists |
 | `Clone` (private) | Serialize with `ConfigStore.Serialize` and deserialize: a deep copy using exactly the file's JSON rules |
 
 The `Reloaded` event is how the whole app stays consistent: `SettingsPage` subscribes with
@@ -1086,6 +1105,7 @@ every page:
 | `config.json` has invalid JSON | A message with the parser's error, an offer to open the file, exit code 1. The file is not overwritten. |
 | `config.json` is changed by `earshot config set` while the app is open | The next page selection calls `ReloadIfChanged()`; pages re-read through `Reloaded`. |
 | A value typed in the app is invalid | `ConfigValidator` rejects it, the file is untouched, `Options` is restored, the page shows the old value, and the footer says "This value was not saved:" with the validator's (English) message. |
+| The setup window is closed during the download | `config.json` does not exist yet, so the next start shows the setup again and the download continues where it stopped. |
 | The recorder dies or hangs | `status.json` gets older than 5 s, `Status()` returns `null`; with the lock gone `IsRunning` is false and the "Earshot is not running" banner appears with a Start button. |
 | An update replaced `earshot-app.exe` while the window is open | The window keeps running the old code from `earshot-app.exe.old`. When the recorder (restarted on the new version) reports a newer version and the file stamp changed, `Reopen` starts the installed file and exits. |
 | Windows switches to dark mode | If theme or accent follow Windows, `UserPreferenceChanged` → `Apply` on the UI thread; every `DynamicResource` brush updates in place. |
@@ -1139,6 +1159,7 @@ All in [`tests/Earshot.App.Tests/`](../../../../tests/Earshot.App.Tests/). See a
 | `SettingsTests` | `AValidChangeIsSaved`, `AnInvalidChangeIsUndoneAndNotSaved`, `SomeChangesNeedARestart`, `ChangesMadeByTheCommandLineAreReloaded` | `SettingsService.Edit`, validation and undo, `NeedsRestart`, `ReloadIfChanged` |
 | `EngineClientTests` | `Running_the_command_line_says_whether_it_ended_well`, `Without_the_command_line_nothing_runs`, `Installing_an_update_runs_earshot_update` | `RunCli` exit codes (with `cmd.exe` in place of `earshot.exe`); `AppUpdater.InstallAsync` runs `update` |
 | `FrontWindowTests` | `OpeningAgainBringsTheOpenWindowForward`, `TheAppCanAskTheDashboardToGiveWay`, `WithoutAnOpenWindowNothingIsSignaled`, `TheAppDoesNotCloseWhenAskedToGiveWay` | The one-window rule, with **test-only kernel object names** so a real Earshot is never touched |
+| `SetupDownloadTests` | `TheDownloadSaysHowMuchAndHowLong`, `EachProblemHasItsOwnWords` | `DownloadEstimate` and `DownloadProblem`, in the app's language |
 | `ExecutablesTests` | `AnUpdatedWindowFindsItsInstalledFile`, `FindsTheOtherProgramNextToIt` | `.exe.old`, `.exe.old2` → installed name (`.exe.older` is not); app and CLI find each other |
 | `ViewsTests` | `The_palette_follows_the_theme`, `The_shared_styles_work` | One palette after `Apply`; `E.Busy` collapses; `IconLabel` is not a Tab stop; **`SettingRow` is named after its label with `Info` as help, its combo box takes the label as name and follows a label change, a "Change…" button keeps its words**; every button style has a keyboard-focus trigger |
 | `TestSetup` | (module initializer) | Logs go to `%TEMP%\earshot-app-tests\logs`, not the user's folder (`e900061`) |

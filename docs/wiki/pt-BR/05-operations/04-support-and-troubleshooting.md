@@ -304,7 +304,8 @@ Três partes, todas a partir de arquivos (ele **não** pergunta nada ao gravador
 1. **Painel de visão geral:** `Version`, `Config` (o caminho, ou "(defaults, not saved yet)"), `Mode`, `Language`,
    `Model` (com "(downloaded)" ou "(missing)", conferido no disco), `Transcripts`, `Start with Windows` (a chave
    Run), `Speakers` ("Me / Others", ou "told apart" mais um aviso quando os modelos de diarização não foram
-   baixados), `Retention`.
+   baixados), `Retention` ("keep forever", "delete audio after 30 day(s), keep transcripts" ou "delete after 30
+   day(s)").
 2. **"Sessions not transcribed yet"**: toda pasta de sessão cujo status no `session.json` não é `Done` (Recording,
    Pending, Transcribing ou Failed), com a sua duração e a última **mensagem de erro**. Quando há uma Failed:
    "Failed meetings keep their audio: 'earshot retry' transcribes them again ('--discard' deletes them)."
@@ -538,6 +539,9 @@ Remove-Item Env:EARSHOT_HOME
 | O gravador está rodando, mas não responde ao evento de retry | "Earshot is running but did not answer. Restart it and try again." |
 | O `status.json` é de um gravador que travou | Mais velho que 5 s → quem lê diz que não está rodando |
 | `EARSHOT_LOG_LEVEL=verbose` | Não é nome de nível → Info |
+| O download de um modelo para no meio | O que chegou fica em `<modelo>.partial`; a próxima tentativa (o app, `earshot models download` ou o gravador ao iniciar) escreve "Continuing the download of ... at N MB." e segue dali |
+| Duas partes do Earshot precisam do mesmo modelo ao mesmo tempo (a configuração inicial e o gravador) | Uma baixa, a outra espera: "... is already being downloaded: waiting for it." |
+| O Claude ou o Codex não encontra as reuniões | `earshot connect claude` (ou `codex`, ou *Conectar* na página Resumos com IA do app), depois feche e abra o agente. O log diz o que mudou ("Claude: changed claude_desktop_config.json.") ou por que não ("Could not connect ...") |
 | Quer-se um log de 3 semanas atrás | Já era: logs com mais de 14 dias são apagados a cada inicialização |
 | Quer-se uma lista de tarefas de 2 meses atrás | Apagada depois de `TaskDetection.KeepDays` (30) após o fim da reunião, ou junto com a transcrição |
 

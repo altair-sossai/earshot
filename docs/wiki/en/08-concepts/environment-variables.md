@@ -93,7 +93,7 @@ and for any user.
 
 | Variable | Read by | Effect | Link |
 |---|---|---|---|
-| `EARSHOT_HOME` | `EarshotPaths` | All data in one folder: `config.json`, logs, models, recordings, `transcripts`; plus a per-folder suffix on kernel object names, the vault prefix and the startup entry, so the copy runs beside the installed one. The installer's *Launch* step and the uninstaller's *delete data* option also read it. | [Configuration](../03-modules/core-configuration.md#earshotpaths), [Platform](../03-modules/core-platform.md) |
+| `EARSHOT_HOME` | `EarshotPaths` | All data in one folder: `config.json`, logs, models, recordings, `transcripts`; plus a per-folder suffix on kernel object names, the vault prefix and the startup entry, so the copy runs beside the installed one. `earshot connect` then writes to a pretend user folder, `<home>\profile`, never to the real settings of Claude and Codex. The installer's *Launch* step and the uninstaller's *delete data* option also read it. | [Configuration](../03-modules/core-configuration.md#earshotpaths), [Platform](../03-modules/core-platform.md) |
 | `EARSHOT_CONFIG` | `EarshotPaths.ConfigFile` | Path of the configuration file only; the other folders do not move | [Configuration](../03-modules/core-configuration.md#earshotpaths) |
 | `EARSHOT_LOG_LEVEL` | `Log.MinimumLevel` | `Debug`, `Info` (default), `Warning`, `Error`, any case | [Shared helpers](../03-modules/core-shared.md#log) |
 | `EARSHOT_LANG` | the app's `Loc` | `en`, `pt` or `es`: forces the app's language (tests) | [App shell and services](../03-modules/app-shell-and-services.md) |
@@ -102,6 +102,7 @@ and for any user.
 | `EARSHOT_REPLAY` | `ReplayRecording.FromEnvironment` (from `RunCommand`) | A recorded meeting's folder (with its `session.json`) plays again as the meeting being recorded: a fake app, `meeting-replay`, holds the microphone from 3 s after start until the meeting has played, and the "recorder" writes its tracks little by little (every 500 ms). The real engine, live transcription, task detection, tray and app run on it. **Ignored unless `EARSHOT_HOME` is set too**, so it never touches the real install. A folder with no recorded meeting throws `InvalidOperationException` ("No recorded meeting in …"). | [Task detection](../03-modules/core-task-detection.md#trying-it) |
 | `EARSHOT_REPLAY_SPEED` | same | How much faster than real time the replay plays: an invariant number above 0 and at most 20; anything else is 1 | same |
 | `EARSHOT_REPLAY_MINUTES` | same | Play only the first N minutes (a whole number above 0); otherwise the whole meeting (the length of its first track) | same |
+| `CODEX_HOME` (Codex's own) | `AgentConnector` | Where Codex keeps `config.toml`, when not in `~\.codex`; ignored with `EARSHOT_HOME` | [Agent skill](../03-modules/agent-skill.md#connecting-claude-and-codex-earshot-connect) |
 
 A detail worth noticing in `EarshotPaths`:
 

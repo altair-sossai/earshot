@@ -306,7 +306,8 @@ Tres partes, todas a partir de archivos (**no** le pregunta nada al grabador en 
 1. **Panel general:** `Version`, `Config` (la ruta, o "(defaults, not saved yet)"), `Mode`, `Language`, `Model` (con
    "(downloaded)" o "(missing)", comprobado en el disco), `Transcripts`, `Start with Windows` (la clave Run),
    `Speakers` ("Me / Others", o "told apart" más una advertencia cuando los modelos de diarización no están
-   descargados), `Retention`.
+   descargados), `Retention` ("keep forever", "delete audio after 30 day(s), keep transcripts" o "delete after 30
+   day(s)").
 2. **"Sessions not transcribed yet"**: todas las carpetas de sesión cuyo estado en `session.json` no es `Done`
    (Recording, Pending, Transcribing o Failed), con su duración y el último **mensaje de error**. Cuando una está en
    Failed: "Failed meetings keep their audio: 'earshot retry' transcribes them again ('--discard' deletes them)."
@@ -538,6 +539,9 @@ Remove-Item Env:EARSHOT_HOME
 | El grabador está en ejecución pero no responde al evento de reintento | "Earshot is running but did not answer. Restart it and try again." |
 | `status.json` es de un grabador que se cayó | Más viejo que 5 s → los lectores dicen que no está en ejecución |
 | `EARSHOT_LOG_LEVEL=verbose` | No es un nombre de nivel → Info |
+| La descarga de un modelo se corta a la mitad | Lo que llegó queda en `<modelo>.partial`; el siguiente intento (la app, `earshot models download` o el grabador al arrancar) escribe "Continuing the download of ... at N MB." y sigue desde ahí |
+| Dos partes de Earshot necesitan el mismo modelo a la vez (la configuración inicial y el grabador) | Una descarga, la otra espera: "... is already being downloaded: waiting for it." |
+| Claude o Codex no encuentra las reuniones | `earshot connect claude` (o `codex`, o *Conectar* en la página Resúmenes con IA de la app), luego cierra y abre el agente. El log dice qué cambió ("Claude: changed claude_desktop_config.json.") o por qué no ("Could not connect ...") |
 | Se necesita un log de hace 3 semanas | Ya no existe: los logs de más de 14 días se borran en cada arranque |
 | Se necesita una lista de tareas de hace 2 meses | Se borra pasados `TaskDetection.KeepDays` (30) desde el fin de la reunión, o junto con su transcripción |
 

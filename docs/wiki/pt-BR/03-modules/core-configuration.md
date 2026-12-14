@@ -121,8 +121,12 @@ Três escolhas de desenho importam para o resto do módulo:
   ao vivo (veja [LiveConfig](#liveconfig)).
 - **Toda configuração tem dois níveis:** `Seção.Chave`. `ConfigPath` e `LiveConfig.Changed` dependem disso.
   Não existe `Seção.Sub.Chave`.
-- **Os padrões são inicializadores de propriedade.** `new EarshotOptions()` é "os padrões", e o mesmo vale para um arquivo
-  inexistente ou uma chave ausente no arquivo (o System.Text.Json mantém o valor do inicializador quando uma chave não aparece).
+- **Os padrões são inicializadores de propriedade.** `new EarshotOptions()` é "os padrões", e o mesmo vale para uma
+  chave ausente no arquivo (o System.Text.Json mantém o valor do inicializador quando uma chave não aparece).
+- **Uma instalação nova começa um pouco diferente.** `EarshotOptions.ForNewInstall()` são os padrões com
+  `Retention.DeleteTranscripts = false` e `Retention.DeleteTranscriptAudio = true`: os textos ficam para sempre e só o
+  áudio antigo é apagado. É isso que um arquivo inexistente significa. Os inicializadores ficaram como estavam, porque
+  são o que um arquivo salvo por uma versão mais antiga, ou escrito à mão sem essas chaves, já significa.
 
 Quem lê qual seção (quando precisa dela na próxima vez):
 
@@ -253,7 +257,10 @@ da pasta real usa a forma `Expanded...`. `OutputFoldersTests` verifica as duas m
 |---|---|---|---|---|---|
 | `Days` | `int` | `30` | Apagar dados mais antigos que isso; 0 = manter para sempre | 0–3650 | sim |
 | `DeleteTranscripts` | `bool` | `true` | Apagar transcrições antigas (só arquivos que o Earshot escreveu) | — | sim |
+| `DeleteTranscriptAudio` | `bool` | `false` | Apagar os MP3s ao lado das transcrições antigas mesmo quando as transcrições são mantidas | — | sim |
 | `DeleteAudio` | `bool` | `true` | Apagar gravações antigas (nunca as pendentes) | — | sim |
+
+Uma instalação nova é salva com `DeleteTranscripts = false` e `DeleteTranscriptAudio = true` (`ForNewInstall()`).
 
 #### `Screenshots` — `ScreenshotOptions`
 
@@ -394,7 +401,7 @@ public EarshotOptions Load()
 {
     if (!Exists)
     {
-        return new EarshotOptions();
+        return EarshotOptions.ForNewInstall();
     }
 
     try
@@ -416,7 +423,7 @@ public EarshotOptions Load()
 }
 ```
 
-1. **Sem arquivo → padrões.** O Earshot funciona antes de qualquer configuração inicial; o assistente e o `RunCommand.EnsureConfigExists`
+1. **Sem arquivo → o ponto de partida de uma instalação nova** (`ForNewInstall()`). O Earshot funciona antes de qualquer configuração inicial; o assistente e o `RunCommand.EnsureConfigExists`
    criam o arquivo depois.
 2. **Desserializar.** Chaves ausentes do arquivo mantêm os padrões dos inicializadores. Chaves que o arquivo tem, mas a
    classe não, são **ignoradas em silêncio** (sem `UnmappedMemberHandling`), então um erro de digitação como `"Langauge"`
@@ -1155,7 +1162,7 @@ pegar o nome, mas só um gravador escreve transcrições de cada vez.
 
 | Situação | O que acontece |
 |---|---|
-| Não existe `config.json` | `Load()` retorna os padrões. `RunCommand.EnsureConfigExists` executa o assistente (interativo) ou salva os padrões (segundo plano) antes de gravar. |
+| Não existe `config.json` | `Load()` retorna `ForNewInstall()`. `RunCommand.EnsureConfigExists` executa o assistente (interativo) ou salva essas opções (segundo plano) antes de gravar. |
 | O arquivo tem um erro de sintaxe | `Load()` lança `InvalidOperationException` citando o arquivo. Na inicialização, a CLI se recusa a rodar e diz por quê. Com o gravador rodando, o recarregador registra "could not be read" uma vez e mantém as configurações atuais. |
 | Um valor está fora do intervalo | Na inicialização: recusado com as mensagens do validador. Com o gravador rodando: "is invalid, keeping the current one", registrado com todas as mensagens. |
 | Uma chave está escrita errado (`"Langauge"`) | Ignorada em silêncio (propriedades JSON desconhecidas são puladas); a configuração mantém o seu padrão. |

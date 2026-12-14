@@ -12,12 +12,13 @@ Pastas: [`tests/Earshot.Tests`](../../../../tests/Earshot.Tests) e
 
 ```
 tests/
-├── Earshot.Tests/                       ← Core e linha de comando: 439 [Fact]/[Theory] + 2 [LocalModelFact]
+├── Earshot.Tests/                       ← Core e linha de comando: 463 [Fact]/[Theory] + 2 [LocalModelFact]
 │   ├── Earshot.Tests.csproj             ← referencia Earshot.Core e Earshot.Cli (para o earshot.exe ser compilado junto dos testes)
 │   ├── Support/
 │   │   ├── AudioFactory.cs              ← áudio sintético: tons senoidais, "palavras", silêncio, como arquivos WAV de 16 kHz
 │   │   ├── CliRunner.cs                 ← roda o earshot.exe real num EARSHOT_HOME privado e lê a saída como texto
 │   │   ├── EngineHarness.cs             ← inicia um RecordingEngine para um teste, espera verificações e transcrições, para o motor
+│   │   ├── FakeFileServer.cs            ← um arquivo em localhost, servido como o download de um modelo: partes, quedas, pausas
 │   │   ├── FakeHttpServer.cs            ← um HttpListener em localhost que registra os pedidos (provedor de IA falso)
 │   │   ├── Fakes.cs                     ← fonte de microfone, gravador, transcritores, diarizador, títulos de janela e relógio falsos
 │   │   ├── TempDirectory.cs             ← uma pasta temporária única, apagada no fim (compartilhada com os testes do app)
@@ -27,13 +28,13 @@ tests/
 │   ├── Audio/ Cli/ Configuration/ Details/ Detection/ Diagnostics/ Diarization/
 │   ├── Output/ Pipeline/ Platform/ Retention/ Screenshots/ TaskDetection/ Transcription/ Updates/
 │   └── DurationsTests.cs
-└── Earshot.App.Tests/                   ← o app WPF: 72 [Fact]/[Theory]
+└── Earshot.App.Tests/                   ← o app WPF: 90 [Fact]/[Theory]
     ├── Earshot.App.Tests.csproj         ← UseWPF, referencia Earshot.Core e Earshot.App, faz link do TempDirectory.cs
     ├── Support/
-    │   ├── Fakes.cs                     ← StoppedEngine (nunca inicia um gravador), NoDialogs (todo diálogo responde "não")
+    │   ├── Fakes.cs                     ← StoppedEngine, StartingEngine, RecordingCli (nenhum gravador é iniciado de verdade), NoDialogs (todo diálogo responde "não")
     │   └── WpfApp.cs                    ← uma Application WPF numa thread STA própria, com os estilos reais do app
     ├── TestSetup.cs                     ← module initializer: os logs vão para %TEMP%\earshot-app-tests\logs
-    └── *Tests.cs                        ← detalhes, modelos, cliente do motor, executáveis, janela da frente, localização,
+    └── *Tests.cs                        ← conexão dos agentes, detalhes, modelos, cliente do motor, executáveis, janela da frente, localização,
                                            configurações, configuração inicial, estado, tarefas, tema, views
 ```
 
@@ -407,6 +408,10 @@ ainda confere se o SDK endereçou um host de provedor por HTTPS, e só então re
 Então um teste prova ao mesmo tempo "o pedido foi para `api.anthropic.com`" e "isto é o que ele continha". Veja
 [Detalhes das reuniões](../03-modules/core-details.md).
 
+O `FakeFileServer` (num arquivo próprio, com o mesmo jeito de achar uma porta) serve um arquivo como o Hugging Face faz,
+em partes (ranges). Ele pode derrubar a conexão no meio, segurar a resposta ou ignorar as partes, então o
+`ModelDownloaderTests` cobre um download retomado, um compartilhado e um recomeçado sem usar a rede.
+
 ### `TestVault`
 
 ```csharp
@@ -450,7 +455,8 @@ internal sealed class NoDialogs : IDialogs { /* ... */ }
 
 Os view-models do app conversam com o gravador através do `EngineClient` e com o usuário através do `IDialogs`. Esses
 dois tornam toda página segura para montar num teste: nenhum processo é iniciado, nenhuma janela modal trava a
-execução.
+execução. O `StartingEngine` (diz que iniciou) e o `RecordingCli` (anota os comandos que lhe pediram e responde o que o
+teste mandar) servem à primeira execução e aos botões *Conectar*.
 
 ### `WpfApp`: WPF numa thread STA
 
@@ -549,7 +555,7 @@ sozinha:
 | Coleção | Classes | Por quê |
 |---|---|---|
 | `"Static console"` (`StaticConsoleCollection`, `DisableParallelization = true`) | `ConfigWizardTests` | Eles substituem o `AnsiConsole.Console`, no qual todo comando escreve; precisam rodar sozinhos, sem nada mais em paralelo |
-| `"Language"` | `LocalizationTests`, `StateTests` | Ambos dependem do idioma atual do app (`Loc`), um estático: não podem rodar ao mesmo tempo |
+| `"Language"` | `LocalizationTests`, `StateTests`, `SetupDownloadTests`, `AgentLinkTests`, `DetailsTests`, `DownloadableModelTests`, `ViewsTests` | Mudam ou dependem do idioma atual do app (`Loc`), um estático: não podem rodar ao mesmo tempo |
 | `nameof(FrontWindowTests)` | `FrontWindowTests` | Muda o estático `FrontWindow.Name`; cada teste usa o seu próprio nome `Local\Earshot.Test.<guid>` |
 | class fixture `WpfApp` | `ViewsTests` | Uma `Application` WPF por processo |
 
@@ -558,7 +564,7 @@ sozinha:
 ## Catálogo das classes de teste
 
 As contagens são de atributos `[Fact]`/`[Theory]` por classe (uma `[Theory]` com várias linhas `[InlineData]` conta uma
-vez aqui, mas roda uma vez por linha). Total: **511** (439 no `Earshot.Tests`, 72 no `Earshot.App.Tests`), mais 2
+vez aqui, mas roda uma vez por linha). Total: **553** (463 no `Earshot.Tests`, 90 no `Earshot.App.Tests`), mais 2
 `[LocalModelFact]` que são pulados a não ser que estejam configurados.
 
 ### Áudio ([módulo](../03-modules/core-audio.md))
@@ -605,6 +611,8 @@ vez aqui, mas roda uma vez por linha). Total: **511** (439 no `Earshot.Tests`, 7
 | `TranscriptMergerTests` | 2 | Faixas intercaladas pelo tempo, segmentos consecutivos de um falante juntados; segmentos em branco descartados |
 | `EchoFilterTests` | 3 | Um segmento de "Me" que repete "Others" ao mesmo tempo é descartado; texto parecido em outro momento ou fala diferente sobreposta é mantido |
 | `ModelCatalogTests` | 3 | Modelos encontrados pelo nome ou pelo nome do arquivo; caminho explícito ganha; as URLs de download apontam para o repositório oficial |
+| `ModelDownloaderTests` | 8 | Um download que caiu continua de onde parou, conferido inteiro quando o hash é conhecido; recomeça quando o servidor não continua ou quando o arquivo no disco é grande demais; um segundo download do mesmo arquivo espera o primeiro, e assume se ele desistir; um erro do servidor não é salvo como se fosse o modelo |
+| `ModelRecommendationTests` | 1 | O modelo combina com a placa de vídeo |
 | `TranscriptLanguageTests` | 3 | O idioma configurado ganha; `auto` informa o idioma majoritário; `auto` sem detecção continua `auto` |
 | `AccuracyAndGpuTests` | 10 | Prompt = prompt inicial e depois o vocabulário; greedy e GPU automática são os padrões; validação de beam/dispositivo; GPUs lidas do log do whisper e uma GPU dedicada preferida; acrescentar/remover vocabulário; aviso de prompt longo demais; **o runtime CUDA bate com a versão do Whisper.net no `Directory.Packages.props`**, mora onde o Whisper.net procura, muda de lugar junto com os modelos |
 | `ChunkCacheTests` | 5 | Janelas e pedaços mantidos para as mesmas configurações, descartados para outras ou quando ilegíveis; a chave depende de cada configuração e é estável entre versões; gravado só quando muda; uma faixa pode ser lida enquanto é gravada |
@@ -682,7 +690,7 @@ está ausente, para que esses testes apareçam como *pulados* (e não passando e
 
 | Classe | Testes | O que ela prova |
 |---|---|---|
-| `HashedDownloadTests` (`Updates/HashedDownloadTests.cs`) | 3 | Salva o corpo e devolve o tamanho e o SHA-256, um megabyte por vez; para antes de escrever além do limite; um arquivo que precisa ser novo nunca é sobrescrito |
+| `HashedDownloadTests` (`Updates/HashedDownloadTests.cs`) | 4 | Salva o corpo e devolve o tamanho e o SHA-256, um megabyte por vez; para antes de escrever além do limite; um arquivo que precisa ser novo nunca é sobrescrito; um download que fica mudo falha em vez de travar |
 | `UpdateServiceTests` | 16 | Escolhe a release elegível mais nova (prereleases só quando o usuário opta); versões e saída do `sha256sum` interpretadas; download → verificação → instalação por renomeação; **rejeita um checksum que não bate, um checksum ilegível, um checksum não servido por HTTPS**; limpeza dos arquivos `.old`; segunda atualização enquanto o `.old` está em uso; o app ao lado da CLI também é atualizado, sem nunca bloquear a atualização da CLI; rodando a partir do código-fonte não dá para se autoatualizar |
 | `AfterUpdateTests` | 2 | O marcador `--after-update <pid>` é retirado, os outros argumentos ficam intocados |
 
@@ -690,10 +698,10 @@ está ausente, para que esses testes apareçam como *pulados* (e não passando e
 
 | Classe | Testes | O que ela prova |
 |---|---|---|
-| `SafeFileTests` (`Platform/SafeFileTests.cs`) | 5 | Deletes silenciosos (presente, ausente, em uso), delete de pasta, `Try`, escrita UTF-8 atômica sem BOM e sem sobras ([escritas atômicas de arquivo](../08-concepts/atomic-file-writes.md)) |
+| `SafeFileTests` (`Platform/SafeFileTests.cs`) | 7 | Deletes silenciosos (presente, ausente, em uso), delete de pasta, `Try`, escrita UTF-8 atômica sem BOM e sem sobras, tentada de novo enquanto alguém está lendo o arquivo ([escritas atômicas de arquivo](../08-concepts/atomic-file-writes.md)) |
 | `ShellTests` | 1 | Abrir algo que não existe é registrado no log, não lança exceção |
 | `StartupRegistrationTests` | 1 | O Earshot instalado mantém a entrada `Earshot`; uma cópia com a sua própria pasta ganha `Earshot.<hash>`; o nome de substituição para testes (commit `ffd3ac5`) |
-| `RetentionTests` (`Retention/RetentionTests.cs`) | 10 | Transcrições antigas apagadas, recentes mantidas; arquivos que o Earshot não escreveu nunca são tocados; gravações pendentes/com falha nunca apagadas; os acompanhantes vão junto com a sua transcrição; o dry run conta o mesmo; `0` dias mantém tudo; padrões de 30 dias; as listas de tarefas vão embora depois dos seus próprios dias (`TaskDetection.KeepDays`) mesmo quando as transcrições ficam |
+| `RetentionTests` (`Retention/RetentionTests.cs`) | 12 | Transcrições antigas apagadas, recentes mantidas; arquivos que o Earshot não escreveu nunca são tocados; gravações pendentes/com falha nunca apagadas; os acompanhantes vão junto com a sua transcrição; o dry run conta o mesmo; `0` dias mantém tudo; padrões de 30 dias, e uma instalação nova que mantém os textos e apaga só o áudio antigo; a configuração de uma versão anterior continua valendo o mesmo; as listas de tarefas vão embora depois dos seus próprios dias (`TaskDetection.KeepDays`) mesmo quando as transcrições ficam |
 | `HotkeyTests` (`Screenshots/ScreenshotTests.cs`) | 3 | Leitura e rejeição de atalhos; validado só quando as capturas de tela estão ligadas |
 | `ScreenshotTranscriptTests` | 5 | Capturas de tela posicionadas e com link (sinais de menor/maior para espaços), copiadas ao lado da transcrição, apagadas junto com as transcrições antigas |
 | `ToneTests` | 1 | Os sons de retorno são arquivos WAV curtos e válidos |
@@ -706,6 +714,8 @@ está ausente, para que esses testes apareçam como *pulados* (e não passando e
 |---|---|---|
 | `CommandTests` (`Cli/CommandTests.cs`) | 15 | Com o `CliRunner`: saída do `status`; validação do `recordings export`; o status de inicialização lê o seu próprio valor de registro; `models list`; entrada errada informada como os outros erros (commit `b66799f`); **uma opção digitada errado para o comando** (commit `95406e0`: `cleanup --dryrun` não apaga mais de verdade); comandos de controle sem gravador têm sucesso; `details key/models/run`; mover modelos e gravações |
 | `ConfigWizardTests` | 3 | O assistente faz cada pergunta em ordem (teclas roteirizadas num `TestConsole`), marca os modelos baixados, só move os modelos quando as respostas são válidas |
+| `ConnectTests` | 9 | `earshot connect` numa pasta de usuário de mentira: as configurações do Claude e do Codex recebem o Earshot e mantêm todo o resto; as que não podem ser lidas ou mudadas ficam como estão; remover desfaz; o Claude Code é conectado com o comando dele |
+| `RetentionTextTests` | 1 | O que o `earshot status` diz que é apagado, em cada combinação das configurações |
 | `CtrlCCancellationTests` | 3 | O Ctrl+C cancela o escopo atual, um segundo aperto termina o processo, tokens de fora também cancelam |
 | `DashboardWindowTests` | 2 | Uma janela do painel por vez (nome de objeto do kernel de teste); um gravador mais antigo nunca a faz reabrir |
 | `RunCommandTests` | 3 | O laço de status ao vivo redesenha depois de cada espera e uma vez no fim |
@@ -717,7 +727,7 @@ está ausente, para que esses testes apareçam como *pulados* (e não passando e
 
 | Classe | Testes | O que ela prova |
 |---|---|---|
-| `ViewsTests` | 6 (5 theories ×2 visuais + 1 fact) | Cada página e janela (*Tarefas* e *Tarefas com IA* incluídas) é montada e diagramada com os estilos reais em escuro/roxo e claro/laranja; **qualquer erro de binding do WPF faz o teste falhar**; toda linha de configuração tem ajuda; todo botão e item de lista tem um nome para leitores de tela; a paleta segue o tema; os estilos compartilhados (anel de ocupado, rótulo com ícone, indicação visual de foco) funcionam |
+| `ViewsTests` | 7 (5 theories ×2 visuais + 2 facts) | Cada página e janela (*Tarefas* e *Tarefas com IA* incluídas) é montada e diagramada com os estilos reais em escuro/roxo e claro/laranja; **qualquer erro de binding do WPF faz o teste falhar**; toda linha de configuração tem ajuda; todo botão e item de lista tem um nome para leitores de tela; a paleta segue o tema; os estilos compartilhados (anel de ocupado, rótulo com ícone, indicação visual de foco) funcionam; a primeira execução muda de idioma na hora |
 | `LocalizationTests` | 10 | Toda chave usada no XAML ou no C# existe; toda string tem inglês, português e espanhol com os mesmos placeholders; códigos de idioma; o idioma escolhido ganha do Windows |
 | `ThemeTests` | 7 | Segue o Windows até o usuário escolher; escolhas lembradas; arquivo danificado → padrões; qualquer cor de destaque continua legível; o contraste atende ao WCAG |
 | `SettingsTests` | 10 | Mudanças válidas salvas, inválidas desfeitas; banner de reinício; recarga das mudanças feitas pela CLI; as escolhas de áudio são mapeadas para a configuração |
@@ -727,6 +737,8 @@ está ausente, para que esses testes apareçam como *pulados* (e não passando e
 | `ExecutablesTests` | 2 | Uma janela atualizada (`.old`, `.old2`) encontra o seu arquivo instalado; o app e a CLI se encontram |
 | `FrontWindowTests` | 4 | Uma janela do Earshot por vez entre processos, com nomes de objetos do kernel de teste |
 | `SetupTests` | 4 | A primeira execução escreve os nomes dos falantes no idioma das reuniões |
+| `SetupDownloadTests` | 14 | A primeira execução, com um download falso: as configurações só são salvas depois dele; falhas são ditas e tentadas de novo; o que fica guardado, o assistente e os idiomas viram as configurações certas; os textos do progresso, de cada falha e do banner dos arquivos que faltam |
+| `AgentLinkTests` | 3 | O botão *Conectar* / *Desconectar* do Claude e do Codex |
 | `StateTests` | 4 | Como o arquivo de status é mostrado; as páginas que mostram o que muda (*Tarefas* e *Tarefas com IA* entre elas) se atualizam quando abertas |
 | `TasksTests` | 11 | Uma verificação que não muda nada do que é mostrado mantém os cartões; as tarefas das reuniões recentes mostradas como cartões; o prompt é escrito no idioma das reuniões, seja qual for o do app; enviar abre o app escolhido com o prompt, copia-o e marca a tarefa como enviada; o segundo botão envia para o outro app; os botões seguem as configurações, o principal primeiro; uma ferramenta do usuário vira um botão que abre o link dela com o prompt; sem o app só o prompt é copiado; descartar e restaurar é salvo; desligada ela diz isso, e ligá-la é salvo; um projeto é salvo assim que tem um nome e uma pasta |
 
@@ -824,8 +836,8 @@ dotnet test tests/Earshot.Tests --filter "FullyQualifiedName~LocalModelTests"
    <details><summary>Resposta</summary>O xUnit roda em threads MTA do thread pool, sem dispatcher; o WPF precisa de uma thread STA rodando um dispatcher, e um processo só pode ter uma <code>Application</code>. O <code>WpfApp</code> fornece essa thread e essa aplicação.</details>
 5. Como um erro de digitação num binding do WPF faz um teste falhar, já que o WPF nunca lança exceção por isso?
    <details><summary>Resposta</summary>O <code>InLook</code> conecta um <code>TraceListener</code> à <code>PresentationTraceSources.DataBindingSource</code> no nível Error e afirma que ele não coletou nenhuma linha.</details>
-6. Por que `LocalizationTests` e `StateTests` compartilham a coleção `"Language"`?
-   <details><summary>Resposta</summary>Ambos dependem do idioma atual do app, um estático; na mesma coleção, eles nunca rodam ao mesmo tempo.</details>
+6. Por que `LocalizationTests`, `StateTests` e outros compartilham a coleção `"Language"`?
+   <details><summary>Resposta</summary>Todos dependem do idioma atual do app, um estático; na mesma coleção, eles nunca rodam ao mesmo tempo.</details>
 7. Como os `ApiDetailsTests` provam que a chave só vai para o host do provedor, se o pedido na verdade chega em localhost?
    <details><summary>Resposta</summary>O handler <code>Guard</code> confere a URI original do SDK (HTTPS, host permitido, porta padrão) e só então a reescreve para o servidor falso. Um pedido que chega ao servidor falso, portanto, foi endereçado a um host permitido.</details>
 

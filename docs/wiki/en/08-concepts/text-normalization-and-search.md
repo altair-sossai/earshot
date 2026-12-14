@@ -123,7 +123,7 @@ These are acceptable for meeting search in Portuguese, Spanish and English, whic
    summary) contains **every** term.
 3. **Line ranking.** Each line gets a score = number of distinct terms it contains. The best lines (5 for MCP, 3
    for the CLI) are taken by score, ties by position, then shown in reading order.
-4. **No index.** Every search reads the files. With 30 days of retention that is a few dozen transcripts, and
+4. **No index.** Every search reads the files. A month of meetings is a few dozen transcripts, and
    the search stops after `limit` meetings. A search engine with an *inverted index* (term → list of
    documents) would scale to millions, at the cost of keeping the index in sync with the files.
 

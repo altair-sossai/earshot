@@ -119,12 +119,12 @@ configurações por máquina. Truncar serve bem para dar nomes; não serviria pa
 
 | Classe | O que faz com um hash | Link |
 |---|---|---|
-| `HashedDownload.ToFileAsync` | Calcula o SHA-256 de todo download enquanto o grava, com `IncrementalHash`; devolve hex em minúsculas | [Atualizações](../03-modules/core-updates.md#hasheddownload) |
+| `HashedDownload` | Calcula o SHA-256 de todo download enquanto o grava, com `IncrementalHash`; devolve hex em minúsculas | [Atualizações](../03-modules/core-updates.md#hasheddownload) |
 | `UpdateService.DownloadFileAsync` | Busca primeiro o `<asset>.sha256` por HTTPS; recusa um checksum ilegível; compara; apaga se não bater | [Atualizações](../03-modules/core-updates.md) |
 | `UpdateService.ParseChecksum` | Aceita o formato do `sha256sum`: primeira palavra, exatamente 64 dígitos hex | [Atualizações](../03-modules/core-updates.md) |
 | `release.yml` (passo Package) | `Get-FileHash -Algorithm SHA256`, grava `"<hash>  <file>"` para os dois executáveis e o instalador | [CI e release](../05-operations/02-ci-and-release.md) |
 | `CudaRuntime`, `DetailsSetup` | Comparam os downloads com hashes **fixados** no código-fonte | [Transcrição](../03-modules/core-transcription.md), [Detalhes das reuniões](../03-modules/core-details.md) |
-| `ModelDownloader` | Calcula o hash, mas o descarta; confere só o tamanho do modelo Whisper | [Transcrição](../03-modules/core-transcription.md) |
+| `ModelDownloader` | Não tem um hash com que comparar: confere só se o arquivo chegou inteiro (modelos Whisper e de pessoas) | [Transcrição](../03-modules/core-transcription.md) |
 | `EarshotPaths.InstanceName` | SHA-256 do caminho completo de `EARSHOT_HOME` em maiúsculas, primeiros 8 bytes → sufixo dos nomes de objetos do kernel, do prefixo do cofre e da entrada de inicialização | [Configuração](../03-modules/core-configuration.md#earshot_home-e-os-nomes-por-cópia) |
 | `CacheKey.For` | SHA-256 das configurações unidas com `\u001f`, primeiros 16 caracteres hex → chave dos caches de transcrição e diarização | [Auxiliares compartilhados](../03-modules/core-shared.md#jsoncachefile-icachedata-e-cachekey) |
 

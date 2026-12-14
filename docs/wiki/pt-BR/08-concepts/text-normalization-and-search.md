@@ -124,7 +124,7 @@ O [`TranscriptLibrary.Search`](../03-modules/core-output.md#search) se apoia nel
 3. **Ranking de linhas.** Cada linha ganha uma pontuação = número de termos distintos que contém. As melhores linhas
    (5 para o MCP, 3 para a CLI) são escolhidas pela pontuação, empates pela posição, e depois mostradas na ordem de
    leitura.
-4. **Sem índice.** Cada busca lê os arquivos. Com 30 dias de retenção, são algumas dezenas de transcrições, e a busca
+4. **Sem índice.** Cada busca lê os arquivos. Um mês de reuniões são algumas dezenas de transcrições, e a busca
    para depois de `limit` reuniões. Um motor de busca com *índice invertido* (termo → lista de documentos) escalaria
    para milhões, ao custo de manter o índice sincronizado com os arquivos.
 

@@ -11,6 +11,7 @@ Folder: [`src/Earshot.Core/`](../../../../src/Earshot.Core/) (files at the root 
 src/Earshot.Core/
 ├── AppInfo.cs           ← the product name and version, and the version parser used by updates
 ├── Durations.cs         ← "05:07" / "1:02:03": a meeting's length as people read it
+├── DownloadInterruptedException.cs ← a download that stopped halfway: trying again is enough
 ├── HashedDownload.cs    ← download to a file 1 MB at a time while computing SHA-256 (documented in Updates)
 ├── JsonCacheFile.cs     ← CacheKey (settings → short key), ICacheData, JsonCacheFile<T> (a JSON cache beside a track)
 ├── SafeFile.cs          ← delete without failing; write through a temporary file (atomic replace); UTF-8 without BOM
@@ -188,11 +189,15 @@ this meeting" question, `earshot status`, `retry`, `record` and `search`, and th
 
 File: [`HashedDownload.cs`](../../../../src/Earshot.Core/HashedDownload.cs)
 
-An `internal static` class with two methods: `ToFileAsync` (copy an HTTP response body to a file, 1 MB at a
-time, computing SHA-256 as it goes, with an optional size limit checked *before* each write) and `CreateClient`
-(an `HttpClient` with no timeout and a `User-Agent: Earshot/<version>` header, for large downloads). It is
+An `internal static` class with three methods: `ToFileAsync` (copy an HTTP response body to a file, 1 MB at a
+time, computing SHA-256 as it goes, with an optional size limit checked *before* each write), `ToStreamAsync` (the
+same into a file already open, which is how a model's download continues) and `CreateClient` (an `HttpClient` with no timeout and a `User-Agent: Earshot/<version>` header, for large downloads). It is
 explained line by line, with its four callers and what each checks, in
 [Updates → HashedDownload](core-updates.md#hasheddownload).
+
+[`DownloadInterruptedException`](../../../../src/Earshot.Core/DownloadInterruptedException.cs) (public, an
+`IOException`) is what it throws when the connection drops or nothing arrives for 60 seconds: the one download failure
+for which trying again is enough, so the app can say exactly that.
 
 ## SafeFile
 
@@ -233,7 +238,18 @@ internal static class SafeFile
     {
         var temp = path + ".tmp";
         File.WriteAllText(temp, text, Utf8NoBom);
-        File.Move(temp, path, overwrite: true);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, path, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (attempt < 20 && File.Exists(temp) && ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(10);
+            }
+        }
     }
 }
 ```
@@ -244,7 +260,7 @@ internal static class SafeFile
 | `TryDelete(path)` | `File.Delete`; `false` when the file system refused | A leftover `.new`, a locked `.old`: "try, and move on". `File.Delete` on a missing file does not throw, so "already gone" is `true`; a missing *folder* throws `DirectoryNotFoundException` (an `IOException`), so `false`. |
 | `TryDeleteDirectory(dir)` | Recursive delete when it exists | Staging folders, sessions |
 | `Try(action)` | Runs any file operation and turns `IOException`/`UnauthorizedAccessException` into `false` | Only file-system refusals are swallowed. A bug (`InvalidOperationException`, `NullReferenceException`...) still throws: "a bug is not hidden" (test `Try_reports_whether_the_file_system_allowed_the_operation`). |
-| `WriteAllTextAtomic(path, text)` | Writes `path.tmp`, then `File.Move(tmp, path, overwrite: true)` | A reader sees the old file or the new one, never half of it. |
+| `WriteAllTextAtomic(path, text)` | Writes `path.tmp`, then `File.Move(tmp, path, overwrite: true)`, tried again for a moment when Windows refuses | A reader sees the old file or the new one, never half of it. |
 
 ### Inside the atomic write
 
@@ -252,6 +268,11 @@ internal static class SafeFile
 the same volume (and `.tmp` is always in the same folder), this is a rename in the file system's metadata: the
 directory entry `config.json` switches from the old file's data to the new file's data in one step. There is no
 moment when `config.json` exists with only part of the new content.
+
+Windows refuses that rename while another program has the old file open (unless it was opened allowing deletion,
+which `File.ReadAllText` does not do): "Access is denied" or "used by another process". Reading a small JSON file takes
+an instant, so the move is tried again every 10 ms, at most 20 times (about 0.2 s). Before this, the save was simply lost, now and then, when the app
+read the task list at the very moment the recorder wrote it. A file that stays in use is still an error the caller sees.
 
 What it does **not** promise: durability after a power cut. The data of `.tmp` may still be in the operating
 system's cache when the rename happens; a sudden power loss can, in rare cases, leave an empty or old file.
@@ -263,7 +284,8 @@ Users of `WriteAllTextAtomic`: `ConfigStore.Save` (`config.json`), `JsonCacheFil
 `VoiceLibrary` (known voices), `MeetingDetails` (`.details.json`), `PauseState` (the pause file), the session
 store (each recording's `session.json`), `StatusFile` (the status the app and the dashboard read), and task
 detection: `TaskStore` (`tasks.json` and `<name>.tasks.json`, written by the recorder and the app, under a named
-mutex) and `TaskDetector` (the `live.md` the MCP tool `live_transcript` reads). See
+mutex) and `TaskDetector` (the `live.md` the MCP tool `live_transcript` reads); also `AgentConnector`, for the settings
+of Claude and Codex ([Agent skill](agent-skill.md#connecting-claude-and-codex-earshot-connect)). See
 [Task detection](core-task-detection.md).
 
 ## JsonCacheFile, ICacheData and CacheKey
@@ -558,6 +580,7 @@ Deletes `earshot-*.log` files not written for more than `keepDays` days. It is c
 | A cache file is corrupt | Logged as "Ignoring the transcription cache ...", treated as empty, overwritten at the next save. |
 | The settings changed between two transcriptions of the same track | New `CacheKey`, so the old cache is ignored and replaced. |
 | A crash happens during `WriteAllTextAtomic` | Either the old file is intact with a stray `.tmp` next to it, or the new file is in place. |
+| Another program is reading the file at the moment of `WriteAllTextAtomic` | The move is tried again for about 0.2 s; if the file is still in use, the exception reaches the caller. |
 | A meeting lasts 25 hours | `Durations.Short` shows `25:00:00`, not `1:00:00`. |
 
 ## Settings that affect this module
@@ -580,6 +603,8 @@ Deletes `earshot-*.log` files not written for more than `keepDays` days. It is c
 | | `Deleting_a_folder_removes_everything_in_it` | recursive delete; deleting again → `true` |
 | | `Try_reports_whether_the_file_system_allowed_the_operation` | `IOException`/`UnauthorizedAccessException` → `false`; other exceptions are rethrown |
 | | `An_atomic_write_replaces_the_file_in_utf8_without_a_bom_and_leaves_no_temporary_file` | no BOM, `Ação` round-trips, no `.tmp` left |
+| | `Writes_a_file_that_somebody_is_reading_at_that_moment` | a reader that lets go a moment later does not lose the save |
+| | `A_file_that_stays_in_use_is_said` | a file that stays open → the exception is thrown |
 | `LogMessageTests` ([LogMessageTests.cs](../../../../tests/Earshot.Tests/Diagnostics/LogMessageTests.cs)) | `A_model_load_is_read_back_from_its_log_line` | `ModelLoadLog.Message` and `Parse` agree |
 | | `The_dashboard_recognizes_the_engine_messages_it_colors` | `EngineEvents` messages are recognized by their own predicates |
 | `ChunkCacheTests` ([ChunkCacheTests.cs](../../../../tests/Earshot.Tests/Transcription/ChunkCacheTests.cs)) | `The_key_depends_on_every_setting_and_stays_the_same_across_versions` | the pinned key value, `null == ""`, separator safety; other tests in the class cover `JsonCacheFile` through `ChunkCache` |

@@ -62,8 +62,9 @@ Sem bot, sem conta, sem upload.
    padrão): um modelo de linguagem lê as falas recém-transcritas, cada tarefa que alguém pediu vira um cartão no
    aplicativo, e só um clique a abre no app do Codex ou do Claude com o prompt escrito, **não enviado**. Veja
    [Detecção de tarefas](../03-modules/core-task-detection.md).
-10. **Limpa** transcrições e gravações mais antigas que `Retention.Days` (padrão 30), e listas de tarefas mais
-    antigas que `TaskDetection.KeepDays` (padrão 30). Veja [Retenção](../03-modules/core-retention.md).
+10. **Limpa** gravações e MP3 mais antigos que `Retention.Days` (padrão 30), e listas de tarefas mais antigas que
+    `TaskDetection.KeepDays` (padrão 30). Uma instalação nova guarda as transcrições; dá para configurar que elas também
+    sejam apagadas. Veja [Retenção](../03-modules/core-retention.md).
 
 A história completa, passo a passo e com diagramas, está em [A vida de uma reunião](03-life-of-a-meeting.md).
 
@@ -190,6 +191,7 @@ aponta para um arquivo de configuração específico.
 | `earshot.exe.new`, `earshot.exe.old` | pasta de instalação | `UpdateService` | a próxima inicialização (limpeza) | A atualização sendo instalada / a versão anterior. |
 | Valor `Earshot` em `HKCU\...\CurrentVersion\Run` | registro | `StartupRegistration` | o Windows no logon | `"...\earshot.exe" run --background`. Veja [Registro do Windows](../08-concepts/windows-registry.md). |
 | Credencial `Earshot/<provider>` | Gerenciador de Credenciais | o aplicativo (`ApiKeyVault`) | `ApiDetails` | A chave de API de um provedor de IA. Veja [Gerenciador de Credenciais](../08-concepts/credential-manager.md). |
+| Uma entrada `earshot` em `claude_desktop_config.json`, `~\.claude.json` e `~\.codex\config.toml` | configurações do Claude e do Codex | [`AgentConnector`](../03-modules/agent-skill.md#conectar-o-claude-e-o-codex-earshot-connect), só quando você conecta um deles | Claude, Codex | Onde está o servidor MCP do Earshot. Uma cópia do arquivo fica ao lado (`.earshot-backup`), menos do `.claude.json`, que o próprio Claude Code muda; desconectar ou desinstalar tira a entrada. |
 
 > 🧪 **Experimente.** Veja os arquivos que uma cópia portátil criaria, sem mexer nos dados reais do seu Earshot:
 >
@@ -231,7 +233,7 @@ tarefas com um provedor) é escolha sua, assim como mandar uma tarefa para o app
 
 | O quê | Host (do código) | Quando | Verificado como |
 |---|---|---|---|
-| Modelos Whisper | `huggingface.co/ggerganov/whisper.cpp` (`ModelInfo.DownloadUri`) | Primeira execução, ou `earshot models download` | Tamanho comparado com `Content-Length` (sem hash fixado). |
+| Modelos Whisper | `huggingface.co/ggerganov/whisper.cpp` (`ModelInfo.DownloadUri`) | Primeira execução, ou `earshot models download` | Tamanho comparado com `Content-Length` (sem hash fixado). Um download interrompido continua. |
 | Modelo Silero VAD | pelo `WhisperGgmlDownloader` do Whisper.net | Primeira execução quando `Model.UseVad` | — |
 | Modelos de diarização | releases de `huggingface.co` e `github.com/k2-fsa/sherpa-onnx` (`ModelCatalog`) | Quando a diarização é ligada | — |
 | Runtime CUDA | `api.nuget.org`, `developer.download.nvidia.com` (`CudaRuntime`) | Só `earshot gpu install` | SHA-256 fixado. |
@@ -240,7 +242,7 @@ tarefas com um provedor) é escolha sua, assim como mandar uma tarefa para o app
 | Download da atualização | os arquivos da release (só HTTPS) | Quando existe uma versão mais nova e `Updates.AutoInstall` | SHA-256 do arquivo `.sha256` da release, quando ele é publicado. |
 | Texto da transcrição da reunião + vocabulário | `api.anthropic.com`, `api.openai.com`, `generativelanguage.googleapis.com` (`ApiDetails`) | Só com `Details.Provider` definido e uma chave salva | HTTPS; qualquer outro host é recusado. |
 | As falas recém-transcritas (e os `TaskDetection.ContextMinutes` antes delas), o título da reunião, os títulos das tarefas já encontradas, os nomes e palavras-chave dos seus projetos | Os mesmos três hosts (`TaskModels` → `ApiDetails`) | Enquanto uma reunião é gravada, a cada `TaskDetection.IntervalSeconds` (15 s), só com `TaskDetection.Enabled` e um provedor: `TaskDetection.Provider`, ou o padrão `summaries`, que segue `Details.Provider` | HTTPS; a mesma verificação de host. Com o modelo local, nada sai do computador. |
-| Nada mais | — | — | O `llama-server` roda com `--offline` e escuta só em `127.0.0.1`. O servidor MCP fala por stdio. Uma tarefa enviada a um agente é um link `codex://` ou `claude://` aberto pelo Windows quando você clica; o que esse app faz depois é com ele. |
+| Nada mais | — | — | O `llama-server` roda com `--offline` e escuta só em `127.0.0.1`. O servidor MCP fala por stdio; o que o Claude ou o Codex lê por ele vai para a empresa que os faz, quando você pede algo a eles. Uma tarefa enviada a um agente é um link `codex://` ou `claude://` aberto pelo Windows quando você clica; o que esse app faz depois é com ele. |
 
 > ⚠️ **Atenção.** "Verificado" acima quer dizer *integridade do download*, não *autenticidade do autor*: um
 > checksum publicado ao lado de um arquivo na mesma release protege contra um download quebrado, não contra uma

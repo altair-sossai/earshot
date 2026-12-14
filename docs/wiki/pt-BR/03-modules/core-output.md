@@ -568,8 +568,9 @@ public static IReadOnlyList<SearchHit> Search(string transcriptsDir, string quer
 5. `TotalMatches` conta toda linha com pelo menos um termo.
 6. Para depois de `Limit` reuniões.
 
-**Não há índice**: cada pesquisa lê os arquivos. Com a retenção em 30 dias, são algumas dezenas de arquivos; o
-`break` antecipado mantém rápidas as consultas comuns.
+**Não há índice**: cada pesquisa lê os arquivos. São algumas dezenas de arquivos quando as transcrições
+são apagadas depois de 30 dias, e mais a cada mês numa instalação nova, que as guarda para sempre; o `break` antecipado
+mantém rápidas as consultas comuns.
 
 ### `Normalize`: ignorando acentos e maiúsculas/minúsculas
 
@@ -662,7 +663,8 @@ await server.RunAsync(input, output, cancellationToken);
 - O status vem do `status.json` (escrito pelo gravador, outro processo).
 - UTF-8 sem BOM nas duas direções; `NewLine = "\n"` porque o protocolo é uma mensagem JSON por linha.
 - Quando o stdin **não** está redirecionado (uma pessoa digitou `earshot mcp` num terminal), ele mostra como
-  registrá-lo no Claude Code e numa configuração JSON de MCP, com o caminho real do executável, e sai.
+  conectá-lo: `earshot connect claude` ou `codex` e, para outras ferramentas, a entrada JSON de MCP com o caminho real do
+  executável. Depois sai.
 
 O construtor recebe `transcriptsDir`, uma função `status` opcional, uma função `now` opcional (os testes fixam
 o horário) e uma função `tasksEnabled` opcional (`null` = desligada). Como a pasta, `TaskDetection.Enabled` é lido

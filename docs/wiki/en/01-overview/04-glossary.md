@@ -68,12 +68,12 @@ browser's search (`Ctrl+F`) to find one.
 | **Recording** | Engine state, and session status, while audio is being captured. | [Pipeline](../03-modules/core-pipeline.md) |
 | **Restart budget** | `RestartBudget`: a lost capture may restart 20 times in a row; a minute of stable capture resets the count. | [Audio](../03-modules/core-audio.md) |
 | **Restart-only setting** | A setting the running loops are built on (`Trigger.Mode`, `PollSeconds`, `ChunkMinutes`, `Output.AudioDir`, `Screenshots.*`, `Updates.*`); applied at the next start. | [Configuration](../03-modules/core-configuration.md) |
-| **Retention** | Deleting transcripts and recordings older than `Retention.Days` (30), hourly; never untranscribed sessions. Task lists also go after `TaskDetection.KeepDays` (30). | [Retention](../03-modules/core-retention.md) |
+| **Retention** | Deleting recordings and MP3s older than `Retention.Days` (30), hourly, and transcripts too when `DeleteTranscripts` is on (off in a new install); never untranscribed sessions. Task lists also go after `TaskDetection.KeepDays` (30). | [Retention](../03-modules/core-retention.md) |
 | **Send target** | A button of each task card: `codex`, `claude` or the name of a tool of the user's (`TaskDetection.Tools`); `TaskDetectionOptions.SendTargets()` lists them, the main one (`Target`) first. A click opens it with the prompt written, never sent. | [Task detection](../03-modules/core-task-detection.md) |
 | **Session** | One recording: a folder in `Output.AudioDir` with `session.json` and its tracks (`SessionInfo`). | [Pipeline](../03-modules/core-pipeline.md) |
 | **Session id** | `yyyyMMdd-HHmmss-<app>` (plus `-2`, `-3`... on a clash): the session folder's name. | [Pipeline](../03-modules/core-pipeline.md) |
 | **Shared clock** | The one `Stopwatch` both tracks follow, so the same time means the same instant in `me.wav`, `others.wav` and the transcript. | [Audio](../03-modules/core-audio.md) |
-| **Skill** (agent skill) | `analyze-meeting`, a `SKILL.md` that teaches coding agents to turn a transcript into tasks; installed by `earshot skill install`. | [Agent skill](../03-modules/agent-skill.md) |
+| **Skill** (agent skill) | `analyze-meeting`, a `SKILL.md` that teaches coding agents to turn a transcript into tasks; installed by `earshot skill install` or `earshot connect`. | [Agent skill](../03-modules/agent-skill.md) |
 | **Sleep gap** | Two engine ticks more than 60 s apart (`SleepGapThreshold`): the computer slept, so the meeting ends where the gap began. | [Life of a meeting › Sleep](03-life-of-a-meeting.md#sleep-and-hibernation) |
 | **Stale status** | A `status.json` older than 5 s (`StatusSnapshot.StaleAfter`): treated as "not running". | [Architecture › The status](02-architecture.md#the-status-statusjson) |
 | **Start delay** | `Trigger.StartSeconds` (0): an app must hold the microphone this long before a session starts. | [Detection](../03-modules/core-detection.md) |

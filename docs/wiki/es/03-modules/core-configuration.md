@@ -121,8 +121,12 @@ Tres decisiones de diseño importan para el resto del módulo:
   en vivo (consulta [LiveConfig](#liveconfig)).
 - **Cada ajuste está a dos niveles de profundidad:** `Section.Key`. `ConfigPath` y `LiveConfig.Changed` dependen de ello.
   No existe `Section.Sub.Key`.
-- **Los valores por defecto son inicializadores de propiedades.** `new EarshotOptions()` es "los valores por defecto", y también lo es un archivo
-  que no existe o una clave que falta en el archivo (System.Text.Json deja el valor del inicializador cuando falta una clave).
+- **Los valores por defecto son inicializadores de propiedades.** `new EarshotOptions()` es "los valores por defecto", y también lo es
+  una clave que falta en el archivo (System.Text.Json deja el valor del inicializador cuando falta una clave).
+- **Una instalación nueva empieza de forma algo distinta.** `EarshotOptions.ForNewInstall()` son los valores por defecto con
+  `Retention.DeleteTranscripts = false` y `Retention.DeleteTranscriptAudio = true`: los textos se conservan para siempre y
+  solo se borra el audio antiguo. Eso es lo que significa un archivo que no existe. Los inicializadores se dejaron como
+  estaban, porque son lo que ya significa un archivo guardado por una versión anterior, o escrito a mano sin esas claves.
 
 Quién lee cada sección (cuando la necesita la próxima vez):
 
@@ -253,7 +257,10 @@ la carpeta real usa la forma `Expanded...`. `OutputFoldersTests` comprueba las d
 |---|---|---|---|---|---|
 | `Days` | `int` | `30` | Borrar los datos más antiguos que esto; 0 = conservar para siempre | 0–3650 | sí |
 | `DeleteTranscripts` | `bool` | `true` | Borrar transcripciones antiguas (solo archivos que escribió Earshot) | — | sí |
+| `DeleteTranscriptAudio` | `bool` | `false` | Borrar los MP3 junto a las transcripciones antiguas aunque las transcripciones se conserven | — | sí |
 | `DeleteAudio` | `bool` | `true` | Borrar grabaciones antiguas (nunca las pendientes) | — | sí |
+
+Una instalación nueva se guarda con `DeleteTranscripts = false` y `DeleteTranscriptAudio = true` (`ForNewInstall()`).
 
 #### `Screenshots` — `ScreenshotOptions`
 
@@ -394,7 +401,7 @@ public EarshotOptions Load()
 {
     if (!Exists)
     {
-        return new EarshotOptions();
+        return EarshotOptions.ForNewInstall();
     }
 
     try
@@ -416,7 +423,7 @@ public EarshotOptions Load()
 }
 ```
 
-1. **Sin archivo → valores por defecto.** Earshot funciona antes de cualquier configuración inicial; el asistente y `RunCommand.EnsureConfigExists`
+1. **Sin archivo → el punto de partida de una instalación nueva** (`ForNewInstall()`). Earshot funciona antes de cualquier configuración inicial; el asistente y `RunCommand.EnsureConfigExists`
    crean el archivo después.
 2. **Deserializar.** Las claves que faltan en el archivo conservan los valores por defecto de sus inicializadores. Las claves que el archivo tiene pero la
    clase no se **ignoran en silencio** (sin `UnmappedMemberHandling`), así que una errata como `"Langauge"`
@@ -1155,7 +1162,7 @@ quedarse con el nombre, pero solo un grabador escribe transcripciones a la vez.
 
 | Situación | Qué pasa |
 |---|---|
-| No hay `config.json` | `Load()` devuelve los valores por defecto. `RunCommand.EnsureConfigExists` ejecuta el asistente (interactivo) o guarda los valores por defecto (en segundo plano) antes de grabar. |
+| No hay `config.json` | `Load()` devuelve `ForNewInstall()`. `RunCommand.EnsureConfigExists` ejecuta el asistente (interactivo) o guarda esas opciones (en segundo plano) antes de grabar. |
 | El archivo tiene un error de sintaxis | `Load()` lanza `InvalidOperationException` nombrando el archivo. Al arrancar, la CLI se niega a ejecutarse y dice por qué. En marcha, el recargador registra "could not be read" una vez y mantiene los ajustes actuales. |
 | Un valor está fuera de rango | Al arrancar: se rechaza con los mensajes del validador. En marcha: "is invalid, keeping the current one", registrado con todos los mensajes. |
 | Una clave está mal escrita (`"Langauge"`) | Se ignora en silencio (las propiedades JSON desconocidas se omiten); el ajuste conserva su valor por defecto. |

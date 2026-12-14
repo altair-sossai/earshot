@@ -117,7 +117,9 @@ Um desinstalador precisa desfazer exatamente o que o instalador fez, e nada mais
 - remover a sua entrada do PATH **sem** mexer nas outras entradas (o `path.ps1` do Earshot mantém o resto do valor
   byte a byte, incluindo `%VARIABLES%` e o tipo do valor);
 - remover o iniciar-com-o-Windows só se ele apontar para esta instalação;
-- manter os dados do usuário, a menos que ele peça, e **nunca** apagar documentos que o usuário criou (o Earshot nunca
+- desfazer o que foi escrito em outros programas: a entrada do Earshot sai das configurações do Claude e do Codex, de novo
+  só se apontar para esta instalação;
+- manter os dados do usuário, a menos que ele peça, e **nunca** apagar documentos que o usuário criou (o do Earshot nunca
   apaga transcrições).
 
 ### Limites das instalações por usuário

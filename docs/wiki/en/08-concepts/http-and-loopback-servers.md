@@ -149,7 +149,7 @@ example, an `OPENAI_BASE_URL` environment variable pointing somewhere else
 
 - `HttpClient.Timeout` bounds a whole request. Earshot uses 20 minutes for the local server (a request on the
   processor with a big model can be slow), 5 minutes for the providers, and infinite for multi-GB downloads
-  (which report progress instead).
+  (which report progress instead, and fail when nothing arrives for a minute).
 - `SocketsHttpHandler.PooledConnectionLifetime = 5 min` (providers and updates) makes long-lived pooled
   connections close and reopen now and then, so a DNS change is noticed.
 
@@ -168,7 +168,7 @@ so a request reaching the fake proves it was addressed to an allowed host
 |---|---|
 | [`LlamaServer`](../03-modules/core-details.md#llamaserver) | Starts a loopback HTTP server (llama-server) on a free port with a one-time bearer key; polls `GET /health`; `POST /tokenize`; `POST /v1/chat/completions`. |
 | [`ApiDetails`](../03-modules/core-details.md#apidetails) and its `Guard` | HTTPS to three allowed hosts only; remembers the last status code to explain failures. |
-| [`DetailsSetup`](../03-modules/core-details.md#detailssetup), [`HashedDownload`](../03-modules/core-shared.md), `ModelDownloader`, `CudaRuntime` | Stream large HTTPS downloads and check their SHA-256 ([Cryptographic hash](cryptographic-hash.md)). |
+| [`DetailsSetup`](../03-modules/core-details.md#detailssetup), [`HashedDownload`](../03-modules/core-shared.md), `ModelDownloader`, `CudaRuntime` | Stream large HTTPS downloads. All but the Whisper, diarization and VAD models check their SHA-256 ([Cryptographic hash](cryptographic-hash.md)); `ModelDownloader` continues an interrupted one with the `Range` header ("send me from byte N on"), which the server answers with `206 Partial Content`. |
 | [`UpdateService`](../03-modules/core-updates.md) | Asks the GitHub API (`https://api.github.com/repos/…/releases`) for new versions. |
 | [`FakeHttpServer`](../../../../tests/Earshot.Tests/Support/FakeHttpServer.cs) | Loopback `HttpListener` that plays the providers (and GitHub) in tests. |
 

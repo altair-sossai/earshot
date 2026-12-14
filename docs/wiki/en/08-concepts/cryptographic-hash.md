@@ -116,12 +116,12 @@ not be fine for security.
 
 | Class | What it does with a hash | Link |
 |---|---|---|
-| `HashedDownload.ToFileAsync` | Computes SHA-256 of every download while writing it, with `IncrementalHash`; returns lowercase hex | [Updates](../03-modules/core-updates.md#hasheddownload) |
+| `HashedDownload` | Computes SHA-256 of every download while writing it, with `IncrementalHash`; returns lowercase hex | [Updates](../03-modules/core-updates.md#hasheddownload) |
 | `UpdateService.DownloadFileAsync` | Fetches `<asset>.sha256` over HTTPS first; refuses an unreadable checksum; compares; deletes on mismatch | [Updates](../03-modules/core-updates.md) |
 | `UpdateService.ParseChecksum` | Accepts `sha256sum` format: first word, exactly 64 hex digits | [Updates](../03-modules/core-updates.md) |
 | `release.yml` (Package step) | `Get-FileHash -Algorithm SHA256`, writes `"<hash>  <file>"` for both executables and the installer | [CI and release](../05-operations/02-ci-and-release.md) |
 | `CudaRuntime`, `DetailsSetup` | Compare downloads with hashes **pinned** in the source | [Transcription](../03-modules/core-transcription.md), [Meeting details](../03-modules/core-details.md) |
-| `ModelDownloader` | Computes the hash but discards it; checks only the size of the Whisper model | [Transcription](../03-modules/core-transcription.md) |
+| `ModelDownloader` | Has no hash to compare with: checks only that the whole file arrived (Whisper and speaker models) | [Transcription](../03-modules/core-transcription.md) |
 | `EarshotPaths.InstanceName` | SHA-256 of the upper-cased full `EARSHOT_HOME` path, first 8 bytes → suffix of kernel object names, the vault prefix and the startup entry | [Configuration](../03-modules/core-configuration.md#earshot_home-and-the-per-copy-names) |
 | `CacheKey.For` | SHA-256 of the settings joined with `\u001f`, first 16 hex characters → key of the transcription and diarization caches | [Shared helpers](../03-modules/core-shared.md#jsoncachefile-icachedata-and-cachekey) |
 

@@ -11,6 +11,7 @@ Carpeta: [`src/Earshot.Core/`](../../../../src/Earshot.Core/) (archivos en la ra
 src/Earshot.Core/
 ├── AppInfo.cs           ← el nombre y la versión del producto, y el parser de versiones que usan las actualizaciones
 ├── Durations.cs         ← "05:07" / "1:02:03": la duración de una reunión tal como la lee la gente
+├── DownloadInterruptedException.cs ← una descarga que paró a medias: basta con volver a intentarlo
 ├── HashedDownload.cs    ← descarga a un archivo 1 MB cada vez mientras calcula el SHA-256 (documentado en Actualizaciones)
 ├── JsonCacheFile.cs     ← CacheKey (ajustes → clave corta), ICacheData, JsonCacheFile<T> (una caché JSON junto a una pista)
 ├── SafeFile.cs          ← borrar sin fallar; escribir a través de un archivo temporal (sustitución atómica); UTF-8 sin BOM
@@ -188,11 +189,15 @@ this meeting", `earshot status`, `retry`, `record` y `search`, y las páginas In
 
 Archivo: [`HashedDownload.cs`](../../../../src/Earshot.Core/HashedDownload.cs)
 
-Una clase `internal static` con dos métodos: `ToFileAsync` (copia el cuerpo de una respuesta HTTP a un archivo, 1 MB cada
-vez, calculando el SHA-256 sobre la marcha, con un límite de tamaño opcional que se comprueba *antes* de cada escritura) y `CreateClient`
-(un `HttpClient` sin timeout y con una cabecera `User-Agent: Earshot/<version>`, para descargas grandes). Se
+Una clase `internal static` con tres métodos: `ToFileAsync` (copia el cuerpo de una respuesta HTTP a un archivo, 1 MB cada
+vez, calculando el SHA-256 sobre la marcha, con un límite de tamaño opcional que se comprueba *antes* de cada escritura), `ToStreamAsync`
+(lo mismo a un archivo ya abierto, que es como continúa la descarga de un modelo) y `CreateClient` (un `HttpClient` sin timeout y con una cabecera `User-Agent: Earshot/<version>`, para descargas grandes). Se
 explica línea por línea, con sus cuatro llamadores y lo que comprueba cada uno, en
 [Actualizaciones → HashedDownload](core-updates.md#hasheddownload).
+
+[`DownloadInterruptedException`](../../../../src/Earshot.Core/DownloadInterruptedException.cs) (pública, una
+`IOException`) es lo que lanza cuando se corta la conexión o no llega nada en 60 segundos: el único fallo de descarga
+en el que basta con volver a intentarlo, para que la app pueda decir exactamente eso.
 
 ## SafeFile
 
@@ -233,7 +238,18 @@ internal static class SafeFile
     {
         var temp = path + ".tmp";
         File.WriteAllText(temp, text, Utf8NoBom);
-        File.Move(temp, path, overwrite: true);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, path, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (attempt < 20 && File.Exists(temp) && ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(10);
+            }
+        }
     }
 }
 ```
@@ -244,7 +260,7 @@ internal static class SafeFile
 | `TryDelete(path)` | `File.Delete`; `false` cuando el sistema de archivos se negó | Un `.new` sobrante, un `.old` bloqueado: "intenta y sigue". `File.Delete` sobre un archivo que no existe no lanza excepción, así que "ya no está" es `true`; una *carpeta* que no existe lanza `DirectoryNotFoundException` (una `IOException`), así que `false`. |
 | `TryDeleteDirectory(dir)` | Borrado recursivo cuando existe | Carpetas de preparación (staging), sesiones |
 | `Try(action)` | Ejecuta cualquier operación de archivo y convierte `IOException`/`UnauthorizedAccessException` en `false` | Solo se tragan las negativas del sistema de archivos. Un bug (`InvalidOperationException`, `NullReferenceException`...) sigue lanzando: "a bug is not hidden" (prueba `Try_reports_whether_the_file_system_allowed_the_operation`). |
-| `WriteAllTextAtomic(path, text)` | Escribe `path.tmp`, después `File.Move(tmp, path, overwrite: true)` | Un lector ve el archivo viejo o el nuevo, nunca la mitad. |
+| `WriteAllTextAtomic(path, text)` | Escribe `path.tmp`, después `File.Move(tmp, path, overwrite: true)`, que se reintenta un momento cuando Windows se niega | Un lector ve el archivo viejo o el nuevo, nunca la mitad. |
 
 ### Por dentro de la escritura atómica
 
@@ -252,6 +268,12 @@ internal static class SafeFile
 el mismo volumen (y `.tmp` está siempre en la misma carpeta), esto es un renombrado en los metadatos del sistema de archivos: la
 entrada de directorio `config.json` pasa de los datos del archivo viejo a los datos del archivo nuevo en un solo paso. No hay ningún
 momento en que `config.json` exista solo con una parte del contenido nuevo.
+
+Windows rechaza ese renombrado mientras otro programa tiene abierto el archivo viejo (salvo que lo haya abierto
+permitiendo el borrado, cosa que `File.ReadAllText` no hace): "Acceso denegado" o "en uso por otro proceso". Leer un
+JSON pequeño es cosa de un instante, así que el renombrado se reintenta cada 10 ms, como mucho 20 veces (unos 0,2 s).
+Antes de esto, de vez en cuando el guardado simplemente se perdía, cuando la app leía la lista de tareas justo en el
+momento en que el grabador la escribía. Un archivo que sigue en uso sigue siendo un error que ve quien llama.
 
 Lo que **no** promete: durabilidad tras un corte de luz. Los datos de `.tmp` pueden seguir en la caché del sistema
 operativo cuando ocurre el renombrado; una pérdida repentina de energía puede, en casos raros, dejar un archivo vacío o viejo.
@@ -263,7 +285,8 @@ Usuarios de `WriteAllTextAtomic`: `ConfigStore.Save` (`config.json`), `JsonCache
 `VoiceLibrary` (voces conocidas), `MeetingDetails` (`.details.json`), `PauseState` (el archivo de pausa), el almacén de
 sesiones (el `session.json` de cada grabación), `StatusFile` (el estado que leen la app y el panel) y la detección
 de tareas: `TaskStore` (`tasks.json` y `<nombre>.tasks.json`, que escriben el grabador y la app, bajo un mutex con
-nombre) y `TaskDetector` (el `live.md` que lee la herramienta MCP `live_transcript`). Consulta
+nombre) y `TaskDetector` (el `live.md` que lee la herramienta MCP `live_transcript`); y también `AgentConnector`, para los
+ajustes de Claude y Codex ([Skill para agentes](agent-skill.md#conectar-claude-y-codex-earshot-connect)). Consulta
 [Detección de tareas](core-task-detection.md).
 
 ## JsonCacheFile, ICacheData y CacheKey
@@ -558,6 +581,7 @@ Borra los archivos `earshot-*.log` que no se han escrito en más de `keepDays` d
 | Un archivo de caché está corrupto | Se registra como "Ignoring the transcription cache ...", se trata como vacío y se sobrescribe en el siguiente guardado. |
 | Los ajustes cambiaron entre dos transcripciones de la misma pista | Nueva `CacheKey`, así que la caché vieja se ignora y se sustituye. |
 | Hay un fallo durante `WriteAllTextAtomic` | O el archivo viejo está intacto con un `.tmp` suelto al lado, o el archivo nuevo está en su sitio. |
+| Otro programa está leyendo el archivo en el momento de `WriteAllTextAtomic` | El renombrado se reintenta durante unos 0,2 s; si el archivo sigue en uso, la excepción llega a quien llama. |
 | Una reunión dura 25 horas | `Durations.Short` muestra `25:00:00`, no `1:00:00`. |
 
 ## Ajustes que afectan a este módulo
@@ -580,6 +604,8 @@ Borra los archivos `earshot-*.log` que no se han escrito en más de `keepDays` d
 | | `Deleting_a_folder_removes_everything_in_it` | borrado recursivo; borrar otra vez → `true` |
 | | `Try_reports_whether_the_file_system_allowed_the_operation` | `IOException`/`UnauthorizedAccessException` → `false`; las demás excepciones se relanzan |
 | | `An_atomic_write_replaces_the_file_in_utf8_without_a_bom_and_leaves_no_temporary_file` | sin BOM, `Ação` se conserva en el ida y vuelta, no queda ningún `.tmp` |
+| | `Writes_a_file_that_somebody_is_reading_at_that_moment` | un lector que suelta el archivo un momento después no hace perder el guardado |
+| | `A_file_that_stays_in_use_is_said` | un archivo que sigue abierto → se lanza la excepción |
 | `LogMessageTests` ([LogMessageTests.cs](../../../../tests/Earshot.Tests/Diagnostics/LogMessageTests.cs)) | `A_model_load_is_read_back_from_its_log_line` | `ModelLoadLog.Message` y `Parse` coinciden |
 | | `The_dashboard_recognizes_the_engine_messages_it_colors` | los mensajes de `EngineEvents` se reconocen con sus propios predicados |
 | `ChunkCacheTests` ([ChunkCacheTests.cs](../../../../tests/Earshot.Tests/Transcription/ChunkCacheTests.cs)) | `The_key_depends_on_every_setting_and_stays_the_same_across_versions` | el valor fijado de la clave, `null == ""`, la seguridad del separador; las demás pruebas de la clase cubren `JsonCacheFile` a través de `ChunkCache` |

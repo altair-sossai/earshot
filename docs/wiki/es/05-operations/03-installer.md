@@ -11,7 +11,7 @@ Carpeta: [`installer/`](../../../../installer)
 
 ```
 installer/
-├── earshot.nsi   ← el script de NSIS: lo que hacen earshot-setup.exe y uninstall.exe (280 líneas)
+├── earshot.nsi   ← el script de NSIS: lo que hacen earshot-setup.exe y uninstall.exe (298 líneas)
 ├── build.ps1     ← encuentra/instala NSIS, compila earshot.nsi y, en la CI, instala + comprueba + desinstala el resultado
 └── path.ps1      ← agrega o quita la carpeta de instalación del PATH del usuario sin alterar nada más
 ```
@@ -103,7 +103,7 @@ para leer `earshot.nsi`:
 ### Encabezado y ajustes globales (líneas 1–16)
 
 ```nsis
-; Build:  makensis /DVERSION=1.2.3 /DEXE=path\to\earshot.exe [/DAPPEXE=path\to\earshot-app.exe] /DOUTFILE=path\to\earshot-setup.exe installer\earshot.nsi
+; Build:  makensis /INPUTCHARSET UTF8 /DVERSION=1.2.3 /DEXE=path\to\earshot.exe [/DAPPEXE=path\to\earshot-app.exe] /DOUTFILE=path\to\earshot-setup.exe installer\earshot.nsi
 ; ...
 ; Silent:  earshot-setup.exe /S [/D=C:\other\folder]     (the folder must be the last argument)
 ;          uninstall.exe /S                              (keeps settings, models and recordings)
@@ -118,7 +118,8 @@ SetCompressor /SOLID lzma
 - El encabezado documenta el comando de build y los **switches silenciosos**. `/S` (silencioso) y `/D=` (carpeta de
   instalación) vienen incorporados en todo instalador NSIS; `/D=` tiene que ir al final porque puede contener espacios
   y no va entre comillas. `/DELETEDATA` es propio de Earshot (ver `un.onInit` más abajo).
-- `Unicode true`: un instalador Unicode, así funcionan los acentos del portugués y cualquier nombre de carpeta.
+- `Unicode true`: un instalador Unicode, así funcionan los acentos del portugués y del español y cualquier nombre de carpeta.
+  El propio script también tiene que leerse como UTF-8: es el `/INPUTCHARSET UTF8` del comando de compilación.
 - `ManifestDPIAware true`: el instalador le dice a Windows que maneja DPI alto, así su texto no se ve borroso.
 - **`RequestExecutionLevel user`**: el manifiesto del instalador **no** pide elevación. Windows nunca muestra el
   aviso de UAC (administrador). Esto es lo que lo convierte en un instalador por usuario; también significa que el
@@ -227,7 +228,7 @@ antes se le agrega un `-` para que un `0.1.36` simple (sin `-`) también coincid
 `0.2.0-rc.1` → `0.2.0.0`. Los campos de texto conservan la versión completa. `ProductName` = `Earshot` es lo que
 comprueba la restricción `product-name` de SignPath cuando se firma el instalador ([CI y release](02-ci-and-release.md)).
 
-### Páginas e idiomas (líneas 72–116)
+### Páginas e idiomas (líneas 72–127)
 
 ```nsis
 ; No folder page: %LOCALAPPDATA%\Programs\Earshot suits everyone (and /D= still picks another folder).
@@ -251,23 +252,23 @@ comprueba la restricción `product-name` de SignPath cuando se firma el instalad
 
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "PortugueseBR"
+!insertmacro MUI_LANGUAGE "Spanish"
 ```
 
 - **Instalación:** Bienvenida → progreso (InstFiles) → Finalizar. Sin página de licencia, sin página de carpeta, sin
   componentes (commit `7671a95`: "no folder or license page (Next, Next, Finish; /D= still picks another folder)").
-- La página Finalizar tiene dos casillas: **Open Earshot** (`MUI_FINISHPAGE_RUN`, marcada por defecto, llama a
-  `Launch`) y **Read the user guide** (`SHOWREADME`, desmarcada, llama a `OpenManual`). Los defines `MUI_*` colocados
+- La página Finalizar tiene dos casillas: **Abrir Earshot** (`MUI_FINISHPAGE_RUN`, marcada por defecto, llama a
+  `Launch`) y **Leer el manual de uso** (`SHOWREADME`, desmarcada, llama a `OpenManual`). Los defines `MUI_*` colocados
   antes de la macro de una página configuran esa página.
-- **Desinstalación:** Confirmar → **Componentes** (la única casilla opcional, "Also delete settings, models, voices
-  and recordings") → progreso → Finalizar.
-- Dos idiomas. Cada línea `LangString` da un texto por idioma; `$(WelcomeText)` elige el correcto en tiempo de
-  ejecución. El texto de bienvenida promete que "a meeting being recorded is kept and transcribed afterwards"; el
-  texto final dice que el primer arranque descarga el modelo de voz "(about 1 GB)". El enlace al manual apunta a
-  `docs/manual.md` o a `docs/manual.pt-BR.md`.
+- **Desinstalación:** Confirmar → **Componentes** (la única casilla opcional, "Borrar también la configuración, los
+  modelos, las voces y las grabaciones") → progreso → Finalizar.
+- Tres idiomas: inglés, portugués de Brasil y español. Cada línea `LangString` da un texto por idioma; `$(WelcomeText)`
+  elige el correcto en tiempo de ejecución. El texto de bienvenida promete que "una reunión que se esté grabando se guarda
+  y se transcribe después"; el final dice que "tres pasos rápidos lo preparan todo y se descarga el reconocimiento de voz
+  (cerca de 1 GB, solo una vez)". Es corto a propósito: la página corta lo que no cabe encima de sus dos casillas. El
+  enlace al manual apunta al manual en ese idioma.
 
-> ⚠️ **Cuidado.** No hay textos del instalador en español, aunque el programa en sí está traducido al español.
-
-### La macro `StopEarshot` (líneas 118–132)
+### La macro `StopEarshot` (líneas 129–143)
 
 ```nsis
 Var WasRunning
@@ -327,7 +328,7 @@ return 0;
 Así que la macro devuelve `1` solo para "Earshot stopped.". "Earshot is not running." y "still finishing" dan `0`. La
 comprobación depende del texto en inglés del CLI (los mensajes del CLI no se traducen, así que hoy se cumple).
 
-### La macro `UserPath` (líneas 134–142)
+### La macro `UserPath` (líneas 145–153)
 
 ```nsis
 ; Adds or removes the install folder in the user's PATH, so "earshot ..." works in any new terminal. Done by
@@ -355,7 +356,7 @@ comprobación depende del texto en inglés del CLI (los mensajes del CLI no se t
   nuevo. `/TIMEOUT=5000`: no esperar más de 5 s a una ventana colgada. Las terminales ya abiertas conservan su PATH
   anterior.
 
-### La sección `-Install` (líneas 144–191)
+### La sección `-Install` (líneas 155–205)
 
 ```nsis
 Section "-Install"
@@ -391,6 +392,9 @@ Section "-Install"
 
 ```nsis
   CreateDirectory "$SMPROGRAMS\${APP}"
+  ; Their names are in the language of the installer, which an update can bring in another one.
+  Delete "$SMPROGRAMS\${APP}\*.lnk"
+  Delete "$SMPROGRAMS\${APP}\*.url"
   CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\${SHORTCUT_EXE}" "" "$INSTDIR\${SHORTCUT_EXE}" 0
   WriteINIStr "$SMPROGRAMS\${APP}\$(ManualName).url" "InternetShortcut" "URL" "$(ManualUrl)"
   CreateShortcut "$SMPROGRAMS\${APP}\$(UninstallName).lnk" "$INSTDIR\uninstall.exe"
@@ -402,8 +406,10 @@ Section "-Install"
 
 - `$SMPROGRAMS` es la carpeta de programas del menú Inicio **del usuario**
   (`%APPDATA%\Microsoft\Windows\Start Menu\Programs`), porque el instalador no está elevado. Tres entradas: *Earshot*
-  (la aplicación), el manual de uso y *Uninstall Earshot*.
+  (la aplicación), el manual de uso y *Desinstalar Earshot*.
   `CreateShortcut <lnk> <target> <args> <icon file> <icon index>`.
+  Las entradas viejas se borran antes: sus nombres están en el idioma del instalador, así que una actualización en otro
+  idioma dejaría las dos.
 - El manual de uso es un **acceso directo de Internet**: un archivo `.url` es un archivo INI con una sección
   `[InternetShortcut]` y una clave `URL=`, que `WriteINIStr` escribe directamente.
 - Un acceso directo a la aplicación en el escritorio.
@@ -454,7 +460,7 @@ En una instalación **silenciosa** (sin página Finalizar) que cerró un Earshot
 segundo plano (icono junto al reloj). En una instalación interactiva, lo hace la casilla "Open Earshot" de la página
 Finalizar.
 
-### `Launch` y `OpenManual` (líneas 193–213)
+### `Launch` y `OpenManual` (líneas 207–227)
 
 ```nsis
 Function Launch
@@ -488,7 +494,7 @@ FunctionEnd
   compila, pero nunca se alcanza.
 - `ExecShell "open" <url>` abre el navegador predeterminado.
 
-### La sección `-un.Program` (líneas 215–245)
+### La sección `-un.Program` (líneas 229–263)
 
 ```nsis
 Section "-un.Program"
@@ -526,6 +532,16 @@ actual" de PowerShell). Las comillas invertidas delimitan el string de NSIS porq
 la ventana es seguro: el grabador es un proceso aparte (`earshot.exe`), ya detenido más arriba.
 
 ```nsis
+  ; Claude and Codex no longer look for the meetings here (only the entries that point to this installation).
+  nsExec::Exec '"$INSTDIR\earshot.exe" connect all --remove'
+  Pop $0
+```
+
+Deshace [`earshot connect`](../03-modules/agent-skill.md#conectar-claude-y-codex-earshot-connect), mientras `earshot.exe`
+todavía existe: la entrada de Earshot sale de la configuración de Claude y de Codex, y todo lo demás se queda. El
+resultado se ignora: un fallo aquí no detiene la desinstalación.
+
+```nsis
   Delete "$INSTDIR\earshot.exe"
   Delete "$INSTDIR\earshot.exe.old*"
   Delete "$INSTDIR\earshot-app.exe"
@@ -551,7 +567,7 @@ SectionEnd
   de un usuario cuando la carpeta de instalación se eligió mal.)
 - Los accesos directos, App Paths y la entrada de desinstalación van al final.
 
-### La sección `SecData`: borrado opcional de datos (líneas 247–266)
+### La sección `SecData`: borrado opcional de datos (líneas 265–284)
 
 ```nsis
 ; Unticked by default (and in a silent uninstall). Transcripts are never deleted: they may be anywhere.
@@ -589,7 +605,7 @@ SectionEnd
   `Documents\Earshot\Transcripts`). Los modelos o grabaciones movidos a una carpeta personalizada desde los ajustes
   tampoco se borran (README: "logs and recordings kept in the default place").
 
-### `un.onInit` y la descripción (líneas 268–280)
+### `un.onInit` y la descripción (líneas 286–298)
 
 ```nsis
 Function un.onInit
@@ -768,7 +784,8 @@ if (-not $makensis) {
 $exePath = (Resolve-Path $Exe).Path
 New-Item -ItemType Directory -Force (Split-Path -Parent $Out) | Out-Null
 $outPath = Join-Path (Resolve-Path (Split-Path -Parent $Out)).Path (Split-Path -Leaf $Out)
-$defines = @("-DVERSION=$Version", "-DEXE=$exePath", "-DOUTFILE=$outPath")
+# The script is UTF-8 without a BOM: without saying so, makensis reads it as ANSI and the accents come out broken.
+$defines = @('-INPUTCHARSET', 'UTF8', "-DVERSION=$Version", "-DEXE=$exePath", "-DOUTFILE=$outPath")
 if ($AppExe) { $defines += "-DAPPEXE=$((Resolve-Path $AppExe).Path)" }
 & $makensis -V2 @defines (Join-Path $PSScriptRoot 'earshot.nsi')
 if ($LASTEXITCODE -ne 0) { throw "makensis failed ($LASTEXITCODE)" }
@@ -778,6 +795,8 @@ Write-Host "Built $outPath ($([math]::Round((Get-Item $outPath).Length / 1MB)) M
 - **Rutas absolutas.** `makensis` resuelve las rutas relativas respecto de la carpeta del archivo `.nsi`
   (`installer\`), no de la carpeta actual de quien lo llama, así que primero se convierten todas las rutas en
   absolutas. La carpeta de salida se crea si hace falta.
+- **`-INPUTCHARSET UTF8`.** `earshot.nsi` no tiene BOM; sin esto, `makensis` lo lee como ANSI y los textos en portugués
+  y español salen con los acentos rotos (commit `e4b361f`).
 - `@defines` es **splatting**: cada elemento del array se convierte en un argumento.
 - `-V2`: nivel de detalle 2 (solo advertencias y errores).
 - Un código de salida distinto de cero de `makensis` lanza una excepción; los programas nativos no activan
@@ -894,7 +913,8 @@ Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\ears
 | El PATH del usuario tiene 3000 caracteres | Sin problema: `path.ps1` maneja cualquier longitud (NSIS cortaría en 1024) |
 | El PATH contiene `%USERPROFILE%\bin` | Se conserva sin expandir, y el valor sigue siendo `REG_EXPAND_SZ` |
 | La ruta de la carpeta de instalación contiene un `'` (por ejemplo, un nombre de usuario con apóstrofo) | El string `-like '...'` de PowerShell del desinstalador se rompe, así que una ventana de la aplicación abierta no se cierra (y su exe no se puede borrar). Registrado en los hallazgos |
-| El usuario marca "Also delete..." con `EARSHOT_HOME` definida en su entorno | Se borran los datos bajo esa carpeta en lugar de las carpetas por defecto |
+| El usuario marca "Borrar también..." con `EARSHOT_HOME` definida en su entorno | Se borran los datos bajo esa carpeta en lugar de las carpetas por defecto |
+| Claude o Codex está conectado a otra copia de Earshot | Su entrada se queda: el desinstalador solo quita la que apunta a esta instalación |
 | Iniciar con Windows lo activó una copia con su propio `EARSHOT_HOME` | El valor de esa copia se llama `Earshot.<hash>`; el desinstalador solo mira `Earshot` |
 | SmartScreen avisa "Windows protected your PC" ("Windows protegió su PC") | El instalador todavía no está firmado ([Firma de código](../08-concepts/code-signing.md)); el README indica a los usuarios que hagan clic en *More info → Run anyway* (*Más información → Ejecutar de todas formas*) |
 

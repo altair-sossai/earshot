@@ -12,7 +12,7 @@ src/Earshot.App/
 ├── ViewModels/
 │   ├── Common.cs               ← Choice<T>, EngineKind, StatusMonitor (consulta o status.json), Notifier (toast + banner de reinício), IPageShown, SettingsPage
 │   ├── MainViewModel.cs        ← NavItem, MainViewModel: barra lateral, página atual, rodapé, banners, atualizações, reabertura
-│   ├── SetupViewModel.cs       ← primeira execução: idioma, modelo, pasta, pessoas que falam, inicialização; downloads; inicia o gravador
+│   ├── SetupViewModel.cs       ← AssistantChoice, SetupViewModel: primeira execução em três passos, com o download por trás; inicia o gravador
 │   ├── HomeViewModel.cs        ← QueueItem, HomeViewModel: o que o Earshot está fazendo agora, fila, falhas, reuniões recentes
 │   ├── MeetingsViewModel.cs    ← FoundLine, MeetingItem, MeetingsViewModel: lista e pesquisa de reuniões passadas
 │   ├── RecordingViewModel.cs   ← iniciar com o Windows, gatilho, tempos, apps ignorados, microfone, capturas de tela
@@ -23,6 +23,7 @@ src/Earshot.App/
 │   ├── VoicesViewModel.cs      ← VoiceItem, VoicesViewModel: vozes conhecidas, ensinar a partir de uma reunião ou de um arquivo, remover
 │   ├── AiViewModel.cs          ← LanguageModelItem, ProviderChoice, ApiModelChoice, AiState, KeyCheck, AiViewModel
 │   ├── AiSections.cs           ← AiSection, ApiKeySection, ApiModelPicker, LocalModels, DescribeAllSection, AgentsSection
+│   ├── AgentLink.cs            ← Claude ou Codex: conectado ou não, e o botão que muda isso
 │   ├── TasksViewModel.cs       ← TasksState, TaskCard, SendButton, TaskMeeting, TasksStatus, TasksViewModel: os cards das tarefas detectadas
 │   ├── TaskSettingsViewModel.cs ← ProjectRow, ToolRow, TaskSettingsViewModel: a página de configuração "Tarefas com IA"
 │   ├── FilesViewModel.cs       ← pasta das transcrições, áudio guardado, retenção, configuração e logs
@@ -30,7 +31,8 @@ src/Earshot.App/
 │   └── AboutViewModel.cs       ← versão e links
 └── Views/
     ├── MainWindow.xaml(.cs)    ← MetroWindow: barra lateral, banners, área da página, toast, rodapé
-    ├── SetupWindow.xaml(.cs)   ← a janela da primeira execução
+    ├── SetupWindow.xaml(.cs)   ← a janela da primeira execução; refaz o conteúdo quando o idioma muda
+    ├── SetupView.xaml(.cs)     ← esse conteúdo: os três passos e a linha com o download e os botões
     ├── HomeView.xaml           ← card "Agora", fila, falhas, reuniões recentes
     ├── MeetingsView.xaml       ← pesquisa, período, lista de cards de reunião
     ├── RecordingView.xaml, TranscriptionView.xaml, ModelsView.xaml, PeopleView.xaml, FilesView.xaml,
@@ -41,7 +43,7 @@ src/Earshot.App/
     └── AboutView.xaml          ← logo, versão, privacidade, links, créditos
 ```
 
-Todo `*.xaml.cs`, exceto `AiView.xaml.cs`, contém apenas `InitializeComponent()`.
+O `*.xaml.cs` de toda página, exceto `AiView.xaml.cs`, contém apenas `InitializeComponent()`.
 
 **Peças fora das pastas que participam:**
 
@@ -52,13 +54,14 @@ Todo `*.xaml.cs`, exceto `AiView.xaml.cs`, contém apenas `InitializeComponent()
 | `StatusSnapshot`, `QueueEntry`, `TranscriptionProgress`, `PauseState` | [Core pipeline](core-pipeline.md) | O que o `StatusMonitor` lê |
 | `TranscriptLibrary`, `MeetingFilter`, `MeetingEntry`, `RecentTranscripts` | [Core output](core-output.md) | Lista e pesquisa de reuniões |
 | `VoiceLibrary`, `VoiceTeacher`, `VoiceLesson` | [Core diarization](core-diarization.md) | Página Pessoas |
-| `ModelCatalog`, `ModelDownloader`, `CudaRuntime` | [Core transcription](core-transcription.md) | Página Modelos |
+| `ModelCatalog`, `ModelDownloader`, `ModelRecommendation`, `CudaRuntime` | [Core transcription](core-transcription.md) | Página Modelos, primeira execução |
+| `AgentConnector` | [Skill do agente](agent-skill.md#conectar-o-claude-e-o-codex-earshot-connect) | Página Resumos com IA, primeira execução: o Claude ou o Codex está aqui, e conectado? |
 | `ApiCatalog`, `ApiDetails`, `DetailsCatalog`, `DetailsSetup`, `DetailsGenerator` | [Core details](core-details.md) | Página Resumos com IA |
 | `TaskStore`, `TaskFile`, `DetectedTask`, `AgentHandoff`, `TaskModels`, `TaskDetectionStatus` | [Detecção de tarefas](core-task-detection.md) | Páginas Tarefas e Tarefas com IA |
 | `AudioDevices` | [Core audio](core-audio.md) | Lista de microfones |
 | `StartupRegistration`, `Shell`, `ApiKeyVault`, `Executables` | [Core platform](core-platform.md) | Entrada de inicialização, abrir arquivos, chaves de API, caminho da CLI |
 | `EarshotOptions`, `ConfigValidator`, `LiveConfig` | [Core configuration](core-configuration.md) | Toda configuração que as páginas editam |
-| Testes | `tests/Earshot.App.Tests/` | `ViewsTests`, `StateTests`, `SettingsTests`, `DetailsTests`, `DownloadableModelTests`, `SetupTests`, `LocalizationTests`, `TasksTests` |
+| Testes | `tests/Earshot.App.Tests/` | `ViewsTests`, `StateTests`, `SettingsTests`, `DetailsTests`, `DownloadableModelTests`, `SetupTests`, `SetupDownloadTests`, `AgentLinkTests`, `LocalizationTests`, `TasksTests` |
 | Manual do usuário | [`docs/manual.pt-BR.md`](../../../manual.pt-BR.md) | Uma seção por página (Início, Reuniões, Gravação, Transcrição, Modelos, Pessoas, Resumos com IA, Detecção de tarefas para Tarefas e Tarefas com IA, Arquivos, Preferências, Sobre) |
 
 ## Para que serve
@@ -329,7 +332,8 @@ Refresh();
 | `FooterState` | `[ObservableProperty]` | Título do estado atual ("Aguardando uma reunião") |
 | `Kind` | `[ObservableProperty]` | Define a cor da bolinha do rodapé |
 | `UpdateText`, `IsUpdating` | `[ObservableProperty]` | "Procurar atualizações" / "Procurando…" / "Instalando 0.1.36…" |
-| `ModelsMissing` | `[ObservableProperty]` | Mostra o banner "Faltam alguns arquivos que o Earshot precisa para transcrever" |
+| `ModelsMissing` | `[ObservableProperty]` | Mostra o banner dos arquivos que faltam |
+| `ModelsText` | `[ObservableProperty]` | O texto dele: faltam arquivos para transcrever, ou falta só o modelo de linguagem dos resumos (gravar e transcrever já funciona), ou o que está baixando e quanto já foi |
 | `ModelText` | calculada | O nome do modelo Whisper, ou "só gravação" quando a transcrição está desligada |
 | `IsStopped` | calculada | Mostra o banner "O Earshot não está rodando" |
 | `Version` | calculada | `"v" + AppInfo.Version` |
@@ -374,7 +378,7 @@ atualizações"; o `finally` restaura o link do rodapé.
 ```csharp
 Kind = Monitor.Kind;
 FooterState = HomeViewModel.Describe(Kind, Monitor.Status).Title;
-ModelsMissing = ModelSetup.Missing(_settings.Options).Count > 0;
+RefreshModels(); // ModelsMissing and ModelsText
 OnPropertyChanged(nameof(ModelText));
 OnPropertyChanged(nameof(IsStopped));
 if (Monitor.Status is not { } status || status.Version == _seenRecorderVersion) { return; }
@@ -410,46 +414,68 @@ Uma `MetroWindow` (920×800, mínimo 780×560) cuja barra de título e brilho us
 ## SetupViewModel e SetupWindow
 
 Arquivos: [`ViewModels/SetupViewModel.cs`](../../../../src/Earshot.App/ViewModels/SetupViewModel.cs),
-[`Views/SetupWindow.xaml`](../../../../src/Earshot.App/Views/SetupWindow.xaml). Mostrada pelo `App` quando o
+[`Views/SetupWindow.xaml`](../../../../src/Earshot.App/Views/SetupWindow.xaml) e
+[`Views/SetupView.xaml`](../../../../src/Earshot.App/Views/SetupView.xaml). Mostrada pelo `App` quando o
 `config.json` não existe. Visão do usuário: a seção *A primeira vez* do manual.
 
-"As mesmas perguntas do `earshot config` (as principais), depois os downloads e o gravador."
+A primeira execução, em três passos curtos (`Step` de 0 a 2). O reconhecimento de fala baixa em segundo plano a partir
+do fim do primeiro, e "nada é salvo até tudo estar pronto: uma configuração fechada no meio volta na próxima vez, e o
+download dela continua de onde parou".
 
 | Propriedade | Valor inicial |
 |---|---|
-| `Language` | O padrão configurado; mas, se ele for `"auto"` e o app estiver em português ou espanhol, o código desse idioma |
-| `Model` | `options.Model.Name`; `Models` lista todos os modelos do catálogo como `"name · size"` |
-| `ModelDescription` | O texto traduzido de `model.<name>`, senão o do catálogo (disparado de novo pelo `OnModelChanged`) |
-| `TranscriptsDir` | `options.Output.TranscriptsDir`; `ChooseFolderCommand` abre um seletor de pasta |
-| `Diarization` | `true` |
+| **1. Idiomas** | |
+| `UiLanguage` | O idioma do app (o do Windows). Mudá-lo salva o `app.json` e mostra a janela nesse idioma na hora |
+| `Language` | O idioma falado nas reuniões: o do app até o usuário escolher um, e `"auto"` com o app em inglês, "o que o Windows fala em muitos computadores cujas reuniões são em outro idioma" |
+| `Model`, `ModelDescription` | Em *Avançado*: `ModelRecommendation.ForThisComputer()`; `Models` lista todos os modelos do catálogo como `"name · size"` |
+| `Diarization` | Em *Avançado*: `true` |
+| **2. O assistente de IA** | |
+| `Assistant`, `Assistants` | `none`: "um assistente que pode ler as reuniões nunca é presumido". Cards (`AssistantChoice`): Claude, Codex, ChatGPT, Outro e Nenhum; os dois primeiros dizem se estão neste computador |
+| `AssistantText` | O que a escolha faz, dito antes de ser feito |
+| `Summaries`, `SummariesText` | `false`; a nota avisa que baixa mais 3 GB e, sem uma placa de vídeo forte, que aqui é demorado |
+| **3. O que fica guardado** | |
+| `TranscriptsDir` | `options.Output.TranscriptsDir`; o `ChooseFolderCommand` abre um seletor de pasta |
+| `AudioDays` | 30 (90, 365 ou 0 = para sempre) |
+| `KeepTranscripts` | `true`; `false` ("o mesmo que o áudio") só pode ser escolhido quando o áudio é apagado (`CanDeleteTranscripts`) |
 | `StartWithWindows` | `true` |
-| `IsWorking`, `ProgressText`, `Progress`, `Error` | Estado do download |
+| **Embaixo de todo passo** | |
+| `FooterText`, `IsDownloading`, `Progress`, `Error` | O que vai ser baixado, quanto já foi e quanto tempo falta ([`DownloadEstimate`](app-shell-and-services.md#downloadproblem-e-downloadestimate)), ou que está pronto |
+| `IsWorking` | O último botão foi clicado: esperando o download, depois iniciando |
 
-**`UseLabelsFor(options, language)`** (internal static, testado por `SetupTests`): se os três rótulos da transcrição
-ainda são os padrões em inglês, troca-os por `("Eu", "Outros", "Pessoa {n}")` para `pt` ou
-`("Yo", "Otros", "Persona {n}")` para `es`. Rótulos que o usuário já mudou são mantidos. Do `27e4f34`: "A primeira
-execução sugere nomes no texto (Me/Eu/Yo, Speaker/Pessoa/Persona) naquele idioma."
+**`NextCommand`** inicia o download a caminho do passo seguinte; no último passo roda o `FinishAsync`:
 
-**`FinishCommand`**, na ordem:
+1. `_settings.Preview(Apply)` confere as respostas. Erros são mostrados e param tudo aqui.
+2. `DownloadSpeechAsync()`: espera o download em andamento, ou começa de novo quando ele falhou ou quando o modelo ou a
+   escolha de separar quem falou mudou (o antigo é cancelado). Só baixa o que transcreve: os 3 GB dos resumos esperam a
+   janela principal.
+3. `_settings.Edit(Apply)` grava todas as respostas. **O `config.json` só é criado agora.**
+4. Se `StartWithWindows`, `StartupRegistration.Enable(cli)` (a mesma entrada Run do `earshot startup enable`).
+5. `Task.Run(_engine.Start)`; uma falha mostra "O Earshot não iniciou. Veja os registros".
+6. Claude ou Codex, se escolhido e encontrado: `AgentLink.ConnectAsync` roda `earshot connect`. Se não der certo, a
+   configuração não para: o `Notice` diz que a página Resumos com IA pode tentar de novo.
+7. `Completed` → o `App` mostra a janela principal, fecha esta e, com `Summaries`, inicia aquele download.
 
-1. `_settings.Edit(...)` grava idioma, modelo (e limpa `Model.Path`), pasta, diarização e os rótulos. Isso **cria o
-   `config.json`**. Erros de validação são mostrados e param tudo aqui.
-2. `ModelSetup.DownloadMissingAsync` com um `Progress<(Step, Value)>` que transforma a etapa em "Baixando o modelo
-   large-v3-turbo-q5_0…", "Baixando o detector de silêncio…" ou "Baixando os modelos de pessoas…".
-3. Se `StartWithWindows`, `StartupRegistration.Enable(cli)` (a mesma entrada Run do `earshot startup enable`).
-4. "Iniciando o Earshot…" e `Task.Run(_engine.Start)`; uma falha mostra "O Earshot não iniciou. Veja os registros".
-5. `Completed` → o `App` mostra a janela principal e fecha esta.
+Um download que falha passa pelo [`DownloadProblem`](app-shell-and-services.md#downloadproblem-e-downloadestimate):
+"Falha no download: … Ele continua de onde parou". O botão volta a ficar utilizável e tenta mais uma vez.
 
-Erros de rede e de disco (`HttpRequestException`, `IOException`, `UnauthorizedAccessException`,
-`InvalidDataException`) mostram "Falha no download: … Verifique a internet e tente de novo"; o botão volta a ficar
-utilizável (`finally { IsWorking = false; }`) e, como o `config.json` agora existe, a próxima abertura iria direto
-para a janela principal, cujo banner de "modelos faltando" oferece o download de novo.
+**`Apply(options)`** grava idioma, modelo (e limpa `Model.Path`), pasta, `Details.Generate` e a retenção: `Days =
+AudioDays`, gravações e MP3 apagados, textos só quando o usuário disse que sim. Depois, dois auxiliares estáticos:
 
-**View.** Uma `MetroWindow` dimensionada pelo conteúdo. Rodapé: texto de progresso, medidor (visível enquanto
-`IsWorking`), erro em vermelho e o `E.AccentButton` "Baixar e começar" (`IsDefault="True"`, então Enter o aciona;
-desabilitado enquanto trabalha). Corpo (desabilitado enquanto trabalha): logo e boas-vindas, depois dois
-`SettingsCard`s — *Transcrição* (idioma, modelo com descrição, separar quem falou) e *Arquivos* (pasta com
-"Alterar…", iniciar com o Windows).
+- **`UseLabelsFor(options, language)`** (testado por `SetupTests`): se os três rótulos da transcrição ainda são os
+  padrões em inglês, troca-os por `("Eu", "Outros", "Pessoa {n}")` para `pt` ou `("Yo", "Otros", "Persona {n}")` para
+  `es`. Rótulos que o usuário já mudou são mantidos. O idioma é o das reuniões, ou o do app quando ele é detectado.
+- **`UseAssistant(tasks, assistant, isInstalled)`**: os botões das tarefas detectadas (a detecção em si continua
+  desligada). O assistente vira o botão principal; os botões do Claude e do Codex só aparecem para o escolhido e para os
+  apps que estão neste computador; o ChatGPT entra como uma ferramenta que abre `https://chatgpt.com/?q={prompt}`.
+
+**View.** A `SetupWindow` é uma `MetroWindow` redimensionável (700×650, nunca mais alta que a área de trabalho) cujo
+conteúdo é uma `SetupView`. Os textos de `{l:T}` são lidos uma vez, então no `LanguageChanged` a janela coloca uma
+`SetupView` **nova** no lugar, com o foco de volta na lista de idiomas (`FocusLanguage`); as respostas moram no view model
+e ficam. A view tem o logo com "Passo 1 de 3", três `StackPanel`s dos quais um `DataTrigger` em `Step` mostra um, e uma
+barra embaixo: `FooterText`, o medidor (visível enquanto `IsDownloading`), o erro em vermelho, *Voltar* e o
+`E.AccentButton` "Continuar" / "Começar a usar" (`IsDefault="True"`, então Enter o aciona; desabilitado enquanto
+`IsWorking`, assim como os passos). O último passo também lembra de avisar as pessoas da reunião que ela está sendo
+gravada.
 
 ---
 
@@ -470,7 +496,7 @@ sendo transcritas e as últimas transcrições. Nenhuma configuração: elas fic
 
 | Membro | Significado |
 |---|---|
-| `StateTitle`, `StateDetail`, `Kind` | Vêm de `Describe(Kind, status)` |
+| `StateTitle`, `StateDetail`, `Kind` | Vêm de `Describe(Kind, status, downloading)` |
 | `MicLevel`, `SystemLevel` | Níveis de 0 a 1 vindos do status (os medidores "Você" e "Outros", mostrados durante a gravação) |
 | `FailedCount`, `HasFailed`, `FailedText` | "2 reunião(ões) não puderam ser transcritas. O áudio foi guardado." |
 | `LastTranscript` | `status.LastTranscript`, senão o arquivo mais novo da pasta das transcrições |
@@ -495,7 +521,7 @@ private void Refresh()
     SystemLevel = status?.SystemLevel ?? 0;
     FailedCount = status?.Failed?.Count ?? 0;
     LastTranscript = status?.LastTranscript ?? RecentTranscripts.Latest(TranscriptsDir);
-    (StateTitle, StateDetail) = Describe(Kind, status);
+    (StateTitle, StateDetail) = Describe(Kind, status, Kind == EngineKind.Starting && IsDownloadingModel(_settings.Options));
     UpdateQueue(status);
     OnPropertyChanged(nameof(IsRecording));
     // ... IsPaused, IsStopped, CanPause, HasFailed, FailedText
@@ -519,10 +545,11 @@ private void Refresh()
 única atravessando as fases de transcrição e diarização), e `IsActive` para a primeira entrada que não está
 esperando. Se a nova lista é igual à antiga, não faz nada, e assim o `ItemsControl` não pisca.
 
-**`Describe(kind, status)`** (internal static, usado também pelo rodapé): o título e o detalhe de cada estado, por
+**`Describe(kind, status, downloading)`** (internal static, usado também pelo rodapé): o título e o detalhe de cada estado, por
 exemplo `("Recording · ms-teams", "1:02:05")`, `("Transcribing", "Meetings in line: 3")`, `("Paused", "Recording resumes at
 15:30.")`, `("Waiting for a meeting", "Recording all the time (continuous mode).")`. O teste
-`RecordingShowsTheAppAndTheTime` fixa esses textos em inglês.
+`RecordingShowsTheAppAndTheTime` fixa esses textos em inglês. Enquanto o gravador inicia e falta o modelo Whisper dele, o
+detalhe diz que está baixando o reconhecimento de fala, em vez de um "Iniciando…" vazio que dura minutos.
 
 **`LoadRecentAsync`** lê até cinco reuniões numa thread do pool com
 `TranscriptLibrary.List(dir, MeetingsViewModel.WithDetails(new MeetingFilter(Limit: 5), options))` e preenche
@@ -735,9 +762,9 @@ try
     notifier.Info(Loc.F("models.downloaded", model.Name));
     downloaded?.Invoke();
 }
-catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException)
+catch (Exception ex) when (DownloadProblem.Is(ex))
 {
-    notifier.Error(Loc.F("models.download.failed", model.Name, ex.Message));
+    notifier.Error(Loc.F("models.download.failed", model.Name, DownloadProblem.Describe(ex)));
 }
 finally
 {
@@ -775,8 +802,8 @@ Arquivos: [`ViewModels/ModelsViewModel.cs`](../../../../src/Earshot.App/ViewMode
 | `Refresh()` | Para cada linha: baixado = o arquivo existe; em uso = nenhum `Model.Path` personalizado e o nome bate. Depois dispara as propriedades calculadas. Roda ao mostrar a página, depois de downloads e no `settings.Reloaded`. |
 | `DownloadAsync(item)` | `RunDownloadAsync` com `ModelSetup.DownloadModelAsync` |
 | `Use(item)` | Define `Model.Name`, limpa `Model.Path`, atualiza, "Usando …" |
-| `DownloadMissingAsync()` | O banner: `ModelSetup.DownloadMissingAsync` com o progresso mostrado como toasts ("Baixando o detector de silêncio… 40%") |
-| `DownloadFailed(what, error)` (internal static) | A mensagem de falha no idioma do app, sem nenhum fragmento em inglês (`95eeb31`) |
+| `DownloadMissingAsync()` | O banner: `ModelSetup.DownloadMissingAsync` com o `DownloadText` ("Baixando: … (40%)"), que o banner mostra até terminar |
+| `DownloadFailed(what, error)` (internal static) | A mensagem de falha no idioma do app, sem nenhum fragmento em inglês (`95eeb31`); o `error` vem do `DownloadProblem.Describe` |
 
 **View.** Cabeçalho; um card com um `ItemsControl` de `Models` usando o template compartilhado `E.ModelRow`; um card
 *Velocidade* com a linha da GPU (botão de instalar o CUDA quando falta + chave) e a linha da pasta dos modelos; um
@@ -894,7 +921,7 @@ AgentsSection (Agents.\*); a página fica com o provedor, o Generate e o estado.
 | `IsContactingProvider` (`[ObservableProperty]`) | Um teste de chave ou "Carregar meus modelos" está em andamento (um de cada vez) |
 | `Vault` | `ApiKeyVault` (Gerenciador de Credenciais do Windows); os testes passam o seu próprio nome de cofre |
 | `TestKey`, `ListModels` (internal) | Delegates cujo padrão é `ApiDetails.TestAsync` / `ListModelsAsync`; os testes os substituem "para que nada seja enviado" |
-| `Key`, `Model`, `Local`, `All`, `Agents` | As cinco seções |
+| `Key`, `Model`, `Local`, `All`, `Agents` | As cinco seções. O `OnShown` também atualiza o `Agents`: as configurações do Claude ou do Codex podem mudar fora do app |
 | `Refresh()` | Atualiza as linhas locais, a dica da chave, a lista de modelos do provedor; esquece o teste da chave quando é local; dispara as propriedades ligadas ao provedor |
 | `OnStateChanged()` (internal) | Dispara `Ready`, `State`, `StateText` e `All.StateChanged()` |
 
@@ -979,15 +1006,18 @@ Os modelos de linguagem que rodam neste computador (`DetailsCatalog.Models`) com
 
 ### AgentsSection (`Agents.*`)
 
-`FromSummary` (`Details.FromSummary`: o `.summary.md` de um agente de IA conta como os detalhes da reunião) e
-`McpCommand`, o comando que registra o servidor MCP do Earshot no Claude Code:
+`FromSummary` (`Details.FromSummary`: o `.summary.md` de um agente de IA conta como os detalhes da reunião), e depois quem
+pode pesquisar as reuniões:
 
-```csharp
-public string McpCommand => $"claude mcp add earshot --scope user -- \"{Executables.FindCli() ?? Executables.CliFileName}\" mcp";
-```
+| Membro | Significado |
+|---|---|
+| `Claude`, `Codex` | Um `AgentLink` cada ([`AgentLink.cs`](../../../../src/Earshot.App/ViewModels/AgentLink.cs)): `IsFound`, `IsConnected`, `StatusText` ("Conectado", "Não conectado", "… não foi encontrado neste computador") e `ToggleCommand`, o botão *Conectar* / *Desconectar* |
+| `McpEntry`, `CopyMcpCommand` | Para outras ferramentas (Cursor, VS Code...): a entrada JSON do servidor MCP do Earshot, colocada na área de transferência |
 
-`CopyMcpCommand` o coloca na área de transferência. Veja [JSON-RPC e MCP](../08-concepts/json-rpc-and-mcp.md) e
-[Skill do agente](agent-skill.md).
+O `AgentLink` só olha através do `AgentConnector`; para mudar alguma coisa ele roda `earshot connect <agente>`
+(`--remove` para desconectar) sem janela, diz o resultado num toast e olha de novo. Veja
+[Skill do agente](agent-skill.md#conectar-o-claude-e-o-codex-earshot-connect) e
+[JSON-RPC e MCP](../08-concepts/json-rpc-and-mcp.md).
 
 ### AiView e seu code-behind
 
@@ -1205,6 +1235,7 @@ Arquivos: [`ViewModels/FilesViewModel.cs`](../../../../src/Earshot.App/ViewModel
 | `KeepAudio` | `Audio.KeepAudio` |
 | `RecordingsDir`, `OpenRecordingsCommand` | `Output.ExpandedAudioDir` (só leitura aqui) |
 | `RetentionDays`, `DeleteAudio`, `DeleteTranscripts` | `Retention.*` (0–3650 dias; 0 = guardar para sempre) |
+| `DeleteMp3`, `KeepsTranscripts` | `Retention.DeleteTranscriptAudio`: apagar os MP3 antigos mesmo quando os textos ficam. Ligado e travado enquanto `DeleteTranscripts` está ligado, já que uma transcrição apagada leva o MP3 junto |
 | `ConfigPath`, `OpenConfigCommand`, `LogsDir`, `OpenLogsCommand` | O `config.json` e a pasta de logs |
 
 `TranscriptAudio` transforma uma lista numa escolha e vice-versa:
@@ -1303,6 +1334,8 @@ para o projeto cuja disposição inspirou a janela, ligado ao `OpenLinkCommand`.
 |---|---|
 | O gravador está parado | Banner "O Earshot não está rodando…" com Iniciar; Início mostra Parado e um botão Iniciar; a bolinha do rodapé fica cinza. |
 | O gravador iniciou mas ainda não escreveu o `status.json` | `Kind` é `Starting` ("Iniciando…"). |
+| A janela de configuração é fechada durante o download | Nada foi salvo, então a próxima abertura mostra a configuração de novo; o download continua de onde parou. |
+| O assistente escolhido na configuração não pode ser conectado | A configuração termina do mesmo jeito, e uma mensagem diz para clicar em *Conectar* na página Resumos com IA. |
 | É digitado um valor fora da faixa do validador (por exemplo, 99 pessoas) | Não é salvo, o valor antigo volta, o toast é de erro (`AnInvalidValueShowsAnErrorAndKeepsTheOldOne`). As faixas dos `NumericUpDown` nas views evitam a maioria desses casos. |
 | Muda uma configuração que só vale após reiniciar (modo de gravação, capturas de tela, atualizações) | Salva; "Algumas mudanças só valem depois que o Earshot reiniciar" com *Reiniciar agora* (`ARestartOnlyChangeShowsTheRestartBanner`). Reiniciar enquanto está ocupado pergunta antes. |
 | O microfone configurado está desconectado | Ele continua selecionado, marcado como não encontrado; o gravador usa o padrão do Windows e registra isso no log. |
@@ -1333,9 +1366,9 @@ Toda página edita `EarshotOptions` através do `SettingsService`; as chaves, os
 | Resumos com IA | `Details.Generate`, `.ShowInList`, `.Provider`, `.Model`, `.UseGpu`, `.FromSummary`, o modelo de API de cada provedor |
 | Tarefas | Nenhuma (lê `TaskDetection.*` e `Output.TranscriptsDir`; grava os arquivos de tarefas) |
 | Tarefas com IA | `TaskDetection.Enabled`, `.Sensitivity`, `.Notify`, `.Hotkey`, `.KeepDays`, `.Provider`, `.AnthropicModel`, `.OpenAIModel`, `.GoogleModel`, `.ShowCodex`, `.ShowClaude`, `.ClaudeApp`, `.Target`, `.DefaultFolder`, `.Tools`, `.Projects`, `.PromptTemplate`, `.IntervalSeconds`, `.FastMargin`, `.ContextMinutes` |
-| Arquivos | `Output.TranscriptsDir`, `Output.TranscriptAudio`, `Audio.KeepAudio`, `Retention.Days`, `.DeleteAudio`, `.DeleteTranscripts` |
+| Arquivos | `Output.TranscriptsDir`, `Output.TranscriptAudio`, `Audio.KeepAudio`, `Retention.Days`, `.DeleteAudio`, `.DeleteTranscriptAudio`, `.DeleteTranscripts` |
 | Preferências | `Output.Notifications`, `Updates.AutoCheck`*, `Updates.AutoInstall`*, `Output.OnSessionComplete` (+ `app.json`) |
-| Configuração inicial | `Transcription.Language`, `Model.Name`, `Model.Path`, `Output.TranscriptsDir`, `Transcription.Diarization`, os três rótulos |
+| Configuração inicial | `Transcription.Language`, `.Diarization`, `Model.Name`, `Model.Path`, `Output.TranscriptsDir`, os três rótulos, `Details.Generate`, `Retention.*`, `TaskDetection.ShowClaude`, `.ShowCodex`, `.Tools`, `.Target` (+ o idioma no `app.json`) |
 
 \* só vale após reiniciar (`LiveConfig.RestartOnly`).
 
@@ -1347,13 +1380,15 @@ Todos em [`tests/Earshot.App.Tests/`](../../../../tests/Earshot.App.Tests/).
 |---|---|
 | `ViewsTests.Every_page_loads` (escuro+roxo, claro+laranja) | Toda página é montada e diagramada com os estilos reais, **sem nenhum erro de binding** (um `TraceListener` em `PresentationTraceSources.DataBindingSource` faz o teste falhar, do `c2bfd9b`); todo botão visível tem um nome acessível; nenhum item de lista é lido como o nome do seu tipo; toda linha de configuração tem um "?" cujo nome contém o rótulo, cujo texto de ajuda é o `Info`, cujo tooltip fica aberto e que abre ao ser invocado. A página de IA é carregada com e sem provedor. |
 | `ViewsTests.The_main_window_shows_every_page_and_says_its_title` | Leitores de tela ouvem as entradas da barra lateral como os títulos das páginas; toda página pode ser selecionada e diagramada |
-| `ViewsTests.The_first_run_window_loads` | A `SetupWindow` é diagramada nas duas aparências |
+| `ViewsTests.The_first_run_window_loads`, `The_first_run_window_changes_its_language_at_once` | A `SetupWindow` é diagramada nas duas aparências, um passo por vez; escolher um idioma mostra a janela nele, com as respostas mantidas |
 | `ViewsTests.A_meeting_shows_what_the_agent_summary_says` | Uma reunião com um `.summary.md` de agente mostra o seu assunto, tags e pessoas |
 | `StateTests` | `StatusMonitor.Describe`, os textos de `HomeViewModel.Describe`, `Durations.Short`, quais páginas implementam `IPageShown` |
 | `SettingsTests` (no nível da página) | O mapeamento de `FilesViewModel.TranscriptAudio`; um `Speakers` inválido é desfeito com um erro; o modo de gravação dispara o banner de reinício; um microfone desconectado é listado como ausente; reuniões mais antigas não oferecem o usuário como alguém que fala |
 | `DetailsTests` | `WithDetails`; títulos e fontes de `MeetingItem`; aspas na pesquisa por tag; as chaves da página de IA salvam e um modelo precisa ser baixado; o fluxo completo de provedor/chave/modelo com um cofre privado e `TestKey`/`ListModels` falsos |
-| `DownloadableModelTests` | As regras e notificações de `CanDownload`/`CanUse`; os comandos chamam o dono; `RunDownloadAsync` com sucesso, as quatro falhas esperadas e erros inesperados relançados |
+| `DownloadableModelTests` | As regras e notificações de `CanDownload`/`CanUse`; os comandos chamam o dono; `RunDownloadAsync` com sucesso, as falhas esperadas e erros inesperados relançados |
 | `SetupTests` | `UseLabelsFor` para pt, es, outros idiomas e rótulos já alterados |
+| `SetupDownloadTests` | A configuração inicial com um download e um gravador falsos: as configurações só são salvas depois do download; uma falha mantém a janela aberta e é tentada de novo; outro modelo para o download e começa o seu; por padrão só o áudio antigo vai embora e nenhum assistente é conectado; o assistente é conectado no fim e é o botão principal das tarefas; as reuniões seguem o idioma do app. Também os textos do progresso, de cada falha e do banner dos arquivos que faltam |
+| `AgentLinkTests` | Um só botão conecta e desconecta; uma falha é dita; um agente que não está aqui não pode ser conectado |
 | `TasksTests` | Cards de uma reunião recente e a linha de estado no idioma do app; uma verificação que não muda nada do que aparece mantém os cards; enviar abre `codex://` ou `claude://code/new?` com o prompt, copia-o e marca a tarefa como enviada; os botões seguem as configurações, o principal primeiro; uma ferramenta do usuário vira botão só com um link válido; sem o app só o prompt é copiado; Descartar e Restaurar são salvos; desligada, diz isso, e ligá-la é salvo; um projeto é salvo quando tem nome e pasta |
 
 As duas views de tarefas não estão em `Every_page_loads`; elas são montadas (com a verificação de erros de binding)

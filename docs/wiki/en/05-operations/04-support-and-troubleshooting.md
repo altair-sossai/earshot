@@ -302,7 +302,8 @@ Three parts, all from files (it does **not** ask the running recorder anything):
 1. **Overview panel:** `Version`, `Config` (the path, or "(defaults, not saved yet)"), `Mode`, `Language`,
    `Model` (with "(downloaded)" or "(missing)", checked on disk), `Transcripts`, `Start with Windows` (the Run
    key), `Speakers` ("Me / Others", or "told apart" plus a warning when the diarization models are not
-   downloaded), `Retention`.
+   downloaded), `Retention` ("keep forever", "delete audio after 30 day(s), keep transcripts" or "delete after 30
+   day(s)").
 2. **"Sessions not transcribed yet"**: every session folder whose `session.json` status is not `Done`
    (Recording, Pending, Transcribing or Failed), with its duration and last **error message**. When one is
    Failed: "Failed meetings keep their audio: 'earshot retry' transcribes them again ('--discard' deletes
@@ -532,6 +533,9 @@ Remove-Item Env:EARSHOT_HOME
 | The recorder is running but does not answer the retry event | "Earshot is running but did not answer. Restart it and try again." |
 | `status.json` is from a crashed recorder | Older than 5 s → readers say not running |
 | `EARSHOT_LOG_LEVEL=verbose` | Not a level name → Info |
+| The download of a model stops halfway | What arrived stays in `<model>.partial`; the next try (the app, `earshot models download`, or the recorder's start) writes "Continuing the download of ... at N MB." and goes on from there |
+| Two parts of Earshot need the same model at once (the setup and the recorder) | One downloads, the other waits: "... is already being downloaded: waiting for it." |
+| Claude or Codex does not find the meetings | `earshot connect claude` (or `codex`, or *Connect* on the app's AI summaries page), then close and open the agent. The log says what changed ("Claude: changed claude_desktop_config.json.") or why not ("Could not connect ...") |
 | A log is wanted from 3 weeks ago | Gone: logs older than 14 days are pruned at each start |
 | A task list is wanted from 2 months ago | Deleted after `TaskDetection.KeepDays` (30) once the meeting ended, or with its transcript |
 

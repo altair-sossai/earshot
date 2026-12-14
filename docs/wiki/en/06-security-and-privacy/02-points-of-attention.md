@@ -28,8 +28,8 @@ The items marked ✅ below were checked a second time against the code while thi
 - **Where:** [`ModelDownloader.cs`](../../../../src/Earshot.Core/Transcription/ModelDownloader.cs) lines 20–26
   and 33–58.
 - **What:** the Whisper download computes a SHA-256 and throws it away (`var (received, _) = ...`); only the
-  size is compared with `Content-Length`. The two diarization ONNX models and the Silero VAD model are copied
-  with no hash and no size check. By contrast, the CUDA runtime, llama.cpp and the language models are pinned
+  size is compared with `Content-Length`, and since the code after `708f064` the two diarization ONNX models get the same
+  check. The Silero VAD model is copied with no hash and no size check. By contrast, the CUDA runtime, llama.cpp and the language models are pinned
   to SHA-256 values in the source ([Updates](../03-modules/core-updates.md),
   [Meeting details](../03-modules/core-details.md)).
 - **Why it matters:** these files are parsed by native code (ggml, ONNX Runtime). HTTPS protects the transfer,
@@ -187,8 +187,6 @@ The items marked ✅ below were checked a second time against the code while thi
 | `earshot.nsi` 228 | `-like '$INSTDIR\...'`: an install path with `'` breaks the command, and `[`/`]` act as wildcards | low | sure |
 | `earshot.nsi` 221–225 | Only the Run value named `Earshot` is removed; a user-wide `EARSHOT_HOME` leaves `Earshot.<hash>` behind | low | sure |
 | `earshot.nsi` 262 | Non-recursive `RMDir`: leftover files keep `%LOCALAPPDATA%\Earshot` | low | likely |
-| `earshot.nsi` 96–116 | The installer speaks English and Portuguese only; the app also speaks Spanish | low | sure |
-| `HashedDownload.cs` 56 | Downloads have an infinite timeout: a stalled download hangs until cancelled | low | sure |
 
 ### 2.1 A copy's start-with-Windows entry does not carry its `EARSHOT_HOME` ✅
 - **Where:** [`StartupRegistration.cs`](../../../../src/Earshot.Core/Platform/StartupRegistration.cs).
@@ -325,7 +323,6 @@ The items marked ✅ below were checked a second time against the code while thi
 | `InstallResult.HashMismatch` | Never produced (dead value) | sure |
 | `ModelMover.cs` 38–41 | The source model is deleted when a same-size file exists at the destination, without comparing contents (documented) | sure |
 | `HomeViewModel.cs` 162, `MainViewModel.cs` 216 | Disk scans on the UI thread on every 600 ms poll; may stutter on network folders | likely |
-| `ModelsViewModel.cs` 116 | `DownloadSpeakerModels` does not catch `InvalidDataException` like the other downloads | sure |
 | `AiSections.cs` 150–177 | `CheckKey` has no `catch`: an unexpected error leaves the state "Checking" | likely |
 | `Themes/Light.xaml` 11 | Header text `#6B7280` on `#F4F5F7` is about 4.43:1, under WCAG AA 4.5:1 | sure (computed) |
 | `Common.cs` 148 | Validation errors (English) appear after a translated prefix in the pt/es app | sure |
@@ -386,7 +383,7 @@ The items marked ✅ below were checked a second time against the code while thi
   in the future also dies when Earshot exits.
 - **Hard-coded prices** for the AI providers exist in `ApiCatalog.cs` and again in the README; they will drift.
 - **Search reads every transcript on each query.** Fine for 30 days of meetings; slow with
-  `Retention.Days = 0` and years of transcripts (no index).
+  years of transcripts (no index), which a new install now keeps forever.
 - **`DualTrackRecorder` has no unit test.** Its behavior was checked by hand, as the commit messages say. It
   is the class with the most hardware-dependent logic.
 - **The tests use the developer's real Credential Manager** (with unique prefixes, cleaned up afterwards):

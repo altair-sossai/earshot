@@ -127,7 +127,7 @@ plegado.
 3. **Clasificación de líneas.** Cada línea recibe una puntuación = número de términos distintos que contiene. Las
    mejores líneas (5 para MCP, 3 para la CLI) se toman por puntuación, los empates por posición, y luego se muestran
    en orden de lectura.
-4. **Sin índice.** Cada búsqueda lee los archivos. Con 30 días de retención son unas pocas decenas de
+4. **Sin índice.** Cada búsqueda lee los archivos. Un mes de reuniones son unas pocas decenas de
    transcripciones, y la búsqueda se detiene tras `limit` reuniones. Un motor de búsqueda con un *índice invertido*
    (término → lista de documentos) escalaría a millones, a cambio de mantener el índice sincronizado con los
    archivos.

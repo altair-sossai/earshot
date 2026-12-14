@@ -28,7 +28,7 @@ If you prefer the terminal, the commands are at the end, in [For technical users
 - **It records both sides of the call:** your voice (the microphone) and everyone else's (the computer's sound).
 - **It turns them into text**, with the time of each line and who said it (*Me*, *Speaker 1*, *Speaker 2*...,
   or the name of someone you taught Earshot to recognize).
-- **Everything stays on your computer.** The internet is used only to download the speech model and updates.
+- **Everything stays on your computer.** The internet is used only to download the speech recognition and updates.
 - **Afterwards**, you can search what was said, play back a passage, or hand the transcript to an AI assistant
   for the minutes, the to-do list and the questions to confirm.
 
@@ -47,21 +47,24 @@ Once installed, Earshot is in the Start menu and on the desktop as **Earshot**.
 
 ## The first run
 
-The first time, Earshot asks a few questions. When in doubt, leave them as they are and click **Download and
-start**: the suggested answers suit most people.
+Three quick steps. When in doubt, leave everything as it is and keep clicking **Continue**: the suggested answers
+suit most people, and all of it can be changed later. The speech recognition (about 1 GB, only once) is downloaded
+behind the steps; the bottom of the window shows how much is left.
 
-![The Earshot welcome window](images/en/app-setup.jpg)
+![The first step of the setup: the languages](images/en/app-setup.jpg)
 
-| Option | What it means |
+| Step | What it asks |
 |---|---|
-| **Meeting language** | The language spoken in your meetings. Picking it works better than *Detect automatically*. |
-| **Model** | The "brain" that turns speech into text. With a graphics card, keep the suggested one. Without one (or on a basic laptop), choose **large-v3-turbo-q5_0**, which is lighter. |
-| **Tell speakers apart** | On, the other participants show up as *Speaker 1*, *Speaker 2*... instead of all together as *Others*. |
-| **Transcripts folder** | Where transcripts appear. Pick a folder that is easy to find. |
-| **Start with Windows** | On, Earshot starts by itself when you sign in to Windows, so you never forget to open it. |
+| **1. Languages** | *Language of the app*: changes the window right away. *Language spoken in your meetings*: may be another one; picking it gives a better text than *Detect automatically*. Under **Advanced**, the speech recognition (already chosen for your computer) and *Tell speakers apart*. |
+| **2. AI assistant** | Whether you use **Claude**, **Codex**, **ChatGPT** or another. Claude and Codex are connected for you: they can search and read your meetings when you ask. With **None for now**, nothing is missing: recording and transcribing never need one. *Summary of each meeting* writes a subject and a summary on your own computer, free (3 GB more, downloaded while you already use Earshot). |
+| **3. Your meetings** | The *Transcripts folder*, how long the audio (30 days) and the transcripts (forever) are kept, and *Start with Windows*. |
 
-Earshot downloads the model once (about 1 GB; a few minutes, depending on your connection) and opens the main
-window. That's it: it is already waiting for the next meeting.
+![The second step: the AI assistant](images/en/app-setup-assistant.jpg)
+
+Click **Start using it**, and that's it: Earshot is already waiting for the next meeting.
+
+Closed the window or lost the connection halfway? Open Earshot again: the setup comes back and the download
+continues where it stopped.
 
 ## Day to day
 
@@ -257,8 +260,10 @@ because it does not know who each "Speaker" is.
 
 - *Use the agents' summaries*: when an AI agent (Claude Code, Codex...) analyzes a meeting with Earshot's skill,
   it saves a summary next to the transcript. Those details are usually the best, so they are shown instead.
-- *Search from Claude Code*: **Copy** copies a command; run it once in a terminal and Claude Code can search and
-  read your meetings when you ask ("what did we decide on Monday?").
+- *Search from Claude* and *Search from Codex*: **Connect**, and it can search and read your meetings when you ask
+  ("what did we decide on Monday?"). If it is open, close and open it again. **Disconnect** undoes it. It cannot
+  change or delete anything, and nothing is sent until you ask.
+- *Search from another tool*: **Copy** copies what Cursor, VS Code and others need in their MCP settings.
 
 ## Task detection
 
@@ -327,7 +332,7 @@ Where everything is kept, and for how long.
 |---|---|
 | **Transcripts** | The *Transcripts folder* (**Change...**) and which *Audio next to the text* (the whole meeting in one file, by default). |
 | **Recordings** | *Keep the recordings* (needed to teach voices from a meeting and to transcribe it again) and where they are. |
-| **Clean-up** | After how many days old meetings are deleted (default: 30; 0 = never), and whether old audio and transcripts are deleted. Earshot only deletes what it created itself. |
+| **Clean-up** | After how many days what is old is deleted (default: 30; 0 = never), and what: the recordings, the MP3s, the transcripts. A new Earshot deletes old audio and keeps the transcripts forever. Only what Earshot created is deleted. |
 | **Earshot's files** | Opens the settings file (every option, including those not shown in the window) and the logs, useful to understand a problem. |
 
 ## Preferences
@@ -343,7 +348,7 @@ How the window looks and talks to you.
 | **Updates** | *Check for updates* and *Install updates automatically* (only when no meeting is in progress). |
 | **Advanced** | *Command after each meeting* runs a program or script of yours whenever a transcript is ready (to copy it somewhere else automatically). Leave it empty if unsure. |
 
-Connecting Claude Code to your meetings is on the [AI summaries](#ai-summaries) page, under **AI agents**.
+Connecting Claude or Codex to your meetings is on the [AI summaries](#ai-summaries) page, under **AI agents**.
 
 With *Same as Windows*, a change in Windows (**Settings → Personalization → Colors**) shows up in the window right
 away.
@@ -417,7 +422,7 @@ your settings and meetings stay.
 
 **Windows Settings → Apps → Installed apps → Earshot → Uninstall.**
 
-The uninstaller closes Earshot and removes the program. By default it **keeps** the settings, downloaded models,
+The uninstaller closes Earshot, disconnects Claude and Codex from your meetings and removes the program. By default it **keeps** the settings, downloaded models,
 voices and recordings, in case you install it again. To delete those too, tick **Also delete settings, models,
 voices and recordings**. Your **transcripts are never deleted** by the uninstaller: delete their folder yourself
 if you want.
@@ -429,13 +434,15 @@ if you want.
 - Audio and transcripts stay on your computer. Earshot only goes online to download models and check for updates,
   unless you choose an AI provider on the [AI summaries](#ai-summaries) page: then the text of each transcript
   is sent to that provider. With [task detection](#task-detection) on and a provider chosen, the lines just
-  transcribed are sent to it during the meeting.
+  transcribed are sent to it during the meeting. Claude or Codex, if [connected](#ai-summaries), read your
+  meetings only when you ask, and what they read goes to the company that makes them.
 - Earshot's logs never contain what was said.
 
 ## Troubleshooting
 
 | Problem | What to do |
 |---|---|
+| The setup or a model says there is no connection | Check the internet and try again: the download continues where it stopped. On a company network, ask whether `huggingface.co` is blocked. |
 | The meeting was not recorded | On the Home page, check that the **Now** box is not stopped or paused. On the Recording page, check the **Microphone** and *Ignored apps*. |
 | "could not be transcribed" shows up | The audio was kept. Click **Try again** on the Home page. If it fails again, open the **Logs** (Files page); usually the disk is full. |
 | Every line shows up twice (Me and Others) | You are using speakers: use headphones, or leave **Remove echo** on (Transcription page). |
@@ -479,7 +486,7 @@ terminal:
 | Task detection on a recorded meeting | `earshot tasks replay <meeting folder or ID> [--speed 4]` (writes elsewhere; changes nothing) |
 
 The [README](../README.md) covers every command, the architecture, the AI agent integrations
-(`earshot skill install`, `earshot mcp`) and building from source.
+(`earshot connect`, `earshot skill install`, `earshot mcp`) and building from source.
 
 ---
 

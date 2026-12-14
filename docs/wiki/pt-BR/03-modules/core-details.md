@@ -1176,23 +1176,14 @@ arquivo.
 ### `DownloadModelAsync` — por meio de um arquivo `.partial`
 
 ```csharp
-var destination = DetailsCatalog.ModelPath(model, language);
-Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-var partial = destination + ".partial";
-try
-{
-    await DownloadAsync(language, partial, progress, cancellationToken);
-    File.Move(partial, destination, overwrite: true);
-    Log.Info($"Language model {language.Name} saved.");
-}
-finally
-{
-    SafeFile.TryDelete(partial);
-}
+var report = Report(language, progress);
+await ModelDownloader.DownloadAsync(language.Uri, DetailsCatalog.ModelPath(model, language), (received, _) => report(received), cancellationToken, language.Sha256);
 ```
 
-O nome final só aparece **depois** de o tamanho e o hash serem conferidos. Um download cancelado ou que falhou
-não deixa nenhum arquivo pela metade que `Missing` confundiria com um modelo completo.
+É o download dos modelos do Whisper ([Transcrição](core-transcription.md)) com uma regra a mais, o hash: um
+download interrompido fica no `.partial` e continua (esses arquivos têm 3 GB ou mais), um segundo Earshot espera o
+primeiro, e o nome final só aparece **depois** de conferido o SHA-256 do arquivo inteiro, inclusive o que uma
+tentativa anterior deixou. Se não bater, o `.partial` é esvaziado e a próxima tentativa começa do zero.
 
 ### `InstallRuntimeAsync` — extrair só o que o servidor precisa
 
@@ -1227,7 +1218,7 @@ do próprio servidor e as licenças. Rejeitar qualquer entrada com `/` ou `\` ta
 using var response = await Http.GetAsync(file.Uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 response.EnsureSuccessStatusCode();
 var (received, actual) = await HashedDownload.ToFileAsync(response, destination, FileMode.Create, bytes => { /* progress every 0.5% */ }, cancellationToken);
-if (received != file.Size)  throw new IOException($"{file.Name}: download incomplete ({received} of {file.Size} bytes).");
+if (received != file.Size)  throw new DownloadInterruptedException($"{file.Name}: download incomplete ({received} of {file.Size} bytes).");
 if (!string.Equals(actual, file.Sha256, StringComparison.OrdinalIgnoreCase))
     throw new InvalidDataException($"{file.Name}: the download does not match the expected SHA-256 (got {actual}).");
 ```
@@ -1821,7 +1812,7 @@ sequenceDiagram
 | Os detalhes de uma reunião e a leitura final da detecção de tarefas dela, ambos locais, ao mesmo tempo | Um espera o outro no `details.lock`; a leitura final só devolve a vez depois que o seu servidor parou. |
 | O Earshot cai enquanto o llama-server roda | O job object encerra o llama-server; o Windows fecha o handle do arquivo de lock (e o apaga). |
 | O llama-server não consegue iniciar ou morre durante o carregamento | `Win32Exception` (não consegue iniciar) ou "stopped while loading (exit code N)" com as últimas 12 linhas do log; "did not load within 3 minutes" depois de 3 minutos. |
-| O download está corrompido ou foi adulterado | Tamanho ou SHA-256 não batem → exceção; o `.partial` é apagado; nada é instalado. |
+| O download está corrompido ou foi adulterado | SHA-256 não bate → exceção; o `.partial` é esvaziado (o do llama.cpp é apagado); nada é instalado. |
 | Uma nova versão do llama.cpp é distribuída | Uma nova pasta `llama.cpp-bNNNNN`; as antigas são apagadas depois de uma instalação bem-sucedida. |
 | O Gerenciador de Credenciais está indisponível | `Win32Exception` → `Problem` devolve a mensagem dela; o app mostra um aviso de erro. |
 | O usuário cancela (`Ctrl+C`, Cancelar do app) | `OperationCanceledException` encerra o lote; o servidor é encerrado e o lock é liberado pelo `await using`. |

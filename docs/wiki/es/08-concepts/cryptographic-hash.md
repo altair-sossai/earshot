@@ -119,12 +119,12 @@ por equipo. Truncar está bien para dar nombres; no estaría bien para la seguri
 
 | Clase | Qué hace con un hash | Enlace |
 |---|---|---|
-| `HashedDownload.ToFileAsync` | Calcula el SHA-256 de cada descarga mientras la escribe, con `IncrementalHash`; devuelve hexadecimal en minúsculas | [Actualizaciones](../03-modules/core-updates.md#hasheddownload) |
+| `HashedDownload` | Calcula el SHA-256 de cada descarga mientras la escribe, con `IncrementalHash`; devuelve hexadecimal en minúsculas | [Actualizaciones](../03-modules/core-updates.md#hasheddownload) |
 | `UpdateService.DownloadFileAsync` | Primero obtiene `<asset>.sha256` por HTTPS; rechaza un checksum ilegible; compara; borra si no coincide | [Actualizaciones](../03-modules/core-updates.md) |
 | `UpdateService.ParseChecksum` | Acepta el formato de `sha256sum`: la primera palabra, exactamente 64 dígitos hexadecimales | [Actualizaciones](../03-modules/core-updates.md) |
 | `release.yml` (paso Package) | `Get-FileHash -Algorithm SHA256`, escribe `"<hash>  <file>"` para los dos ejecutables y el instalador | [CI y release](../05-operations/02-ci-and-release.md) |
 | `CudaRuntime`, `DetailsSetup` | Comparan las descargas con hashes **fijados** en el código fuente | [Transcripción](../03-modules/core-transcription.md), [Detalles de reuniones](../03-modules/core-details.md) |
-| `ModelDownloader` | Calcula el hash pero lo descarta; solo comprueba el tamaño del modelo de Whisper | [Transcripción](../03-modules/core-transcription.md) |
+| `ModelDownloader` | No tiene un hash con el que comparar: solo comprueba que el archivo llegó entero (modelos de Whisper y de personas) | [Transcripción](../03-modules/core-transcription.md) |
 | `EarshotPaths.InstanceName` | SHA-256 de la ruta completa de `EARSHOT_HOME` en mayúsculas, primeros 8 bytes → sufijo de los nombres de objetos del kernel, el prefijo de la caja fuerte de claves y la entrada de inicio | [Configuración](../03-modules/core-configuration.md#earshot_home-y-los-nombres-por-copia) |
 | `CacheKey.For` | SHA-256 de los ajustes unidos con `\u001f`, primeros 16 caracteres hexadecimales → clave de las cachés de transcripción y diarización | [Helpers compartidos](../03-modules/core-shared.md#jsoncachefile-icachedata-y-cachekey) |
 

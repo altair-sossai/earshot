@@ -88,7 +88,8 @@ para cabeçalhos de seção (em maiúsculas segundo a cultura do app).
 > ⚠️ **Atenção.** `{l:T ...}` é avaliado **uma vez**, quando o XAML é carregado; ele devolve uma string, não um
 > binding. É por isso que mudar o idioma em *Preferências* não retraduz a janela aberta: o `PreferencesViewModel`
 > dispara `ReopenRequested` e o app inicia uma nova cópia de si mesmo na mesma página (commit `27e4f34`: "picking
-> another reopens the window on the same page").
+> another reopens the window on the same page"). A janela da primeira execução, que tem uma view só, faz isso sem um
+> processo novo: no `LanguageChanged` ela coloca uma `SetupView` recém-criada no lugar da antiga.
 
 ### Escolhendo a cultura: a do próprio Windows quando ela fala o mesmo idioma
 
@@ -181,7 +182,7 @@ descrição, perguntas) é escrita pelo modelo de linguagem no idioma **da reuni
 | [`App.xaml.cs`](../../../../src/Earshot.App/App.xaml.cs) | Define `Loc.Language` na partida; reabre o app depois de uma troca de idioma |
 | [`Services/AppPreferences.cs`](../../../../src/Earshot.App/Services/AppPreferences.cs) | Guarda a escolha de idioma no `app.json` |
 | [`ViewModels/PreferencesViewModel.cs`](../../../../src/Earshot.App/ViewModels/PreferencesViewModel.cs) | A lista de idiomas, cada um no próprio nome; `ReopenRequested` |
-| [`ViewModels/SetupViewModel.cs`](../../../../src/Earshot.App/ViewModels/SetupViewModel.cs) | Sugere o idioma das reuniões e os rótulos da transcrição (Eu/Yo) a partir do idioma do app |
+| [`ViewModels/SetupViewModel.cs`](../../../../src/Earshot.App/ViewModels/SetupViewModel.cs) | Pergunta primeiro o idioma do app e mostra a janela nele na hora; o idioma das reuniões acompanha até o usuário escolher outro, e os rótulos da transcrição (Eu/Yo) acompanham o das reuniões |
 | [`ViewModels/VoicesViewModel.cs`](../../../../src/Earshot.App/ViewModels/VoicesViewModel.cs) | Traduz os códigos `VoiceProblem` do Core em vez de mostrar o texto em inglês da CLI |
 | [`ViewModels/TasksViewModel.cs`](../../../../src/Earshot.App/ViewModels/TasksViewModel.cs), [`TaskSettingsViewModel.cs`](../../../../src/Earshot.App/ViewModels/TaskSettingsViewModel.cs) | Pedem ao Core o prompt do agente no idioma do app (`Loc.Code(Loc.Language)`) |
 | [`Controls/SettingRow.cs`](../../../../src/Earshot.App/Controls/SettingRow.cs) | O nome acessível segue o rótulo (traduzido) |
@@ -191,7 +192,7 @@ variáveis de ambiente do manual lista `EARSHOT_LANG` ([`docs/manual.pt-BR.md`](
 
 > Não é a mesma coisa que o idioma da *transcrição*: `Transcription.Language` no `config.json` é o idioma que o
 > Whisper escuta nas reuniões ([Reconhecimento de fala com o Whisper](../02-fundamentals/03-speech-recognition-with-whisper.md)).
-> A janela de configuração inicial só o *sugere* a partir do idioma do app.
+> A janela de configuração inicial pergunta os dois, e só o *sugere* a partir do idioma do app.
 
 ## 🧪 Experimente
 

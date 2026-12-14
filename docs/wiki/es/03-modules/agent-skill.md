@@ -13,7 +13,12 @@ skills/analyze-meeting/
 src/Earshot.Cli/
 ├── Earshot.Cli.csproj     ← incrusta SKILL.md en earshot.exe como "Earshot.Skills.analyze-meeting.SKILL.md"
 └── Commands/
-    └── SkillCommand.cs    ← "earshot skill install": SkillInstallSettings, SkillTarget, SkillTargets, SkillInstallCommand
+    ├── SkillCommand.cs    ← "earshot skill install": SkillInstallSettings, SkillTarget, SkillTargets, SkillInstallCommand
+    └── ConnectCommand.cs  ← "earshot connect": Claude y Codex buscan en las reuniones, y reciben también la skill
+src/Earshot.Core/Agents/
+├── AgentConnector.cs      ← quién está en este ordenador, quién está conectado; conecta y desconecta
+├── CodexConfig.cs         ← la tabla de Earshot en el config.toml de Codex
+└── ClaudeDesktopConfig.cs ← la entrada de Earshot en el claude_desktop_config.json de la app Claude
 ```
 
 Piezas fuera de la carpeta que participan:
@@ -25,8 +30,9 @@ Piezas fuera de la carpeta que participan:
 | `Details.FromSummary` (`EarshotOptions`) | Por defecto `true`: usa los detalles que escribió un agente; tienen prioridad sobre los locales. |
 | [`Core/Retention/RetentionService.cs`](../../../../src/Earshot.Core/Retention/RetentionService.cs) | Borra `<name>.summary.md` junto con su transcripción. |
 | `earshot transcribe --from --to --no-save`, `earshot vocabulary`, `earshot config show` | Comandos que la skill le indica al agente que ejecute. Ver [cli-program-and-commands.md](cli-program-and-commands.md). |
-| `earshot mcp` | La otra forma en que los agentes llegan a las reuniones (buscar/leer), ver [json-rpc y MCP](../08-concepts/json-rpc-and-mcp.md). |
+| `earshot mcp` | La otra forma en que los agentes llegan a las reuniones (buscar/leer), ver [json-rpc y MCP](../08-concepts/json-rpc-and-mcp.md); `earshot connect` lo configura ([más abajo](#conectar-claude-y-codex-earshot-connect)). |
 | [`tests/Earshot.Tests/Cli/SkillInstallTests.cs`](../../../../tests/Earshot.Tests/Cli/SkillInstallTests.cs) | Pruebas. |
+| [`tests/Earshot.Tests/Cli/ConnectTests.cs`](../../../../tests/Earshot.Tests/Cli/ConnectTests.cs), [`AgentLinkTests.cs`](../../../../tests/Earshot.App.Tests/AgentLinkTests.cs) | Pruebas de `earshot connect` y de los botones *Conectar* de la app. |
 | README "From transcript to tasks (AI agents)", "Daily workflow" | Documentación para el usuario. |
 
 ## Para qué sirve
@@ -293,6 +299,42 @@ public override int Execute(CommandContext context, SkillInstallSettings setting
 - `ReadSkill()` lee el recurso del manifiesto `Earshot.Skills.analyze-meeting.SKILL.md`; un build sin él lanza
   "The embedded skill is missing from this build."
 
+## Conectar Claude y Codex (`earshot connect`)
+
+La skill le enseña a un agente a leer una transcripción que el usuario le entrega. Para **encontrar** una ("¿qué
+decidimos sobre las facturas la semana pasada?") el agente necesita el [servidor MCP](../08-concepts/json-rpc-and-mcp.md)
+de Earshot, es decir, una entrada en los ajustes del propio agente. Nadie debería tener que pegar un comando en un
+terminal para eso, así que `earshot connect claude|codex|all` escribe la entrada e instala la skill. La app ejecuta este
+mismo comando: al final de su configuración inicial y detrás de los botones *Conectar* de la página *Resúmenes con IA*
+([App: páginas](app-pages.md#setupviewmodel-y-setupwindow)). Conectar no envía nada a nadie: el propio agente arranca
+`earshot.exe mcp` cuando lo necesita.
+
+[`AgentConnector`](../../../../src/Earshot.Core/Agents/AgentConnector.cs) (creado con `ForThisUser()`) conoce los lugares:
+
+| Agente | Lugar | Cómo |
+|---|---|---|
+| Codex | `~/.codex/config.toml` (o la carpeta de `CODEX_HOME`) | `CodexConfig` añade la tabla `[mcp_servers.earshot]` con `command` y `args = ["mcp"]`; todas las demás líneas quedan byte a byte. |
+| App Claude | `claude_desktop_config.json` en `%APPDATA%\Claude`, y en el AppData propio de la app cuando se instaló como paquete de Windows (`%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude`) | `ClaudeDesktopConfig` añade `mcpServers.earshot`; los demás servidores y ajustes se quedan. |
+| Claude Code | su propio comando, encontrado en el `PATH` o en `~/.local/bin` | `claude mcp add earshot --scope user -- <earshot.exe> mcp` (un minuto como mucho). `~/.claude.json` solo se lee, para saber qué hay. |
+
+| Miembro | Comportamiento |
+|---|---|
+| `IsFound(agent)` | Su app, su carpeta de ajustes o su comando está en este ordenador. |
+| `IsConnected(agent, exe)` | Una entrada de ese agente ejecuta **este** `earshot.exe`. En Claude basta con uno de sus lugares. |
+| `Connect(agent, exe)` | Un `AgentStep(Name, Ok, Detail)` por lugar; vacío cuando el agente no está en este ordenador. Una entrada que apunta a otra ruta (Earshot se movió o se reinstaló) se sustituye. |
+| `Disconnect(agent, exe)` | Quita la entrada solo donde ejecuta este `earshot.exe`: la entrada de otra instalación nunca se toca. |
+| `UserHome` | El perfil del usuario, o `<EARSHOT_HOME>\profile` para una copia con su propia carpeta de datos, que nunca llega a los agentes de verdad. |
+
+Un archivo de ajustes que es de otro programa se cambia con cuidado: al lado queda una copia de cómo estaba antes de Earshot
+(`<archivo>.earshot-backup`), el texto nuevo pasa por
+[`SafeFile.WriteAllTextAtomic`](core-shared.md#safefile), y un archivo que no se puede entender (JSON roto, servidores
+MCP escritos en una sola línea en el TOML) se deja como está, con un error que dice cuál es.
+
+[`ConnectCommand`](../../../../src/Earshot.Cli/Commands/ConnectCommand.cs) imprime una línea por paso y después instala
+la skill para el agente que conectó. Un agente pedido por su nombre y no encontrado es un error (código de salida 1); con
+`all`, el que no está se salta. `--remove` deshace las entradas, no la skill; el desinstalador ejecuta
+`earshot connect all --remove` ([Instalador](../05-operations/03-installer.md)).
+
 ## ¿Y si...?
 
 | Situación | Qué pasa |
@@ -303,6 +345,9 @@ public override int Execute(CommandContext context, SkillInstallSettings setting
 | `--project` sin carpeta | La carpeta actual. |
 | Un agente distinto de los seis | `--print` y pegar el texto como instrucciones del asistente. |
 | El front matter del resumen está mal formado | El parser de Earshot no obtiene los detalles; la transcripción sigue funcionando. Ver [core-output.md](core-output.md). |
+| Claude o Codex estaba abierto durante `earshot connect` | El comando avisa de que hay que cerrarlo y abrirlo de nuevo: los agentes leen sus ajustes al arrancar. |
+| `config.toml` ya lista sus servidores como `mcp_servers = { ... }` | Se deja intacto; el paso falla y dice por qué, código de salida 1. |
+| Se conecta un segundo Earshot desde otra carpeta | El agente tiene una sola entrada `earshot`: gana el último `connect`, y quitar la otra instalación no se la lleva. |
 | La retención borró las grabaciones | La skill le dice al agente que use el `.mp3` junto a la transcripción, o que trabaje con el texto. |
 
 ## Ajustes que afectan a este módulo
@@ -326,6 +371,8 @@ public override int Execute(CommandContext context, SkillInstallSettings setting
 | `SkillInstallTests.Unknown_agents_are_rejected` | El error nombra el agente inválido. |
 | `SkillInstallTests.Detects_the_agents_installed_in_the_profile` | Valor por defecto, `.codex` solo, los tres. |
 | `SkillInstallTests.Folders_are_written_once_per_path` | Tres carpetas de usuario; dos carpetas de proyecto, la segunda compartida con Antigravity. |
+| `ConnectTests` (9 pruebas) | La tabla de Codex y la entrada de Claude se crean, cambian de ruta y se quitan mientras lo demás se queda; una ruta con comilla es TOML válido; lo que no se puede cambiar con seguridad se deja como está; un agente que no está aquí no crea nada; Claude Code se conecta con su propio comando (uno falso). |
+| `AgentLinkTests` (App, 3 pruebas) | Un botón conecta y desconecta; un fallo se muestra; un agente que no está aquí no se puede conectar. |
 
 ## Autoevaluación
 

@@ -30,8 +30,8 @@ compilada.
 - **Onde:** [`ModelDownloader.cs`](../../../../src/Earshot.Core/Transcription/ModelDownloader.cs) linhas 20–26
   e 33–58.
 - **O quê:** o download do Whisper calcula um SHA-256 e o joga fora (`var (received, _) = ...`); só o tamanho é
-  comparado com `Content-Length`. Os dois modelos ONNX de diarização e o modelo Silero VAD são copiados sem hash
-  e sem verificação de tamanho. Em contraste, o runtime CUDA, o llama.cpp e os modelos de linguagem são fixados
+  comparado com `Content-Length`, e no código depois do `708f064` os dois modelos ONNX de diarização passam pela mesma
+  verificação. O modelo Silero VAD é copiado sem hash e sem verificação de tamanho. Em contraste, o runtime CUDA, o llama.cpp e os modelos de linguagem são fixados
   em valores SHA-256 no código-fonte ([Atualizações](../03-modules/core-updates.md),
   [Detalhes da reunião](../03-modules/core-details.md)).
 - **Por que importa:** esses arquivos são interpretados por código nativo (ggml, ONNX Runtime). O HTTPS protege
@@ -194,8 +194,6 @@ compilada.
 | `earshot.nsi` 228 | `-like '$INSTDIR\...'`: um caminho de instalação com `'` quebra o comando, e `[`/`]` funcionam como curingas | baixa | certa |
 | `earshot.nsi` 221–225 | Só o valor Run chamado `Earshot` é removido; um `EARSHOT_HOME` definido para o usuário todo deixa `Earshot.<hash>` para trás | baixa | certa |
 | `earshot.nsi` 262 | `RMDir` não recursivo: arquivos que sobraram mantêm `%LOCALAPPDATA%\Earshot` | baixa | provável |
-| `earshot.nsi` 96–116 | O instalador fala só inglês e português; o aplicativo também fala espanhol | baixa | certa |
-| `HashedDownload.cs` 56 | Os downloads têm timeout infinito: um download travado fica pendurado até ser cancelado | baixa | certa |
 
 ### 2.1 A entrada de iniciar com o Windows de uma cópia não leva o seu `EARSHOT_HOME` ✅
 - **Onde:** [`StartupRegistration.cs`](../../../../src/Earshot.Core/Platform/StartupRegistration.cs).
@@ -334,7 +332,6 @@ compilada.
 | `InstallResult.HashMismatch` | Nunca produzido (valor morto) | certa |
 | `ModelMover.cs` 38–41 | O modelo de origem é apagado quando existe um arquivo do mesmo tamanho no destino, sem comparar o conteúdo (documentado) | certa |
 | `HomeViewModel.cs` 162, `MainViewModel.cs` 216 | Varreduras de disco na thread da interface a cada consulta de 600 ms; podem engasgar em pastas de rede | provável |
-| `ModelsViewModel.cs` 116 | `DownloadSpeakerModels` não captura `InvalidDataException` como os outros downloads | certa |
 | `AiSections.cs` 150–177 | `CheckKey` não tem `catch`: um erro inesperado deixa o estado em "Checking" | provável |
 | `Themes/Light.xaml` 11 | Texto de cabeçalho `#6B7280` sobre `#F4F5F7` dá cerca de 4,43:1, abaixo do WCAG AA 4,5:1 | certa (calculado) |
 | `Common.cs` 148 | Os erros de validação (em inglês) aparecem depois de um prefixo traduzido no aplicativo em pt/es | certa |
@@ -396,7 +393,7 @@ compilada.
 - **Preços fixos no código** para os provedores de IA existem em `ApiCatalog.cs` e de novo no README; eles vão
   se desatualizar.
 - **A pesquisa lê todas as transcrições a cada consulta.** Tudo bem para 30 dias de reuniões; lento com
-  `Retention.Days = 0` e anos de transcrições (sem índice).
+  anos de transcrições (sem índice), que uma instalação nova agora guarda para sempre.
 - **`DualTrackRecorder` não tem teste unitário.** O comportamento dele foi conferido à mão, como dizem as
   mensagens de commit. É a classe com mais lógica dependente de hardware.
 - **Os testes usam o Gerenciador de Credenciais real do desenvolvedor** (com prefixos únicos, limpos depois):

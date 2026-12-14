@@ -94,7 +94,7 @@ flowchart LR
 | The network (Wi-Fi, proxies) | No | Sees connections; HTTPS protects the content and the server identity |
 | GitHub, Hugging Face, NuGet, NVIDIA | Partly: they deliver code and models | A compromised account or file there is a supply-chain attack |
 | The AI provider the user chose | Trusted with the transcript text by the user's choice | Receives transcripts and the vocabulary; with task detection, the lines just said, while the meeting goes on |
-| The AI agent connected over MCP | Trusted by the user's choice | Can search and read every transcript; with task detection on, also the live transcript and the tasks |
+| The AI agent connected over MCP (`earshot connect`, *Connect*, or by hand) | Trusted by the user's choice | Can search and read every transcript; with task detection on, also the live transcript and the tasks |
 | The Codex or Claude app, or a tool of the user's (`TaskDetection.Tools`) | Trusted by the user's choice, one click at a time | Receives one task's prompt (title, description, quote, who asked, folder) in the link that opens it; the user reads it and sends it there |
 | Other meeting participants | — | Their voices are recorded; consent is the user's responsibility (README) |
 
@@ -108,8 +108,8 @@ All network code was found by searching for `https://`, `HttpClient` and `GetAsy
 |---|---|---|---|---|---|---|
 | 1 | `api.github.com/repos/<Updates.Repository>/releases...` | Update check: at start/periodically when `Updates.AutoCheck` (default **on**), and `earshot update` | Nothing personal; user agent `Earshot/<version>` | Release list (JSON) | HTTPS | The repository name is configurable |
 | 2 | GitHub release assets (`earshot-win-x64.exe`, `earshot-app-win-x64.exe`, `.sha256`) | When an update is found; installed automatically when `Updates.AutoInstall` (default **on**) | — | **Executables** | HTTPS required for asset and checksum; SHA-256 compared when a `.sha256` is published; unreadable or non-HTTPS checksum stops the update; ≤ 512 MB; `.new` file with `CreateNew`; rename swap with rollback | The checksum comes from the **same release** (protects against corruption and tampering in transit, not against a compromised release); a release **without** a `.sha256` is accepted; no Authenticode check of the downloaded exe; releases are not signed yet |
-| 3 | `huggingface.co/ggerganov/whisper.cpp/resolve/main/<model>` | Model download (first run, `models download`) | — | Whisper model (~1 GB) | HTTPS; byte count compared with `Content-Length`; `.partial` file then rename | **No pinned hash** (the hash is computed and discarded); `main` is a moving branch |
-| 4 | `huggingface.co/csukuangfj/...segmentation.../model.onnx` and `github.com/k2-fsa/sherpa-onnx/releases/...` | When diarization is turned on | — | Diarization models (~32 MB) | HTTPS; `.partial` then rename | No hash, no length check |
+| 3 | `huggingface.co/ggerganov/whisper.cpp/resolve/main/<model>` | Model download (first run, `models download`) | — | Whisper model (~1 GB) | HTTPS; byte count compared with `Content-Length`; `.partial` file, continued with `Range` after an interruption, then rename | **No pinned hash** (the hash is computed and discarded); `main` is a moving branch |
+| 4 | `huggingface.co/csukuangfj/...segmentation.../model.onnx` and `github.com/k2-fsa/sherpa-onnx/releases/...` | When diarization is turned on | — | Diarization models (~32 MB) | Same as row 3 | No hash |
 | 5 | Silero VAD model, through Whisper.net's `WhisperGgmlDownloader` | First transcription setup | — | VAD model | The library's HTTPS download; `.partial` then rename | No hash in Earshot's code |
 | 6 | `api.nuget.org` (whisper.net CUDA package) and `developer.download.nvidia.com` (CUDA runtime, cuBLAS) | Only `earshot gpu install` | — | **Native DLLs** (~600 MB) | HTTPS; **pinned SHA-256 and size** per package ([`CudaRuntime`](../../../../src/Earshot.Core/Transcription/CudaRuntime.cs)) | — |
 | 7 | `github.com/ggml-org/llama.cpp/releases/download/b13004/...` and Hugging Face GGUF models | Only when the user downloads the local language model for meeting details | — | `llama-server.exe` + DLLs, a GGUF model | HTTPS; **pinned SHA-256 and size** ([`DetailsCatalog`](../../../../src/Earshot.Core/Details/DetailsCatalog.cs), checked in [`DetailsSetup`](../../../../src/Earshot.Core/Details/DetailsSetup.cs)) | — |
@@ -327,6 +327,7 @@ its provider (README: "That is your decision, one transcript at a time").
 | **Single-file extraction** | The self-contained bundle extracts some native DLLs to a per-user temp folder at first start ([.NET publishing](../02-fundamentals/06-dotnet-publishing.md)); a same-user program could plant DLLs there. Same-user scope |
 | **Temp files of the installer** | `path.ps1` is extracted to NSIS's private plugins folder and run with `-ExecutionPolicy Bypass`; same-user scope |
 | **Deleting data** | Retention never deletes failed meetings; the uninstaller never deletes transcripts; `cleanup` has a `--dry-run` and stops on a mistyped option (commit `95406e0`) |
+| **Settings of other programs** | `earshot connect` adds one entry, `earshot`, to Claude's and Codex's settings, only on the user's command or click (the first run assumes no assistant). The rest of the file stays, a copy is kept next to it, and a file Earshot cannot read is left alone; removing or uninstalling takes out only the entry of this installation ([Agent skill](../03-modules/agent-skill.md#connecting-claude-and-codex-earshot-connect)) |
 | **Voice prints** | `voices.json` holds speaker embeddings; it stays local and is deleted with "Also delete settings, models, voices and recordings" at uninstall |
 
 ---
@@ -363,7 +364,7 @@ its provider (README: "That is your decision, one transcript at a time").
 2. What does the `.sha256` check protect against, and what not?
    <details><summary>Answer</summary>Corruption and tampering between GitHub and the user (and a swapped file without a matching checksum). Not a compromised release, because the checksum is published by the same release.</details>
 3. Which downloads have pinned hashes in the code, and which do not?
-   <details><summary>Answer</summary>Pinned: the CUDA packages and the llama.cpp server and language models. Not pinned: Whisper models (length check only), diarization models and the VAD model.</details>
+   <details><summary>Answer</summary>Pinned: the CUDA packages and the llama.cpp server and language models. Not pinned: Whisper and diarization models (length check only) and the VAD model.</details>
 4. How does the Guard differ from a block-list, and why is that better here?
    <details><summary>Answer</summary>It allows only three HTTPS hosts on the default port and refuses everything else, so unknown SDK behavior or configuration cannot send the key or the transcript anywhere new.</details>
 5. Why is the llama-server key passed in an environment variable?

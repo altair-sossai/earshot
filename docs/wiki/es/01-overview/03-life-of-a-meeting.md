@@ -5,7 +5,7 @@
 > Revisada contra el código el 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
 Esta página sigue **una reunión** a través del código, desde el momento en que inicias sesión hasta el momento
-en que su transcripción se borra 30 días después. Cada paso dice qué clase hace el trabajo, muestra las líneas
+en que su audio se borra 30 días después. Cada paso dice qué clase hace el trabajo, muestra las líneas
 importantes y enlaza con la página del módulo que lo explica a fondo. La segunda mitad cubre lo que pasa cuando
 las cosas no salen según lo previsto: fallos, pausa, omitir, detener, suspensión, cambios de dispositivo y
 reuniones seguidas.
@@ -59,7 +59,7 @@ flowchart LR
     W --> H["OnSessionComplete"]
     W --> I["Detalles (opcional)"]
     W --> N["Icono del reloj: Transcript ready"]
-    W --> Z["Retención: se borra<br/>a los 30 días"]
+    W --> Z["Retención: se borra el audio<br/>a los 30 días"]
     W -.-> TM["tasks.json se mueve<br/>junto al .md"]
 ```
 
@@ -683,10 +683,11 @@ detected*, *Tasks from the meeting*, *Task marked*) vienen directamente de `Task
 ## 11. Treinta días después: la retención
 
 `RunCommand.RetentionLoopAsync` ejecuta `RetentionService.Run` al arrancar y después cada hora (en un thread del
-pool, `Task.Run`). Con `Retention.Days = 30` borra:
+pool, `Task.Run`). Con `Retention.Days = 30` y lo demás como en una instalación nueva, borra:
 
-- las transcripciones escritas por Earshot (comprueba la marca `generator: Earshot` dentro del archivo) de más de
-  30 días, con su carpeta de capturas de pantalla, sus archivos de audio, `.summary.md` y `.details.json`;
+- los MP3 de las transcripciones de más de 30 días (`DeleteTranscriptAudio`). La transcripción en sí se queda, con sus
+  capturas de pantalla, `.summary.md` y `.details.json`; con `DeleteTranscripts` activado, se borra junto con todo eso
+  (solo las escritas por Earshot: comprueba la marca `generator: Earshot` dentro del archivo);
 - las carpetas de sesión de más de 30 días que están **terminadas**. Las sesiones que aún no se han transcrito,
   incluidas las `Failed`, nunca se borran ("their audio is all there is", commit `1faac82`);
 - con `TaskDetection.KeepDays = 30`, las listas de tareas (`<name>.tasks.json`) de reuniones terminadas que
@@ -717,7 +718,7 @@ Una llamada de Teams *ilustrativa* de 45 minutos, con los ajustes por defecto, e
 | 14:46:31 | Se inicia el hook; globo del icono junto al reloj *Transcript ready* | `SessionHook`, `TrayIcon` |
 | 14:46:31 | (detección de tareas activada) Última comprobación sobre la transcripción final; `tasks.json` se mueve junto a ella | `TaskDetector` |
 | 14:46:40 | Se escribe `.details.json` (si está activado) | `DetailsGenerator` |
-| +30 días | La retención lo borra todo | `RetentionService` |
+| +30 días | La retención borra el audio (y la transcripción, si así se configura) | `RetentionService` |
 
 ---
 

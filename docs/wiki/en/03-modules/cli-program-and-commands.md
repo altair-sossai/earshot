@@ -25,6 +25,7 @@ src/Earshot.Cli/
     ├── DevicesCommand.cs      ← "devices": microphones and speakers
     ├── StartupCommands.cs     ← "startup enable | disable | status" (HKCU Run key)
     ├── UpdateCommand.cs       ← "update [--check]": GitHub Releases, self-replace
+    ├── ConnectCommand.cs      ← "connect claude | codex | all [--remove]": agents search the meetings through MCP
     ├── CleanupCommand.cs      ← "cleanup [--dry-run] [--days N]": the retention policy by hand
     ├── SearchCommands.cs      ← "search" (with highlighting) and "mcp" (MCP server over stdio)
     ├── VoicesCommands.cs      ← "voices list | add | remove": people named by voice
@@ -160,7 +161,7 @@ the old process id. The new process then waits for the old one to exit and delet
 swap left behind. On a normal start it still tries to delete leftovers (`CleanUpOldVersion`), because an earlier
 clean-up may have failed while the old file was in use.
 
-### The command tree (lines 29–187)
+### The command tree (lines 29–192)
 
 ```csharp
 var app = new CommandApp();
@@ -216,6 +217,7 @@ The full list of commands, branches and their defaults:
 | `recordings move / export` | `RecordingsMoveCommand`, `RecordingsExportCommand` | (no default) |
 | `startup enable / disable / status` | `StartupEnableCommand`, `StartupDisableCommand`, `StartupStatusCommand` | `startup` → status |
 | `update` | `UpdateCommand` | |
+| `connect` | `ConnectCommand` | |
 | `skill install` | `SkillInstallCommand` | `skill` → install |
 | `vocabulary list / add / remove` | `VocabularyListCommand`, `VocabularyAddCommand`, `VocabularyRemoveCommand` | `vocabulary` → list |
 | `gpu status / install / remove` | `GpuStatusCommand`, `GpuInstallCommand`, `GpuRemoveCommand` | `gpu` → status |
@@ -273,7 +275,7 @@ so a typo filled the log with stack traces. Now every error the user sees starts
 `Wrong_input_is_reported_like_every_other_error` checks both cases (`cleanup --days 0` and `transcribe` of a
 missing file) and that the old `Error:` prefix is gone.
 
-### Running, releasing and restarting (lines 189–212)
+### Running, releasing and restarting (lines 194–217)
 
 ```csharp
 int exitCode;
@@ -333,6 +335,7 @@ nothing had to be done; **1 when it does not**, or the input was wrong.
 | `skip` without `--yes` and without an interactive console | 1 |
 | `record` / `run --foreground` when another recorder holds the lock | 1 |
 | Ctrl+C during `record`'s transcription, `retry` or `details run` | 1 |
+| `connect claude` when Claude is not on this computer, or any place that could not be changed (`connect all` only skips who is not there) | 1 |
 | `voices remove` of an unknown name | 1 |
 
 ## RunSettings
@@ -517,14 +520,14 @@ private static void EnsureConfigExists(bool interactive)
 
     if (!store.Exists)
     {
-        store.Save(new EarshotOptions());
+        store.Save(EarshotOptions.ForNewInstall());
         Log.Info($"Created default configuration at {store.Path}.");
     }
 }
 ```
 
 The second `if` covers both "not interactive" and "the wizard did not save" (its answers were invalid): in both
-cases the defaults are written, so the recorder always has a file to read and to watch for changes.
+cases what a new install starts with is written (texts kept forever, old audio deleted), so the recorder always has a file to read and to watch for changes.
 
 ### DashboardAsync
 
@@ -927,7 +930,7 @@ while (!cts.IsCancellationRequested)
   nothing transcribed), checked every 10 s.
 - It does not swap the executable here. It records the wish (`RestartRequest.Pending`) and cancels the whole
   recorder **as if the user had stopped it**, so the normal shutdown finalizes everything. `Program.cs` then
-  installs and restarts (see [above](#running-releasing-and-restarting-lines-189212)).
+  installs and restarts (see [above](#running-releasing-and-restarting-lines-194217)).
 - Network and parsing errors are logged and retried at the next interval. `Updates.*` is a restart-only section
   (see [core-configuration.md](core-configuration.md)).
 
@@ -1238,7 +1241,7 @@ Three blocks, each a private method:
 
 | Method | Shows |
 |---|---|
-| `ShowOverview` | A `Panel` with a `Grid`: version, config path (or "(defaults, not saved yet)"), mode, language, model `(downloaded)`/`(missing)`, transcripts folder, start with Windows, speakers ("told apart" / "Me / Others"), retention. |
+| `ShowOverview` | A `Panel` with a `Grid`: version, config path (or "(defaults, not saved yet)"), mode, language, model `(downloaded)`/`(missing)`, transcripts folder, start with Windows, speakers ("told apart" / "Me / Others"), retention in words (`DescribeRetention`: "keep forever", "delete audio after 30 day(s), keep transcripts" or "delete after 30 day(s)"). |
 | `ShowPendingSessions` | A `Table` of every session not `Done` (id, status, duration, error), and a hint about `earshot retry` when one failed. Nothing when there is none. |
 | `ShowRecentTranscripts` | The 5 newest transcripts (`RecentTranscripts.List(dir, 5)`). |
 
@@ -1267,7 +1270,7 @@ each in its own small method, always **starting from the current value** so pres
 | 9 | `AskVocabularyHint` | `TextPrompt`, `.AllowEmpty().HideDefaultValue()` | `Transcription.InitialPrompt` |
 | 10 | `AskTranscriptAudio` | `TextPrompt` validated by `TranscriptAudioKinds.TryParse` | `Output.TranscriptAudio` |
 | 11 | `AskKeepAudio` | `Confirm` | `Audio.KeepAudio` |
-| 12 | `AskRetention` | `TextPrompt<int>`, `days >= 0` | `Retention.Days` |
+| 12 | `AskRetention` | `TextPrompt<int>`, `days >= 0` ("Delete the audio of meetings after how many days?"), then, when above 0, `Confirm` "Delete the transcripts (the text) then too?" | `Retention.Days`, `Retention.DeleteTranscripts`; answering no also turns on `Retention.DeleteTranscriptAudio` |
 | 13 | `AskUpdates` | `Confirm` | `Updates.AutoInstall` (and `AutoCheck` turned on if install is on) |
 
 Some details worth studying:
@@ -1449,9 +1452,10 @@ Windows allows renaming a running executable.
 | `--dry-run` | Only list what would be deleted | — |
 | `--days <DAYS>` | Override `Retention.Days` for this run | `Days is < 1` → "--days must be at least 1." |
 
-`RetentionService.Run(options, now, dryRun)` returns the transcripts, sessions and task lists deleted (or that
+`RetentionService.Run(options, now, dryRun)` returns the transcripts, audio files of kept transcripts, sessions and task lists deleted (or that
 would be) and their size; each path is printed as `would delete` / `deleted`, then a summary. The summary names
-only what is on: "N transcript(s) and N recording(s) older than D day(s)" when `Retention.Days > 0`, "the tasks of N
+only what is on: "N transcript(s) and N recording(s) older than D day(s)" when `Retention.Days > 0` (with ", N audio
+file(s)" in the middle when there were any), "the tasks of N
 meeting(s) older than K day(s)" when `TaskDetection.KeepDays > 0`, then the MB. `--days` changes only
 `Retention.Days`. With `Retention.Days = 0` (and no `--days`) and `TaskDetection.KeepDays = 0`, nothing is deleted
 ("Retention is disabled ..."). This is the command that motivated strict parsing.
@@ -1533,9 +1537,9 @@ indexes (`[` becomes `[[`).
 `earshot mcp` is a [Model Context Protocol](../08-concepts/json-rpc-and-mcp.md) server for AI agents. It has two
 behaviours, chosen by `Console.IsInputRedirected`:
 
-- **Started by a person** (stdin is the keyboard): it prints how to connect an agent, with the real path of the
-  executable (`claude mcp add earshot --scope user -- "<exe>" mcp`, and the JSON snippet with the path
-  JSON-escaped by `JsonSerializer.Serialize(exe)`, which doubles the backslashes).
+- **Started by a person** (stdin is the keyboard): it prints how to connect an agent: `earshot connect claude` and
+  `earshot connect codex`, and for Cursor, VS Code and others the JSON snippet with the real path of the executable,
+  JSON-escaped by `JsonSerializer.Serialize(exe)`, which doubles the backslashes.
 - **Started by an agent** (stdin is a pipe): it runs `McpServer.RunAsync(input, output, token)` over stdin/stdout
   with UTF-8 without BOM and `NewLine = "\n"`. The comment says it: *stdout carries the protocol only: nothing
   else may be written to it.* The transcripts folder is read through a lambda (`() => store.Load()...`), so a
@@ -1588,6 +1592,14 @@ AI provider's API. These commands are the terminal side of [core-details.md](cor
 | `DetailsKeySettings` | `[provider]`, `--remove`, `--test`; `Validate` refuses both flags together. |
 | `DetailsKeyCommand` | Lists, tests or removes API keys in the Windows Credential Manager. **Keys are never typed here**: they are added in the app, so they stay out of the shell history (class comment). `--test` sends a one-word request per saved key; without a key nothing is sent. `Win32Exception` from the Credential Manager → exit 1. See [credential manager](../08-concepts/credential-manager.md). |
 
+## ConnectSettings and ConnectCommand
+
+`earshot connect <AGENT> [--remove]` lets Claude and Codex search and read the meetings when the user asks, without
+pasting anything in a terminal. `AGENT` is `claude`, `codex` or `all`; `Validate()` refuses anything else. The command
+hands the path of the installed `earshot.exe` to `AgentConnector`, prints one line per place changed and installs the
+skill for that agent too. The app's setup and its *Connect* buttons run it, and the uninstaller runs
+`connect all --remove`. See [agent-skill.md](agent-skill.md#connecting-claude-and-codex-earshot-connect).
+
 ## SkillInstallSettings, SkillTarget, SkillTargets, SkillInstallCommand
 
 Covered in depth in [agent-skill.md](agent-skill.md#how-it-is-installed). In short: `--agent` (validated by
@@ -1620,7 +1632,7 @@ and `--print`; the command reads the SKILL.md embedded in `earshot.exe` and writ
 |---|---|---|
 | `Transcription.Enabled` | true | `run`, `record` (skip model checks when off). |
 | `Updates.AutoCheck`, `Updates.AutoInstall`, `Updates.CheckIntervalHours`, `Updates.Repository`, `Updates.IncludePrereleases` | see [core-configuration.md](core-configuration.md) | `UpdateLoopAsync`, `update`. Restart-only. |
-| `Retention.Days` | 30 | `RetentionLoopAsync` (read each hour), `cleanup`. |
+| `Retention.*` | 30 days; a new install keeps the transcripts and deletes only audio | `RetentionLoopAsync` (read each hour), `cleanup`, `status`. |
 | `TaskDetection.KeepDays` | 30 | `RetentionLoopAsync`, `cleanup`: task lists older than that, once the meeting has ended. |
 | `TaskDetection.Enabled`, `TaskDetection.Hotkey` | false, `Shift+Win+K` | The task shortcut of `run`, registered or changed live. `tasks replay` turns detection on for its own run. |
 | `TaskDetection.Notify` | `each` | Task balloons: `each`, `quiet` (only the count when the meeting ends) or `off`. Read live. |
@@ -1658,6 +1670,8 @@ and `--print`; the command reads the SKILL.md embedded in `earshot.exe` and writ
 | `RunCommandTests.The_status_is_redrawn_after_each_wait_until_done_and_once_more_at_the_end` | `ShowLiveAsync`: first frame before the loop, one read per turn, last frame with `showLast`. |
 | `RunCommandTests.Leaving_on_a_status_does_not_show_it_nor_read_another` | `leave` stops without drawing that snapshot. |
 | `RunCommandTests.Nothing_but_the_first_frame_when_already_done` | One read only. |
+| `RetentionTextTests` | What `status` says about the retention in four configurations. |
+| `ConnectTests.*` | See [agent-skill.md](agent-skill.md#tests). |
 | `SkillInstallTests.*` | See [agent-skill.md](agent-skill.md#tests). |
 
 [`CliRunner`](../../../../tests/Earshot.Tests/Support/CliRunner.cs) runs the **real** `earshot.exe` built next

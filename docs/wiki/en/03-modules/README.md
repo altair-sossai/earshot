@@ -17,7 +17,7 @@ depend on each other.
 | [Configuration](core-configuration.md) | What did the user choose, and where does each file live? | `EarshotOptions`, `ConfigStore`, `ConfigValidator`, `LiveConfig`, `EarshotPaths`, `FileNameTemplate` |
 | [Detection](core-detection.md) | Is a meeting going on right now, in which app, and what is it called? | `MicActivityTracker`, `AudioSessionMicUsageSource`, `RegistryMicUsageSource`, `MeetingTitle`, `WindowTitleSource` |
 | [Audio](core-audio.md) | How do we record the microphone and the computer's sound as two aligned tracks, and save them safely? | `DualTrackRecorder`, `TrackWriter`, `WavFile`, `SampleConverter`, `MeetingAudioExporter`, `AudioDevices` |
-| [Transcription](core-transcription.md) | How does a track become timed lines of text? | `WhisperTranscriber`, `ModelCatalog`, `GpuDevices`, `CudaRuntime`, `EchoFilter`, `HallucinationFilter`, `VocabularyList`, `ChunkCache` |
+| [Transcription](core-transcription.md) | How does a track become timed lines of text? | `WhisperTranscriber`, `ModelCatalog`, `ModelDownloader`, `ModelRecommendation`, `GpuDevices`, `CudaRuntime`, `EchoFilter`, `HallucinationFilter`, `VocabularyList`, `ChunkCache` |
 | [Diarization](core-diarization.md) | Who among the other participants said each line? Is it someone we know? | `SpeakerDiarizer`, `SpeakerLinker`, `SpeakerAssigner`, `VoiceEmbedder`, `VoiceLibrary`, `VoiceTeacher`, `SpeakerRecognizer` |
 | [Pipeline](core-pipeline.md) | How do detection, recording, transcription and output work together, one meeting after another? | `RecordingEngine` (three partial files), `SessionTranscriber`, `LiveTranscription`, `IMeetingCompanion`, `StatusFile`, `SessionHook`, `SessionInfo` |
 | [Output](core-output.md) | What does a transcript look like, how do we find past meetings, and how do AI agents read them? | `TranscriptWriter`, `TranscriptLibrary`, `TranscriptFormat`, `MeetingDetails`, `McpServer` |
@@ -35,7 +35,7 @@ depend on each other.
 | [Program and commands](cli-program-and-commands.md) | What does each `earshot <command>` do? | `Program`, one class per command in `Commands/` |
 | [Background and tray](cli-background-and-tray.md) | How does the recorder live next to the clock, and how is its dashboard shown? | `BackgroundMode`, `TrayIcon`, `Dashboard`, `DashboardWindow`, `StaMessageLoop`, `CtrlCCancellation` |
 | [Screenshots](cli-screenshots.md) | How does `Shift+Win+X` put the slide on screen into the transcript? | `ScreenshotHotkey`, `WindowCapture`, `CaptureFeedback`, `Tones` |
-| [Agent skill](agent-skill.md) | What does an AI coding agent learn from `analyze-meeting`, and how is it installed? | `SKILL.md`, `SkillCommand` |
+| [Agent skill](agent-skill.md) | What does an AI coding agent learn from `analyze-meeting`, how is it installed, and how are Claude and Codex connected to the meetings? | `SKILL.md`, `SkillCommand`, `AgentConnector`, `ConnectCommand` |
 
 ### `Earshot.App` — `earshot-app.exe`
 

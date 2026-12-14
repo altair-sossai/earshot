@@ -154,7 +154,7 @@ pause and queue in files of their own", a pausa e a fila do motor em arquivos pr
 | `Configuration/` | `Earshot.Core.Configuration` | `EarshotOptions` e as suas seções, `ConfigStore`, `ConfigValidator`, `ConfigPath` (chaves com pontos), `LiveConfig`/`ConfigReloader`, `EarshotPaths`, `FileNameTemplate` | [core-configuration](../03-modules/core-configuration.md) |
 | `Detection/` | `Earshot.Core.Detection` | Quem usa o microfone (`AudioSessionMicUsageSource`, `RegistryMicUsageSource`, `CompositeMicUsageSource`), `MicActivityTracker` (eventos de início/fim/troca), títulos de reunião a partir dos títulos das janelas | [core-detection](../03-modules/core-detection.md) |
 | `Audio/` | `Earshot.Core.Audio` | `DualTrackRecorder` (microfone + loopback WASAPI), `TrackWriter`, `WavFile`/`PcmTrackReader`, `SampleConverter`, `AudioDevices`, `RestartBudget`, `MeetingAudioExporter` (MP3), `ReplayRecording` (uma cópia de teste toca uma reunião gravada como se fosse ao vivo) | [core-audio](../03-modules/core-audio.md) |
-| `Transcription/` | `Earshot.Core.Transcription` | `WhisperTranscriber`, VAD e regiões de fala, `ChunkCache`, filtros de eco e de alucinação, catálogo/download/movimentação de modelos, GPU e runtime CUDA, vocabulário, `TranscriptSegment`/`TranscriptMerger` | [core-transcription](../03-modules/core-transcription.md) |
+| `Transcription/` | `Earshot.Core.Transcription` | `WhisperTranscriber`, VAD e regiões de fala, `ChunkCache`, filtros de eco e de alucinação, catálogo/recomendação/download/movimentação de modelos, GPU e runtime CUDA, vocabulário, `TranscriptSegment`/`TranscriptMerger` | [core-transcription](../03-modules/core-transcription.md) |
 | `Diarization/` | `Earshot.Core.Diarization` | `SherpaSpeakerDiarizer`, janelas e o seu cache, `SpeakerLinker`, `SpeakerAssigner`, impressões de voz, `VoiceLibrary`, `VoiceTeacher`, `SpeakerRecognizer` | [core-diarization](../03-modules/core-diarization.md) |
 | `Pipeline/` | `Earshot.Core.Pipeline` | `RecordingEngine` (o loop sempre ligado), `SessionInfo`/`SessionStore`, `SessionTranscriber`, `LiveTranscription`, `IMeetingCompanion`/`LivePace`/`LiveTranscript` (`MeetingCompanion.cs`), `StatusFile`, `PauseState`, `SessionHook`, tipos de progresso | [core-pipeline](../03-modules/core-pipeline.md) |
 | `Output/` | `Earshot.Core.Output` | `TranscriptWriter`, `TranscriptFormat`, `TranscriptLibrary` (lista e pesquisa), arquivos de detalhes das reuniões, `McpServer` | [core-output](../03-modules/core-output.md) |
@@ -164,14 +164,15 @@ pause and queue in files of their own", a pausa e a fila do motor em arquivos pr
 | `Retention/` | `Earshot.Core.Retention` | `RetentionService` | [core-retention](../03-modules/core-retention.md) |
 | `Updates/` | `Earshot.Core.Updates` | `UpdateService` (GitHub Releases, troca do exe em execução) | [core-updates](../03-modules/core-updates.md) |
 | `Diagnostics/` | `Earshot.Core.Diagnostics` | `Log` | [core-shared](../03-modules/core-shared.md) |
-| arquivos da raiz | `Earshot.Core` | `AppInfo` (nome, versão), `Durations`, `HashedDownload`, `JsonCacheFile`/`CacheKey`, `SafeFile` | [core-shared](../03-modules/core-shared.md) |
+| `Agents/` | `Earshot.Core.Agents` | `AgentConnector` (coloca o servidor MCP do Earshot nas configurações do Claude e do Codex, e o tira), `ClaudeDesktopConfig`, `CodexConfig` | [agent-skill](../03-modules/agent-skill.md#conectar-o-claude-e-o-codex-earshot-connect) |
+| arquivos da raiz | `Earshot.Core` | `AppInfo` (nome, versão), `Durations`, `HashedDownload`/`DownloadInterruptedException`, `JsonCacheFile`/`CacheKey`, `SafeFile` | [core-shared](../03-modules/core-shared.md) |
 
 ### `src/Earshot.Cli`
 
 | Pasta | Namespace | O que fica ali | Página do módulo |
 |---|---|---|---|
 | `Program.cs` | (top-level statements) | Preparação do console, limpeza pós-atualização, o `CommandApp` do Spectre com cada comando, liberação da trava do gravador, reinício depois de uma atualização | [cli-program-and-commands](../03-modules/cli-program-and-commands.md) |
-| `Commands/` | `Earshot.Cli.Commands` | Um arquivo por comando ou grupo de comandos (`RunCommand`, `StopCommand`, `ControlCommands` = pause/resume/skip, `RecordCommand`, `TranscribeCommand`, `ConfigCommands`, `TasksCommands` = `tasks replay`...) | [cli-program-and-commands](../03-modules/cli-program-and-commands.md) |
+| `Commands/` | `Earshot.Cli.Commands` | Um arquivo por comando ou grupo de comandos (`RunCommand`, `StopCommand`, `ControlCommands` = pause/resume/skip, `RecordCommand`, `TranscribeCommand`, `ConfigCommands`, `ConnectCommand`, `TasksCommands` = `tasks replay`...) | [cli-program-and-commands](../03-modules/cli-program-and-commands.md) |
 | `Background/` | `Earshot.Cli.Background` | `BackgroundMode` (inicia o gravador invisível), `TrayIcon` | [cli-background-and-tray](../03-modules/cli-background-and-tray.md) |
 | `Infrastructure/` | `Earshot.Cli.Infrastructure` | `Ui` (mensagens, carga da configuração, verificação de modelos), `Dashboard` (renderização), `DashboardWindow`, `ConsoleWindow` (console Win32), `CtrlCCancellation`, `StaMessageLoop`, `GlobalHotkey` (o atalho de tarefas), `AfterUpdate`, `RestartRequest` | [cli-program-and-commands](../03-modules/cli-program-and-commands.md), [cli-background-and-tray](../03-modules/cli-background-and-tray.md) |
 | `Screenshots/` | `Earshot.Cli.Screenshots` | `ScreenshotHotkey`, `WindowCapture`, `CaptureFeedback`, `Tones` | [cli-screenshots](../03-modules/cli-screenshots.md) |
@@ -181,7 +182,7 @@ pause and queue in files of their own", a pausa e a fila do motor em arquivos pr
 | Pasta | Namespace | O que fica ali | Página do módulo |
 |---|---|---|---|
 | `App.xaml(.cs)` | `Earshot.App` | Inicialização: uma janela por vez, configuração inicial ou janela principal, reabrir depois de uma atualização | [app-shell-and-services](../03-modules/app-shell-and-services.md) |
-| `Services/` | `Earshot.App.Services` | `EngineClient` (conversa com o gravador), `SettingsService`, `AppPreferences`, `ThemeService`, `AppUpdater`, `DetailsService`, `ModelSetup`, `Dialogs` | [app-shell-and-services](../03-modules/app-shell-and-services.md) |
+| `Services/` | `Earshot.App.Services` | `EngineClient` (conversa com o gravador), `SettingsService`, `AppPreferences`, `ThemeService`, `AppUpdater`, `DetailsService`, `ModelSetup`, `DownloadEstimate`, `DownloadProblem`, `Dialogs` | [app-shell-and-services](../03-modules/app-shell-and-services.md) |
 | `ViewModels/` | `Earshot.App.ViewModels` | Um view-model por página, mais `Common.cs` (`StatusMonitor`, `Notifier`) | [app-pages](../03-modules/app-pages.md) |
 | `Views/` | `Earshot.App.Views` | Páginas e janelas XAML | [app-pages](../03-modules/app-pages.md) |
 | `Controls/`, `Themes/`, `Localization/` | `Earshot.App.Controls`, `.Localization` | `SettingRow`, `HelpButton`, conversores; dicionários de recursos claro/escuro; `Loc` e os textos dos três idiomas | [app-shell-and-services](../03-modules/app-shell-and-services.md) |
@@ -605,6 +606,7 @@ O assunto inteiro é ensinado em [Concorrência e processos](../02-fundamentals/
 | A próxima versão depois de uma atualização | `UpdateService.Restart` | **Não**: ela substitui o processo atual. |
 | `earshot.exe <command>` | o aplicativo (`EngineClient.RunCli`) | Não; o aplicativo espera por ele (10 min no máximo). |
 | O app do Codex ou do Claude, ou uma ferramenta do próprio usuário (`TaskDetection.Tools`) | o aplicativo, num clique (`AgentHandoff.Open`: o link pelo shell) | **Não**: é um app do usuário; o Earshot só entrega o prompt a ele. |
+| `claude mcp add` / `claude mcp remove` (o comando do próprio Claude Code) | `AgentConnector`, no `earshot connect claude` | Esperado, e encerrado depois de um minuto. |
 
 ---
 

@@ -142,7 +142,7 @@ trava e `earshot stop`, e não atrapalha o Earshot instalado.
 | [CLI: capturas de tela](03-modules/cli-screenshots.md) | `Shift+Win+X` durante uma reunião |
 | [App: shell e serviços](03-modules/app-shell-and-services.md) | `earshot-app.exe`: inicialização, temas, idiomas, conversa com o gravador |
 | [App: páginas](03-modules/app-pages.md) | Cada página da janela, o seu view-model e a sua view |
-| [Skill para agentes](03-modules/agent-skill.md) | `analyze-meeting`: o que ela diz a um agente de IA e como é instalada |
+| [Skill para agentes](03-modules/agent-skill.md) | `analyze-meeting`: o que ela diz a um agente de IA e como é instalada; conectar o Claude e o Codex às reuniões |
 
 ### 4. [Testes](04-tests/01-tests.md)
 
@@ -180,7 +180,7 @@ projeto e onde aparece no Earshot.
 | Detalhes da reunião | llama.cpp (`llama-server`) com Qwen 3.5 / Gemma 4, ou Anthropic, OpenAI, Google via `Microsoft.Extensions.AI` |
 | Áudio | NAudio (captura e loopback WASAPI), duas faixas WAV mono de 16 kHz por reunião |
 | Pastas de dados | `%APPDATA%\Earshot\config.json`; `%LOCALAPPDATA%\Earshot` (logs, gravações, modelos, vozes); transcrições em `Documents\Earshot\Transcripts`; tudo numa pasta só com `EARSHOT_HOME` |
-| Testes | xUnit, `tests/Earshot.Tests` e `tests/Earshot.App.Tests` (511 `[Fact]`/`[Theory]` em 10/12/2026) |
+| Testes | xUnit, `tests/Earshot.Tests` e `tests/Earshot.App.Tests` (553 `[Fact]`/`[Theory]` em 14/12/2026) |
 | CI/CD | GitHub Actions: `ci.yml` em cada push e PR; `auto-release.yml` cria a tag da próxima versão de patch quando a CI passa na `main`; `release.yml` publica os executáveis, o instalador e os seus SHA-256 |
 | Distribuição | GitHub Releases: `earshot-setup.exe`, `earshot-win-x64.exe`, `earshot-app-win-x64.exe` (+ `.sha256`) |
 | Licença | MIT-0 |

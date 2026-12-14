@@ -121,8 +121,12 @@ Three design choices matter for the rest of the module:
   reload (see [LiveConfig](#liveconfig)).
 - **Every setting is two levels deep:** `Section.Key`. `ConfigPath` and `LiveConfig.Changed` rely on it.
   There is no `Section.Sub.Key`.
-- **Defaults are property initializers.** `new EarshotOptions()` is "the defaults", and so is a missing file
-  or a missing key in the file (System.Text.Json leaves the initializer's value when a key is absent).
+- **Defaults are property initializers.** `new EarshotOptions()` is "the defaults", and so is a missing key in
+  the file (System.Text.Json leaves the initializer's value when a key is absent).
+- **A new install starts a little differently.** `EarshotOptions.ForNewInstall()` is the defaults with
+  `Retention.DeleteTranscripts = false` and `Retention.DeleteTranscriptAudio = true`: texts are kept forever and
+  only old audio goes. A missing file means this. The initializers were left as they were, because they are what a
+  file saved by an older version, or written by hand without these keys, already means.
 
 Who reads which section (when it next needs it):
 
@@ -253,7 +257,10 @@ the real folder uses the `Expanded...` form. `OutputFoldersTests` checks both ha
 |---|---|---|---|---|---|
 | `Days` | `int` | `30` | Delete data older than this; 0 = keep forever | 0–3650 | yes |
 | `DeleteTranscripts` | `bool` | `true` | Delete old transcripts (only files Earshot wrote) | — | yes |
+| `DeleteTranscriptAudio` | `bool` | `false` | Delete the MP3s next to old transcripts even when the transcripts are kept | — | yes |
 | `DeleteAudio` | `bool` | `true` | Delete old recordings (never pending ones) | — | yes |
+
+A new install is saved with `DeleteTranscripts = false` and `DeleteTranscriptAudio = true` (`ForNewInstall()`).
 
 #### `Screenshots` — `ScreenshotOptions`
 
@@ -393,7 +400,7 @@ public EarshotOptions Load()
 {
     if (!Exists)
     {
-        return new EarshotOptions();
+        return EarshotOptions.ForNewInstall();
     }
 
     try
@@ -415,7 +422,7 @@ public EarshotOptions Load()
 }
 ```
 
-1. **No file → defaults.** Earshot works before any setup; the wizard and `RunCommand.EnsureConfigExists`
+1. **No file → what a new install starts with** (`ForNewInstall()`). Earshot works before any setup; the wizard and `RunCommand.EnsureConfigExists`
    create the file later.
 2. **Deserialize.** Keys missing from the file keep their initializer defaults. Keys the file has but the
    class does not are **silently ignored** (no `UnmappedMemberHandling`), so a typo such as `"Langauge"`
@@ -1154,7 +1161,7 @@ take the name, but only one recorder writes transcripts at a time.
 
 | Situation | What happens |
 |---|---|
-| There is no `config.json` | `Load()` returns defaults. `RunCommand.EnsureConfigExists` runs the wizard (interactive) or saves the defaults (background) before recording. |
+| There is no `config.json` | `Load()` returns `ForNewInstall()`. `RunCommand.EnsureConfigExists` runs the wizard (interactive) or saves those options (background) before recording. |
 | The file has a syntax error | `Load()` throws `InvalidOperationException` naming the file. At start, the CLI refuses to run and says why. While running, the reloader logs "could not be read" once and keeps the current settings. |
 | A value is out of range | At start: refused with the validator's messages. While running: "is invalid, keeping the current one", logged with every message. |
 | A key is misspelled (`"Langauge"`) | Silently ignored (unknown JSON properties are skipped); the setting keeps its default. |

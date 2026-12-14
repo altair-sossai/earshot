@@ -4,8 +4,8 @@
 
 > Conferida contra o código em 10/12/2026 (commit `94c0968`, publicado como `v0.1.38`).
 
-Esta página acompanha **uma reunião** pelo código, do momento em que você faz logon até o momento em que a
-transcrição dela é apagada, 30 dias depois. Cada passo diz qual classe faz o trabalho, mostra as linhas
+Esta página acompanha **uma reunião** pelo código, do momento em que você faz logon até o momento em que o
+áudio dela é apagado, 30 dias depois. Cada passo diz qual classe faz o trabalho, mostra as linhas
 importantes e tem link para a página do módulo que o explica a fundo. A segunda metade cobre o que acontece
 quando as coisas não saem como o planejado: crashes, pausa, descarte, parada, suspensão, troca de dispositivo e
 reuniões em sequência.
@@ -59,7 +59,7 @@ flowchart LR
     W --> H["OnSessionComplete"]
     W --> I["Detalhes (opcional)"]
     W --> N["Ícone: Transcript ready"]
-    W --> Z["Retenção: apagada<br/>depois de 30 dias"]
+    W --> Z["Retenção: áudio apagado<br/>depois de 30 dias"]
     W -.-> TM["tasks.json movido<br/>para o lado do .md"]
 ```
 
@@ -683,10 +683,11 @@ detected*, *Tasks from the meeting*, *Task marked*) vêm direto do `TaskDetector
 ## 11. Trinta dias depois: a retenção
 
 `RunCommand.RetentionLoopAsync` roda `RetentionService.Run` na inicialização e depois a cada hora (numa thread do
-pool, `Task.Run`). Com `Retention.Days = 30`, ele apaga:
+pool, `Task.Run`). Com `Retention.Days = 30` e o resto como numa instalação nova, ele apaga:
 
-- as transcrições escritas pelo Earshot (ele confere o marcador `generator: Earshot` dentro do arquivo) com mais
-  de 30 dias, junto com a pasta de capturas de tela, os arquivos de áudio, o `.summary.md` e o `.details.json`;
+- os MP3 das transcrições com mais de 30 dias (`DeleteTranscriptAudio`). A transcrição em si fica, com as capturas de
+  tela, o `.summary.md` e o `.details.json`; com `DeleteTranscripts` ligado, ela é apagada junto com tudo isso (só as
+  escritas pelo Earshot: ele confere o marcador `generator: Earshot` dentro do arquivo);
 - as pastas de sessão com mais de 30 dias que estão **prontas**. Sessões ainda não transcritas, incluindo as
   `Failed`, nunca são apagadas ("their audio is all there is", o áudio delas é tudo o que existe, commit
   `1faac82`);
@@ -718,7 +719,7 @@ Uma chamada *ilustrativa* de 45 minutos no Teams, com as configurações padrão
 | 14:46:31 | Hook iniciado; balão *Transcript ready* no ícone perto do relógio | `SessionHook`, `TrayIcon` |
 | 14:46:31 | (detecção de tarefas ligada) Última verificação, na transcrição final; `tasks.json` movido para o lado dela | `TaskDetector` |
 | 14:46:40 | `.details.json` escrito (se ligado) | `DetailsGenerator` |
-| +30 dias | A retenção apaga tudo | `RetentionService` |
+| +30 dias | A retenção apaga o áudio (e a transcrição, se configurado assim) | `RetentionService` |
 
 ---
 

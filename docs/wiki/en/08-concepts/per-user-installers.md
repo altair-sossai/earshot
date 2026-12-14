@@ -116,7 +116,9 @@ An uninstaller must undo exactly what the installer did, and nothing more:
 - remove its PATH entry **without** touching other entries (Earshot's `path.ps1` keeps the rest of the value
   byte-for-byte, including `%VARIABLES%` and the value type);
 - remove start-with-Windows only if it points to this installation;
-- keep user data unless asked, and **never** delete documents the user made (Earshot never deletes transcripts).
+- undo what was written in other programs: Earshot's entry leaves Claude's and Codex's settings, again only if it points to
+  this installation;
+- keep user data unless asked, and **never** delete documents the user made (Earshot's never deletes transcripts).
 
 ### Limits of per-user installs
 

@@ -12,7 +12,7 @@ src/Earshot.App/
 ├── ViewModels/
 │   ├── Common.cs               ← Choice<T>, EngineKind, StatusMonitor (polls status.json), Notifier (toast + restart banner), IPageShown, SettingsPage
 │   ├── MainViewModel.cs        ← NavItem, MainViewModel: sidebar, current page, footer, banners, updates, reopen
-│   ├── SetupViewModel.cs       ← first run: language, model, folder, speakers, startup; downloads; starts the recorder
+│   ├── SetupViewModel.cs       ← AssistantChoice, SetupViewModel: first run in three steps, with the download behind them; starts the recorder
 │   ├── HomeViewModel.cs        ← QueueItem, HomeViewModel: what Earshot does now, queue, failures, recent meetings
 │   ├── MeetingsViewModel.cs    ← FoundLine, MeetingItem, MeetingsViewModel: list and search of past meetings
 │   ├── RecordingViewModel.cs   ← start with Windows, trigger, timings, ignored apps, microphone, screenshots
@@ -23,6 +23,7 @@ src/Earshot.App/
 │   ├── VoicesViewModel.cs      ← VoiceItem, VoicesViewModel: known voices, teach from a meeting or a file, remove
 │   ├── AiViewModel.cs          ← LanguageModelItem, ProviderChoice, ApiModelChoice, AiState, KeyCheck, AiViewModel
 │   ├── AiSections.cs           ← AiSection, ApiKeySection, ApiModelPicker, LocalModels, DescribeAllSection, AgentsSection
+│   ├── AgentLink.cs            ← Claude or Codex: connected or not, and the button that changes it
 │   ├── TasksViewModel.cs       ← TasksState, TaskCard, SendButton, TaskMeeting, TasksStatus, TasksViewModel: the cards of detected tasks
 │   ├── TaskSettingsViewModel.cs ← ProjectRow, ToolRow, TaskSettingsViewModel: the "AI tasks" settings page
 │   ├── FilesViewModel.cs       ← transcripts folder, audio kept, retention, config and logs
@@ -30,7 +31,8 @@ src/Earshot.App/
 │   └── AboutViewModel.cs       ← version and links
 └── Views/
     ├── MainWindow.xaml(.cs)    ← MetroWindow: sidebar, banners, page area, toast, footer
-    ├── SetupWindow.xaml(.cs)   ← the first-run window
+    ├── SetupWindow.xaml(.cs)   ← the first-run window; makes its content again when the language changes
+    ├── SetupView.xaml(.cs)     ← that content: the three steps and the line with the download and the buttons
     ├── HomeView.xaml           ← "Now" card, queue, failures, recent meetings
     ├── MeetingsView.xaml       ← search, period, list of meeting cards
     ├── RecordingView.xaml, TranscriptionView.xaml, ModelsView.xaml, PeopleView.xaml, FilesView.xaml,
@@ -41,7 +43,7 @@ src/Earshot.App/
     └── AboutView.xaml          ← logo, version, privacy, links, credits
 ```
 
-Every `*.xaml.cs` except `AiView.xaml.cs` contains only `InitializeComponent()`.
+Every page's `*.xaml.cs` except `AiView.xaml.cs` contains only `InitializeComponent()`.
 
 **Pieces outside the folders that take part:**
 
@@ -52,13 +54,14 @@ Every `*.xaml.cs` except `AiView.xaml.cs` contains only `InitializeComponent()`.
 | `StatusSnapshot`, `QueueEntry`, `TranscriptionProgress`, `PauseState` | [Core pipeline](core-pipeline.md) | What `StatusMonitor` reads |
 | `TranscriptLibrary`, `MeetingFilter`, `MeetingEntry`, `RecentTranscripts` | [Core output](core-output.md) | Meetings list and search |
 | `VoiceLibrary`, `VoiceTeacher`, `VoiceLesson` | [Core diarization](core-diarization.md) | People page |
-| `ModelCatalog`, `ModelDownloader`, `CudaRuntime` | [Core transcription](core-transcription.md) | Models page |
+| `ModelCatalog`, `ModelDownloader`, `ModelRecommendation`, `CudaRuntime` | [Core transcription](core-transcription.md) | Models page, first run |
+| `AgentConnector` | [Agent skill](agent-skill.md#connecting-claude-and-codex-earshot-connect) | AI summaries page, first run: is Claude or Codex here, and connected? |
 | `ApiCatalog`, `ApiDetails`, `DetailsCatalog`, `DetailsSetup`, `DetailsGenerator` | [Core details](core-details.md) | AI summaries page |
 | `TaskStore`, `TaskFile`, `DetectedTask`, `AgentHandoff`, `TaskModels`, `TaskDetectionStatus` | [Core task detection](core-task-detection.md) | Tasks and AI tasks pages |
 | `AudioDevices` | [Core audio](core-audio.md) | Microphone list |
 | `StartupRegistration`, `Shell`, `ApiKeyVault`, `Executables` | [Core platform](core-platform.md) | Startup entry, open files, API keys, CLI path |
 | `EarshotOptions`, `ConfigValidator`, `LiveConfig` | [Core configuration](core-configuration.md) | Every setting the pages edit |
-| Tests | `tests/Earshot.App.Tests/` | `ViewsTests`, `StateTests`, `SettingsTests`, `DetailsTests`, `DownloadableModelTests`, `SetupTests`, `LocalizationTests`, `TasksTests` |
+| Tests | `tests/Earshot.App.Tests/` | `ViewsTests`, `StateTests`, `SettingsTests`, `DetailsTests`, `DownloadableModelTests`, `SetupTests`, `SetupDownloadTests`, `AgentLinkTests`, `LocalizationTests`, `TasksTests` |
 | User guide | [`docs/manual.md`](../../../manual.md) | One section per page (Home, Meetings, Recording, Transcription, Models, People, AI summaries, Task detection for Tasks and AI tasks, Files, Preferences, About) |
 
 ## What it is for
@@ -325,7 +328,8 @@ Refresh();
 | `FooterState` | `[ObservableProperty]` | Title of the current state ("Waiting for a meeting") |
 | `Kind` | `[ObservableProperty]` | Drives the footer dot color |
 | `UpdateText`, `IsUpdating` | `[ObservableProperty]` | "Check for updates" / "Checking…" / "Installing 0.1.36…" |
-| `ModelsMissing` | `[ObservableProperty]` | Shows the "Some files Earshot needs to transcribe are missing" banner |
+| `ModelsMissing` | `[ObservableProperty]` | Shows the missing files' banner |
+| `ModelsText` | `[ObservableProperty]` | Its line: files needed to transcribe are missing, or only the summaries' language model is (recording and transcribing already work), or what is downloading and how far it is |
 | `ModelText` | computed | The Whisper model's name, or "recording only" when transcription is off |
 | `IsStopped` | computed | Shows the "Earshot is not running" banner |
 | `Version` | computed | `"v" + AppInfo.Version` |
@@ -370,7 +374,7 @@ the footer link.
 ```csharp
 Kind = Monitor.Kind;
 FooterState = HomeViewModel.Describe(Kind, Monitor.Status).Title;
-ModelsMissing = ModelSetup.Missing(_settings.Options).Count > 0;
+RefreshModels(); // ModelsMissing and ModelsText
 OnPropertyChanged(nameof(ModelText));
 OnPropertyChanged(nameof(IsStopped));
 if (Monitor.Status is not { } status || status.Version == _seenRecorderVersion) { return; }
@@ -406,45 +410,67 @@ A `MetroWindow` (920×800, min 780×560) whose title bar and glow use the palett
 ## SetupViewModel and SetupWindow
 
 Files: [`ViewModels/SetupViewModel.cs`](../../../../src/Earshot.App/ViewModels/SetupViewModel.cs),
-[`Views/SetupWindow.xaml`](../../../../src/Earshot.App/Views/SetupWindow.xaml). Shown by `App` when
+[`Views/SetupWindow.xaml`](../../../../src/Earshot.App/Views/SetupWindow.xaml) and
+[`Views/SetupView.xaml`](../../../../src/Earshot.App/Views/SetupView.xaml). Shown by `App` when
 `config.json` does not exist. User view: the manual's *The first run* section.
 
-"The same questions as `earshot config` (the main ones), then the downloads and the recorder."
+The first run, in three short steps (`Step` 0–2). The speech recognition downloads in the background from the end of the
+first one, and "nothing is saved until everything is ready: a setup closed halfway comes back the next time, and its
+download continues where it stopped".
 
 | Property | Initial value |
 |---|---|
-| `Language` | The configured default, but if it is `"auto"` and the app speaks Portuguese or Spanish, that language's code |
-| `Model` | `options.Model.Name`; `Models` lists every catalog model as `"name · size"` |
-| `ModelDescription` | The translated `model.<name>` text, else the catalog's (re-raised by `OnModelChanged`) |
+| **1. Languages** | |
+| `UiLanguage` | The app's language (Windows' one). Changing it saves `app.json` and shows the window in that language at once |
+| `Language` | The language spoken in the meetings: the app's until the user picks one, and `"auto"` with an app in English, "what Windows speaks on many computers whose meetings are in another language" |
+| `Model`, `ModelDescription` | Under *Advanced*: `ModelRecommendation.ForThisComputer()`; `Models` lists every catalog model as `"name · size"` |
+| `Diarization` | Under *Advanced*: `true` |
+| **2. The AI assistant** | |
+| `Assistant`, `Assistants` | `none`: "an assistant that can read the meetings is never assumed". Cards (`AssistantChoice`): Claude, Codex, ChatGPT, Another and None, the first two saying whether they are on this computer |
+| `AssistantText` | What the choice does, said before it is done |
+| `Summaries`, `SummariesText` | `false`; the note says it downloads 3 GB more, and that it is slow here without a strong graphics card |
+| **3. What is kept** | |
 | `TranscriptsDir` | `options.Output.TranscriptsDir`; `ChooseFolderCommand` opens a folder picker |
-| `Diarization` | `true` |
+| `AudioDays` | 30 (90, 365, or 0 = forever) |
+| `KeepTranscripts` | `true`; `false` ("same as the audio") can only be chosen when the audio is deleted (`CanDeleteTranscripts`) |
 | `StartWithWindows` | `true` |
-| `IsWorking`, `ProgressText`, `Progress`, `Error` | Download state |
+| **Below every step** | |
+| `FooterText`, `IsDownloading`, `Progress`, `Error` | What will be downloaded, how far it is with the time left ([`DownloadEstimate`](app-shell-and-services.md#downloadproblem-and-downloadestimate)), or that it is ready |
+| `IsWorking` | The last button was pressed: waiting for the download, then starting |
 
-**`UseLabelsFor(options, language)`** (internal static, tested by `SetupTests`): if the three transcript labels
-are still the English defaults, switch them to `("Eu", "Outros", "Pessoa {n}")` for `pt` or
-`("Yo", "Otros", "Persona {n}")` for `es`. Labels the user already changed are kept. From `27e4f34`: "The first
-run suggests names in the text (Me/Eu/Yo, Speaker/Pessoa/Persona) in that language."
+**`NextCommand`** starts the download on the way to the next step; on the last step it runs `FinishAsync`:
 
-**`FinishCommand`**, in order:
+1. `_settings.Preview(Apply)` checks the answers. Errors are shown and stop here.
+2. `DownloadSpeechAsync()`: waits for the download under way, or starts it again when it failed or when the model or the
+   speakers' choice changed (the old one is cancelled). Only what transcribes is downloaded: the summaries' 3 GB wait
+   for the main window.
+3. `_settings.Edit(Apply)` writes every answer. **`config.json` is created only now.**
+4. If `StartWithWindows`, `StartupRegistration.Enable(cli)` (the same Run entry as `earshot startup enable`).
+5. `Task.Run(_engine.Start)`; failure shows "Earshot did not start. See the logs".
+6. Claude or Codex, if chosen and found: `AgentLink.ConnectAsync` runs `earshot connect`. Not working does not stop the
+   setup: `Notice` says the AI summaries page can try again.
+7. `Completed` → `App` shows the main window, closes this one and, with `Summaries`, starts that download.
 
-1. `_settings.Edit(...)` writes language, model (and clears `Model.Path`), folder, diarization and the labels. This
-   **creates `config.json`**. Validation errors are shown and stop here.
-2. `ModelSetup.DownloadMissingAsync` with a `Progress<(Step, Value)>` that turns the step into "Downloading the
-   model large-v3-turbo-q5_0…", "Downloading the silence detector…" or "Downloading the speaker models…".
-3. If `StartWithWindows`, `StartupRegistration.Enable(cli)` (the same Run entry as `earshot startup enable`).
-4. "Starting Earshot…" and `Task.Run(_engine.Start)`; failure shows "Earshot did not start. See the logs".
-5. `Completed` → `App` shows the main window and closes this one.
+A failed download goes through [`DownloadProblem`](app-shell-and-services.md#downloadproblem-and-downloadestimate):
+"Download failed: … It continues where it stopped". The button becomes usable again and tries once more.
 
-Network and disk errors (`HttpRequestException`, `IOException`, `UnauthorizedAccessException`,
-`InvalidDataException`) show "Download failed: … Check the internet connection and try again"; the button
-becomes usable again (`finally { IsWorking = false; }`), and since `config.json` now exists, the next launch would
-go straight to the main window whose "models missing" banner offers the download again.
+**`Apply(options)`** writes the languages, model (and clears `Model.Path`), folder, `Details.Generate`, and the
+retention: `Days = AudioDays`, recordings and MP3s deleted, texts only when the user said so. Then two static helpers:
 
-**View.** A `MetroWindow` sized to content. Footer: progress text, meter (visible while `IsWorking`), error in
-red, and the `E.AccentButton` "Download and start" (`IsDefault="True"`, so Enter presses it; disabled while
-working). Body (disabled while working): logo and welcome, then two `SettingsCard`s — *Transcription*
-(language, model with description, tell speakers apart) and *Files* (folder with "Change…", start with Windows).
+- **`UseLabelsFor(options, language)`** (tested by `SetupTests`): if the three transcript labels are still the English
+  defaults, switch them to `("Eu", "Outros", "Pessoa {n}")` for `pt` or `("Yo", "Otros", "Persona {n}")` for `es`.
+  Labels the user already changed are kept. The language is the meetings', or the app's when it is detected.
+- **`UseAssistant(tasks, assistant, isInstalled)`**: the buttons of the detected tasks (detection itself stays off). The
+  assistant becomes the main button; Claude's and Codex's buttons show only for the chosen one and for apps that are on
+  this computer; ChatGPT is added as a tool that opens `https://chatgpt.com/?q={prompt}`.
+
+**View.** `SetupWindow` is a resizable `MetroWindow` (700×650, never taller than the work area) whose content is a
+`SetupView`. `{l:T}` texts are read once, so on `LanguageChanged` the window puts a **new** `SetupView` in place, with the
+focus back on the language list (`FocusLanguage`); the answers live in the view model and stay. The view has the logo
+with "Step 1 of 3", three `StackPanel`s of which a `DataTrigger` on `Step` shows one, and a bottom bar: `FooterText`, the
+meter (visible while `IsDownloading`), the error in red, *Back* and the `E.AccentButton` "Continue" / "Start using it"
+(`IsDefault="True"`, so Enter presses it; disabled while `IsWorking`, like the steps). The last step also reminds the user
+to tell the people in the meeting that it is being recorded.
 
 ---
 
@@ -465,7 +491,7 @@ queue. A record so that `items.SequenceEqual(Queue)` compares by value.
 
 | Member | Meaning |
 |---|---|
-| `StateTitle`, `StateDetail`, `Kind` | From `Describe(Kind, status)` |
+| `StateTitle`, `StateDetail`, `Kind` | From `Describe(Kind, status, downloading)` |
 | `MicLevel`, `SystemLevel` | 0–1 levels from the status (the "You" and "Others" meters, shown while recording) |
 | `FailedCount`, `HasFailed`, `FailedText` | "2 meeting(s) could not be transcribed. The audio was kept." |
 | `LastTranscript` | `status.LastTranscript`, else the newest file in the transcripts folder |
@@ -490,7 +516,7 @@ private void Refresh()
     SystemLevel = status?.SystemLevel ?? 0;
     FailedCount = status?.Failed?.Count ?? 0;
     LastTranscript = status?.LastTranscript ?? RecentTranscripts.Latest(TranscriptsDir);
-    (StateTitle, StateDetail) = Describe(Kind, status);
+    (StateTitle, StateDetail) = Describe(Kind, status, Kind == EngineKind.Starting && IsDownloadingModel(_settings.Options));
     UpdateQueue(status);
     OnPropertyChanged(nameof(IsRecording));
     // ... IsPaused, IsStopped, CanPause, HasFailed, FailedText
@@ -514,10 +540,11 @@ private void Refresh()
 transcribing and diarizing phases), and `IsActive` for the first non-waiting entry. If the new list equals the old
 one it does nothing, so the `ItemsControl` does not flicker.
 
-**`Describe(kind, status)`** (internal static, also used for the footer): the title and detail per state, e.g.
+**`Describe(kind, status, downloading)`** (internal static, also used for the footer): the title and detail per state, e.g.
 `("Recording · ms-teams", "1:02:05")`, `("Transcribing", "Meetings in line: 3")`, `("Paused", "Recording resumes at
 15:30.")`, `("Waiting for a meeting", "Recording all the time (continuous mode).")`. Test
-`RecordingShowsTheAppAndTheTime` pins these English strings.
+`RecordingShowsTheAppAndTheTime` pins these English strings. While the recorder starts and its Whisper model is missing,
+the detail says it is downloading the speech recognition, instead of an empty "Starting…" that lasts minutes.
 
 **`LoadRecentAsync`** reads up to five meetings on a pool thread with
 `TranscriptLibrary.List(dir, MeetingsViewModel.WithDetails(new MeetingFilter(Limit: 5), options))` and fills
@@ -727,9 +754,9 @@ try
     notifier.Info(Loc.F("models.downloaded", model.Name));
     downloaded?.Invoke();
 }
-catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException)
+catch (Exception ex) when (DownloadProblem.Is(ex))
 {
-    notifier.Error(Loc.F("models.download.failed", model.Name, ex.Message));
+    notifier.Error(Loc.F("models.download.failed", model.Name, DownloadProblem.Describe(ex)));
 }
 finally
 {
@@ -767,8 +794,8 @@ Files: [`ViewModels/ModelsViewModel.cs`](../../../../src/Earshot.App/ViewModels/
 | `Refresh()` | For each row: downloaded = file exists; in use = no custom `Model.Path` and the name matches. Then raise the computed properties. Runs on show, after downloads and on `settings.Reloaded`. |
 | `DownloadAsync(item)` | `RunDownloadAsync` with `ModelSetup.DownloadModelAsync` |
 | `Use(item)` | Sets `Model.Name`, clears `Model.Path`, refreshes, "Using …" |
-| `DownloadMissingAsync()` | The banner: `ModelSetup.DownloadMissingAsync` with progress shown as toasts ("Downloading the silence detector… 40%") |
-| `DownloadFailed(what, error)` (internal static) | The failure message in the app's language with no English fragment (`95eeb31`) |
+| `DownloadMissingAsync()` | The banner: `ModelSetup.DownloadMissingAsync` with `DownloadText` ("Downloading: … (40%)"), which the banner shows until it ends |
+| `DownloadFailed(what, error)` (internal static) | The failure message in the app's language with no English fragment (`95eeb31`); `error` comes from `DownloadProblem.Describe` |
 
 **View.** Header; a card with an `ItemsControl` of `Models` using the shared `E.ModelRow` template; a *Speed* card
 with the GPU row (CUDA install button when missing + switch) and the models folder row; a busy ring bound to
@@ -884,7 +911,7 @@ AgentsSection (Agents.\*); the page keeps the provider, Generate and the state."
 | `IsContactingProvider` (`[ObservableProperty]`) | A key test or "Load my models" is in progress (one at a time) |
 | `Vault` | `ApiKeyVault` (Windows Credential Manager); tests pass their own vault name |
 | `TestKey`, `ListModels` (internal) | Delegates defaulting to `ApiDetails.TestAsync` / `ListModelsAsync`; tests replace them "so nothing is sent" |
-| `Key`, `Model`, `Local`, `All`, `Agents` | The five sections |
+| `Key`, `Model`, `Local`, `All`, `Agents` | The five sections. `OnShown` also refreshes `Agents`: Claude's or Codex's settings can change outside the app |
 | `Refresh()` | Refresh local rows, the key hint, the model list for the provider; forget the key test when local; raise provider-related properties |
 | `OnStateChanged()` (internal) | Raise `Ready`, `State`, `StateText` and `All.StateChanged()` |
 
@@ -967,15 +994,18 @@ the one used, unless one in use is already there". `Use` sets `Details.Model`.
 
 ### AgentsSection (`Agents.*`)
 
-`FromSummary` (`Details.FromSummary`: an AI agent's `.summary.md` counts as the meeting's details) and
-`McpCommand`, the command that registers Earshot's MCP server with Claude Code:
+`FromSummary` (`Details.FromSummary`: an AI agent's `.summary.md` counts as the meeting's details), then who can search
+the meetings:
 
-```csharp
-public string McpCommand => $"claude mcp add earshot --scope user -- \"{Executables.FindCli() ?? Executables.CliFileName}\" mcp";
-```
+| Member | Meaning |
+|---|---|
+| `Claude`, `Codex` | An `AgentLink` each ([`AgentLink.cs`](../../../../src/Earshot.App/ViewModels/AgentLink.cs)): `IsFound`, `IsConnected`, `StatusText` ("Connected", "Not connected", "… was not found on this computer") and `ToggleCommand`, the button *Connect* / *Disconnect* |
+| `McpEntry`, `CopyMcpCommand` | For other tools (Cursor, VS Code...): the JSON entry of Earshot's MCP server, put on the clipboard |
 
-`CopyMcpCommand` puts it on the clipboard. See [JSON-RPC and MCP](../08-concepts/json-rpc-and-mcp.md) and
-[Agent skill](agent-skill.md).
+`AgentLink` only looks through `AgentConnector`; to change something it runs `earshot connect <agent>` (`--remove` to
+disconnect) without a window, says the result in a toast and looks again. See
+[Agent skill](agent-skill.md#connecting-claude-and-codex-earshot-connect) and
+[JSON-RPC and MCP](../08-concepts/json-rpc-and-mcp.md).
 
 ### AiView and its code-behind
 
@@ -1182,6 +1212,7 @@ Files: [`ViewModels/FilesViewModel.cs`](../../../../src/Earshot.App/ViewModels/F
 | `KeepAudio` | `Audio.KeepAudio` |
 | `RecordingsDir`, `OpenRecordingsCommand` | `Output.ExpandedAudioDir` (read-only here) |
 | `RetentionDays`, `DeleteAudio`, `DeleteTranscripts` | `Retention.*` (0–3650 days; 0 = keep forever) |
+| `DeleteMp3`, `KeepsTranscripts` | `Retention.DeleteTranscriptAudio`: delete old MP3s even when the texts are kept. On and locked while `DeleteTranscripts` is on, since a deleted transcript takes its MP3 along |
 | `ConfigPath`, `OpenConfigCommand`, `LogsDir`, `OpenLogsCommand` | `config.json` and the logs folder |
 
 `TranscriptAudio` turns a list into a choice and back:
@@ -1278,6 +1309,8 @@ The view: a card with logo, "Earshot" + version (two `Run`s), tagline and privac
 |---|---|
 | The recorder is stopped | Banner "Earshot is not running…" with Start; Home shows Stopped and a Start button; the footer dot is grey. |
 | The recorder started but has not written `status.json` | `Kind` is `Starting` ("Starting…"). |
+| The setup window is closed during the download | Nothing was saved, so the next start shows the setup again; the download continues where it stopped. |
+| The assistant chosen in the setup cannot be connected | The setup ends all the same, and a message says to click *Connect* on the AI summaries page. |
 | A value outside the validator's range is typed (e.g. 99 speakers) | Not saved, the old value comes back, the toast is an error (`AnInvalidValueShowsAnErrorAndKeepsTheOldOne`). The `NumericUpDown` ranges in the views prevent most of these. |
 | A restart-only setting changes (trigger mode, screenshots, updates) | Saved; "Some changes take effect after Earshot restarts" with *Restart now* (`ARestartOnlyChangeShowsTheRestartBanner`). Restarting while busy asks first. |
 | The configured microphone is unplugged | It stays selected, labelled as not found; the recorder uses the Windows default and logs it. |
@@ -1308,9 +1341,9 @@ Every page edits `EarshotOptions` through `SettingsService`; the keys, defaults 
 | AI summaries | `Details.Generate`, `.ShowInList`, `.Provider`, `.Model`, `.UseGpu`, `.FromSummary`, the per-provider API model |
 | Tasks | None (reads `TaskDetection.*` and `Output.TranscriptsDir`; writes the task files) |
 | AI tasks | `TaskDetection.Enabled`, `.Sensitivity`, `.Notify`, `.Hotkey`, `.KeepDays`, `.Provider`, `.AnthropicModel`, `.OpenAIModel`, `.GoogleModel`, `.ShowCodex`, `.ShowClaude`, `.ClaudeApp`, `.Target`, `.DefaultFolder`, `.Tools`, `.Projects`, `.PromptTemplate`, `.IntervalSeconds`, `.FastMargin`, `.ContextMinutes` |
-| Files | `Output.TranscriptsDir`, `Output.TranscriptAudio`, `Audio.KeepAudio`, `Retention.Days`, `.DeleteAudio`, `.DeleteTranscripts` |
+| Files | `Output.TranscriptsDir`, `Output.TranscriptAudio`, `Audio.KeepAudio`, `Retention.Days`, `.DeleteAudio`, `.DeleteTranscriptAudio`, `.DeleteTranscripts` |
 | Preferences | `Output.Notifications`, `Updates.AutoCheck`*, `Updates.AutoInstall`*, `Output.OnSessionComplete` (+ `app.json`) |
-| Setup | `Transcription.Language`, `Model.Name`, `Model.Path`, `Output.TranscriptsDir`, `Transcription.Diarization`, the three labels |
+| Setup | `Transcription.Language`, `.Diarization`, `Model.Name`, `Model.Path`, `Output.TranscriptsDir`, the three labels, `Details.Generate`, `Retention.*`, `TaskDetection.ShowClaude`, `.ShowCodex`, `.Tools`, `.Target` (+ the language in `app.json`) |
 
 \* restart-only (`LiveConfig.RestartOnly`).
 
@@ -1322,13 +1355,15 @@ All in [`tests/Earshot.App.Tests/`](../../../../tests/Earshot.App.Tests/).
 |---|---|
 | `ViewsTests.Every_page_loads` (dark+purple, light+orange) | Every page builds and lays out with the real styles, with **no binding error** (a `TraceListener` on `PresentationTraceSources.DataBindingSource` fails the test, from `c2bfd9b`); every visible button has an accessible name; no list item reads as its type name; every settings row has a "?" whose name contains the label, whose help text is `Info`, whose tooltip stays open, and which opens on Invoke. The AI page is loaded with and without a provider. |
 | `ViewsTests.The_main_window_shows_every_page_and_says_its_title` | Screen readers hear the sidebar entries as the pages' titles; every page can be selected and laid out |
-| `ViewsTests.The_first_run_window_loads` | `SetupWindow` lays out in both looks |
+| `ViewsTests.The_first_run_window_loads`, `The_first_run_window_changes_its_language_at_once` | `SetupWindow` lays out in both looks, one step at a time; picking a language shows the window in it, with the answers kept |
 | `ViewsTests.A_meeting_shows_what_the_agent_summary_says` | A meeting with an agent `.summary.md` shows its subject, tags and people |
 | `StateTests` | `StatusMonitor.Describe`, `HomeViewModel.Describe` strings, `Durations.Short`, which pages implement `IPageShown` |
 | `SettingsTests` (page-level) | `FilesViewModel.TranscriptAudio` mapping; invalid `Speakers` is undone with an error; trigger mode raises the restart banner; an unplugged microphone is listed as missing; older meetings do not offer the user as a speaker |
 | `DetailsTests` | `WithDetails`; `MeetingItem` titles and sources; tag search quoting; the AI page's switches save and a model must be downloaded; the full provider/key/model flow with a private vault and fake `TestKey`/`ListModels` |
-| `DownloadableModelTests` | `CanDownload`/`CanUse` rules and notifications; commands call the owner; `RunDownloadAsync` success, the four expected failures, and unexpected errors re-thrown |
+| `DownloadableModelTests` | `CanDownload`/`CanUse` rules and notifications; commands call the owner; `RunDownloadAsync` success, the expected failures, and unexpected errors re-thrown |
 | `SetupTests` | `UseLabelsFor` for pt, es, other languages and labels already changed |
+| `SetupDownloadTests` | The setup with a fake download and recorder: settings saved only after the download; a failure keeps the setup open and is tried again; another model stops the download and starts its own; by default only old audio goes and no assistant is connected; the assistant is connected at the end and is the tasks' main button; the meetings follow the app's language. Also the texts of the progress, of each failure and of the missing files' banner |
+| `AgentLinkTests` | One button connects and disconnects; a failure is said; an agent that is not here cannot be connected |
 | `TasksTests` | Cards of a recent meeting and the status line in the app's language; a check that changes nothing shown keeps the cards; sending opens `codex://` or `claude://code/new?` with the prompt, copies it and marks the task sent; buttons follow the settings, main one first; a tool of the user's becomes a button only with a valid link; without the app only the prompt is copied; Dismiss and Restore are saved; Off says so and turning it on is saved; a project is saved once it has a name and a folder |
 
 The two task views are not in `Every_page_loads`; they are laid out (with the binding-error check) by
