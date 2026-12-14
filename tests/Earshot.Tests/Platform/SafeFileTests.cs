@@ -69,4 +69,39 @@ public class SafeFileTests
         Assert.False(File.Exists(file + ".tmp"));
         Assert.Single(Directory.GetFiles(temp.Path));
     }
+
+    [Fact]
+    public async Task Writes_a_file_that_somebody_is_reading_at_that_moment()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Combine("tasks.json");
+        SafeFile.WriteAllTextAtomic(path, "old");
+        var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var closing = Task.Run(async () =>
+        {
+            await Task.Delay(40);
+            await reader.DisposeAsync();
+        });
+
+        SafeFile.WriteAllTextAtomic(path, "new");
+
+        await closing;
+        Assert.Equal("new", File.ReadAllText(path));
+        Assert.False(File.Exists(path + ".tmp"));
+    }
+
+    [Fact]
+    public void A_file_that_stays_in_use_is_said()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Combine("tasks.json");
+        SafeFile.WriteAllTextAtomic(path, "old");
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var problem = Record.Exception(() => SafeFile.WriteAllTextAtomic(path, "new"));
+            Assert.True(problem is IOException or UnauthorizedAccessException);
+        }
+
+        Assert.Equal("old", File.ReadAllText(path));
+    }
 }

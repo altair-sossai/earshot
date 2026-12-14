@@ -39,12 +39,24 @@ internal static class SafeFile
 
     /// <summary>
     /// Writes <paramref name="text"/> (UTF-8, no BOM) to "<paramref name="path"/>.tmp", then puts it in place of
-    /// <paramref name="path"/> in one move: a reader sees the old file or the new one, never half of it.
+    /// <paramref name="path"/> in one move: a reader sees the old file or the new one, never half of it. Windows refuses
+    /// the move while somebody is reading the old file, which takes an instant: it is tried again for a moment.
     /// </summary>
     public static void WriteAllTextAtomic(string path, string text)
     {
         var temp = path + ".tmp";
         File.WriteAllText(temp, text, Utf8NoBom);
-        File.Move(temp, path, overwrite: true);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, path, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (attempt < 20 && File.Exists(temp) && ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(10);
+            }
+        }
     }
 }
