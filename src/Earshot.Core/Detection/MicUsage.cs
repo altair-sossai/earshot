@@ -15,6 +15,12 @@ public sealed record MicUsage(string Key, string AppName, bool IsPackaged)
     /// </summary>
     public IReadOnlyList<string> OutputDeviceIds { get; init; } = [];
 
+    /// <summary>
+    /// Those of <see cref="OutputDeviceIds"/> the app makes sound on right now: when it plays on two at once (a
+    /// ringtone on the speakers, the call on the headset), the one the other participants are heard on.
+    /// </summary>
+    public IReadOnlyList<string> SoundingOutputDeviceIds { get; init; } = [];
+
     /// <summary>A desktop app by the path of its executable (the key the privacy registry would give it).</summary>
     public static MicUsage FromExecutablePath(string path) => FromRegistryKey(path.Replace('\\', '#'), isPackaged: false);
 

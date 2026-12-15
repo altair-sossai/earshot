@@ -11,11 +11,16 @@ namespace Earshot.Core.Detection;
 /// Finds applications capturing from any active microphone by enumerating WASAPI audio sessions
 /// (the same information the Windows volume mixer uses). Works on every Windows 10/11 build and
 /// for every kind of app (Store, desktop, browsers), unlike the privacy registry, whose usage
-/// timestamps are not maintained on some builds. The same sessions on the outputs tell where each of
-/// those apps plays the other participants (<see cref="MicUsage.OutputDeviceIds"/>).
+/// timestamps are not maintained on some builds. When <paramref name="readOutputs"/> says so, the same
+/// sessions on the outputs tell where each of those apps plays the other participants
+/// (<see cref="MicUsage.OutputDeviceIds"/>); otherwise the outputs are not read at all.
 /// </summary>
-public sealed class AudioSessionMicUsageSource : IMicUsageSource
+/// <param name="readOutputs">Whether to read the outputs (asked on every poll; <see cref="Configuration.AudioOptions.FollowAppOutput"/>). Default: never.</param>
+public sealed class AudioSessionMicUsageSource(Func<bool>? readOutputs = null) : IMicUsageSource
 {
+    /// <summary>A session peak above this is sound, not silence (the meter goes from 0 to 1).</summary>
+    private const float SoundPeak = 0.001f;
+
     private readonly int _ownProcessId = Environment.ProcessId;
     private DateTimeOffset _lastErrorLog = DateTimeOffset.MinValue;
 
@@ -33,9 +38,9 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
                 }
             }
 
-            if (result.Count > 0)
+            if (result.Count > 0 && readOutputs?.Invoke() == true)
             {
-                var playing = new List<(int ProcessId, string DeviceId)>();
+                var playing = new List<PlayingSession>();
                 foreach (var device in enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
                 {
                     using (device)
@@ -55,19 +60,22 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
         return result.Values.ToList();
     }
 
+    /// <summary>A process with a stream open on an output, and whether it is making sound there right now.</summary>
+    internal readonly record struct PlayingSession(int ProcessId, string DeviceId, bool Sounding);
+
     /// <summary>
-    /// Adds to each app capturing the microphone the outputs it plays on. A playing process belongs to an app
-    /// when it describes as the same executable or package: Teams captures and plays from different WebView2
-    /// processes, Chrome from its audio service.
+    /// Adds to each app capturing the microphone the outputs it plays on, and those it makes sound on right now. A
+    /// playing process belongs to an app when it describes as the same executable or package: Teams captures and
+    /// plays from different WebView2 processes, Chrome from its audio service.
     /// </summary>
     internal static IReadOnlyList<MicUsage> WithOutputs(
         IReadOnlyDictionary<int, MicUsage> capturing,
-        IEnumerable<(int ProcessId, string DeviceId)> playing,
+        IEnumerable<PlayingSession> playing,
         Func<int, MicUsage?> describe)
     {
         var known = capturing.ToDictionary(pair => pair.Key, pair => (MicUsage?)pair.Value);
-        var outputs = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (processId, deviceId) in playing)
+        var outputs = new Dictionary<string, (List<string> All, List<string> Sounding)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (processId, deviceId, sounding) in playing)
         {
             if (!known.TryGetValue(processId, out var usage))
             {
@@ -82,23 +90,34 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
 
             if (!outputs.TryGetValue(usage.Key, out var devices))
             {
-                devices = [];
+                devices = ([], []);
                 outputs[usage.Key] = devices;
             }
 
+            AddOnce(devices.All, deviceId);
+            if (sounding)
+            {
+                AddOnce(devices.Sounding, deviceId);
+            }
+        }
+
+        return capturing.Values
+            .Select(app => outputs.TryGetValue(app.Key, out var devices)
+                ? app with { OutputDeviceIds = devices.All, SoundingOutputDeviceIds = devices.Sounding }
+                : app)
+            .ToList();
+
+        static void AddOnce(List<string> devices, string deviceId)
+        {
             if (!devices.Contains(deviceId, StringComparer.OrdinalIgnoreCase))
             {
                 devices.Add(deviceId);
             }
         }
-
-        return capturing.Values
-            .Select(app => outputs.TryGetValue(app.Key, out var devices) ? app with { OutputDeviceIds = devices } : app)
-            .ToList();
     }
 
     /// <summary>The processes playing on this output right now (a stream open, even while it is silent).</summary>
-    private void CollectPlayingSessions(MMDevice device, List<(int ProcessId, string DeviceId)> playing)
+    private void CollectPlayingSessions(MMDevice device, List<PlayingSession> playing)
     {
         try
         {
@@ -116,13 +135,26 @@ public sealed class AudioSessionMicUsageSource : IMicUsageSource
                 var processId = (int)session.GetProcessID;
                 if (processId != 0 && processId != _ownProcessId)
                 {
-                    playing.Add((processId, device.ID));
+                    playing.Add(new PlayingSession(processId, device.ID, IsSounding(session)));
                 }
             }
         }
         catch (COMException ex)
         {
             LogThrottled($"Could not read sessions of '{device.FriendlyName}': {ex.Message}");
+        }
+    }
+
+    /// <summary>Whether the session makes sound right now (its peak meter, the one the volume mixer shows).</summary>
+    private static bool IsSounding(AudioSessionControl session)
+    {
+        try
+        {
+            return session.AudioMeterInformation.MasterPeakValue > SoundPeak;
+        }
+        catch (COMException)
+        {
+            return false;
         }
     }
 

@@ -27,6 +27,15 @@ public sealed class MicActivityTracker
     private DateTimeOffset? _lastSeen;
     private DateTimeOffset? _currentLastSeen;
 
+    /// <summary>
+    /// How long the app must make sound only on another of the outputs it plays on before the recording moves
+    /// there: a notification on the speakers during a quiet moment of the call does not move it.
+    /// </summary>
+    internal static readonly TimeSpan OutputSettle = TimeSpan.FromSeconds(5);
+
+    private string? _outputCandidate;
+    private DateTimeOffset _outputCandidateSince;
+
     /// <param name="start">How long an app must hold the microphone before a session starts (zero = right away).</param>
     public MicActivityTracker(IEnumerable<string> ignoredApps, IEnumerable<string> onlyApps, TimeSpan grace, string? ownExecutable, TimeSpan start = default)
     {
@@ -109,7 +118,7 @@ public sealed class MicActivityTracker
                 }
 
                 // And to another output (speakers to headset).
-                CurrentOutputDeviceId = PickOutput(current, CurrentOutputDeviceId);
+                CurrentOutputDeviceId = PickOutput(current, CurrentOutputDeviceId, now);
 
                 return MicActivityEvent.None;
             }
@@ -133,6 +142,7 @@ public sealed class MicActivityTracker
             CurrentUsage = null;
             CurrentDeviceId = null;
             CurrentOutputDeviceId = null;
+            _outputCandidate = null;
             _lastSeen = null;
             _currentLastSeen = null;
             return MicActivityEvent.Ended;
@@ -146,24 +156,58 @@ public sealed class MicActivityTracker
         CurrentApp = relevant[0].AppName;
         CurrentUsage = relevant[0];
         CurrentDeviceId = relevant.Select(u => u.DeviceId).FirstOrDefault(id => id is not null);
-        CurrentOutputDeviceId = PickOutput(relevant.Where(u => string.Equals(u.AppName, CurrentApp, StringComparison.OrdinalIgnoreCase)), current: null);
+        _outputCandidate = null;
+        CurrentOutputDeviceId = PickOutput(relevant.Where(u => string.Equals(u.AppName, CurrentApp, StringComparison.OrdinalIgnoreCase)).ToList(), current: null, now);
         _currentLastSeen = now;
     }
 
     /// <summary>
-    /// The output the app plays on: the current one while the app still plays there (it may briefly play on two,
-    /// a ringtone on the speakers), else the first one it plays on, else the current one (the app plays nowhere
-    /// right now: it will most likely come back to it).
+    /// The output the app plays the other participants on. Where it plays on one output only, that one. Where it
+    /// plays on several (a ringtone or notifications on the speakers, the call on the headset), the one it makes
+    /// sound on, and nothing until it makes sound on one (null: the Windows default is recorded meanwhile). The
+    /// current one is kept while the app still plays there, unless for <see cref="OutputSettle"/> it sounds only on
+    /// another; and while the app plays nowhere (it will most likely come back to it).
     /// </summary>
-    private static string? PickOutput(IEnumerable<MicUsage> app, string? current)
+    private string? PickOutput(IReadOnlyList<MicUsage> app, string? current, DateTimeOffset now)
     {
-        var outputs = app.SelectMany(u => u.OutputDeviceIds).ToList();
-        if (current is not null && outputs.Contains(current, StringComparer.OrdinalIgnoreCase))
+        var outputs = Distinct(app.SelectMany(u => u.OutputDeviceIds));
+        var sounding = Distinct(app.SelectMany(u => u.SoundingOutputDeviceIds));
+        if (current is null || !outputs.Contains(current, StringComparer.OrdinalIgnoreCase))
+        {
+            // The first choice, or the app left the output being recorded (the user picked another one in it).
+            _outputCandidate = null;
+            return outputs.Count switch
+            {
+                0 => current,
+                1 => outputs[0],
+                _ => sounding.FirstOrDefault() ?? current,
+            };
+        }
+
+        if (sounding.Count == 0 || sounding.Contains(current, StringComparer.OrdinalIgnoreCase))
+        {
+            _outputCandidate = null;
+            return current;
+        }
+
+        // Plays on the current output too, but sounds only on another one: move only if that lasts.
+        var candidate = sounding[0];
+        if (!string.Equals(candidate, _outputCandidate, StringComparison.OrdinalIgnoreCase))
+        {
+            _outputCandidate = candidate;
+            _outputCandidateSince = now;
+            return current;
+        }
+
+        if (now - _outputCandidateSince < OutputSettle)
         {
             return current;
         }
 
-        return outputs.Count > 0 ? outputs[0] : current;
+        _outputCandidate = null;
+        return candidate;
+
+        static List<string> Distinct(IEnumerable<string> ids) => ids.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>
