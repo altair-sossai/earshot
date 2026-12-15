@@ -303,7 +303,7 @@ public sealed partial class RecordingEngine
                     StartMeetingSession(tracker);
                     break;
                 case MicActivityEvent.None:
-                    FollowDevices(tracker.CurrentDeviceId, tracker.CurrentOutputDeviceId);
+                    FollowDevices(tracker.CurrentDeviceId, AppOutput(tracker));
                     break;
             }
 
@@ -340,9 +340,19 @@ public sealed partial class RecordingEngine
         while (await timer.WaitForNextTickAsync(cancellationToken));
     }
 
-    /// <summary>Starts recording the meeting of the app that holds the microphone, from the microphone and output it uses.</summary>
+    /// <summary>
+    /// Starts recording the meeting of the app that holds the microphone, from the microphone it uses (and the output
+    /// it plays on, when <see cref="AudioOptions.FollowAppOutput"/> is on).
+    /// </summary>
     private void StartMeetingSession(MicActivityTracker tracker) =>
-        StartSession(tracker.CurrentApp ?? "unknown", continuous: false, tracker.CurrentDeviceId, tracker.CurrentOutputDeviceId);
+        StartSession(tracker.CurrentApp ?? "unknown", continuous: false, tracker.CurrentDeviceId, AppOutput(tracker));
+
+    /// <summary>
+    /// The output the meeting app plays on, only when <see cref="AudioOptions.FollowAppOutput"/> is on (read on every
+    /// poll, so turning it on or off applies from then on); null records the Windows default output, as always.
+    /// </summary>
+    private string? AppOutput(MicActivityTracker tracker) =>
+        _options.Audio.FollowAppOutput ? tracker.CurrentOutputDeviceId : null;
 
     private void StartSession(string app, bool continuous, string? micDeviceId = null, string? outputDeviceId = null)
     {

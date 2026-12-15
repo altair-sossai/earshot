@@ -54,9 +54,10 @@ public sealed record RecordedTrack(TrackKind Kind, string FileName);
 /// <summary>
 /// Records the microphone ("me.wav") and, optionally, everything the computer plays through
 /// WASAPI loopback ("others.wav"). Both tracks share one clock so they can be merged later.
-/// Both follow the meeting app: the microphone it captures from and the output it plays on, also when it
-/// moves to another one mid-meeting. While the app's device is unknown, the Windows default is recorded
-/// and followed when it changes (a Bluetooth headset connects). If a device disappears (headset
+/// Both follow the meeting app when they are given: the microphone it captures from and, with
+/// <see cref="AudioOptions.FollowAppOutput"/>, the output it plays on, also when it moves to another one
+/// mid-meeting. Otherwise (and while the app's device is unknown) the Windows default is recorded and
+/// followed when it changes (a Bluetooth headset connects). If a device disappears (headset
 /// unplugged), capture restarts on the current default device.
 /// </summary>
 public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder

@@ -42,6 +42,7 @@
     "MicDevice": null,
     "CaptureSystemAudio": true,
     "SystemDevice": null,
+    "FollowAppOutput": false,
     "KeepAudio": true
   },
   "Output": {

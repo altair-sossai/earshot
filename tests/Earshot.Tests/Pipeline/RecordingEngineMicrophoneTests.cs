@@ -49,11 +49,31 @@ public class RecordingEngineMicrophoneTests
         using var temp = new TempDirectory();
         var mic = new FakeMicSource { Active = [TestApps.Teams with { OutputDeviceIds = ["{headphones}"] }] };
         FakeRecorder? recorder = null;
-        var engine = new RecordingEngine(Options(temp), mic, () => recorder = new FakeRecorder(), () => ScriptedTranscriber.Meeting());
+        var engine = new RecordingEngine(FollowingAppOutput(temp), mic, () => recorder = new FakeRecorder(), () => ScriptedTranscriber.Meeting());
         await using var harness = Start(engine, mic);
 
         await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
         Assert.Equal("{headphones}", recorder?.LastOutputDeviceId);
+        await harness.StopAsync();
+    }
+
+    [Fact]
+    public async Task By_default_the_other_participants_come_from_the_Windows_default_output_as_always()
+    {
+        using var temp = new TempDirectory();
+        var mic = new FakeMicSource { Active = [TestApps.Teams with { OutputDeviceIds = ["{speakers}"] }] };
+        FakeRecorder? recorder = null;
+        var engine = new RecordingEngine(Options(temp), mic, () => recorder = new FakeRecorder(), () => ScriptedTranscriber.Meeting());
+        await using var harness = Start(engine, mic);
+
+        await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
+        Assert.Null(recorder!.LastOutputDeviceId);
+
+        // The app moves to another output: the recording stays on the Windows default.
+        mic.Active = [TestApps.Teams with { DeviceId = "{headset-mic}", OutputDeviceIds = ["{headphones}"] }];
+        await harness.WaitUntil(() => recorder.Switches.Count > 0);
+        Assert.Empty(recorder.OutputSwitches);
+
         await harness.StopAsync();
     }
 
@@ -65,7 +85,7 @@ public class RecordingEngineMicrophoneTests
         var mic = new FakeMicSource { Active = [teams with { OutputDeviceIds = ["{speakers}"] }] };
         FakeRecorder? recorder = null;
         var starts = 0;
-        var engine = new RecordingEngine(Options(temp), mic, () => { starts++; return recorder = new FakeRecorder(); }, () => ScriptedTranscriber.Meeting());
+        var engine = new RecordingEngine(FollowingAppOutput(temp), mic, () => { starts++; return recorder = new FakeRecorder(); }, () => ScriptedTranscriber.Meeting());
         await using var harness = Start(engine, mic);
 
         await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
@@ -79,5 +99,13 @@ public class RecordingEngineMicrophoneTests
         Assert.Equal(EngineState.Recording, engine.Status.State);
 
         await harness.StopAsync();
+    }
+
+    /// <summary>The test settings with <c>Audio.FollowAppOutput</c> on (it is off by default).</summary>
+    private static Earshot.Core.Configuration.EarshotOptions FollowingAppOutput(TempDirectory temp)
+    {
+        var options = Options(temp);
+        options.Audio.FollowAppOutput = true;
+        return options;
     }
 }

@@ -277,10 +277,17 @@ public sealed class AudioOptions
     public bool CaptureSystemAudio { get; set; } = true;
 
     /// <summary>
-    /// Output device id or part of its name to loop back. Empty = the one the meeting app plays on (followed when
-    /// it changes), else the Windows default output.
+    /// Output device id or part of its name to loop back. Empty = the Windows default output (followed when it
+    /// changes), or the one the meeting app plays on when <see cref="FollowAppOutput"/> is on.
     /// </summary>
     public string? SystemDevice { get; set; }
+
+    /// <summary>
+    /// Record the other participants from the output the meeting app plays on (a headset picked only in Teams), and
+    /// follow it when it changes mid-call, instead of the Windows default output. Off by default: the default output
+    /// is what has always been recorded. Ignored when <see cref="SystemDevice"/> pins an output.
+    /// </summary>
+    public bool FollowAppOutput { get; set; }
 
     /// <summary>
     /// Keep the WAV files after a successful transcription (in <see cref="OutputOptions.AudioDir"/>, linked from the
