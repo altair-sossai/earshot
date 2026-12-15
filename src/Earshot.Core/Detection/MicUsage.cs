@@ -9,6 +9,18 @@ public sealed record MicUsage(string Key, string AppName, bool IsPackaged)
     /// <summary>Id of the microphone the app captures from, when known (WASAPI detection).</summary>
     public string? DeviceId { get; init; }
 
+    /// <summary>
+    /// Ids of the outputs (speakers, headset) the app is playing on right now, when known (WASAPI detection):
+    /// where the other participants are heard.
+    /// </summary>
+    public IReadOnlyList<string> OutputDeviceIds { get; init; } = [];
+
+    /// <summary>
+    /// Those of <see cref="OutputDeviceIds"/> the app makes sound on right now: when it plays on two at once (a
+    /// ringtone on the speakers, the call on the headset), the one the other participants are heard on.
+    /// </summary>
+    public IReadOnlyList<string> SoundingOutputDeviceIds { get; init; } = [];
+
     /// <summary>A desktop app by the path of its executable (the key the privacy registry would give it).</summary>
     public static MicUsage FromExecutablePath(string path) => FromRegistryKey(path.Replace('\\', '#'), isPackaged: false);
 

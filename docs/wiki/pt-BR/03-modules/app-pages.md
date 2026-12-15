@@ -15,7 +15,7 @@ src/Earshot.App/
 │   ├── SetupViewModel.cs       ← AssistantChoice, SetupViewModel: primeira execução em três passos, com o download por trás; inicia o gravador
 │   ├── HomeViewModel.cs        ← QueueItem, HomeViewModel: o que o Earshot está fazendo agora, fila, falhas, reuniões recentes
 │   ├── MeetingsViewModel.cs    ← FoundLine, MeetingItem, MeetingsViewModel: lista e pesquisa de reuniões passadas
-│   ├── RecordingViewModel.cs   ← iniciar com o Windows, gatilho, tempos, apps ignorados, microfone, capturas de tela
+│   ├── RecordingViewModel.cs   ← iniciar com o Windows, gatilho, tempos, apps ignorados, microfone, saída das outras pessoas, capturas de tela
 │   ├── TranscriptionViewModel.cs ← transcrever ou não, idioma, ao vivo, vocabulário, prompt, VAD, filtros
 │   ├── DownloadableModel.cs    ← classe base de uma linha de modelo: baixado / em uso / baixando, Baixar e Usar
 │   ├── ModelsViewModel.cs      ← ModelItem, ModelsViewModel: modelos Whisper, GPU/CUDA, modelos de pessoas, downloads que faltam
@@ -690,14 +690,15 @@ Arquivos: [`ViewModels/RecordingViewModel.cs`](../../../../src/Earshot.App/ViewM
 | `TriggerMode` | `Trigger.Mode` (`MicActivity` / `Continuous`) — **só vale após reiniciar** | Combo box |
 | `StartSeconds`, `GraceSeconds`, `MinSessionSeconds` | `Trigger.*` (convertidos para `int`) | `NumericUpDown` 0–600, 0–600, 0–3600 de 5 em 5 |
 | `IgnoredApps` | `Trigger.IgnoredApps`, mostrado como `"a, b"`, separado por `,` `;` ou quebra de linha (`Split`) | Caixa de texto |
-| `Microphone` | `Audio.MicDevice` (`null` = padrão do Windows) | Combo box de `Microphones` |
+| `Microphone` | `Audio.MicDevice` (`null` = o microfone do app de reunião, senão o padrão do Windows) | Combo box de `Microphones` |
 | `CaptureSystemAudio` | `Audio.CaptureSystemAudio` | Chave liga/desliga |
+| `FollowAppOutput` | `Audio.FollowAppOutput` (desligado = a saída padrão do Windows, como antes; ligado = a saída em que o app de reunião toca, acompanhada durante a chamada) | Chave liga/desliga "Usar a caixa de som ou o fone do app da reunião" (`recording.appoutput`, `recording.appoutput.info`), abaixo de *Gravar as outras pessoas* e desabilitada quando ela está desligada |
 | `ScreenshotsEnabled`, `ScreenshotHotkey`, `ScreenshotSound` | `Screenshots.*` — **só valem após reiniciar** | Chave, caixa de texto, chave (as duas últimas desabilitadas quando as capturas estão desligadas) |
 
 **A lista de microfones** (construtor). `SafeInputs()` lista os dispositivos de entrada com `AudioDevices.List()`,
-devolvendo uma lista vazia se o COM falhar. `Microphones` é "Padrão do Windows" mais cada dispositivo pelo nome. Um
-dispositivo definido pela CLI por **id ou parte do nome** (`earshot config set Audio.MicDevice jabra`) é resolvido
-para o nome completo do dispositivo correspondente (`_configuredMic`); se nenhum corresponde (desconectado), ele é
+devolvendo uma lista vazia se o COM falhar. `Microphones` é "O mesmo do app da reunião" (`recording.mic.default`) mais
+cada dispositivo pelo nome. Um dispositivo definido pela CLI por **id ou parte do nome**
+(`earshot config set Audio.MicDevice jabra`) é resolvido para o nome completo do dispositivo correspondente (`_configuredMic`); se nenhum corresponde (desconectado), ele é
 **adicionado à lista, marcado** ("… (não encontrado)") em vez de parecer silenciosamente o padrão. O getter de
 `Microphone` mapeia o valor configurado para essa entrada. Do `6894840`; teste
 `AMicrophoneThatIsNotConnectedDoesNotLookLikeTheDefault`.
@@ -1360,7 +1361,7 @@ Toda página edita `EarshotOptions` através do `SettingsService`; as chaves, os
 
 | Página | Chaves do `config.json` |
 |---|---|
-| Gravação | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ a entrada `Run` do registro) |
+| Gravação | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Audio.FollowAppOutput`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ a entrada `Run` do registro) |
 | Transcrição | `Transcription.Enabled`, `.Language`, `.WhileRecording`, `.Vocabulary`, `.InitialPrompt`, `.FilterHallucinations`, `.RemoveEcho`, `Model.UseVad` |
 | Modelos | `Model.Name`, `Model.Path` (limpo), `Model.UseGpu` |
 | Pessoas | `Transcription.Diarization`, `.Speakers`, `.DiarizationThreshold`, `.DiarizeMicrophone`, `.VoiceThreshold`, `Output.MeLabel`, `.OthersLabel`, `.SpeakerLabelTemplate` |

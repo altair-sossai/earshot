@@ -49,6 +49,9 @@
                 <c:SettingRow Label="{l:T recording.system}" Info="{l:T recording.system.info}">
                     <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding CaptureSystemAudio}" AutomationProperties.Name="{l:T recording.system}" />
                 </c:SettingRow>
+                <c:SettingRow Label="{l:T recording.appoutput}" Info="{l:T recording.appoutput.info}" IsEnabled="{Binding CaptureSystemAudio}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding FollowAppOutput}" AutomationProperties.Name="{l:T recording.appoutput}" />
+                </c:SettingRow>
             </c:SettingsCard>
 
             <!-- Screenshots during a meeting. -->

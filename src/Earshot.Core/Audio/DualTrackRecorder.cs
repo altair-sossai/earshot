@@ -19,15 +19,24 @@ public interface IAudioRecorder : IDisposable
     /// <summary>
     /// Starts recording into <paramref name="directory"/>; returns the track files that will be produced.
     /// <paramref name="micDeviceId"/> is the microphone the meeting app uses (ignored when the
-    /// configuration pins a specific device).
+    /// configuration pins a specific device); <paramref name="outputDeviceId"/> the output it plays the other
+    /// participants on (likewise ignored when the configuration pins one).
     /// </summary>
-    IReadOnlyList<RecordedTrack> Start(string directory, string? micDeviceId = null);
+    IReadOnlyList<RecordedTrack> Start(string directory, string? micDeviceId = null, string? outputDeviceId = null);
 
     /// <summary>
     /// The meeting app moved to another microphone (<paramref name="micDeviceId"/>): record from it from now on.
     /// Ignored when the configuration pins a microphone.
     /// </summary>
     void SwitchMicrophone(string micDeviceId)
+    {
+    }
+
+    /// <summary>
+    /// The meeting app now plays on another output (<paramref name="outputDeviceId"/>): loop it back from now on.
+    /// Ignored when the configuration pins an output or the other participants are not recorded.
+    /// </summary>
+    void SwitchOutput(string outputDeviceId)
     {
     }
 
@@ -45,9 +54,11 @@ public sealed record RecordedTrack(TrackKind Kind, string FileName);
 /// <summary>
 /// Records the microphone ("me.wav") and, optionally, everything the computer plays through
 /// WASAPI loopback ("others.wav"). Both tracks share one clock so they can be merged later.
-/// If a device disappears (headset unplugged), capture restarts on the current default device; when
-/// Windows changes the default output (a Bluetooth headset connects) the loopback moves to it, and the
-/// microphone follows the meeting app (or the default microphone when the app's device is unknown).
+/// Both follow the meeting app when they are given: the microphone it captures from and, with
+/// <see cref="AudioOptions.FollowAppOutput"/>, the output it plays on, also when it moves to another one
+/// mid-meeting. Otherwise (and while the app's device is unknown) the Windows default is recorded and
+/// followed when it changes (a Bluetooth headset connects). If a device disappears (headset
+/// unplugged), capture restarts on the current default device.
 /// </summary>
 public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
 {
@@ -72,7 +83,7 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
 
     public float SystemLevel => _system?.Level ?? 0;
 
-    public IReadOnlyList<RecordedTrack> Start(string directory, string? micDeviceId = null)
+    public IReadOnlyList<RecordedTrack> Start(string directory, string? micDeviceId = null, string? outputDeviceId = null)
     {
         lock (_gate)
         {
@@ -102,7 +113,8 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
 
             if (options.CaptureSystemAudio)
             {
-                var system = new CaptureTrack(TrackKind.Others, Path.Combine(directory, SystemFileName), options.SystemDevice, loopback: true, () => _clock.Elapsed);
+                var systemSelector = string.IsNullOrWhiteSpace(options.SystemDevice) ? outputDeviceId : options.SystemDevice;
+                var system = new CaptureTrack(TrackKind.Others, Path.Combine(directory, SystemFileName), systemSelector, loopback: true, () => _clock.Elapsed);
                 try
                 {
                     system.Start();
@@ -122,7 +134,7 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
             }
 
             _micFollowsDefault = string.IsNullOrWhiteSpace(options.MicDevice) && string.IsNullOrWhiteSpace(micDeviceId);
-            _systemFollowsDefault = _system is not null && string.IsNullOrWhiteSpace(options.SystemDevice);
+            _systemFollowsDefault = _system is not null && string.IsNullOrWhiteSpace(options.SystemDevice) && string.IsNullOrWhiteSpace(outputDeviceId);
             if (_micFollowsDefault || _systemFollowsDefault)
             {
                 WatchDefaultDevices();
@@ -170,6 +182,24 @@ public sealed class DualTrackRecorder(AudioOptions options) : IAudioRecorder
             {
                 Log.Info("The meeting app moved to another microphone; recording from it.");
                 _ = Task.Run(() => mic.SwitchTo(micDeviceId));
+            }
+        }
+    }
+
+    public void SwitchOutput(string outputDeviceId)
+    {
+        lock (_gate)
+        {
+            if (!IsRecording || _system is not { } system || !string.IsNullOrWhiteSpace(options.SystemDevice) || string.IsNullOrWhiteSpace(outputDeviceId))
+            {
+                return;
+            }
+
+            _systemFollowsDefault = false;
+            if (!string.Equals(system.DeviceId, outputDeviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                Log.Info("The meeting app moved to another output; recording the other participants from it.");
+                _ = Task.Run(() => system.SwitchTo(outputDeviceId));
             }
         }
     }

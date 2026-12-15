@@ -15,7 +15,7 @@ src/Earshot.App/
 │   ├── SetupViewModel.cs       ← AssistantChoice, SetupViewModel: first run in three steps, with the download behind them; starts the recorder
 │   ├── HomeViewModel.cs        ← QueueItem, HomeViewModel: what Earshot does now, queue, failures, recent meetings
 │   ├── MeetingsViewModel.cs    ← FoundLine, MeetingItem, MeetingsViewModel: list and search of past meetings
-│   ├── RecordingViewModel.cs   ← start with Windows, trigger, timings, ignored apps, microphone, screenshots
+│   ├── RecordingViewModel.cs   ← start with Windows, trigger, timings, ignored apps, microphone, other people's output, screenshots
 │   ├── TranscriptionViewModel.cs ← transcribe or not, language, live, vocabulary, prompt, VAD, filters
 │   ├── DownloadableModel.cs    ← base class of a model row: downloaded / in use / downloading, Download and Use
 │   ├── ModelsViewModel.cs      ← ModelItem, ModelsViewModel: Whisper models, GPU/CUDA, speaker models, missing downloads
@@ -685,14 +685,15 @@ Files: [`ViewModels/RecordingViewModel.cs`](../../../../src/Earshot.App/ViewMode
 | `TriggerMode` | `Trigger.Mode` (`MicActivity` / `Continuous`) — **restart-only** | Combo box |
 | `StartSeconds`, `GraceSeconds`, `MinSessionSeconds` | `Trigger.*` (cast to `int`) | `NumericUpDown` 0–600, 0–600, 0–3600 step 5 |
 | `IgnoredApps` | `Trigger.IgnoredApps`, shown as `"a, b"`, split on `,` `;` newline (`Split`) | Text box |
-| `Microphone` | `Audio.MicDevice` (`null` = Windows default) | Combo box of `Microphones` |
+| `Microphone` | `Audio.MicDevice` (`null` = the meeting app's microphone, else the Windows default) | Combo box of `Microphones` |
 | `CaptureSystemAudio` | `Audio.CaptureSystemAudio` | Switch |
+| `FollowAppOutput` | `Audio.FollowAppOutput` (off = the Windows default output, as before; on = the output the meeting app plays on, followed mid-call) | Switch "Use the meeting app's speakers or headphones" (`recording.appoutput`, `recording.appoutput.info`), under *Record the other people* and disabled when that is off |
 | `ScreenshotsEnabled`, `ScreenshotHotkey`, `ScreenshotSound` | `Screenshots.*` — **restart-only** | Switch, text box, switch (the last two disabled when screenshots are off) |
 
 **The microphone list** (constructor). `SafeInputs()` lists input devices with `AudioDevices.List()`, returning an
-empty list if COM fails. `Microphones` is "Windows default" plus each device by name. A device set from the CLI by
-**id or part of its name** (`earshot config set Audio.MicDevice jabra`) is resolved to the matching device's full
-name (`_configuredMic`); if none matches (unplugged), it is **added to the list, marked** ("… (not found)")
+empty list if COM fails. `Microphones` is "Same as the meeting app" (`recording.mic.default`) plus each device by
+name. A device set from the CLI by **id or part of its name** (`earshot config set Audio.MicDevice jabra`) is
+resolved to the matching device's full name (`_configuredMic`); if none matches (unplugged), it is **added to the list, marked** ("… (not found)")
 instead of silently looking like the default. The getter of `Microphone` maps the configured value to that entry.
 From `6894840`; test `AMicrophoneThatIsNotConnectedDoesNotLookLikeTheDefault`.
 
@@ -1335,7 +1336,7 @@ Every page edits `EarshotOptions` through `SettingsService`; the keys, defaults 
 
 | Page | `config.json` keys |
 |---|---|
-| Recording | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ the `Run` registry entry) |
+| Recording | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Audio.FollowAppOutput`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ the `Run` registry entry) |
 | Transcription | `Transcription.Enabled`, `.Language`, `.WhileRecording`, `.Vocabulary`, `.InitialPrompt`, `.FilterHallucinations`, `.RemoveEcho`, `Model.UseVad` |
 | Models | `Model.Name`, `Model.Path` (cleared), `Model.UseGpu` |
 | People | `Transcription.Diarization`, `.Speakers`, `.DiarizationThreshold`, `.DiarizeMicrophone`, `.VoiceThreshold`, `Output.MeLabel`, `.OthersLabel`, `.SpeakerLabelTemplate` |

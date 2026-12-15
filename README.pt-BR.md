@@ -294,9 +294,14 @@ earshot skill install         # skill de reuniões para os seus agentes de IA (t
    própria sessão após `GraceSeconds`.
 2. **Gravação.** Microfone e loopback da saída de áudio viram dois WAV 16 kHz mono com o mesmo relógio,
    gravados direto em `Output.AudioDir` (uma pasta por reunião), onde ficam; nada é movido depois.
-   Trocar de dispositivo no meio da reunião não perde nada: quando o Windows muda a saída padrão (um fone
-   Bluetooth conecta) o loopback passa para ela, e quando o app da reunião muda de microfone a gravação vai
-   junto (a menos que `Audio.SystemDevice` / `Audio.MicDevice` fixem um dispositivo). Se o computador
+   O microfone é o que o app da reunião usa, lido das sessões de áudio dele, mesmo que não seja o padrão do
+   Windows, e a saída é a padrão do Windows. Com `Audio.FollowAppOutput` ligado (desligado por padrão), a
+   saída também é a que o app da reunião usa (um headset escolhido só no Teams enquanto a caixa de som
+   continua padrão). Trocar de dispositivo no meio da reunião não perde nada: quando o app da reunião muda de
+   microfone (do microfone de mesa para o headset) a gravação vai junto alguns segundos depois, e a saída
+   também, com `Audio.FollowAppOutput`. Enquanto o dispositivo do app não é conhecido (e, para a saída, sem
+   essa opção), grava-se o padrão do Windows, acompanhado quando muda (um fone Bluetooth conecta).
+   `Audio.MicDevice` / `Audio.SystemDevice` fixam um dispositivo. Se o computador
    suspender ou hibernar durante a chamada, a reunião termina onde a pausa começou (sem horas de silêncio),
    e uma nova começa ao acordar se a chamada continuar.
 3. **Transcrição.** Cada trilha passa por detecção de voz (Silero) e pelo Whisper. Falas de *Me* que só

@@ -115,6 +115,12 @@ public sealed class RecordingViewModel : SettingsPage
         set => Set(o => o.Audio.CaptureSystemAudio = value);
     }
 
+    public bool FollowAppOutput
+    {
+        get => O.Audio.FollowAppOutput;
+        set => Set(o => o.Audio.FollowAppOutput = value);
+    }
+
     // ---- Screenshots ----
 
     public bool ScreenshotsEnabled

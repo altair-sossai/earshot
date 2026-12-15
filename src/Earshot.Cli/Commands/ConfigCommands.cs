@@ -159,7 +159,7 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
                 : "All the time, in chunks (silent chunks are discarded)"));
     }
 
-    /// <summary>The microphone (or the Windows default).</summary>
+    /// <summary>The microphone (or the meeting app's).</summary>
     private static void AskMicrophone(EarshotOptions options)
     {
         var inputs = AudioDevices.List().Where(d => d.IsInput).ToList();
@@ -167,7 +167,7 @@ public sealed class ConfigWizardCommand : AsyncCommand<EmptyCommandSettings>
             .Title("Which [green]microphone[/]?")
             .AddChoices(new[] { new MicChoice(null) }.Concat(inputs.Select(d => new MicChoice(d))))
             .UseConverter(c => c.Device is null
-                ? "Windows default (follows your default communications device)"
+                ? "Same as the meeting app (the Windows default when it is unknown)"
                 : Markup.Escape(c.Device.Name) + (c.Device.IsDefault ? " (default)" : "")));
         options.Audio.MicDevice = mic.Device?.Name;
     }

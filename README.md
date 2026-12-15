@@ -306,12 +306,17 @@ stops safely: an ongoing recording is finalized and transcribed on the next star
    microphone. When the app that started the session lets go of the microphone while another app holds
    it (you left a browser meeting and joined one in Teams), that meeting gets its own session after
    `GraceSeconds`. Dictation tools and the like are ignored (`Trigger.IgnoredApps`).
-2. **Recording.** The microphone and a WASAPI loopback of your output device are recorded as two
+2. **Recording.** The microphone and a WASAPI loopback of the output are recorded as two
    16 kHz mono WAV files on a shared clock, so they stay aligned even while nobody talks. They are
    written straight to `Output.AudioDir` (one folder per meeting) and stay there; nothing is moved later.
-   Switching devices mid-meeting is followed: when Windows changes the default output (a Bluetooth
-   headset connects) the loopback moves to it, and when the meeting app moves to another microphone
-   the recording moves with it (unless `Audio.SystemDevice` / `Audio.MicDevice` pin a device). If the
+   The microphone is the one the meeting app uses, read from its audio sessions, even when it is not the
+   Windows default, and the output is the Windows default. With `Audio.FollowAppOutput` on (off by
+   default), the output is also the one the meeting app plays on (a headset chosen only in Teams while the
+   speakers stay the default). Switching devices mid-meeting is followed: when the meeting app moves to
+   another microphone (from the desk microphone to the headset) the recording moves with it a few seconds
+   later, and so does the output with `Audio.FollowAppOutput`. While the app's device is not known (and for
+   the output, without that setting), the Windows default is recorded and followed when it changes (a
+   Bluetooth headset connects). `Audio.MicDevice` / `Audio.SystemDevice` pin a device instead. If the
    computer sleeps or hibernates during a call, the meeting ends where the pause began (no hours of
    silence), and a new one starts on wake-up if the call is still going.
 3. **Transcription.** Each track goes through Silero voice-activity detection and Whisper. *Me* lines
@@ -646,6 +651,8 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `Trigger.OnlyApps` | | When set, only these apps start a session. |
 | `Audio.MicDevice` | meeting app's | Pin a microphone (name or id). |
 | `Audio.CaptureSystemAudio` | `true` | Record the other participants. |
+| `Audio.SystemDevice` | Windows default | Pin the output whose sound is recorded as the other participants (name or id). |
+| `Audio.FollowAppOutput` | `false` | Record the other participants from the output the meeting app plays on (a headset picked only in Teams) and follow it mid-call, instead of the Windows default output. Turn it on if the other participants come out silent. |
 | `Audio.KeepAudio` | `true` | Keep the original recordings (`me.wav`, `others.wav`) after transcription (until `Retention.Days`), linked from the transcript. |
 | `Output.TranscriptsDir` | `Documents\Earshot\Transcripts` | Where transcripts go. |
 | `Output.AudioDir` | `%LOCALAPPDATA%\Earshot\recordings` | Where the audio is recorded and kept. Change it with `earshot recordings move <folder>`, which also moves the existing recordings. |

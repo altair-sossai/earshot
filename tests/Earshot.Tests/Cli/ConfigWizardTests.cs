@@ -36,7 +36,7 @@ public class ConfigWizardTests
         console.Input.PushKey(ConsoleKey.Enter); // models folder: as it is
         console.Input.PushKey(ConsoleKey.DownArrow); // record: all the time
         console.Input.PushKey(ConsoleKey.Enter);
-        console.Input.PushKey(ConsoleKey.Enter); // microphone: Windows default
+        console.Input.PushKey(ConsoleKey.Enter); // microphone: the meeting app's
         console.Input.PushTextWithEnter("n"); // what the computer plays: no
         console.Input.PushTextWithEnter("y"); // tell the participants apart: yes
         console.Input.PushTextWithEnter("Pessoa {n}");

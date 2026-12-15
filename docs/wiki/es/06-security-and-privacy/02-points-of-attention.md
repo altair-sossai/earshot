@@ -214,7 +214,7 @@ Los puntos marcados con ✅ se comprobaron por segunda vez contra el código mie
   (`ScheduleRestart`).
 - **Qué:** si el reinicio diferido lanza una excepción (todavía no hay dispositivo un segundo después de
   desconectarlo), se registra en el log y no se programa ningún otro reinicio; el presupuesto de 20 reinicios
-  nunca se usa. Un micrófono fijado o el micrófono de la aplicación de reuniones no vuelve. La prueba
+  nunca se usa. Un dispositivo fijado, o el micrófono o la salida de la aplicación de reuniones, no vuelve. La prueba
   `A_restart_that_fails_counts_as_one_in_a_row` describe un reintento que este camino nunca produce. El `catch`
   además llama a `DisposeCapture()` fuera del lock `_sync`.
 - **Gravedad:** media. **Confianza:** segura sobre el camino del código, no probado en hardware.
@@ -345,7 +345,6 @@ Los puntos marcados con ✅ se comprobaron por segunda vez contra el código mie
 | `EarshotOptions.cs` 109 | `DeleteAudio` borra el audio de las sesiones "transcritas o fallidas" | Las sesiones fallidas se conservan (commit `1faac82`); el README coincide con el código |
 | `EarshotOptions.cs` 314 | El MP3 ocupa "unos 20 MB por hora" | Unos 21 MB (README); 21.6 MB medidos |
 | README, *The app and the command line* | `app.json` está "junto a `config.json`" | `%LOCALAPPDATA%\Earshot` (`EarshotPaths.LocalDir`); `config.json` está en `%APPDATA%\Earshot` |
-| README, tabla de configuración | — | `Audio.SystemDevice` existe pero no aparece |
 | README, `Trigger.GraceSeconds` | "Silencio del micrófono antes de que termine una sesión" | El tiempo que el micrófono permanece **liberado** por todas las aplicaciones relevantes, no silencio de audio |
 | README, *What it does for you* | "Las reuniones seguidas se convierten en transcripciones separadas" | Cierto para aplicaciones distintas; con la misma aplicación y el micrófono nunca libre durante 20 s, es una sola sesión |
 | README, transcripción de ejemplo | — | Le faltan las líneas `generator:` y `runtime:` que el código siempre escribe |

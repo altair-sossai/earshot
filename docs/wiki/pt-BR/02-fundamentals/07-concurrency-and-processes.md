@@ -535,8 +535,8 @@ dispositivo pode já tê-la substituído), depois faz o dispose e agenda um rein
 Um `RestartBudget` permite 20 reinícios seguidos; um minuto de captura estável o zera.
 
 `_stopping` é `volatile` para que uma thread de captura veja o `Stop()` na hora, mesmo fora do lock. Uma troca de
-dispositivo (`SwitchMicrophone`) também usa `Task.Run(() => mic.SwitchTo(id))`, porque é chamada sob o `_gate` do
-gravador pelo laço do motor, e trocar leva tempo.
+dispositivo (`SwitchMicrophone`, `SwitchOutput`) também usa `Task.Run(() => mic.SwitchTo(id))` (ou `system.SwitchTo`),
+porque é chamada sob o `_gate` do gravador pelo laço do motor, e trocar leva tempo.
 
 ### Configuração ao vivo: uma troca de referência
 

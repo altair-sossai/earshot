@@ -685,7 +685,10 @@ await using var tasks = new TaskDetector(options);
 var replay = ReplayRecording.FromEnvironment();
 var engine = new RecordingEngine(
     options,
-    replay ?? (IMicUsageSource)new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
+    replay ?? (IMicUsageSource)new CompositeMicUsageSource(
+        // The outputs are only read when the meeting app's output is followed (off by default).
+        new AudioSessionMicUsageSource(() => options.Audio is { FollowAppOutput: true, CaptureSystemAudio: true } audio && string.IsNullOrWhiteSpace(audio.SystemDevice)),
+        new RegistryMicUsageSource()),
     replay is null ? () => new DualTrackRecorder(options.Audio) : replay.CreateRecorder,
     () => new WhisperTranscriber(options.Model, options.Transcription),
     stateDirectory: EarshotPaths.LocalDir,
@@ -1273,7 +1276,7 @@ cada uma em seu próprio método pequeno, sempre **partindo do valor atual**, pa
 | 2 | `AskModel` | `SelectionPrompt<ModelInfo>`, tamanho de página 12, os baixados marcados com `[downloaded]` | `Model.Name` (e `Model.Path = null`) |
 | 3 | `AskModelsFolder` | `TextPrompt<string>` com um padrão e validação "Required" | `Model.Directory` |
 | 4 | `AskTrigger` | `SelectionPrompt<TriggerMode>` | `Trigger.Mode` |
-| 5 | `AskMicrophone` | `SelectionPrompt<MicChoice>`: "Windows default" + todo dispositivo de entrada | `Audio.MicDevice` |
+| 5 | `AskMicrophone` | `SelectionPrompt<MicChoice>`: "Same as the meeting app (the Windows default when it is unknown)" + todo dispositivo de entrada | `Audio.MicDevice` |
 | 6 | `AskSystemAudio` | `Confirm` | `Audio.CaptureSystemAudio` |
 | 7 | `AskDiarization` | `Confirm`, depois um `TextPrompt` que precisa conter `{n}` | `Transcription.Diarization`, `Output.SpeakerLabelTemplate` |
 | 8 | `AskFolders` | dois `TextPrompt`s | `Output.TranscriptsDir`, `Output.AudioDir` |
@@ -1317,7 +1320,7 @@ Alguns detalhes que valem o estudo:
   inicialização com o Windows ainda não está ligada, ele pergunta "Start Earshot automatically when you log on to
   Windows?".
 - `MicChoice(AudioDeviceInfo? Device)` é um record privado minúsculo para que a lista de seleção possa conter
-  "nenhum dispositivo" (o padrão do Windows) ao lado dos dispositivos reais.
+  "nenhum dispositivo" (o microfone do app de reunião, senão o padrão do Windows) ao lado dos dispositivos reais.
 
 ## ConfigShowCommand, ConfigSetSettings, ConfigSetCommand, ConfigPathCommand
 

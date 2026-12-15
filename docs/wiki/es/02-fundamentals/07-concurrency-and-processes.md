@@ -537,8 +537,8 @@ private void OnStopped(object? sender, StoppedEventArgs e) => _ = Task.Run(() =>
 vez con `Task.Run`. Un `RestartBudget` permite 20 reinicios seguidos; un minuto de captura estable lo reinicia.
 
 `_stopping` es `volatile` para que un thread de captura vea `Stop()` al instante, incluso fuera del lock. Un cambio
-de dispositivo (`SwitchMicrophone`) también usa `Task.Run(() => mic.SwitchTo(id))`, porque el bucle del motor lo
-llama bajo el `_gate` del grabador, y el cambio tarda.
+de dispositivo (`SwitchMicrophone`, `SwitchOutput`) también usa `Task.Run(() => mic.SwitchTo(id))` (o `system.SwitchTo`),
+porque el bucle del motor lo llama bajo el `_gate` del grabador, y el cambio tarda.
 
 ### Configuración en vivo: un intercambio de referencia
 

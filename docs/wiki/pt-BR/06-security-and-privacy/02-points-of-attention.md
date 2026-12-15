@@ -214,7 +214,7 @@ compilada.
   (`ScheduleRestart`).
 - **O quê:** se o reinício atrasado lançar uma exceção (ainda sem dispositivo um segundo depois de desconectar),
   isso é registrado no log e nenhum novo reinício é agendado; o orçamento de 20 reinícios nunca é usado. Um
-  microfone fixado ou o microfone do app de reunião não volta. O teste
+  dispositivo fixado, ou o microfone ou a saída do app de reunião, não volta. O teste
   `A_restart_that_fails_counts_as_one_in_a_row` descreve uma nova tentativa que este caminho nunca produz. O
   `catch` também chama `DisposeCapture()` fora do lock `_sync`.
 - **Gravidade:** média. **Confiança:** certa quanto ao caminho do código, não testado em hardware.
@@ -345,7 +345,6 @@ compilada.
 | `EarshotOptions.cs` 109 | `DeleteAudio` apaga o áudio de sessões "transcribed or failed" (transcritas ou que falharam) | Sessões que falharam são mantidas (commit `1faac82`); o README concorda com o código |
 | `EarshotOptions.cs` 314 | O MP3 tem "about 20 MB per hour" (cerca de 20 MB por hora) | Cerca de 21 MB (README); 21,6 MB medidos |
 | README, *The app and the command line* | O `app.json` fica "next to `config.json`" (ao lado do `config.json`) | `%LOCALAPPDATA%\Earshot` (`EarshotPaths.LocalDir`); o `config.json` fica em `%APPDATA%\Earshot` |
-| README, tabela de configuração | — | `Audio.SystemDevice` existe, mas não está listado |
 | README, `Trigger.GraceSeconds` | "Microphone silence before a session ends" (silêncio do microfone antes de uma sessão terminar) | O tempo em que o microfone fica **liberado** por todos os apps relevantes, não silêncio no áudio |
 | README, *What it does for you* | "Back-to-back meetings become separate transcripts" (reuniões em sequência viram transcrições separadas) | Vale para apps diferentes; com o mesmo app e o microfone nunca livre por 20 s, é uma sessão só |
 | README, exemplo de transcrição | — | Faltam as linhas `generator:` e `runtime:` que o código sempre escreve |
