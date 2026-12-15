@@ -209,7 +209,10 @@ await using var tasks = new TaskDetector(options);
 var replay = ReplayRecording.FromEnvironment();
 var engine = new RecordingEngine(
     options,
-    replay ?? (IMicUsageSource)new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
+    replay ?? (IMicUsageSource)new CompositeMicUsageSource(
+        // The outputs are only read when the meeting app's output is followed (off by default).
+        new AudioSessionMicUsageSource(() => options.Audio is { FollowAppOutput: true, CaptureSystemAudio: true } audio && string.IsNullOrWhiteSpace(audio.SystemDevice)),
+        new RegistryMicUsageSource()),
     replay is null ? () => new DualTrackRecorder(options.Audio) : replay.CreateRecorder,
     () => new WhisperTranscriber(options.Model, options.Transcription),
     stateDirectory: EarshotPaths.LocalDir,

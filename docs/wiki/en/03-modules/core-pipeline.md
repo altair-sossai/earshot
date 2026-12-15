@@ -214,7 +214,10 @@ await using var tasks = new TaskDetector(options);
 var replay = ReplayRecording.FromEnvironment();
 var engine = new RecordingEngine(
     options,
-    replay ?? (IMicUsageSource)new CompositeMicUsageSource(new AudioSessionMicUsageSource(), new RegistryMicUsageSource()),
+    replay ?? (IMicUsageSource)new CompositeMicUsageSource(
+        // The outputs are only read when the meeting app's output is followed (off by default).
+        new AudioSessionMicUsageSource(() => options.Audio is { FollowAppOutput: true, CaptureSystemAudio: true } audio && string.IsNullOrWhiteSpace(audio.SystemDevice)),
+        new RegistryMicUsageSource()),
     replay is null ? () => new DualTrackRecorder(options.Audio) : replay.CreateRecorder,
     () => new WhisperTranscriber(options.Model, options.Transcription),
     stateDirectory: EarshotPaths.LocalDir,
@@ -465,7 +468,7 @@ private async Task MicActivityLoopAsync(CancellationToken cancellationToken)
                 StartMeetingSession(tracker);
                 break;
             case MicActivityEvent.None:
-                FollowDevices(tracker.CurrentDeviceId, tracker.CurrentOutputDeviceId);
+                FollowDevices(tracker.CurrentDeviceId, AppOutput(tracker));
                 break;
         }
 
@@ -506,7 +509,8 @@ Line by line:
   is retried every 30 s; after a sleep cut, the call that is still going gets a new session; after a pause
   ends or "resume", the meeting still holding the microphone is recorded again. (`_lastStartFailure` starts
   at `DateTimeOffset.MinValue`, so the condition is true unless a start actually failed recently.)
-- **Any other `None`** → `FollowDevices`: the meeting app may have moved to another microphone or output.
+- **Any other `None`** → `FollowDevices`: the meeting app may have moved to another microphone or (with
+  `Audio.FollowAppOutput` on) output.
 - After the switch: `SampleTitle` (meeting name), `TranscribeWhileRecording` (live pass), `RememberTick`
   (for the next sleep check).
 
@@ -622,7 +626,8 @@ private void StartSession(string app, bool continuous, string? micDeviceId = nul
 
 - The **guard** is the one place that enforces "never record while paused, while one is already being
   recorded, or while the user said not to record this meeting". Every start path goes through it
-  (`StartMeetingSession` is a one-line wrapper that passes the tracker's app, microphone and output ids).
+  (`StartMeetingSession` is a one-line wrapper that passes the tracker's app, microphone and output ids; the
+  output through `AppOutput`, below).
 - `_store.Create` makes the folder (`20261205-140000-ms-teams`) and saves `session.json` with status
   `Recording` **before** the recorder starts, so a crash during the start leaves a recoverable session.
 - `recorder.Start` returns the track files it will write (`me.wav`, and `others.wav` unless system audio is
@@ -674,11 +679,21 @@ private void FollowDevices(string? micDeviceId, string? outputDeviceId)
 
 When the meeting app moves to another microphone (a headset plugged in) or plays on another output (the user
 picks the headset in Teams), the tracker reports its new device id (`CurrentDeviceId`, `CurrentOutputDeviceId`).
+The output reaches `FollowDevices` (and `StartSession`) only through `AppOutput`:
+
+```csharp
+private string? AppOutput(MicActivityTracker tracker) =>
+    _options.Audio.FollowAppOutput ? tracker.CurrentOutputDeviceId : null;
+```
+
+It is read on every poll, so turning `Audio.FollowAppOutput` on or off applies from then on; null records the
+Windows default output, as always (off by default).
 Each one is handled on its own: if it is known and differs from `_micDeviceId` / `_outputDeviceId`
 (case-insensitive), the engine calls `_recorder.SwitchMicrophone` / `_recorder.SwitchOutput` inside the same
 session (microphone following: commit `0d850aa`). A failure is only logged: the meeting goes on with the old
 device. Tests: `RecordingEngineMicrophoneTests` (`Follows_the_meeting_app_to_another_microphone_without_a_new_session`,
-`Follows_the_meeting_app_to_another_output_without_a_new_session`).
+`Follows_the_meeting_app_to_another_output_without_a_new_session` with the option on,
+`By_default_the_other_participants_come_from_the_Windows_default_output_as_always` with it off).
 
 ### `SampleTitle`
 
@@ -1975,7 +1990,7 @@ ran. `JumpingTime` is a `TimeProvider` whose `Offset` can jump forward (sleep, p
 | `RecordingEnginePauseTests` | Sleep cut and restart; discarding deletes and blocks until the next meeting; pause keeps the earlier part, persists across a restart, resume deletes `pause.json`; a timed pause ends by itself. |
 | `RecordingEngineLiveTranscriptionTests` | Live passes start at 2 minutes, repeat every 2 minutes, the live model is disposed before the final pass; no live pass when turned off, too short, or in record-only mode. |
 | `RecordingEngineCompanionTests` | With a companion's pace, live passes start at its `FirstPass` (not after 2 minutes) and repeat at its interval, even with `WhileRecording` off, and the companion hears each pass, the end of the recording and the transcript; a `null` pace keeps the engine's own; a companion that throws never stops the recording or the transcript. |
-| `RecordingEngineMicrophoneTests` | Records from the meeting app's microphone and output; follows each to another one without a new session. |
+| `RecordingEngineMicrophoneTests` | Records from the meeting app's microphone and (with `Audio.FollowAppOutput` on) output; follows each to another one without a new session; with the option off, the output stays the Windows default. |
 | `RecordingEngineHandOffTests` | Record-only exports MP3s into the session, deletes the WAVs with `KeepAudio` off and runs the hook without `EARSHOT_TRANSCRIPT`; the hook gets the transcript path; details are written after the transcript and a failing one never stops the queue. |
 | `QueueProgressTests` | `Overall` shares; `MinCovered`; `RecordedLength` is zero while recording; time-left estimate; phases reported in order and never backwards; each track's share; the engine lists the transcribing meeting then the waiting ones; the queue survives the status file; dashboard rendering. |
 | `SessionHookTests` | Hand-off settings off by default; `StartSeconds` range; no command runs nothing; exit codes returned, never throws; the exact `cmd.exe` arguments and variables; working directory exists even when the session folder is gone; no transcript → no variable. |

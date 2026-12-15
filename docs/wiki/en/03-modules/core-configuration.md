@@ -209,7 +209,8 @@ comments, not from a test.
 |---|---|---|---|---|---|
 | `MicDevice` | `string?` | `null` | Microphone id or part of its name; empty = the meeting app's microphone (followed), else the default communications microphone | — | yes |
 | `CaptureSystemAudio` | `bool` | `true` | Record what the computer plays (loopback) | — | yes |
-| `SystemDevice` | `string?` | `null` | Output device to loop back; empty = the output the meeting app plays on (followed), else the default output | — | yes |
+| `SystemDevice` | `string?` | `null` | Output device to loop back; empty = the default output (followed when it changes), or the output the meeting app plays on with `FollowAppOutput` | — | yes |
+| `FollowAppOutput` | `bool` | `false` | Record the other participants from the output the meeting app plays on (a headset picked only in Teams), followed when it changes mid-call, instead of the Windows default output. Ignored when `SystemDevice` pins an output (and when `CaptureSystemAudio` is off) | — | yes |
 | `KeepAudio` | `bool` | `true` | Keep the WAV files after a successful transcription | — | yes |
 
 #### `Output` — `OutputOptions`

@@ -41,9 +41,10 @@ Sin bot, sin cuenta, sin subir nada.
    además del registro de privacidad que controla el icono de micrófono de la barra de tareas. Cuando aparece una
    app relevante, empieza una **sesión**. Ver [Detección](../03-modules/core-detection.md).
 2. **Graba los dos lados.** El micrófono que usa la app de la reunión ("Me", `me.wav`) y una copia *loopback* (captura
-   del sonido del equipo) de lo que esa app reproduce en los altavoces o auriculares ("Others", `others.wav`) se escriben
-   como dos archivos WAV mono de 16 kHz que comparten un mismo reloj; los dos siguen a la app si cambia de dispositivo en
-   mitad de la llamada. Ver [Audio](../03-modules/core-audio.md) y [Audio de Windows y WASAPI](../02-fundamentals/02-windows-audio-and-wasapi.md).
+   del sonido del equipo) de lo que suena en los altavoces o auriculares ("Others", `others.wav`) se escriben como dos
+   archivos WAV mono de 16 kHz que comparten un mismo reloj. El micrófono sigue a la app si cambia a otro en mitad de
+   la llamada; el loopback es la salida predeterminada de Windows o, con `Audio.FollowAppOutput` activado (desactivado
+   por defecto), la salida en la que suena la app, seguida de la misma forma. Ver [Audio](../03-modules/core-audio.md) y [Audio de Windows y WASAPI](../02-fundamentals/02-windows-audio-and-wasapi.md).
 3. **Transcribe mientras graba.** Cada 2 minutos de reunión se transcribe lo grabado hasta ese momento (con un poco
    de retraso), de modo que, cuando termina, solo quedan los últimos minutos. Con la detección de tareas activada,
    cada 15 s (paso 9). Ver [Pipeline](../03-modules/core-pipeline.md).

@@ -12,7 +12,7 @@ Folders: [`tests/Earshot.Tests`](../../../../tests/Earshot.Tests) and
 
 ```
 tests/
-├── Earshot.Tests/                       ← Core and command line: 466 [Fact]/[Theory] + 2 [LocalModelFact]
+├── Earshot.Tests/                       ← Core and command line: 475 [Fact]/[Theory] + 2 [LocalModelFact]
 │   ├── Earshot.Tests.csproj             ← references Earshot.Core and Earshot.Cli (so earshot.exe is built next to the tests)
 │   ├── Support/
 │   │   ├── AudioFactory.cs              ← synthetic audio: sine tones, "words", silence, as 16 kHz WAV files
@@ -557,7 +557,7 @@ after another. Tests that share global state must be put in the same collection,
 ## Catalog of test classes
 
 Counts are `[Fact]`/`[Theory]` attributes per class (a `[Theory]` with several `[InlineData]` rows counts once
-here but runs once per row). Total: **558** (466 in `Earshot.Tests`, 92 in `Earshot.App.Tests`), plus 2
+here but runs once per row). Total: **567** (475 in `Earshot.Tests`, 92 in `Earshot.App.Tests`), plus 2
 `[LocalModelFact]` that are skipped unless configured.
 
 ### Audio ([module](../03-modules/core-audio.md))
@@ -575,8 +575,8 @@ here but runs once per row). Total: **558** (466 in `Earshot.Tests`, 92 in `Ears
 | Class | Tests | What it proves |
 |---|---|---|
 | `MicUsageTests` (`Detection/DetectionTests.cs`) | 3 | Friendly names from registry keys (packaged apps and `C:#...#exe` paths); in use only when started and not stopped |
-| `MicUsageSourceTests` | 10 | Composite source merges without duplicates; a running process is described by its executable; unknown PIDs are skipped; parent process lookup; generic WebView hosts recognized; a child process leads back to its parent; limited-access path resolution; audio session enumeration does not throw (real system); outputs matched to the capturing app by executable (another process of the same app counts) |
-| `MicActivityTrackerTests` | 17 | Session starts and ends after the grace period; short drops do not split; ignored apps and Earshot itself never trigger; `OnlyApps`; follows the triggering app's device and output (the output is remembered, kept through a ringtone on two outputs and a moment playing nowhere); start delay; `steam` does not hide `MSTeams`; patterns match at the start of a word; switching meetings starts a new session |
+| `MicUsageSourceTests` | 10 | Composite source merges without duplicates; a running process is described by its executable; unknown PIDs are skipped; parent process lookup; generic WebView hosts recognized; a child process leads back to its parent; limited-access path resolution; audio session enumeration does not throw (real system); outputs matched to the capturing app by executable (another process of the same app counts), and the ones it makes sound on |
+| `MicActivityTrackerTests` | 20 | Session starts and ends after the grace period; short drops do not split; ignored apps and Earshot itself never trigger; `OnlyApps`; follows the triggering app's device and output (the output is remembered, kept through a ringtone on two outputs and a moment playing nowhere; playing on two outputs, the one with sound is chosen; a short sound on another output does not move it, `OutputSettle` of sound only there does; leaving the recorded output moves at once); start delay; `steam` does not hide `MSTeams`; patterns match at the start of a word; switching meetings starts a new session |
 | `MeetingTitleTests` | 5 | Meeting names read from Teams, Meet (Chrome/Edge) and Zoom window titles (and generic windows rejected); safe slugs; long titles cut at a word; the most seen name wins; windows belong to the app by executable |
 
 ### Configuration ([module](../03-modules/core-configuration.md))
@@ -629,7 +629,7 @@ here but runs once per row). Total: **558** (466 in `Earshot.Tests`, 92 in `Ears
 | Class | Tests | What it proves |
 |---|---|---|
 | `RecordingEngineLifecycleTests` | 9 | Records while the mic is in use and writes a merged transcript; kept audio linked; switching apps writes two transcripts; screenshots saved and keep short meetings; too-short sessions discarded; stopping mid-recording leaves the session pending; continuous mode; transcript named after the meeting window; recorder failures reported without crashing |
-| `RecordingEngineMicrophoneTests` | 4 | Records from the microphone and the output the meeting app uses; follows each to another one without a new session |
+| `RecordingEngineMicrophoneTests` | 5 | Records from the microphone and (with `Audio.FollowAppOutput` on) the output the meeting app uses; follows each to another one without a new session; by default the output stays the Windows default |
 | `RecordingEnginePauseTests` | 4 | Sleep ends the meeting where the pause began; discarding deletes the meeting; pausing keeps what was recorded; a pause ends by itself (with `JumpingTime`) |
 | `RecordingEngineRetryTests` | 3 | Sessions interrupted by a crash resume; a meeting that keeps crashing is marked failed instead of retried forever; retry transcribes failed meetings again |
 | `RecordingEngineLiveTranscriptionTests` | 2 | A long meeting is transcribed while recording and the model is unloaded before the final pass; no live pass when off or short |

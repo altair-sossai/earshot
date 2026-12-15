@@ -12,7 +12,7 @@ Pastas: [`tests/Earshot.Tests`](../../../../tests/Earshot.Tests) e
 
 ```
 tests/
-├── Earshot.Tests/                       ← Core e linha de comando: 466 [Fact]/[Theory] + 2 [LocalModelFact]
+├── Earshot.Tests/                       ← Core e linha de comando: 475 [Fact]/[Theory] + 2 [LocalModelFact]
 │   ├── Earshot.Tests.csproj             ← referencia Earshot.Core e Earshot.Cli (para o earshot.exe ser compilado junto dos testes)
 │   ├── Support/
 │   │   ├── AudioFactory.cs              ← áudio sintético: tons senoidais, "palavras", silêncio, como arquivos WAV de 16 kHz
@@ -564,7 +564,7 @@ sozinha:
 ## Catálogo das classes de teste
 
 As contagens são de atributos `[Fact]`/`[Theory]` por classe (uma `[Theory]` com várias linhas `[InlineData]` conta uma
-vez aqui, mas roda uma vez por linha). Total: **558** (466 no `Earshot.Tests`, 92 no `Earshot.App.Tests`), mais 2
+vez aqui, mas roda uma vez por linha). Total: **567** (475 no `Earshot.Tests`, 92 no `Earshot.App.Tests`), mais 2
 `[LocalModelFact]` que são pulados a não ser que estejam configurados.
 
 ### Áudio ([módulo](../03-modules/core-audio.md))
@@ -582,8 +582,8 @@ vez aqui, mas roda uma vez por linha). Total: **558** (466 no `Earshot.Tests`, 9
 | Classe | Testes | O que ela prova |
 |---|---|---|
 | `MicUsageTests` (`Detection/DetectionTests.cs`) | 3 | Nomes amigáveis a partir das chaves de registro (apps empacotados e caminhos `C:#...#exe`); em uso só quando iniciado e não parado |
-| `MicUsageSourceTests` | 10 | A fonte composta mescla sem duplicatas; um processo em execução é descrito pelo seu executável; PIDs desconhecidos são pulados; busca do processo pai; hosts WebView genéricos reconhecidos; um processo filho leva de volta ao pai; resolução de caminho com acesso limitado; a enumeração de sessões de áudio não lança exceção (sistema real); saídas ligadas ao app que captura pelo executável (outro processo do mesmo app conta) |
-| `MicActivityTrackerTests` | 17 | A sessão começa e termina depois do período de tolerância; quedas curtas não dividem; apps ignorados e o próprio Earshot nunca disparam; `OnlyApps`; segue o dispositivo e a saída do app que disparou (a saída é lembrada, mantida durante um toque de chamada em duas saídas e num momento sem tocar em lugar nenhum); atraso de início; `steam` não esconde `MSTeams`; os padrões casam no começo de uma palavra; trocar de reunião inicia uma sessão nova |
+| `MicUsageSourceTests` | 10 | A fonte composta mescla sem duplicatas; um processo em execução é descrito pelo seu executável; PIDs desconhecidos são pulados; busca do processo pai; hosts WebView genéricos reconhecidos; um processo filho leva de volta ao pai; resolução de caminho com acesso limitado; a enumeração de sessões de áudio não lança exceção (sistema real); saídas ligadas ao app que captura pelo executável (outro processo do mesmo app conta), e aquelas em que ele faz som |
+| `MicActivityTrackerTests` | 20 | A sessão começa e termina depois do período de tolerância; quedas curtas não dividem; apps ignorados e o próprio Earshot nunca disparam; `OnlyApps`; segue o dispositivo e a saída do app que disparou (a saída é lembrada, mantida durante um toque de chamada em duas saídas e num momento sem tocar em lugar nenhum; tocando em duas saídas, escolhe-se a que tem som; um som curto em outra saída não a muda, `OutputSettle` de som só ali muda; sair da saída gravada muda na hora); atraso de início; `steam` não esconde `MSTeams`; os padrões casam no começo de uma palavra; trocar de reunião inicia uma sessão nova |
 | `MeetingTitleTests` | 5 | Nomes de reunião lidos dos títulos de janela do Teams, do Meet (Chrome/Edge) e do Zoom (e janelas genéricas rejeitadas); slugs seguros; títulos longos cortados numa palavra; o nome mais visto ganha; as janelas pertencem ao app pelo executável |
 
 ### Configuração ([módulo](../03-modules/core-configuration.md))
@@ -636,7 +636,7 @@ vez aqui, mas roda uma vez por linha). Total: **558** (466 no `Earshot.Tests`, 9
 | Classe | Testes | O que ela prova |
 |---|---|---|
 | `RecordingEngineLifecycleTests` | 9 | Grava enquanto o microfone está em uso e escreve uma transcrição mesclada; o áudio mantido fica ligado; trocar de app escreve duas transcrições; capturas de tela salvas e mantêm reuniões curtas; sessões curtas demais descartadas; parar no meio da gravação deixa a sessão pendente; modo contínuo; transcrição com o nome da janela da reunião; falhas do gravador informadas sem quebrar |
-| `RecordingEngineMicrophoneTests` | 4 | Grava do microfone e da saída que o app de reunião usa; segue cada um para outro sem uma sessão nova |
+| `RecordingEngineMicrophoneTests` | 5 | Grava do microfone e (com `Audio.FollowAppOutput` ligado) da saída que o app de reunião usa; segue cada um para outro sem uma sessão nova; por padrão a saída continua a padrão do Windows |
 | `RecordingEnginePauseTests` | 4 | A suspensão termina a reunião onde a pausa começou; descartar apaga a reunião; pausar mantém o que foi gravado; uma pausa termina sozinha (com `JumpingTime`) |
 | `RecordingEngineRetryTests` | 3 | Sessões interrompidas por uma falha são retomadas; uma reunião que continua quebrando é marcada como falha em vez de tentada para sempre; tentar de novo transcreve as reuniões que falharam outra vez |
 | `RecordingEngineLiveTranscriptionTests` | 2 | Uma reunião longa é transcrita enquanto grava e o modelo é descarregado antes da passada final; nenhuma passada ao vivo quando desligada ou curta |

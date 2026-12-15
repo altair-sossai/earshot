@@ -15,7 +15,7 @@ src/Earshot.App/
 │   ├── SetupViewModel.cs       ← AssistantChoice, SetupViewModel: first run in three steps, with the download behind them; starts the recorder
 │   ├── HomeViewModel.cs        ← QueueItem, HomeViewModel: what Earshot does now, queue, failures, recent meetings
 │   ├── MeetingsViewModel.cs    ← FoundLine, MeetingItem, MeetingsViewModel: list and search of past meetings
-│   ├── RecordingViewModel.cs   ← start with Windows, trigger, timings, ignored apps, microphone, screenshots
+│   ├── RecordingViewModel.cs   ← start with Windows, trigger, timings, ignored apps, microphone, other people's output, screenshots
 │   ├── TranscriptionViewModel.cs ← transcribe or not, language, live, vocabulary, prompt, VAD, filters
 │   ├── DownloadableModel.cs    ← base class of a model row: downloaded / in use / downloading, Download and Use
 │   ├── ModelsViewModel.cs      ← ModelItem, ModelsViewModel: Whisper models, GPU/CUDA, speaker models, missing downloads
@@ -687,6 +687,7 @@ Files: [`ViewModels/RecordingViewModel.cs`](../../../../src/Earshot.App/ViewMode
 | `IgnoredApps` | `Trigger.IgnoredApps`, shown as `"a, b"`, split on `,` `;` newline (`Split`) | Text box |
 | `Microphone` | `Audio.MicDevice` (`null` = the meeting app's microphone, else the Windows default) | Combo box of `Microphones` |
 | `CaptureSystemAudio` | `Audio.CaptureSystemAudio` | Switch |
+| `FollowAppOutput` | `Audio.FollowAppOutput` (off = the Windows default output, as before; on = the output the meeting app plays on, followed mid-call) | Switch "Use the meeting app's speakers or headphones" (`recording.appoutput`, `recording.appoutput.info`), under *Record the other people* and disabled when that is off |
 | `ScreenshotsEnabled`, `ScreenshotHotkey`, `ScreenshotSound` | `Screenshots.*` — **restart-only** | Switch, text box, switch (the last two disabled when screenshots are off) |
 
 **The microphone list** (constructor). `SafeInputs()` lists input devices with `AudioDevices.List()`, returning an
@@ -1335,7 +1336,7 @@ Every page edits `EarshotOptions` through `SettingsService`; the keys, defaults 
 
 | Page | `config.json` keys |
 |---|---|
-| Recording | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ the `Run` registry entry) |
+| Recording | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Audio.FollowAppOutput`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ the `Run` registry entry) |
 | Transcription | `Transcription.Enabled`, `.Language`, `.WhileRecording`, `.Vocabulary`, `.InitialPrompt`, `.FilterHallucinations`, `.RemoveEcho`, `Model.UseVad` |
 | Models | `Model.Name`, `Model.Path` (cleared), `Model.UseGpu` |
 | People | `Transcription.Diarization`, `.Speakers`, `.DiarizationThreshold`, `.DiarizeMicrophone`, `.VoiceThreshold`, `Output.MeLabel`, `.OthersLabel`, `.SpeakerLabelTemplate` |

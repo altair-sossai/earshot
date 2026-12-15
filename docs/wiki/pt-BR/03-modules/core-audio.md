@@ -22,7 +22,7 @@ Peças fora da pasta que participam do mesmo recurso:
 
 | Peça | Onde | Papel |
 |---|---|---|
-| `RecordingEngine` | [`Pipeline/RecordingEngine.cs`](../../../../src/Earshot.Core/Pipeline/RecordingEngine.cs) | Cria um `DualTrackRecorder` por reunião (por meio de uma fábrica), o inicia com o microfone e a saída do app de reunião, chama `SwitchMicrophone` / `SwitchOutput`, `Stop` e `WavFile.Truncate` depois de uma suspensão. Veja [Pipeline](core-pipeline.md). |
+| `RecordingEngine` | [`Pipeline/RecordingEngine.cs`](../../../../src/Earshot.Core/Pipeline/RecordingEngine.cs) | Cria um `DualTrackRecorder` por reunião (por meio de uma fábrica), o inicia com o microfone do app de reunião (e a saída, com `Audio.FollowAppOutput` ligado), chama `SwitchMicrophone` / `SwitchOutput`, `Stop` e `WavFile.Truncate` depois de uma suspensão. Veja [Pipeline](core-pipeline.md). |
 | `RunCommand` | [`Cli/Commands/RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunCommand.cs) | Constrói o engine com `() => new DualTrackRecorder(options.Audio)` ou, numa cópia de teste com `EARSHOT_REPLAY` definida, com o `ReplayRecording` como fonte de microfone, gravador e fonte de título. |
 | `TaskReplay` | [`TaskDetection/TaskReplay.cs`](../../../../src/Earshot.Core/TaskDetection/TaskReplay.cs) | `earshot tasks replay`: escreve de novo, aos poucos, as faixas de uma reunião gravada com `ReplayTrack`. Veja [Detecção de tarefas](core-task-detection.md). |
 | `RecordCommand` | [`Cli/Commands/RecordCommand.cs`](../../../../src/Earshot.Cli/Commands/RecordCommand.cs) | `earshot record`: usa o `DualTrackRecorder` diretamente, mostra os medidores `MicLevel` / `SystemLevel`. |
@@ -32,7 +32,7 @@ Peças fora da pasta que participam do mesmo recurso:
 | `TranscribeCommand` | [`Cli/Commands/TranscribeCommand.cs`](../../../../src/Earshot.Cli/Commands/TranscribeCommand.cs) | `WavFile.IsWhisperFormat`, `ConvertToWhisperFormat`, `WriteClip` para `earshot transcribe <file> --from --to`. |
 | `RecordingsCommands` | [`Cli/Commands/RecordingsCommands.cs`](../../../../src/Earshot.Cli/Commands/RecordingsCommands.cs) | `earshot recordings export`: repara cabeçalhos e exporta o áudio de reuniões mais antigas. |
 | `RetentionService` | [`Retention/RetentionService.cs`](../../../../src/Earshot.Core/Retention/RetentionService.cs) | `MeetingAudioExporter.FilesOf` para apagar o áudio ao lado de uma transcrição vencida. |
-| `AudioOptions`, `OutputOptions` | [`Configuration/EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotOptions.cs) | `MicDevice`, `CaptureSystemAudio`, `SystemDevice`, `KeepAudio`, `TranscriptAudio`, `TranscriptAudioFormat`. |
+| `AudioOptions`, `OutputOptions` | [`Configuration/EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotOptions.cs) | `MicDevice`, `CaptureSystemAudio`, `SystemDevice`, `FollowAppOutput`, `KeepAudio`, `TranscriptAudio`, `TranscriptAudioFormat`. |
 | Testes | [`tests/Earshot.Tests/Audio/`](../../../../tests/Earshot.Tests/Audio/), [`Output/TranscriptAudioTests.cs`](../../../../tests/Earshot.Tests/Output/TranscriptAudioTests.cs), [`Support/AudioFactory.cs`](../../../../tests/Earshot.Tests/Support/AudioFactory.cs) | Veja [Testes](#testes). |
 
 ## Para que serve
@@ -54,7 +54,8 @@ transformar som em arquivos. Esse alguém é este módulo. O problema tem mais c
    cópia do que os alto-falantes tocam) não envia dado nenhum enquanto nada está tocando. Um escritor ingênuo geraria um
    arquivo mais curto que a reunião e que vai se desalinhando da faixa do microfone.
 3. **Dispositivos vêm e vão.** Um headset Bluetooth se conecta, um headset USB é desconectado, o app de reunião passa para
-   outro microfone ou passa a tocar em outra saída. A gravação precisa acompanhar e não pode parar.
+   outro microfone ou (acompanhado só com `Audio.FollowAppOutput` ligado) passa a tocar em outra saída. A gravação
+   precisa acompanhar e não pode parar.
 4. **O processo pode morrer.** Uma queda, uma falta de energia, uma atualização. O que foi gravado precisa continuar sendo um arquivo de áudio válido.
 5. **O Whisper quer um formato só.** 16 kHz, mono, PCM de 16 bits. Os dispositivos entregam o que bem entendem (muitas vezes 48 kHz,
    estéreo, float de 32 bits).
@@ -262,7 +263,8 @@ que escreve um segundo de silêncio por faixa em vez de abrir dispositivos reais
 - `Start` retorna a lista de arquivos de faixa que *vai* produzir: `[Me "me.wav"]`, mais `[Others "others.wav"]` quando
   o loopback começou. O engine guarda essa lista no `session.json`, para que o código posterior saiba quais arquivos existem.
 - `micDeviceId` / `outputDeviceId` são o microfone de onde o app de reunião captura e a saída em que ele toca os
-  outros participantes, como a Detecção os viu (os dois são ignorados quando a configuração fixa um dispositivo).
+  outros participantes, como a Detecção os viu (os dois são ignorados quando a configuração fixa um dispositivo). O
+  engine só passa `outputDeviceId` com `Audio.FollowAppOutput` ligado; senão ele é null (a saída padrão).
 - `SwitchMicrophone` e `SwitchOutput` têm uma **implementação padrão** (um recurso do C# 8: um método de interface com
   corpo) que não faz nada. Um gravador que não consegue trocar de dispositivo não precisa implementá-los.
 
@@ -357,10 +359,11 @@ recording", apaga a pasta da sessão e tenta de novo 30 s depois (`RetryDelay`).
     }
 ```
 
-Qual saída? A mesma regra do microfone: **um dispositivo fixado ganha** (`Audio.SystemDevice`); senão, a saída em que o
-app de reunião toca, que a Detecção descobriu pelas sessões do app nas saídas (`outputDeviceId`, veja
-[Detecção](core-detection.md#audiosessionmicusagesource)); senão (`null`), a saída multimídia padrão do Windows.
-Capturar em loopback a saída padrão enquanto o app toca num headset que não é o padrão gravaria silêncio.
+Qual saída? **Um dispositivo fixado ganha** (`Audio.SystemDevice`); senão, com `Audio.FollowAppOutput` ligado, a saída
+em que o app de reunião toca, que a Detecção descobriu pelas sessões do app nas saídas (`outputDeviceId`, veja
+[Detecção](core-detection.md#audiosessionmicusagesource)); senão (`null`: a opção desligada, o padrão, ou a saída do
+app ainda desconhecida), a saída multimídia padrão do Windows, como sempre. Capturar em loopback a saída padrão
+enquanto o app toca num headset que não é o padrão grava silêncio: é para isso que serve a opção.
 
 O loopback é **opcional**: se ele falhar (nenhum dispositivo de saída, um erro de driver), a reunião continua sendo
 gravada, só com o microfone. O `others.wav` criado pela metade (o `TrackWriter` cria o arquivo com um cabeçalho
@@ -387,8 +390,8 @@ timer escreve zeros até o relógio.
 ```
 
 Uma faixa **segue o padrão do Windows** só quando ninguém escolheu o dispositivo dela: nenhum dispositivo fixado e nenhum
-dispositivo conhecido a partir do app de reunião (o microfone dele para *Me*, a saída dele para *Others*). Um dispositivo
-fixado nunca é trocado ("Pinned devices are kept", commit `0d850aa`).
+dispositivo conhecido a partir do app de reunião (o microfone dele para *Me*, a saída dele para *Others*, passada só com
+`Audio.FollowAppOutput` ligado). Um dispositivo fixado nunca é trocado ("Pinned devices are kept", commit `0d850aa`).
 
 ### `Stop()` e `Dispose()`
 
@@ -460,7 +463,8 @@ lock (_gate)
 ```
 
 O espelho de `SwitchMicrophone` para a faixa *Others*, chamado pelo mesmo `RecordingEngine.FollowDevices` quando a
-Detecção vê o app de reunião tocando em outra saída (o usuário escolhe o headset no Teams). Ignorado quando
+Detecção vê o app de reunião tocando em outra saída (o usuário escolhe o headset no Teams), só com
+`Audio.FollowAppOutput` ligado (senão o `AppOutput` do engine dá null, e uma saída null nunca é seguida). Ignorado quando
 `Audio.SystemDevice` fixa uma saída ou quando não há faixa de loopback. Daí em diante, o loopback segue o **app**, e
 não o padrão do Windows (`_systemFollowsDefault = false`).
 
@@ -524,9 +528,10 @@ private void OnDefaultDeviceChanged(object? sender, DefaultDeviceChangedEventArg
 
 Por que isso existe, segundo o commit `0d850aa` (04/12/2026): *"The loopback stayed on the old output when Windows switched
 the default (e.g. a Bluetooth headset connected while the speakers were still present), so the rest of the
-meeting had no 'Others' audio."* O commit foi testado de verdade trocando as saídas no meio da gravação. Como o
-loopback começa na saída do app de reunião quando a Detecção a conhece, seguir o padrão agora só importa enquanto a
-saída do app é desconhecida (e não há `Audio.SystemDevice` definido).
+meeting had no 'Others' audio."* O commit foi testado de verdade trocando as saídas no meio da gravação. É ainda assim
+que o loopback muda de dispositivo por padrão. Com `Audio.FollowAppOutput` ligado, o loopback começa na saída do app de
+reunião quando a Detecção a conhece, e seguir o padrão só importa enquanto a saída do app é desconhecida (e não há
+`Audio.SystemDevice` definido).
 
 ## CaptureTrack (aninhada no DualTrackRecorder)
 
@@ -1556,9 +1561,9 @@ transcrita. O `RunCommand` só a usa numa cópia de teste, nunca na instalação
 | Não há microfone nenhum | `InvalidOperationException("No microphone found.")`; o engine registra "Could not start recording", apaga a sessão e tenta de novo a cada 30 s enquanto o app segura o microfone. | `CaptureTrack.StartCapture`, `RecordingEngine.StartSession` |
 | `Audio.MicDevice` cita um dispositivo que não está conectado | Aviso "Microphone 'X' not found (unplugged, disabled or renamed): using the Windows default." A gravação continua no padrão. | `CaptureTrack.StartCapture` |
 | Um headset USB é desconectado no meio da reunião | A captura dele dispara `RecordingStopped`; depois de 1 s a faixa reinicia no dispositivo que casa com o seu seletor, ou no padrão. O tempo sem captura vira silêncio no próximo buffer. | `HandleStopped`, `ScheduleRestart`, `TrackWriter.Write` |
-| Um headset Bluetooth se conecta e o Windows o torna a saída padrão | Enquanto a saída do app de reunião é desconhecida (e `Audio.SystemDevice` não está definido): `DefaultDeviceChanged` (render, multimídia) → o loopback passa para ele. Quando a saída do app é conhecida, o loopback segue o app em vez disso. | `OnDefaultDeviceChanged` |
+| Um headset Bluetooth se conecta e o Windows o torna a saída padrão | A menos que `Audio.SystemDevice` esteja definido: `DefaultDeviceChanged` (render, multimídia) → o loopback passa para ele. Com `Audio.FollowAppOutput` ligado, só enquanto a saída do app de reunião é desconhecida; quando ela é conhecida, o loopback segue o app em vez disso. | `OnDefaultDeviceChanged` |
 | O app de reunião troca para outro microfone | A Detecção vê o novo id de dispositivo → o engine chama `SwitchMicrophone` → a faixa *Me* muda de dispositivo. | `RecordingEngine.FollowDevices`, `SwitchMicrophone` |
-| O app de reunião troca para outra saída (alto-falantes → headset) | A Detecção vê o app tocando na nova saída → o engine chama `SwitchOutput` → o loopback de *Others* muda de dispositivo; mesma sessão, mesmo relógio (a menos que `Audio.SystemDevice` fixe uma). | `RecordingEngine.FollowDevices`, `SwitchOutput` |
+| O app de reunião troca para outra saída (alto-falantes → headset) | Com `Audio.FollowAppOutput` ligado: a Detecção vê o app tocando na nova saída → o engine chama `SwitchOutput` → o loopback de *Others* muda de dispositivo; mesma sessão, mesmo relógio (a menos que `Audio.SystemDevice` fixe uma). Desligado (o padrão): o loopback fica na saída padrão do Windows. | `RecordingEngine.FollowDevices`, `SwitchOutput` |
 | Um dispositivo continua caindo logo depois de cada reinício | Depois de 20 reinícios seguidos: "Me capture gave up after 20 restarts in a row." A faixa para de crescer até o `Stop` preenchê-la. | `RestartBudget`, `ScheduleRestart` |
 | O reinício um segundo depois de uma desconexão falha (ainda não há dispositivo) | Registra "Could not restart ... capture."; nenhum outro reinício é agendado. Uma faixa que segue o padrão volta quando o Windows anuncia um novo padrão; um dispositivo fixado ou escolhido pelo app, não. | `ScheduleRestart` (veja os achados) |
 | O Windows dispara a mudança de dispositivo padrão várias vezes | `SwitchTo` verifica se já captura o destino e retorna. | `SwitchTo` |
@@ -1576,7 +1581,8 @@ transcrita. O `RunCommand` só a usa numa cópia de teste, nunca na instalação
 |---|---|---|---|
 | `Audio.MicDevice` | vazio | Fixa o microfone (id ou parte do nome). Vazio = o microfone do app de reunião, senão o microfone de comunicações padrão. Um microfone fixado nunca é trocado. | Próxima reunião (a fábrica do gravador lê `options.Audio` toda vez; o `LiveConfig` troca a seção `Audio` ao vivo). |
 | `Audio.CaptureSystemAudio` | `true` | Grava o `others.wav` por loopback. | Próxima reunião. |
-| `Audio.SystemDevice` | vazio | Fixa o dispositivo de saída a capturar em loopback (id ou parte do nome). Vazio = a saída em que o app de reunião toca, senão a saída multimídia padrão; as duas são acompanhadas quando mudam. Uma saída fixada nunca é trocada. | Próxima reunião. |
+| `Audio.SystemDevice` | vazio | Fixa o dispositivo de saída a capturar em loopback (id ou parte do nome). Vazio = a saída multimídia padrão, ou a saída em que o app de reunião toca com `Audio.FollowAppOutput`; as duas são acompanhadas quando mudam. Uma saída fixada nunca é trocada. | Próxima reunião. |
+| `Audio.FollowAppOutput` | `false` | Capturar em loopback a saída em que o app de reunião toca (um headset escolhido só no Teams) e acompanhá-la durante a chamada, em vez da saída padrão do Windows. Ignorado quando `Audio.SystemDevice` está definido. | Próxima consulta do engine (ele lê a opção a cada vez). |
 | `Audio.KeepAudio` | `true` | Mantém `me.wav` / `others.wav` depois da transcrição (até a retenção). Com só gravação e `false`, os WAVs são apagados assim que o áudio exportado é salvo. | Próxima transcrição. |
 | `Output.TranscriptAudio` | `["Meeting"]` | Quais arquivos vão ao lado da transcrição: `Meeting`, `Me`, `Others`, qualquer combinação, ou `[]`. Validado pelo `ConfigValidator` (tipos desconhecidos são rejeitados). | Próxima transcrição. |
 | `Output.TranscriptAudioFormat` | `Mp3` | `Mp3` ou `Wav`. | Próxima transcrição. |
@@ -1609,7 +1615,7 @@ do loopback a cada 2 s, buffer de microfone de 100 ms, atraso de reinício de 1 
 | `TranscriptAudioTests.Meeting_audio_mixes_both_sides_on_the_same_clock` | [`Output/TranscriptAudioTests.cs`](../../../../tests/Earshot.Tests/Output/TranscriptAudioTests.cs) | Me fala no segundo 1, Others no segundo 3: a mixagem tem os dois, com silêncio no meio; `FilesOf` encontra os três arquivos. |
 | `TranscriptAudioTests.The_mix_lasts_as_long_as_the_longest_track`, `Mp3_audio_is_much_smaller_than_wav`, `Missing_tracks_and_unknown_kinds_are_skipped` | idem | Duração da mixagem; tamanho e duração do MP3 (decodificado com `MediaFoundationReader`); um `others.wav` ausente e o tipo desconhecido `Video` são pulados. |
 | `TranscriptAudioTests.Retention_deletes_the_audio_next_to_old_transcripts_only` | idem | A retenção apaga `.mp3`/`.me.wav`/`.others.mp3` ao lado de uma transcrição vencida, e não um `my-own.mp3` sem relação. |
-| `RecordingEngineMicrophoneTests` (4 testes) | [`Pipeline/RecordingEngineMicrophoneTests.cs`](../../../../tests/Earshot.Tests/Pipeline/RecordingEngineMicrophoneTests.cs) | O engine inicia o gravador com os ids do microfone e da saída do app e chama `SwitchMicrophone` / `SwitchOutput` (não uma nova sessão) quando eles mudam (`Records_the_other_participants_from_the_output_the_meeting_app_uses`, `Follows_the_meeting_app_to_another_output_without_a_new_session`). Usa `FakeRecorder`. |
+| `RecordingEngineMicrophoneTests` (5 testes) | [`Pipeline/RecordingEngineMicrophoneTests.cs`](../../../../tests/Earshot.Tests/Pipeline/RecordingEngineMicrophoneTests.cs) | O engine inicia o gravador com o id do microfone do app e chama `SwitchMicrophone` (não uma nova sessão) quando ele muda. Com `Audio.FollowAppOutput` ligado, o mesmo para a saída e `SwitchOutput` (`Records_the_other_participants_from_the_output_the_meeting_app_uses`, `Follows_the_meeting_app_to_another_output_without_a_new_session`); desligado, o id da saída fica null e nunca é trocado (`By_default_the_other_participants_come_from_the_Windows_default_output_as_always`). Usa `FakeRecorder`. |
 | `RecordingEnginePauseTests.Sleep_ends_the_meeting_where_the_pause_began_and_a_new_one_starts_after_it` | [`Pipeline/RecordingEnginePauseTests.cs`](../../../../tests/Earshot.Tests/Pipeline/RecordingEnginePauseTests.cs) | Um salto de 45 minutos no relógio encerra a primeira reunião na suspensão e inicia uma segunda. |
 
 Todo o áudio dos testes é sintético ([`AudioFactory`](../../../../tests/Earshot.Tests/Support/AudioFactory.cs): senoides,

@@ -209,7 +209,8 @@ del código, no de una prueba.
 |---|---|---|---|---|---|
 | `MicDevice` | `string?` | `null` | Id del micrófono o parte de su nombre; vacío = el micrófono de la app de reuniones (seguido), si no el micrófono de comunicaciones predeterminado | — | sí |
 | `CaptureSystemAudio` | `bool` | `true` | Grabar lo que reproduce el equipo (loopback, la captura del sonido del equipo) | — | sí |
-| `SystemDevice` | `string?` | `null` | Dispositivo de salida que se captura por loopback; vacío = la salida en la que suena la app de reuniones (seguida), si no la salida predeterminada | — | sí |
+| `SystemDevice` | `string?` | `null` | Dispositivo de salida que se captura por loopback; vacío = la salida predeterminada (seguida cuando cambia), o la salida en la que suena la app de reuniones con `FollowAppOutput` | — | sí |
+| `FollowAppOutput` | `bool` | `false` | Grabar a los demás participantes desde la salida en la que suena la app de reuniones (unos auriculares elegidos solo en Teams), seguida cuando cambia en mitad de la llamada, en lugar de la salida predeterminada de Windows. Se ignora cuando `SystemDevice` fija una salida (y cuando `CaptureSystemAudio` está desactivado) | — | sí |
 | `KeepAudio` | `bool` | `true` | Conservar los archivos WAV después de una transcripción correcta | — | sí |
 
 #### `Output` — `OutputOptions`

@@ -105,7 +105,7 @@ browser's search (`Ctrl+F`) to find one.
 | **Bitrate** | Bits per second of compressed audio; Earshot's MP3 is 48 kbps mono. | [MP3 and audio compression](../08-concepts/mp3-and-audio-compression.md) |
 | **Channel** (audio) | One signal in a stream (left, right...); Earshot mixes down to mono (1 channel). | [Sampling and PCM](../08-concepts/sampling-and-pcm.md) |
 | **Decibel (dB)** | A logarithmic scale for loudness ratios. | [RMS and decibels](../08-concepts/rms-and-decibels.md) |
-| **Default device roles** | Windows keeps a default per role: while the meeting app's devices are unknown, Earshot follows the *Multimedia* output and the *Communications* microphone. | [Windows audio and WASAPI](../02-fundamentals/02-windows-audio-and-wasapi.md) |
+| **Default device roles** | Windows keeps a default per role: Earshot follows the *Multimedia* output (unless `Audio.FollowAppOutput` gives it the meeting app's) and, while the meeting app's microphone is unknown, the *Communications* microphone. | [Windows audio and WASAPI](../02-fundamentals/02-windows-audio-and-wasapi.md) |
 | **Level** (meter) | How loud a track is right now (`MicLevel`, `SystemLevel`), shown as the two meters. | [RMS and decibels](../08-concepts/rms-and-decibels.md) |
 | **Loopback capture** | Recording what an output device plays (`WasapiLoopbackCapture`): how Earshot hears the other participants. | [Windows audio and WASAPI](../02-fundamentals/02-windows-audio-and-wasapi.md) |
 | **Media Foundation** | Windows' media framework; Earshot uses its MP3 encoder (`MediaFoundationEncoder`). | [MP3 and audio compression](../08-concepts/mp3-and-audio-compression.md) |

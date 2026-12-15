@@ -15,7 +15,7 @@ src/Earshot.App/
 │   ├── SetupViewModel.cs       ← AssistantChoice, SetupViewModel: primera ejecución en tres pasos, con la descarga por detrás; arranca el grabador
 │   ├── HomeViewModel.cs        ← QueueItem, HomeViewModel: qué hace Earshot ahora, cola, fallos, reuniones recientes
 │   ├── MeetingsViewModel.cs    ← FoundLine, MeetingItem, MeetingsViewModel: lista y búsqueda de reuniones pasadas
-│   ├── RecordingViewModel.cs   ← iniciar con Windows, disparador, tiempos, aplicaciones ignoradas, micrófono, capturas
+│   ├── RecordingViewModel.cs   ← iniciar con Windows, disparador, tiempos, aplicaciones ignoradas, micrófono, salida de los demás, capturas
 │   ├── TranscriptionViewModel.cs ← transcribir o no, idioma, en vivo, vocabulario, prompt, VAD, filtros
 │   ├── DownloadableModel.cs    ← clase base de una fila de modelo: descargado / en uso / descargando, Descargar y Usar
 │   ├── ModelsViewModel.cs      ← ModelItem, ModelsViewModel: modelos Whisper, GPU/CUDA, modelos de personas, descargas faltantes
@@ -703,6 +703,7 @@ Archivos: [`ViewModels/RecordingViewModel.cs`](../../../../src/Earshot.App/ViewM
 | `IgnoredApps` | `Trigger.IgnoredApps`, mostrado como `"a, b"`, separado por `,` `;` o salto de línea (`Split`) | Cuadro de texto |
 | `Microphone` | `Audio.MicDevice` (`null` = el micrófono de la app de reunión, si no el predeterminado de Windows) | Combo box de `Microphones` |
 | `CaptureSystemAudio` | `Audio.CaptureSystemAudio` | Interruptor |
+| `FollowAppOutput` | `Audio.FollowAppOutput` (desactivado = la salida predeterminada de Windows, como antes; activado = la salida en la que suena la app de reunión, seguida durante la llamada) | Interruptor "Usar los altavoces o auriculares de la aplicación de reunión" (`recording.appoutput`, `recording.appoutput.info`), debajo de *Grabar a las otras personas* y deshabilitado cuando este está desactivado |
 | `ScreenshotsEnabled`, `ScreenshotHotkey`, `ScreenshotSound` | `Screenshots.*`: **solo con reinicio** | Interruptor, cuadro de texto, interruptor (los dos últimos deshabilitados cuando las capturas están desactivadas) |
 
 **La lista de micrófonos** (constructor). `SafeInputs()` lista los dispositivos de entrada con `AudioDevices.List()`
@@ -1371,7 +1372,7 @@ están en [Configuración del núcleo](core-configuration.md). Mapa de página �
 
 | Página | Claves de `config.json` |
 |---|---|
-| Grabación | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ la entrada `Run` del registro) |
+| Grabación | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Audio.FollowAppOutput`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ la entrada `Run` del registro) |
 | Transcripción | `Transcription.Enabled`, `.Language`, `.WhileRecording`, `.Vocabulary`, `.InitialPrompt`, `.FilterHallucinations`, `.RemoveEcho`, `Model.UseVad` |
 | Modelos | `Model.Name`, `Model.Path` (se borra), `Model.UseGpu` |
 | Personas | `Transcription.Diarization`, `.Speakers`, `.DiarizationThreshold`, `.DiarizeMicrophone`, `.VoiceThreshold`, `Output.MeLabel`, `.OthersLabel`, `.SpeakerLabelTemplate` |
