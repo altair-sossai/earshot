@@ -161,7 +161,7 @@ public class TrayIconTests
         var notice = Assert.Single(TrayIcon.Notices(before, Status(EngineState.Listening) with { Failed = [first, second], LastError = "disk full" }));
 
         Assert.Equal("Transcription failed", notice.Title);
-        Assert.Contains($"{second.StartedAt:dd/MM HH:mm} (chrome)", notice.Text, StringComparison.Ordinal);
+        Assert.Contains($"{second.StartedAt:dd/MM HH:mm} (Google Chrome)", notice.Text, StringComparison.Ordinal);
         Assert.Equal(System.Windows.Forms.ToolTipIcon.Error, notice.Kind);
 
         // Fewer failures (one was retried) say nothing of themselves; a new problem is announced as a warning, once.
