@@ -152,6 +152,19 @@ public class MicActivityTrackerTests
     private static MicActivityTracker Create(TimeSpan? grace = null, string[]? only = null, string? own = null) =>
         new(["handy", "earshot"], only ?? [], grace ?? TimeSpan.FromSeconds(20), own);
 
+    [Theory]
+    [InlineData("ms-teams", "Microsoft Teams")]
+    [InlineData("MSTeams", "Microsoft Teams")]
+    [InlineData("chrome", "Google Chrome")]
+    [InlineData("msedge", "Microsoft Edge")]
+    [InlineData("WhatsAppDesktop", "WhatsApp")]
+    [InlineData("ZOOM", "Zoom")]
+    [InlineData("some-new-app", "some-new-app")]
+    [InlineData("", "")]
+    [InlineData(null, "")]
+    public void Shows_the_name_people_know_an_app_by(string? app, string shown) =>
+        Assert.Equal(shown, AppNames.Display(app));
+
     [Fact]
     public void Starts_when_an_app_uses_the_mic_and_ends_after_the_grace_period()
     {

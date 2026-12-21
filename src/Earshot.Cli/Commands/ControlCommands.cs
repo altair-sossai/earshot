@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Earshot.Cli.Infrastructure;
 using Earshot.Core;
 using Earshot.Core.Configuration;
+using Earshot.Core.Detection;
 using Earshot.Core.Pipeline;
 using Earshot.Core.Platform;
 using Spectre.Console;
@@ -89,7 +90,7 @@ public sealed class SkipCommand : Command<SkipSettings>
             return 0;
         }
 
-        var meeting = $"{status.CurrentApp}, {Durations.Short(status.RecordingElapsed)}";
+        var meeting = $"{AppNames.Display(status.CurrentApp)}, {Durations.Short(status.RecordingElapsed)}";
         if (!settings.Yes)
         {
             if (!Ui.Interactive)

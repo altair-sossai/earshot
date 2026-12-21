@@ -1,6 +1,7 @@
 using System.Globalization;
 using Earshot.Core;
 using Earshot.Core.Configuration;
+using Earshot.Core.Detection;
 using Earshot.Core.Diagnostics;
 using Earshot.Core.Pipeline;
 using Spectre.Console;
@@ -82,7 +83,7 @@ internal static class Dashboard
 
         if (status.Failed is { Count: > 0 } failed)
         {
-            var meetings = string.Join(", ", failed.Select(f => $"{f.StartedAt:dd/MM HH:mm} {f.App}"));
+            var meetings = string.Join(", ", failed.Select(f => $"{f.StartedAt:dd/MM HH:mm} {AppNames.Display(f.App)}"));
             grid.AddRow(
                 new Markup("[grey]Failed[/]"),
                 new Markup($"[red]{failed.Count} meeting(s) not transcribed[/] [grey]({Markup.Escape(meetings)}); audio kept, run 'earshot retry'[/]"));
@@ -135,7 +136,7 @@ internal static class Dashboard
             var started = now - status.RecordingElapsed;
             table.AddRow(
                 "[red]●[/]",
-                Markup.Escape($"{When(started, now)}  {status.CurrentApp}"),
+                Markup.Escape($"{When(started, now)}  {AppNames.Display(status.CurrentApp)}"),
                 Durations.Short(status.RecordingElapsed),
                 "[red]Recording[/]",
                 "[grey]queued when the call ends[/]",

@@ -5,6 +5,7 @@ using Earshot.App.Localization;
 using Earshot.App.Services;
 using Earshot.Core;
 using Earshot.Core.Configuration;
+using Earshot.Core.Detection;
 using Earshot.Core.Output;
 using Earshot.Core.Pipeline;
 using Earshot.Core.Platform;
@@ -181,7 +182,7 @@ public sealed partial class HomeViewModel : ObservableObject, IPageShown
     private void UpdateQueue(StatusSnapshot? status)
     {
         var items = (status?.Queue ?? []).Select((q, i) => new QueueItem(
-            $"{q.StartedAt.ToString("g", Loc.Culture)} · {q.App}",
+            $"{q.StartedAt.ToString("g", Loc.Culture)} · {AppNames.Display(q.App)}",
             Phase(q.Phase) + (q.Remaining(DateTimeOffset.Now) is { } left ? " · " + Loc.F("home.left", Durations.Short(left)) : ""),
             q.Phase == TranscriptionPhase.Waiting ? 0 : new TranscriptionProgress(q.Phase, q.Progress, q.Step, q.Steps).Overall,
             i == 0 && q.Phase != TranscriptionPhase.Waiting)).ToList();
@@ -207,7 +208,7 @@ public sealed partial class HomeViewModel : ObservableObject, IPageShown
     {
         EngineKind.Stopped => (Loc.T("state.stopped"), Loc.T("state.stopped.detail")),
         EngineKind.Starting => (Loc.T("state.starting"), downloading ? Loc.T("state.starting.download") : ""),
-        EngineKind.Recording => (Loc.F("state.recording", status!.CurrentApp ?? "?"), Durations.Short(status.RecordingElapsed)),
+        EngineKind.Recording => (Loc.F("state.recording", status!.CurrentApp is { } app ? AppNames.Display(app) : "?"), Durations.Short(status.RecordingElapsed)),
         EngineKind.Paused => (Loc.T("state.paused"), status?.PausedUntil is { } until ? Loc.F("state.paused.until", until.ToString("t", Loc.Culture)) : ""),
         EngineKind.Working => (Loc.T("state.working"), Loc.F("state.working.detail", status!.QueueLength)),
         _ => (Loc.T("state.listening"), status?.Mode == TriggerMode.Continuous ? Loc.T("state.listening.continuous") : Loc.T("state.listening.detail")),

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Earshot.App.Localization;
 using Earshot.App.Services;
+using Earshot.Core.Detection;
 using Earshot.Core.Diarization;
 using Earshot.Core.Output;
 using Earshot.Core.Transcription;
@@ -78,7 +79,7 @@ public sealed partial class VoicesViewModel : ObservableObject
         {
             if (VoiceTeacher.AudioDirectory(meeting.Path) is { } audio && Directory.Exists(audio))
             {
-                var title = meeting.Title is { Length: > 0 } t ? t : meeting.App;
+                var title = meeting.Title is { Length: > 0 } t ? t : AppNames.Display(meeting.App);
                 Meetings.Add(new Choice<string>(meeting.Path, $"{meeting.Start.ToString("g", Loc.Culture)} · {title}"));
             }
         }

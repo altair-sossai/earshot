@@ -6,6 +6,7 @@ using Earshot.App.Services;
 using Earshot.Core;
 using Earshot.Core.Configuration;
 using Earshot.Core.Details;
+using Earshot.Core.Detection;
 using Earshot.Core.Output;
 using Earshot.Core.Platform;
 
@@ -20,15 +21,15 @@ public sealed partial class MeetingItem(MeetingEntry meeting, IReadOnlyList<Foun
     public MeetingEntry Meeting { get; } = meeting;
 
     /// <summary>The subject from the meeting's details, else the title the app showed, else the app.</summary>
-    public string Title { get; } = meeting.Details?.Subject ?? (meeting.Title is { Length: > 0 } title ? title : meeting.App);
+    public string Title { get; } = meeting.Details?.Subject ?? (meeting.Title is { Length: > 0 } title ? title : AppNames.Display(meeting.App));
 
     public string Detail { get; } = string.Join(" · ", new[]
     {
         meeting.Start.ToString("g", Loc.Culture),
         (meeting.Details?.Subject, meeting.Title) switch
         {
-            (not null, { Length: > 0 } shown) => $"{meeting.App}: {shown}", // the subject is the title: keep the one the app showed here
-            (not null, _) or (null, { Length: > 0 }) => meeting.App,
+            (not null, { Length: > 0 } shown) => $"{AppNames.Display(meeting.App)}: {shown}", // the subject is the title: keep the one the app showed here
+            (not null, _) or (null, { Length: > 0 }) => AppNames.Display(meeting.App),
             _ => null, // the app is the title
         },
         meeting.Duration is { } d ? Durations.Short(d) : null,

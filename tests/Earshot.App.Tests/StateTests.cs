@@ -29,7 +29,7 @@ public sealed class StateTests
         {
             Loc.Language = AppLanguage.English;
             var (title, detail) = HomeViewModel.Describe(EngineKind.Recording, Status(EngineState.Recording) with { CurrentApp = "ms-teams", RecordingSeconds = 3725 });
-            Assert.Equal("Recording · ms-teams", title);
+            Assert.Equal("Recording · Microsoft Teams", title);
             Assert.Equal("1:02:05", detail);
             Assert.Equal("Meetings in line: 3", HomeViewModel.Describe(EngineKind.Working, Status(EngineState.Listening, queue: 3)).Detail);
             Assert.Equal("Recording all the time (continuous mode).",
