@@ -51,6 +51,12 @@ public sealed partial class RecordingEngine
     /// </summary>
     internal static readonly TimeSpan SleepGapThreshold = TimeSpan.FromSeconds(60);
 
+    /// <summary>
+    /// When the meeting app let go of the microphone at least this long before the grace period ran out, the tracks are
+    /// cut back to that moment (see <see cref="EndSessionAtRelease"/>).
+    /// </summary>
+    internal static readonly TimeSpan MinCutAfterRelease = TimeSpan.FromSeconds(10);
+
     /// <summary>How often the meeting being recorded is transcribed further (see <see cref="TranscriptionOptions.WhileRecording"/>).</summary>
     internal static readonly TimeSpan LivePassInterval = TimeSpan.FromMinutes(2);
 
@@ -291,7 +297,7 @@ public sealed partial class RecordingEngine
                     break;
                 case MicActivityEvent.Ended:
                     Log.Info("Microphone released. Ending session.");
-                    EndSession(discardIfShort: true);
+                    EndSessionAtRelease(tracker.ReleasedAt, now);
                     break;
                 case MicActivityEvent.Switched:
                     Log.Info($"Microphone now in use by '{tracker.CurrentApp}' only. Ending the session and starting a new one.");
@@ -589,7 +595,38 @@ public sealed partial class RecordingEngine
         }
 
         Log.Info($"No check for {(now - lastTick).TotalMinutes:0.#} min (the computer slept or Earshot was paused): the meeting ends at {lastTick:HH:mm:ss}; if the microphone is still in use, a new one starts now.");
-        EndSessionAt(lastTick, recorded);
+        EndSessionAt(lastTick, recorded, "silence of the pause removed");
+    }
+
+    /// <summary>
+    /// The meeting app let go of the microphone and did not take it back within the grace period: the meeting ended
+    /// when it let go. Cut the grace period off the tracks, so what the microphone and speakers picked up after the
+    /// call (the room, or the laptop's own microphone once a headset is taken off) is not transcribed.
+    /// </summary>
+    /// <remarks>
+    /// A tail shorter than <see cref="MinCutAfterRelease"/> (a grace period of a few seconds, or none) is kept: it is
+    /// about one poll, and cutting it would only make the meeting wait for the live transcription to let go.
+    /// </remarks>
+    private void EndSessionAtRelease(DateTimeOffset? releasedAt, DateTimeOffset now)
+    {
+        TimeSpan? recorded = null;
+        lock (_gate)
+        {
+            if (releasedAt is { } at && now - at >= MinCutAfterRelease && _recorder is { } recorder && recorder.Elapsed - (now - at) is var kept && kept > TimeSpan.Zero)
+            {
+                recorded = kept;
+            }
+        }
+
+        if (releasedAt is { } endedAt && recorded is { } length)
+        {
+            Log.Info($"The meeting ended at {endedAt:HH:mm:ss}, when the microphone was released; cutting the {(now - endedAt).TotalSeconds:0} s after it.");
+            EndSessionAt(endedAt, length, "grace period after the meeting removed");
+        }
+        else
+        {
+            EndSession(discardIfShort: true);
+        }
     }
 
     /// <summary>
@@ -639,10 +676,10 @@ public sealed partial class RecordingEngine
     }
 
     /// <summary>
-    /// Ends the meeting being recorded at <paramref name="endedAt"/>, when the computer went to sleep, cutting its tracks
-    /// to the <paramref name="recorded"/> time (the silence the recorder padded them with is dropped).
+    /// Ends the meeting being recorded at <paramref name="endedAt"/> (when the computer went to sleep, or when the meeting
+    /// app let go of the microphone), cutting its tracks to the <paramref name="recorded"/> time.
     /// </summary>
-    private void EndSessionAt(DateTimeOffset endedAt, TimeSpan recorded)
+    private void EndSessionAt(DateTimeOffset endedAt, TimeSpan recorded, string removed)
     {
         if (DetachCurrent() is not { } session)
         {
@@ -661,12 +698,12 @@ public sealed partial class RecordingEngine
             {
                 if (File.Exists(path) && WavFile.Truncate(path, recorded))
                 {
-                    Log.Info($"Cut {session.Id}/{track.FileName} to {recorded:hh\\:mm\\:ss} (silence of the pause removed).");
+                    Log.Info($"Cut {session.Id}/{track.FileName} to {recorded:hh\\:mm\\:ss} ({removed}).");
                 }
             }
             catch (IOException ex)
             {
-                Log.Warning($"Could not cut the pause from {session.Id}/{track.FileName}: {ex.Message}");
+                Log.Warning($"Could not cut {session.Id}/{track.FileName} to {recorded:hh\\:mm\\:ss}: {ex.Message}");
             }
         }
 

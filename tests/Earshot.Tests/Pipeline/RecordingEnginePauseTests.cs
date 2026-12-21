@@ -4,7 +4,10 @@ using static Earshot.Tests.Support.EngineHarness;
 
 namespace Earshot.Tests.Pipeline;
 
-/// <summary>Breaks in a recording: the user's pause, a discarded meeting, and the computer going to sleep.</summary>
+/// <summary>
+/// Breaks in a recording: the user's pause, a discarded meeting, the computer going to sleep, and the grace period after
+/// the meeting app lets go of the microphone.
+/// </summary>
 public class RecordingEnginePauseTests
 {
     [Fact]
@@ -29,6 +32,32 @@ public class RecordingEnginePauseTests
         var first = new SessionStore(options.Output.AudioDir).All().First(s => s.Status == SessionStatus.Done);
         Assert.True(first.EndedAt <= beforeSleep.AddSeconds(2), $"ended {first.EndedAt}, slept at {beforeSleep}");
         Assert.Equal(EngineState.Recording, engine.Status.State);
+
+        await harness.StopAsync();
+    }
+
+    [Fact]
+    public async Task The_meeting_ends_when_the_app_let_go_of_the_microphone_not_after_the_grace_period()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        options.Trigger.GraceSeconds = 15;
+        var mic = new FakeMicSource { Active = [TestApps.Zoom] };
+        var time = new JumpingTime();
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(elapsed: () => TimeSpan.FromMinutes(5)), () => ScriptedTranscriber.Meeting(), time);
+        await using var harness = Start(engine, mic);
+
+        await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
+        await harness.WaitForPolls(1);
+        var released = time.GetLocalNow();
+        harness.EndMeeting();
+        await harness.WaitForPolls(1);
+
+        time.Offset = TimeSpan.FromSeconds(20); // the grace period runs out with nobody on the microphone
+        await harness.NextTranscriptAsync();
+
+        var meeting = new SessionStore(options.Output.AudioDir).All().Single(s => s.Status == SessionStatus.Done);
+        Assert.True(meeting.EndedAt <= released, $"ended {meeting.EndedAt}, released at {released}");
 
         await harness.StopAsync();
     }
