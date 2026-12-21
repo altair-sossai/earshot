@@ -712,6 +712,9 @@ as environment variables, so paths never need quoting:
 | `EARSHOT_TRANSCRIPT` | The transcript's path; not set when there is none. |
 | `EARSHOT_APP` | The app that used the microphone. |
 | `EARSHOT_STARTED_AT` / `EARSHOT_ENDED_AT` | When the meeting started and ended (ISO 8601). |
+| `EARSHOT_DURATION_SECONDS` | How long the meeting lasted, in whole seconds. |
+| `EARSHOT_TITLE` | The meeting's name, when the meeting app showed it (see [How it works](#how-it-works)); not set otherwise. |
+| `EARSHOT_AUDIO` / `EARSHOT_AUDIO_ME` / `EARSHOT_AUDIO_OTHERS` | The audio saved for the meeting (`Output.TranscriptAudio`): next to the transcript, or in the session folder when `Transcription.Enabled` is `false`. Each is set only when that file was saved. |
 
 ```powershell
 earshot config set Output.OnSessionComplete "powershell -NoProfile -File C:\Tools\copy-meeting.ps1"

@@ -1879,6 +1879,9 @@ public static ProcessStartInfo CreateStartInfo(string command, SessionInfo sessi
 | `EARSHOT_TRANSCRIPT` | La ruta de la transcripción; **no se define** cuando no la hay (solo grabar) |
 | `EARSHOT_APP` | `session.App` |
 | `EARSHOT_STARTED_AT` / `EARSHOT_ENDED_AT` | Formato de ida y vuelta ISO 8601 (`"O"`), p. ej. `2026-12-04T15:12:00.0000000-05:00` |
+| `EARSHOT_DURATION_SECONDS` | `EndedAt - StartedAt` en segundos enteros |
+| `EARSHOT_TITLE` | `session.Title`; **no se define** cuando no se conoce |
+| `EARSHOT_AUDIO` / `EARSHOT_AUDIO_ME` / `EARSHOT_AUDIO_OTHERS` | `MeetingAudioExporter.FileOf`: los archivos de `Output.TranscriptAudio` junto a la transcripción, o `meeting.*` en la carpeta de la sesión cuando no hay transcripción; cada una **no se define** si ese archivo no se guardó |
 
 `RunAsync(command, session, transcriptPath, token)` devuelve el código de salida, o null cuando no hay comando, no se
 pudo iniciar, o sigue ejecutándose después de `Timeout` (30 minutos: Earshot deja de *vigilarlo*, el comando sigue

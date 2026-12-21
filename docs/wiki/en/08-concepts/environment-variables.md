@@ -123,7 +123,7 @@ process starts.
 | `EARSHOT_DASHBOARD_HANDOVER=1` | the terminal dashboard, in its own process before reopening as a new version | `RunCommand` | Wait up to 10 s for the window role (the old dashboard is closing) |
 | `EARSHOT_APP_HANDOVER=1`, `EARSHOT_APP_PAGE` | `App.Reopen` | `App.ClaimWindow`, `App.ShowMain` | Same for the app window; which page to show first. Without it, `ShowMain` takes the page the tray asked for (`AppPageRequest.Take()`, a file, not a variable: see [Platform](../03-modules/core-platform.md#apppagerequest)) |
 | `LLAMA_API_KEY` | `LlamaServer` | `llama-server.exe` | The one-time key of the local language model server: "not on the command line, where other programs could read it" |
-| `EARSHOT_SESSION_ID`, `EARSHOT_SESSION_DIR`, `EARSHOT_TRANSCRIPT`, `EARSHOT_APP`, `EARSHOT_STARTED_AT`, `EARSHOT_ENDED_AT` | `SessionHook.CreateStartInfo` | the user's `Output.OnSessionComplete` command | The finished meeting's details, "so paths never need quoting" |
+| `EARSHOT_SESSION_ID`, `EARSHOT_SESSION_DIR`, `EARSHOT_TRANSCRIPT`, `EARSHOT_APP`, `EARSHOT_STARTED_AT`, `EARSHOT_ENDED_AT`, `EARSHOT_DURATION_SECONDS`, `EARSHOT_TITLE`, `EARSHOT_AUDIO`, `EARSHOT_AUDIO_ME`, `EARSHOT_AUDIO_OTHERS` | `SessionHook.CreateStartInfo` | the user's `Output.OnSessionComplete` command | The finished meeting's details, "so paths never need quoting" |
 
 Two decisions in `SessionHook` show why environment variables suit this job:
 

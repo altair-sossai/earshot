@@ -1,5 +1,6 @@
 using Earshot.Core.Configuration;
 using Earshot.Core.Pipeline;
+using Earshot.Tests.Support;
 
 namespace Earshot.Tests.Pipeline;
 
@@ -62,9 +63,51 @@ public class SessionHookTests
         Assert.Equal("MSTeams", info.Environment[SessionHook.AppVariable]);
         Assert.Equal("2026-12-04T15:12:00.0000000-05:00", info.Environment[SessionHook.StartedAtVariable]);
         Assert.Equal("2026-12-04T16:04:41.0000000-05:00", info.Environment[SessionHook.EndedAtVariable]);
+        Assert.Equal("3161", info.Environment[SessionHook.DurationVariable]);
+
+        // No title and no audio saved: those variables are left out, not empty.
+        Assert.False(info.Environment.ContainsKey(SessionHook.TitleVariable));
+        Assert.False(info.Environment.ContainsKey(SessionHook.AudioVariable));
+        Assert.False(info.Environment.ContainsKey(SessionHook.AudioMeVariable));
+        Assert.False(info.Environment.ContainsKey(SessionHook.AudioOthersVariable));
 
         // The session folder is gone (KeepAudio = false): the command still gets a working directory.
         Assert.True(Directory.Exists(info.WorkingDirectory));
+    }
+
+    [Fact]
+    public void Passes_the_title_and_the_audio_saved_next_to_the_transcript()
+    {
+        using var temp = new TempDirectory();
+        var transcript = Path.Combine(temp.Path, "1512-MSTeams-sprint-review.md");
+        File.WriteAllText(transcript, "");
+        File.WriteAllText(Path.Combine(temp.Path, "1512-MSTeams-sprint-review.mp3"), "");
+        File.WriteAllText(Path.Combine(temp.Path, "1512-MSTeams-sprint-review.me.wav"), "");
+        var session = Session();
+        session.Title = "Sprint Review";
+
+        var info = SessionHook.CreateStartInfo("x", session, transcript);
+
+        Assert.Equal("Sprint Review", info.Environment[SessionHook.TitleVariable]);
+        Assert.Equal(Path.Combine(temp.Path, "1512-MSTeams-sprint-review.mp3"), info.Environment[SessionHook.AudioVariable]);
+        Assert.Equal(Path.Combine(temp.Path, "1512-MSTeams-sprint-review.me.wav"), info.Environment[SessionHook.AudioMeVariable]);
+        Assert.False(info.Environment.ContainsKey(SessionHook.AudioOthersVariable));
+    }
+
+    [Fact]
+    public void Without_transcription_passes_the_audio_saved_in_the_session_folder()
+    {
+        using var temp = new TempDirectory();
+        File.WriteAllText(Path.Combine(temp.Path, SessionTranscriber.RecordOnlyBaseName + ".me.mp3"), "");
+        File.WriteAllText(Path.Combine(temp.Path, SessionTranscriber.RecordOnlyBaseName + ".others.mp3"), "");
+        var session = Session();
+        session.Directory = temp.Path;
+
+        var info = SessionHook.CreateStartInfo("x", session, null);
+
+        Assert.False(info.Environment.ContainsKey(SessionHook.AudioVariable));
+        Assert.Equal(Path.Combine(temp.Path, "meeting.me.mp3"), info.Environment[SessionHook.AudioMeVariable]);
+        Assert.Equal(Path.Combine(temp.Path, "meeting.others.mp3"), info.Environment[SessionHook.AudioOthersVariable]);
     }
 
     [Fact]
