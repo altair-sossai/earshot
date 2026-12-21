@@ -23,6 +23,9 @@
                 <c:SettingRow Label="{l:T transcription.live}" Info="{l:T transcription.live.info}" IsEnabled="{Binding TranscribeMeetings}">
                     <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding WhileRecording}" AutomationProperties.Name="{l:T transcription.live}" />
                 </c:SettingRow>
+                <c:SettingRow Label="{l:T transcription.live.battery}" Info="{l:T transcription.live.battery.info}" IsEnabled="{Binding TranscribeMeetings}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding WhileRecordingOnBattery}" AutomationProperties.Name="{l:T transcription.live.battery}" />
+                </c:SettingRow>
                 <c:SettingRow Label="{l:T transcription.model}" Info="{l:T transcription.model.info}" Description="{Binding ModelName}">
                     <Button Style="{StaticResource E.Button}" Content="{l:T common.change}"
                             Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="models" />

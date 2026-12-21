@@ -4,6 +4,7 @@ using Earshot.Core.Configuration;
 using Earshot.Core.Detection;
 using Earshot.Core.Diarization;
 using Earshot.Core.Diagnostics;
+using Earshot.Core.Platform;
 using Earshot.Core.Transcription;
 
 namespace Earshot.Core.Pipeline;
@@ -83,6 +84,9 @@ public sealed partial class RecordingEngine
     private EngineState _state = EngineState.Starting;
     private string? _lastError;
 
+    /// <summary>Whether live passes are held back because the laptop is on battery (to log each change once).</summary>
+    private bool _liveHeldOnBattery;
+
     // Pause (RecordingEngine.Pause.cs).
     private readonly string? _stateDirectory;
     private DateTimeOffset? _pausedUntil;
@@ -126,6 +130,12 @@ public sealed partial class RecordingEngine
     /// Null (or answering null) leaves the engine exactly as on its own.
     /// </summary>
     public IMeetingCompanion? Companion { get; init; }
+
+    /// <summary>
+    /// Whether the laptop runs on its battery, read before each live pass when
+    /// <see cref="TranscriptionOptions.WhileRecordingOnBattery"/> is off.
+    /// </summary>
+    public IPowerSource Power { get; init; } = new WindowsPowerSource();
 
     /// <summary>
     /// True while a meeting is being recorded or sessions wait for / undergo transcription.
@@ -482,6 +492,12 @@ public sealed partial class RecordingEngine
                 return;
             }
 
+            // Task detection needs the live text, so its pace wins over the battery setting.
+            if (pace is null && HoldLiveOnBattery())
+            {
+                return;
+            }
+
             var live = _live ??= new LiveTranscription(
                 session,
                 _transcriberFactory,
@@ -497,6 +513,25 @@ public sealed partial class RecordingEngine
                 live.TryStartPass(recorded, pace?.Margin, diarize);
             }
         }
+    }
+
+    /// <summary>
+    /// True while the laptop is on battery and <see cref="TranscriptionOptions.WhileRecordingOnBattery"/> is off: no live
+    /// pass starts. Nothing is lost: the first pass once plugged in (or the transcription after the meeting) covers
+    /// everything recorded since the last one.
+    /// </summary>
+    private bool HoldLiveOnBattery()
+    {
+        var hold = !_options.Transcription.WhileRecordingOnBattery && Power.OnBattery;
+        if (hold != _liveHeldOnBattery)
+        {
+            _liveHeldOnBattery = hold;
+            Log.Info(hold
+                ? "On battery: live transcription paused until the computer is plugged in (Transcription.WhileRecordingOnBattery is off)."
+                : "Plugged in: live transcription resumes and catches up.");
+        }
+
+        return hold;
     }
 
     /// <summary>The pace the companion asks for; null without one, or when it fails.</summary>

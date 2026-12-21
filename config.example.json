@@ -21,6 +21,7 @@
     "FilterHallucinations": true,
     "RemoveEcho": true,
     "WhileRecording": true,
+    "WhileRecordingOnBattery": true,
     "Diarization": false,
     "DiarizeMicrophone": false,
     "Speakers": 0,

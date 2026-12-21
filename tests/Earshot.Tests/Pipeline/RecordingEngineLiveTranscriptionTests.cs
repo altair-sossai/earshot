@@ -1,4 +1,5 @@
 using Earshot.Core.Pipeline;
+using Earshot.Core.Platform;
 using Earshot.Tests.Support;
 using static Earshot.Tests.Support.EngineHarness;
 
@@ -48,6 +49,72 @@ public class RecordingEngineLiveTranscriptionTests
 
         Assert.Equal(["live#1 me.wav", "live#1 others.wav", "live#1 me.wav", "live#1 others.wav", "dispose#1"], order.Take(5));
         Assert.Equal(["final#2 me.wav", "final#2 others.wav", "dispose#2"], order.Skip(5));
+    }
+
+    [Fact]
+    public async Task On_battery_waits_until_plugged_in_and_then_catches_up_when_asked_to()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        options.Transcription.WhileRecordingOnBattery = false;
+        var mic = new FakeMicSource { Active = [TestApps.Zoom] };
+        var events = new List<string>();
+        var power = new FakePower { OnBattery = true };
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(elapsed: () => TimeSpan.FromMinutes(3)), () => new LiveFakeTranscriber(events, 1))
+        {
+            Power = power,
+        };
+        int Live()
+        {
+            lock (events)
+            {
+                return events.Count(e => e.StartsWith("live", StringComparison.Ordinal));
+            }
+        }
+
+        await using var harness = Start(engine, mic);
+        await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
+        await harness.WaitForPolls(2);
+        Assert.Equal(0, Live()); // on battery: nothing transcribed during the meeting
+
+        power.OnBattery = false; // plugged in: the next check starts a pass over everything so far
+        await harness.WaitUntil(() => Live() == 2);
+
+        await harness.StopAsync();
+    }
+
+    [Fact]
+    public async Task On_battery_keeps_transcribing_by_default()
+    {
+        using var temp = new TempDirectory();
+        var mic = new FakeMicSource { Active = [TestApps.Zoom] };
+        var events = new List<string>();
+        var engine = new RecordingEngine(Options(temp), mic, () => new FakeRecorder(elapsed: () => TimeSpan.FromMinutes(3)), () => new LiveFakeTranscriber(events, 1))
+        {
+            Power = new FakePower { OnBattery = true },
+        };
+
+        await using var harness = Start(engine, mic);
+        await harness.WaitUntil(() =>
+        {
+            lock (events)
+            {
+                return events.Count(e => e.StartsWith("live", StringComparison.Ordinal)) == 2;
+            }
+        });
+
+        await harness.StopAsync();
+    }
+
+    private sealed class FakePower : IPowerSource
+    {
+        private volatile bool _onBattery;
+
+        public bool OnBattery
+        {
+            get => _onBattery;
+            set => _onBattery = value;
+        }
     }
 
     [Theory]
