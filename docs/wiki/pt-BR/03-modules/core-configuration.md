@@ -173,6 +173,7 @@ Os padrões abaixo foram copiados dos inicializadores de propriedade. "Regra" é
 | `BeamSize` | `int` | `1` | Largura do beam search; 1 = guloso (greedy) | 1–10 | sim |
 | `FilterHallucinations` | `bool` | `true` | Descartar alucinações conhecidas do Whisper | — | sim |
 | `WhileRecording` | `bool` | `true` | Transcrever durante a reunião, um ou dois minutos atrás | — | sim |
+| `WhileRecordingOnBattery` | `bool` | `true` | Com `WhileRecording`, transcrever também na bateria durante a reunião; desligado, espera o notebook ser ligado na tomada e recupera o atraso | — | sim |
 | `RemoveEcho` | `bool` | `true` | Descartar linhas do "me" que são só o som dos alto-falantes | — | sim |
 | `Diarization` | `bool` | `false` | Distinguir os outros participantes | — | sim |
 | `DiarizeMicrophone` | `bool` | `false` | Diarizar também a faixa do microfone | — | sim |

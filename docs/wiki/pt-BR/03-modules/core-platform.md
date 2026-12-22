@@ -16,6 +16,7 @@ Platform/
 ├── Hotkey.cs               ← enum HotkeyModifiers + record Hotkey: interpreta "Shift+Win+X" num código de tecla virtual
 ├── AppPageRequest.cs       ← pede ao app que mostre uma página ("tasks"): open-page.txt, lido uma vez, ignorado depois de um minuto
 ├── Executables.cs          ← nomes do earshot.exe / earshot-app.exe; encontra um ao lado do outro; nomes ".old"
+├── PowerSource.cs          ← se o notebook está na bateria (`IPowerSource`; `WindowsPowerSource` consulta `GetSystemPowerStatus`)
 └── Shell.cs                ← abre arquivos, pastas e links do jeito que o Explorer faz
 ```
 

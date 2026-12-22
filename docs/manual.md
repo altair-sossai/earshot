@@ -168,7 +168,7 @@ How speech becomes text.
 ![Transcription page](images/en/app-transcription.jpg)
 
 - **Transcribe meetings** (off, Earshot only records the audio); **Meeting language**; **Transcribe while
-  recording** (the transcript is ready right after the end); **Also on battery** (off, a laptop on its battery
+  recording** (the transcript is ready right after the end); **Keep transcribing on battery** (off, a laptop on its battery
   waits until it is plugged in, then catches up). **Model in use** shows the model; **Change...**
   goes to the Models page.
 - Under **Accuracy**: the **Vocabulary**, names that come out wrong (clients, systems, acronyms): type one and

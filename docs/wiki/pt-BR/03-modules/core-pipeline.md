@@ -1974,6 +1974,7 @@ Todas em [`EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/Earsho
 | `Trigger.ChunkMinutes` | `15` | 1–240 | reiniciar | Duração do bloco contínuo. |
 | `Transcription.Enabled` | `true` | — | ao vivo | Modo só gravar: sem Whisper, sem passadas ao vivo, áudio exportado, o hook ainda roda. |
 | `Transcription.WhileRecording` | `true` | — | ao vivo | Passadas ao vivo ligadas/desligadas (o ritmo de um companheiro as roda mesmo assim). |
+| `Transcription.WhileRecordingOnBattery` | `true` | — | ao vivo | Desligado: na bateria nenhuma passada ao vivo começa (`HoldLiveOnBattery`, `RecordingEngine.Power`); a primeira depois de ligar na tomada recupera o atraso. O ritmo de um companheiro prevalece. |
 | `Transcription.RemoveEcho` | `true` | — | ao vivo | Filtro de eco no `SessionTranscriber`. |
 | `Transcription.Diarization` / `DiarizeMicrophone` | `false` / `false` | — | ao vivo | Quais faixas são diarizadas (e o número de etapas de progresso). |
 | `Transcription.VoiceThreshold` | `0.95` | — | ao vivo | Associação com vozes conhecidas. |

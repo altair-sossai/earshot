@@ -173,6 +173,7 @@ Los valores por defecto de abajo están copiados de los inicializadores de las p
 | `BeamSize` | `int` | `1` | Anchura del beam search; 1 = greedy | 1–10 | sí |
 | `FilterHallucinations` | `bool` | `true` | Descartar las alucinaciones conocidas de Whisper | — | sí |
 | `WhileRecording` | `bool` | `true` | Transcribir durante la reunión, con uno o dos minutos de retraso | — | sí |
+| `WhileRecordingOnBattery` | `bool` | `true` | Con `WhileRecording`, transcribir también con batería durante la reunión; desactivado, espera a que se enchufe el portátil y se pone al día | — | sí |
 | `RemoveEcho` | `bool` | `true` | Descartar las líneas de "me" que son solo el sonido de los altavoces | — | sí |
 | `Diarization` | `bool` | `false` | Distinguir a los demás participantes | — | sí |
 | `DiarizeMicrophone` | `bool` | `false` | Diarizar también la pista del micrófono | — | sí |

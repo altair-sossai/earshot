@@ -173,6 +173,7 @@ The defaults below are copied from the property initializers. "Rule" is what `Co
 | `BeamSize` | `int` | `1` | Beam-search width; 1 = greedy | 1–10 | yes |
 | `FilterHallucinations` | `bool` | `true` | Drop well-known Whisper hallucinations | — | yes |
 | `WhileRecording` | `bool` | `true` | Transcribe during the meeting, a minute or two behind | — | yes |
+| `WhileRecordingOnBattery` | `bool` | `true` | With `WhileRecording`, also transcribe during the meeting on battery; off, it waits until the laptop is plugged in and catches up | — | yes |
 | `RemoveEcho` | `bool` | `true` | Drop "me" lines that are only the speakers' sound | — | yes |
 | `Diarization` | `bool` | `false` | Tell the other participants apart | — | yes |
 | `DiarizeMicrophone` | `bool` | `false` | Also diarize the microphone track | — | yes |

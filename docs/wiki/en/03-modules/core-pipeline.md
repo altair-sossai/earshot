@@ -1968,6 +1968,7 @@ All in [`EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotO
 | `Trigger.ChunkMinutes` | `15` | 1–240 | restart | Continuous chunk length. |
 | `Transcription.Enabled` | `true` | — | live | Record-only mode: no Whisper, no live passes, audio exported, hook still runs. |
 | `Transcription.WhileRecording` | `true` | — | live | Live passes on/off (a companion's pace runs them anyway). |
+| `Transcription.WhileRecordingOnBattery` | `true` | — | live | Off: no live pass starts on battery (`HoldLiveOnBattery`, `RecordingEngine.Power`); the first one once plugged in catches up. A companion's pace wins over it. |
 | `Transcription.RemoveEcho` | `true` | — | live | Echo filter in `SessionTranscriber`. |
 | `Transcription.Diarization` / `DiarizeMicrophone` | `false` / `false` | — | live | Which tracks are diarized (and the number of progress steps). |
 | `Transcription.VoiceThreshold` | `0.95` | — | live | Known-voice matching. |

@@ -172,8 +172,8 @@ Cómo la voz se convierte en texto.
 ![Página Transcripción](images/es/app-transcription.jpg)
 
 - **Transcribir las reuniones** (desactivado, Earshot solo graba el audio); **Idioma de las reuniones**;
-  **Transcribir durante la grabación** (la transcripción está lista justo después del final); **También con
-  batería** (desactivado, el portátil con batería espera a que lo enchufen y entonces se pone al día). **Modelo en uso**
+  **Transcribir durante la grabación** (la transcripción está lista justo después del final); **Seguir
+  transcribiendo con batería** (desactivado, el portátil con batería espera a que lo enchufen y entonces se pone al día). **Modelo en uso**
   muestra el modelo; **Cambiar...** lleva a la página Modelos.
 - En **Precisión**: el **Vocabulario**, nombres que salen mal (clientes, sistemas, siglas): escribe uno y haz
   clic en *Agregar*. **Contexto**: una frase sobre el tema de tus reuniones. **Omitir silencios**, **Quitar

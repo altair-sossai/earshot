@@ -32,7 +32,11 @@ public sealed partial class TranscriptionViewModel : SettingsPage, IPageShown
     public bool TranscribeMeetings
     {
         get => O.Transcription.Enabled;
-        set => Set(o => o.Transcription.Enabled = value);
+        set
+        {
+            Set(o => o.Transcription.Enabled = value);
+            OnPropertyChanged(nameof(TranscribesWhileRecording));
+        }
     }
 
     public string Language
@@ -44,8 +48,15 @@ public sealed partial class TranscriptionViewModel : SettingsPage, IPageShown
     public bool WhileRecording
     {
         get => O.Transcription.WhileRecording;
-        set => Set(o => o.Transcription.WhileRecording = value);
+        set
+        {
+            Set(o => o.Transcription.WhileRecording = value);
+            OnPropertyChanged(nameof(TranscribesWhileRecording));
+        }
     }
+
+    /// <summary>Whether the battery option means anything: meetings are transcribed, and while they are recorded.</summary>
+    public bool TranscribesWhileRecording => TranscribeMeetings && WhileRecording;
 
     public bool WhileRecordingOnBattery
     {

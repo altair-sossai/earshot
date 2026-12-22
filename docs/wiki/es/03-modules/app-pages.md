@@ -728,6 +728,7 @@ Archivos: [`ViewModels/TranscriptionViewModel.cs`](../../../../src/Earshot.App/V
 | `TranscribeMeetings` | `Transcription.Enabled` (desactivado = "solo grabación"); deshabilita casi toda la página |
 | `Language` | `Transcription.Language`, de `Languages`: `auto` (🌐 detectar), pt, en, es, fr, de, it, ja, zh (cada uno en su propio idioma) |
 | `WhileRecording` | `Transcription.WhileRecording` (transcripción en vivo) |
+| `WhileRecordingOnBattery` | `Transcription.WhileRecordingOnBattery` | Interruptor "Seguir transcribiendo con batería" (`transcription.live.battery`), justo debajo de *Transcribir durante la grabación* y deshabilitado cuando este está desactivado (`TranscribesWhileRecording`) |
 | `ModelName` | Solo lectura: el nombre del modelo, o el nombre de archivo de un `Model.Path` personalizado; "Cambiar…" navega a Modelos |
 | `Vocabulary`, `NewTerm`, `AddTermCommand`, `RemoveTermCommand` | `Transcription.Vocabulary` (términos que orientan a Whisper) |
 | `InitialPrompt` | `Transcription.InitialPrompt` (vacío → `null`) |
@@ -1374,7 +1375,7 @@ están en [Configuración del núcleo](core-configuration.md). Mapa de página �
 | Página | Claves de `config.json` |
 |---|---|
 | Grabación | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.CutAfterRelease`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Audio.FollowAppOutput`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ la entrada `Run` del registro) |
-| Transcripción | `Transcription.Enabled`, `.Language`, `.WhileRecording`, `.Vocabulary`, `.InitialPrompt`, `.FilterHallucinations`, `.RemoveEcho`, `Model.UseVad` |
+| Transcripción | `Transcription.Enabled`, `.Language`, `.WhileRecording`, `.WhileRecordingOnBattery`, `.Vocabulary`, `.InitialPrompt`, `.FilterHallucinations`, `.RemoveEcho`, `Model.UseVad` |
 | Modelos | `Model.Name`, `Model.Path` (se borra), `Model.UseGpu` |
 | Personas | `Transcription.Diarization`, `.Speakers`, `.DiarizationThreshold`, `.DiarizeMicrophone`, `.VoiceThreshold`, `Output.MeLabel`, `.OthersLabel`, `.SpeakerLabelTemplate` |
 | Resúmenes con IA | `Details.Generate`, `.ShowInList`, `.Provider`, `.Model`, `.UseGpu`, `.FromSummary`, el modelo de API de cada proveedor |

@@ -711,6 +711,7 @@ Files: [`ViewModels/TranscriptionViewModel.cs`](../../../../src/Earshot.App/View
 | `TranscribeMeetings` | `Transcription.Enabled` (off = "recording only"); disables most of the page |
 | `Language` | `Transcription.Language`, from `Languages`: `auto` (🌐 detect), pt, en, es, fr, de, it, ja, zh (each in its own language) |
 | `WhileRecording` | `Transcription.WhileRecording` (live transcription) |
+| `WhileRecordingOnBattery` | `Transcription.WhileRecordingOnBattery` | Switch "Keep transcribing on battery" (`transcription.live.battery`), right below *Transcribe while recording* and disabled when that is off (`TranscribesWhileRecording`) |
 | `ModelName` | Read-only: the model name, or the file name of a custom `Model.Path`; "Change…" navigates to Models |
 | `Vocabulary`, `NewTerm`, `AddTermCommand`, `RemoveTermCommand` | `Transcription.Vocabulary` (terms that bias Whisper) |
 | `InitialPrompt` | `Transcription.InitialPrompt` (empty → `null`) |
@@ -1338,7 +1339,7 @@ Every page edits `EarshotOptions` through `SettingsService`; the keys, defaults 
 | Page | `config.json` keys |
 |---|---|
 | Recording | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.CutAfterRelease`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Audio.FollowAppOutput`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ the `Run` registry entry) |
-| Transcription | `Transcription.Enabled`, `.Language`, `.WhileRecording`, `.Vocabulary`, `.InitialPrompt`, `.FilterHallucinations`, `.RemoveEcho`, `Model.UseVad` |
+| Transcription | `Transcription.Enabled`, `.Language`, `.WhileRecording`, `.WhileRecordingOnBattery`, `.Vocabulary`, `.InitialPrompt`, `.FilterHallucinations`, `.RemoveEcho`, `Model.UseVad` |
 | Models | `Model.Name`, `Model.Path` (cleared), `Model.UseGpu` |
 | People | `Transcription.Diarization`, `.Speakers`, `.DiarizationThreshold`, `.DiarizeMicrophone`, `.VoiceThreshold`, `Output.MeLabel`, `.OthersLabel`, `.SpeakerLabelTemplate` |
 | AI summaries | `Details.Generate`, `.ShowInList`, `.Provider`, `.Model`, `.UseGpu`, `.FromSummary`, the per-provider API model |
