@@ -30,6 +30,12 @@ public sealed class SessionInfo
 
     public DateTimeOffset? EndedAt { get; set; }
 
+    /// <summary>
+    /// How much of the tracks is the meeting: what was recorded after it is cut off before the transcription (see
+    /// <see cref="SessionTranscriber"/>). Null keeps them whole.
+    /// </summary>
+    public TimeSpan? CutTo { get; set; }
+
     public SessionStatus Status { get; set; }
 
     public int Attempts { get; set; }

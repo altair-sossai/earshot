@@ -1,3 +1,4 @@
+using Earshot.Core.Audio;
 using Earshot.Core.Pipeline;
 using Earshot.Tests.Support;
 using static Earshot.Tests.Support.EngineHarness;
@@ -58,8 +59,66 @@ public class RecordingEnginePauseTests
 
         var meeting = new SessionStore(options.Output.AudioDir).All().Single(s => s.Status == SessionStatus.Done);
         Assert.True(meeting.EndedAt <= released, $"ended {meeting.EndedAt}, released at {released}");
+        Assert.InRange(meeting.CutTo!.Value, TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(20));
 
         await harness.StopAsync();
+    }
+
+    [Fact]
+    public async Task The_next_meeting_is_recorded_while_the_one_before_waits_to_be_cut()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        options.Trigger.GraceSeconds = 15;
+        options.Transcription.Diarization = true;
+        var mic = new FakeMicSource { Active = [TestApps.Zoom] };
+        var time = new JumpingTime();
+        var diarizer = new SlowLiveDiarizer();
+        var engine = new RecordingEngine(
+            options,
+            mic,
+            () => new FakeRecorder(elapsed: () => TimeSpan.FromMinutes(5)),
+            () => new LiveFakeTranscriber([], 1),
+            time,
+            diarizerFactory: () => diarizer);
+        await using var harness = Start(engine, mic);
+
+        await harness.WaitUntil(() => diarizer.Diarizing); // a window of the first meeting, with its track open
+        await harness.WaitForPolls(1);
+        harness.EndMeeting();
+        await harness.WaitForPolls(1);
+        time.Offset = TimeSpan.FromSeconds(20);
+        await harness.WaitUntil(() => engine.Status.State == EngineState.Listening);
+
+        await harness.StartMeeting(TestApps.Teams);
+        Assert.True(diarizer.Diarizing);
+        Assert.NotNull(engine.Status.TranscribingSession);
+        Assert.Empty(harness.Written);
+
+        diarizer.Finish();
+        await harness.NextTranscriptAsync();
+        Assert.Equal(EngineState.Recording, engine.Status.State);
+
+        await harness.StopAsync();
+    }
+
+    [Fact]
+    public async Task What_was_recorded_after_the_meeting_is_cut_before_the_transcription()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        var store = new SessionStore(options.Output.AudioDir);
+        var session = TestSessions.Create(store, "zoom", DateTimeOffset.Now, TimeSpan.FromMinutes(1), TrackKind.Me, TrackKind.Others);
+        session.CutTo = TimeSpan.FromMilliseconds(400);
+        store.Save(session);
+        var whole = new FileInfo(session.TrackPath(session.Tracks[0])).Length;
+
+        // Read back from disk, as after a crash or a restart before the transcription.
+        var pending = Assert.Single(store.FindUnfinished());
+        await new SessionTranscriber(options, store, () => ScriptedTranscriber.Meeting())
+            .TranscribeAsync(pending, writeWhenEmpty: true, null, CancellationToken.None);
+
+        Assert.All(pending.Tracks, track => Assert.InRange(new FileInfo(pending.TrackPath(track)).Length, whole * 0.35, whole * 0.45));
     }
 
     [Fact]

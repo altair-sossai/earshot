@@ -6,6 +6,9 @@ namespace Earshot.Core.Pipeline;
 /// <summary>The transcription queue: recorded meetings are transcribed one at a time, in the background.</summary>
 public sealed partial class RecordingEngine
 {
+    /// <summary>How long a meeting to be cut waits for its tracks before it is transcribed whole.</summary>
+    private static readonly TimeSpan ReleaseTimeout = TimeSpan.FromMinutes(3);
+
     private void RecoverUnfinished()
     {
         foreach (var session in _store.FindUnfinished())
@@ -102,6 +105,11 @@ public sealed partial class RecordingEngine
         {
             // One model at a time: stop transcribing the meeting being recorded (it resumes afterwards).
             await StopLive();
+            if (session.CutTo is not null)
+            {
+                await WaitForTracksAsync(cancellationToken);
+            }
+
             var path = await _transcriber.TranscribeAsync(
                 session, writeWhenEmpty: !session.Continuous, new InlineProgress<TranscriptionProgress>(OnProgress), cancellationToken);
             if (path is not null)
@@ -133,6 +141,22 @@ public sealed partial class RecordingEngine
         }
 
         return written;
+    }
+
+    /// <summary>
+    /// Waits until the live transcription let go of the tracks, so they can be cut: a window being diarized cannot be
+    /// stopped, and takes a minute or so at most.
+    /// </summary>
+    private async Task WaitForTracksAsync(CancellationToken cancellationToken)
+    {
+        Task released;
+        lock (_gate)
+        {
+            released = _liveReleased;
+        }
+
+        await released.WaitAsync(ReleaseTimeout, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private void BeginTranscribing(SessionInfo session)

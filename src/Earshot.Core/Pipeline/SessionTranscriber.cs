@@ -54,6 +54,11 @@ public sealed class SessionTranscriber(
         try
         {
             var tracks = session.Tracks.Where(t => File.Exists(session.TrackPath(t))).ToList();
+            if (session.CutTo is { } length)
+            {
+                CutTracks(session, tracks, length);
+            }
+
             if (!options.Transcription.Enabled)
             {
                 SaveRecordingOnly(session, tracks, progress);
@@ -107,6 +112,25 @@ public sealed class SessionTranscriber(
             store.Save(session);
             Log.Error($"Session {session.Id}: transcription failed (attempt {session.Attempts}).", ex);
             throw;
+        }
+    }
+
+    /// <summary>Cuts the tracks to the meeting's <paramref name="length"/>; one that cannot be cut is transcribed whole.</summary>
+    private static void CutTracks(SessionInfo session, IReadOnlyList<SessionTrack> tracks, TimeSpan length)
+    {
+        foreach (var track in tracks)
+        {
+            try
+            {
+                if (WavFile.Truncate(session.TrackPath(track), length))
+                {
+                    Log.Info($"Cut {session.Id}/{track.FileName} to {length:hh\\:mm\\:ss} (what was recorded after the meeting ended).");
+                }
+            }
+            catch (IOException ex)
+            {
+                Log.Warning($"Could not cut {session.Id}/{track.FileName} to {length:hh\\:mm\\:ss}: {ex.Message}");
+            }
         }
     }
 

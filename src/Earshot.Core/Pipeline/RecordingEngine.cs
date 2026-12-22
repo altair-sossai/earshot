@@ -114,7 +114,8 @@ public sealed partial class RecordingEngine
         string? stateDirectory = null,
         IMeetingTitleSource? titleSource = null,
         Func<VoiceLibrary>? voices = null,
-        Func<string, CancellationToken, Task>? describe = null)
+        Func<string, CancellationToken, Task>? describe = null,
+        Func<ISpeakerDiarizer>? diarizerFactory = null)
     {
         _describe = describe ?? DescribeAsync;
         _titles = new MeetingTitleSampler(titleSource);
@@ -124,7 +125,7 @@ public sealed partial class RecordingEngine
         _recorderFactory = recorderFactory;
         _time = time ?? TimeProvider.System;
         _store = new SessionStore(options.Output.ExpandedAudioDir);
-        _transcriber = new SessionTranscriber(options, _store, transcriberFactory, voices: voices);
+        _transcriber = new SessionTranscriber(options, _store, transcriberFactory, diarizerFactory, voices);
         _transcriberFactory = transcriberFactory;
     }
 
@@ -589,11 +590,11 @@ public sealed partial class RecordingEngine
         }
     }
 
-    private static void WaitForLive(Task stopping, TimeSpan? timeout = null)
+    private static void WaitForLive(Task stopping)
     {
         try
         {
-            stopping.Wait(timeout ?? TimeSpan.FromSeconds(30));
+            stopping.Wait(TimeSpan.FromSeconds(30));
         }
         catch (AggregateException)
         {
@@ -630,7 +631,7 @@ public sealed partial class RecordingEngine
         }
 
         Log.Info($"No check for {(now - lastTick).TotalMinutes:0.#} min (the computer slept or Earshot was paused): the meeting ends at {lastTick:HH:mm:ss}; if the microphone is still in use, a new one starts now.");
-        EndSessionAt(lastTick, recorded, "silence of the pause removed");
+        EndSessionAt(lastTick, recorded);
     }
 
     /// <summary>
@@ -640,7 +641,7 @@ public sealed partial class RecordingEngine
     /// </summary>
     /// <remarks>
     /// A tail shorter than <see cref="MinCutAfterRelease"/> (a grace period of a few seconds, or none) is kept: it is
-    /// about one poll, and cutting it would only make the meeting wait for the live transcription to let go.
+    /// about one poll.
     /// </remarks>
     private void EndSessionAtRelease(DateTimeOffset? releasedAt, DateTimeOffset now)
     {
@@ -656,7 +657,7 @@ public sealed partial class RecordingEngine
         if (releasedAt is { } endedAt && recorded is { } length)
         {
             Log.Info($"The meeting ended at {endedAt:HH:mm:ss}, when the microphone was released; cutting the {(now - endedAt).TotalSeconds:0} s after it.");
-            EndSessionAt(endedAt, length, "grace period after the meeting removed");
+            EndSessionAt(endedAt, length);
         }
         else
         {
@@ -712,9 +713,11 @@ public sealed partial class RecordingEngine
 
     /// <summary>
     /// Ends the meeting being recorded at <paramref name="endedAt"/> (when the computer went to sleep, or when the meeting
-    /// app let go of the microphone), cutting its tracks to the <paramref name="recorded"/> time.
+    /// app let go of the microphone). Its tracks are cut to the <paramref name="recorded"/> time in the queue, before the
+    /// transcription (<see cref="SessionInfo.CutTo"/>): cutting may wait a minute for a window being diarized, and the next
+    /// meeting must be noticed meanwhile.
     /// </summary>
-    private void EndSessionAt(DateTimeOffset endedAt, TimeSpan recorded, string removed)
+    private void EndSessionAt(DateTimeOffset endedAt, TimeSpan recorded)
     {
         if (DetachCurrent() is not { } session)
         {
@@ -722,26 +725,11 @@ public sealed partial class RecordingEngine
         }
 
         session.EndedAt = endedAt;
-        var (_, released) = ReleaseLive();
+        session.CutTo = recorded;
+        var (stopped, _) = ReleaseLive();
 
-        // Cutting needs the track to itself, so it also waits for a window being diarized (a minute or so at most).
-        WaitForLive(released, TimeSpan.FromMinutes(3));
-        foreach (var track in session.Tracks)
-        {
-            var path = session.TrackPath(track);
-            try
-            {
-                if (File.Exists(path) && WavFile.Truncate(path, recorded))
-                {
-                    Log.Info($"Cut {session.Id}/{track.FileName} to {recorded:hh\\:mm\\:ss} ({removed}).");
-                }
-            }
-            catch (IOException ex)
-            {
-                Log.Warning($"Could not cut {session.Id}/{track.FileName} to {recorded:hh\\:mm\\:ss}: {ex.Message}");
-            }
-        }
-
+        // The meeting may be deleted: let the live transcription let go of its files first.
+        WaitForLive(stopped);
         Finish(session, discardIfShort: true);
     }
 

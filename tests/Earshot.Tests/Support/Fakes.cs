@@ -152,6 +152,31 @@ internal sealed class StubDiarizer(IReadOnlyList<SpeakerTurn> turns, bool fail =
     }
 }
 
+/// <summary>A window being diarized while recording, which goes on until <see cref="Finish"/> (it cannot be cancelled).</summary>
+internal sealed class SlowLiveDiarizer : ISpeakerDiarizer
+{
+    private readonly ManualResetEventSlim _finished = new();
+    private volatile bool _diarizing;
+
+    public bool Diarizing => _diarizing;
+
+    public void Finish() => _finished.Set();
+
+    public TimeSpan Prediarize(string wavPath, CancellationToken cancellationToken)
+    {
+        _diarizing = true;
+        _finished.Wait(TimeSpan.FromSeconds(60), CancellationToken.None);
+        _diarizing = false;
+        return TimeSpan.Zero;
+    }
+
+    public IReadOnlyList<SpeakerTurn> Diarize(string wavPath, IProgress<double>? progress, CancellationToken cancellationToken) => [];
+
+    public void Dispose()
+    {
+    }
+}
+
 /// <summary>Writes down every live pass, final pass and dispose, tagged with the instance's number.</summary>
 internal sealed class LiveFakeTranscriber(List<string> events, int id) : ITranscriber
 {
