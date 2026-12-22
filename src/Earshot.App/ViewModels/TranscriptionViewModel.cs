@@ -47,6 +47,12 @@ public sealed partial class TranscriptionViewModel : SettingsPage, IPageShown
         set => Set(o => o.Transcription.WhileRecording = value);
     }
 
+    public bool WhileRecordingOnBattery
+    {
+        get => O.Transcription.WhileRecordingOnBattery;
+        set => Set(o => o.Transcription.WhileRecordingOnBattery = value);
+    }
+
     public string ModelName => string.IsNullOrWhiteSpace(O.Model.Path) ? O.Model.Name : Path.GetFileName(O.Model.Path);
 
     public string InitialPrompt

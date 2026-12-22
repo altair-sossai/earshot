@@ -174,7 +174,8 @@ Como a fala vira texto.
 ![Página Transcrição](images/pt-BR/app-transcription.jpg)
 
 - **Transcrever as reuniões** (desligado, o Earshot só grava o áudio); **Idioma das reuniões**; **Transcrever
-  durante a gravação** (a transcrição fica pronta logo depois do fim). **Modelo em uso** mostra o modelo;
+  durante a gravação** (a transcrição fica pronta logo depois do fim); **Também na bateria** (desligado, o
+  notebook na bateria espera ser ligado na tomada e então recupera o atraso). **Modelo em uso** mostra o modelo;
   **Alterar...** leva à página Modelos.
 - Em **Precisão**: o **Vocabulário**, nomes que saem errados (clientes, sistemas, siglas): digite um e clique
   em *Adicionar*. **Contexto**: uma frase sobre o assunto das suas reuniões. **Pular silêncios**, **Remover

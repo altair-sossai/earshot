@@ -312,7 +312,9 @@ earshot skill install         # skill de reuniões para os seus agentes de IA (t
    minutos, e a transcrição fica pronta logo depois. O que foi transcrito durante a reunião fica ao lado do
    áudio (`*.chunks.json`) e só é reaproveitado quando bate exatamente, então o texto é o mesmo de uma
    transcrição feita depois da reunião. Num PC sem GPU que fique lento durante as chamadas, desligue com
-   `earshot config set Transcription.WhileRecording false`.
+   `earshot config set Transcription.WhileRecording false`. Para poupar a bateria do notebook,
+   `Transcription.WhileRecordingOnBattery = false` só transcreve durante a reunião na tomada: ao ligar, a
+   próxima passada recupera o atraso.
 4. **Falantes.** Com a diarização ligada, a trilha *Others* é separada por voz e cada fala recebe o falante
    correspondente. A trilha é separada em janelas de 10 minutos (`Transcription.DiarizationWindowMinutes`;
    `0` = a trilha inteira de uma vez, depois da reunião), cada uma assim que é gravada (junto com a

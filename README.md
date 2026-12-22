@@ -639,6 +639,7 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `Transcription.BeamSize` | `1` | Beam-search width; `1` = greedy (see [Accuracy and speed](#accuracy-and-speed)). |
 | `Transcription.RemoveEcho` | `true` | Drop *Me* lines that are just the speakers' sound. |
 | `Transcription.WhileRecording` | `true` | Transcribe long meetings while they are recorded, so the transcript is ready soon after the end. Turn it off if a PC without a GPU struggles during calls. |
+| `Transcription.WhileRecordingOnBattery` | `true` | Also transcribe while recording when the laptop runs on its battery. Off: nothing is transcribed during the meeting on battery; once plugged in, the next pass catches up (or the meeting is transcribed after it ends, as usual). Task detection keeps its own pace. |
 | `Transcription.Diarization` | `false` | Tell the other participants apart. |
 | `Transcription.DiarizeMicrophone` | `false` | Also tell apart people sharing your microphone (in-person). |
 | `Transcription.Speakers` | `0` | Expected number of other speakers (`0` = automatic). |

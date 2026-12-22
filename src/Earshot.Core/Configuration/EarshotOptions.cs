@@ -195,6 +195,12 @@ public sealed class TranscriptionOptions
     /// </summary>
     public bool WhileRecording { get; set; } = true;
 
+    /// <summary>
+    /// With <see cref="WhileRecording"/>, also transcribe while the laptop runs on its battery. Off: nothing is
+    /// transcribed during the meeting on battery; once plugged in, the next pass catches up on everything since.
+    /// </summary>
+    public bool WhileRecordingOnBattery { get; set; } = true;
+
     /// <summary>Drops "me" lines that are just the speakers' sound picked up by the microphone (no headphones).</summary>
     public bool RemoveEcho { get; set; } = true;
 
