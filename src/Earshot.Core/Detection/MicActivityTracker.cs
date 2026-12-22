@@ -220,10 +220,10 @@ public sealed class MicActivityTracker
 
     /// <summary>
     /// The pattern must start a word of the app name or path, so "steam" matches "Steam\steamapps\game.exe"
-    /// and "steamwebhelper.exe" but not "MSTeams" (which "teams" does match).
+    /// and "steamwebhelper.exe" but not "MSTeams" (which "teams" does match). Any name of a known app matches its others.
     /// </summary>
     public static bool Matches(MicUsage usage, string pattern) =>
-        ContainsWord(usage.AppName, pattern) || ContainsWord(usage.Key, pattern);
+        ContainsWord(usage.AppName, pattern) || ContainsWord(usage.Key, pattern) || AppNames.AreSameApp(usage.AppName, pattern);
 
     internal static bool ContainsWord(string text, string pattern)
     {

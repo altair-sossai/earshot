@@ -647,7 +647,7 @@ Three rules, in order: never Earshot itself; never an ignored app; and if `OnlyA
 
 ```csharp
 public static bool Matches(MicUsage usage, string pattern) =>
-    ContainsWord(usage.AppName, pattern) || ContainsWord(usage.Key, pattern);
+    ContainsWord(usage.AppName, pattern) || ContainsWord(usage.Key, pattern) || AppNames.AreSameApp(usage.AppName, pattern);
 
 internal static bool ContainsWord(string text, string pattern)
 {
@@ -685,6 +685,9 @@ word**. Every occurrence is tried, not only the first. A position is a word star
 4. it is a camel-case hump: an uppercase letter after a lowercase one (`Whats|App`, `Sound|Recorder`), or an
    uppercase letter that begins a capitalized word after other capitals (`MS|Teams`: `T` is followed by lowercase
    `e`).
+
+Any name of a known app also matches its others (`AppNames.AreSameApp`). Windows reports the new Teams twice, by its
+process (`ms-teams`) and by its package (`MSTeams`): ignoring only one of them would still record the other.
 
 | Text | Pattern | Match? | Why |
 |---|---|---|---|

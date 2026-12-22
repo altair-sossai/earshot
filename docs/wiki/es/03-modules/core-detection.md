@@ -647,7 +647,7 @@ Tres reglas, en orden: nunca el propio Earshot; nunca una aplicación ignorada; 
 
 ```csharp
 public static bool Matches(MicUsage usage, string pattern) =>
-    ContainsWord(usage.AppName, pattern) || ContainsWord(usage.Key, pattern);
+    ContainsWord(usage.AppName, pattern) || ContainsWord(usage.Key, pattern) || AppNames.AreSameApp(usage.AppName, pattern);
 
 internal static bool ContainsWord(string text, string pattern)
 {
@@ -685,6 +685,9 @@ palabra**. Se prueban todas las apariciones, no solo la primera. Una posición e
 4. es una joroba de camel case: una letra mayúscula después de una minúscula (`Whats|App`, `Sound|Recorder`), o una
    letra mayúscula que empieza una palabra con mayúscula inicial después de otras mayúsculas (`MS|Teams`: a la `T` le sigue la `e`
    minúscula).
+
+Cualquier nombre de una aplicación conocida coincide también con los demás (`AppNames.AreSameApp`). Windows informa del
+nuevo Teams dos veces, por su proceso (`ms-teams`) y por su paquete (`MSTeams`): ignorar solo uno seguiría grabando el otro.
 
 | Texto | Patrón | ¿Coincide? | Por qué |
 |---|---|---|---|

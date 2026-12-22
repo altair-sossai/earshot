@@ -18,6 +18,7 @@ public static class AppNames
         ["Discord"] = "Discord",
         ["WhatsApp"] = "WhatsApp",
         ["WhatsAppDesktop"] = "WhatsApp",
+        ["WhatsApp.Root"] = "WhatsApp",
         ["Skype"] = "Skype",
         ["CiscoCollabHost"] = "Webex",
         ["webex"] = "Webex",
@@ -33,6 +34,13 @@ public static class AppNames
 
     /// <summary>Whether <paramref name="app"/> is one of the meeting apps Earshot has a name for.</summary>
     public static bool IsKnown(string app) => Known.ContainsKey(app);
+
+    /// <summary>
+    /// Whether both are names of the same known app: Windows reports the new Teams twice, by its process ("ms-teams")
+    /// and by its package ("MSTeams").
+    /// </summary>
+    public static bool AreSameApp(string app, string other) =>
+        Known.TryGetValue(app, out var name) && Known.TryGetValue(other, out var otherName) && name == otherName;
 
     /// <summary>
     /// The name the user gave <paramref name="app"/> (<paramref name="chosen"/>, see <see cref="Configuration.OutputOptions.AppNames"/>),

@@ -152,12 +152,25 @@ public class MicActivityTrackerTests
     private static MicActivityTracker Create(TimeSpan? grace = null, string[]? only = null, string? own = null) =>
         new(["handy", "earshot"], only ?? [], grace ?? TimeSpan.FromSeconds(20), own);
 
+    [Fact]
+    public void Ignoring_an_app_by_one_of_its_names_ignores_the_others()
+    {
+        // Windows reports the new Teams twice: by its process (ms-teams) and by its package (MSTeams).
+        var process = MicUsage.FromExecutablePath(@"C:\Program Files\WindowsApps\MSTeams_25.1.0.0_x64__8wekyb3d8bbwe\ms-teams.exe");
+        var tracker = new MicActivityTracker(["ms-teams"], [], TimeSpan.FromSeconds(20), ownExecutable: null);
+
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0, [process, Teams]));
+        Assert.Equal(MicActivityEvent.Started, tracker.Update(T0, [process, Teams, Chrome]));
+        Assert.Equal("chrome", tracker.CurrentApp);
+    }
+
     [Theory]
     [InlineData("ms-teams", "Microsoft Teams")]
     [InlineData("MSTeams", "Microsoft Teams")]
     [InlineData("chrome", "Google Chrome")]
     [InlineData("msedge", "Microsoft Edge")]
     [InlineData("WhatsAppDesktop", "WhatsApp")]
+    [InlineData("WhatsApp.Root", "WhatsApp")]
     [InlineData("ZOOM", "Zoom")]
     [InlineData("some-new-app", "some-new-app")]
     [InlineData("", "")]
