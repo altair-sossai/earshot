@@ -1793,7 +1793,10 @@ host keeps the last 8, `RunCommand.EventLines`). Its doc comment states the priv
 never transcript text**. `From(...)` copies an `EngineStatus`; `RecordingElapsed` is stored as seconds
 (`RecordingSeconds`) to keep the JSON simple.
 
-Its last field, `Tasks` (a `TaskDetectionStatus`, null when task detection is off), is passed to `From` by
+The user's app names (`Output.AppNames`) go along as `AppNames`, so the dashboard and the tray, which only read the
+status, show them too.
+
+Its field `Tasks` (a `TaskDetectionStatus`, null when task detection is off), is passed to `From` by
 `RunCommand` from `TaskDetector.Status()`: state (`setup`, `ready`, `listening`, `paused`, `error`,
 `finishing`), counts (`Count`, `New`), `Revision`, the task file and `live.md` paths, the model's name, the
 problem if any, and `Paused`. The same rule holds: counts and paths, never what was said. The app re-reads the task file

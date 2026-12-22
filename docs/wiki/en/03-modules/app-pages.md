@@ -15,7 +15,8 @@ src/Earshot.App/
 │   ├── SetupViewModel.cs       ← AssistantChoice, SetupViewModel: first run in three steps, with the download behind them; starts the recorder
 │   ├── HomeViewModel.cs        ← QueueItem, HomeViewModel: what Earshot does now, queue, failures, recent meetings
 │   ├── MeetingsViewModel.cs    ← FoundLine, MeetingItem, MeetingsViewModel: list and search of past meetings
-│   ├── RecordingViewModel.cs   ← start with Windows, trigger, timings, ignored apps, microphone, other people's output, screenshots
+│   ├── RecordingViewModel.cs   ← start with Windows, trigger, timings, microphone, other people's output, screenshots
+│   ├── AppsViewModel.cs        ← the apps of the meetings: the name each one is shown by, recorded or ignored; AppRow.cs is one line
 │   ├── TranscriptionViewModel.cs ← transcribe or not, language, live, vocabulary, prompt, VAD, filters
 │   ├── DownloadableModel.cs    ← base class of a model row: downloaded / in use / downloading, Download and Use
 │   ├── ModelsViewModel.cs      ← ModelItem, ModelsViewModel: Whisper models, GPU/CUDA, speaker models, missing downloads
@@ -37,6 +38,7 @@ src/Earshot.App/
     ├── MeetingsView.xaml       ← search, period, list of meeting cards
     ├── RecordingView.xaml, TranscriptionView.xaml, ModelsView.xaml, PeopleView.xaml, FilesView.xaml,
     │   PreferencesView.xaml    ← settings pages: PageHeader + section headers + SettingsCards of SettingRows
+    ├── AppsView.xaml           ← the page of AppsViewModel: one line per app (name box, switch) and "Ignore another app"
     ├── AiView.xaml(.cs)        ← AI summaries; the code-behind handles the API key PasswordBox
     ├── TasksView.xaml          ← status line, then one block per meeting with its task cards and send buttons
     ├── TaskSettingsView.xaml   ← "AI tasks": detection, who reads, where tasks go, other tools, projects, prompt, speed
@@ -62,7 +64,7 @@ Every page's `*.xaml.cs` except `AiView.xaml.cs` contains only `InitializeCompon
 | `StartupRegistration`, `Shell`, `ApiKeyVault`, `Executables` | [Core platform](core-platform.md) | Startup entry, open files, API keys, CLI path |
 | `EarshotOptions`, `ConfigValidator`, `LiveConfig` | [Core configuration](core-configuration.md) | Every setting the pages edit |
 | Tests | `tests/Earshot.App.Tests/` | `ViewsTests`, `StateTests`, `SettingsTests`, `DetailsTests`, `DownloadableModelTests`, `SetupTests`, `SetupDownloadTests`, `AgentLinkTests`, `LocalizationTests`, `TasksTests` |
-| User guide | [`docs/manual.md`](../../../manual.md) | One section per page (Home, Meetings, Recording, Transcription, Models, People, AI summaries, Task detection for Tasks and AI tasks, Files, Preferences, About) |
+| User guide | [`docs/manual.md`](../../../manual.md) | One section per page (Home, Meetings, Recording, Apps, Transcription, Models, People, AI summaries, Task detection for Tasks and AI tasks, Files, Preferences, About) |
 
 ## What it is for
 
@@ -90,6 +92,7 @@ flowchart TB
     MVM --> Home[HomeViewModel]
     MVM --> Meet[MeetingsViewModel]
     MVM --> Rec[RecordingViewModel]
+    MVM --> App2[AppsViewModel]
     MVM --> Tra[TranscriptionViewModel]
     MVM --> Mod[ModelsViewModel]
     MVM --> Ai[AiViewModel]
@@ -289,7 +292,7 @@ not the record (test `The_main_window_shows_every_page_and_says_its_title`, from
 
 ### MainViewModel
 
-**Constructor.** Creates one `DetailsService` (shared by Meetings and AI), then the twelve pages, then `Pages`:
+**Constructor.** Creates one `DetailsService` (shared by Meetings and AI), then the thirteen pages, then `Pages`:
 
 | Key | Title key | Icon | View-model | Section |
 |---|---|---|---|---|
@@ -297,6 +300,7 @@ not the record (test `The_main_window_shows_every_page_and_says_its_title`, from
 | `meetings` | `nav.meetings` | `History` | `MeetingsViewModel` | |
 | `tasks` | `nav.tasks` | `ClipboardCheckOutline` | `TasksViewModel` (gets the `StatusMonitor`) | |
 | `recording` | `nav.recording` | `MicrophoneOutline` | `RecordingViewModel` | SETTINGS |
+| `apps` | `nav.apps` | `ApplicationOutline` | `AppsViewModel` | |
 | `transcription` | `nav.transcription` | `TextBoxEditOutline` | `TranscriptionViewModel` | |
 | `models` | `nav.models` | `Chip` | `ModelsViewModel` | |
 | `people` | `nav.people` | `AccountVoice` | `PeopleViewModel` (shares `Models`) | |
@@ -685,7 +689,6 @@ Files: [`ViewModels/RecordingViewModel.cs`](../../../../src/Earshot.App/ViewMode
 | `TriggerMode` | `Trigger.Mode` (`MicActivity` / `Continuous`) — **restart-only** | Combo box |
 | `StartSeconds`, `GraceSeconds`, `MinSessionSeconds` | `Trigger.*` (cast to `int`) | `NumericUpDown` 0–600, 0–600, 0–3600 step 5 |
 | `CutAfterRelease` | `Trigger.CutAfterRelease` | Switch "Leave this wait out of the recording" (`recording.cut`), right below *Wait before ending*, the wait it is about |
-| `IgnoredApps` | `Trigger.IgnoredApps`, shown as `"a, b"`, split on `,` `;` newline (`Split`) | Text box |
 | `Microphone` | `Audio.MicDevice` (`null` = the meeting app's microphone, else the Windows default) | Combo box of `Microphones` |
 | `CaptureSystemAudio` | `Audio.CaptureSystemAudio` | Switch |
 | `FollowAppOutput` | `Audio.FollowAppOutput` (off = the Windows default output, as before; on = the output the meeting app plays on, followed mid-call) | Switch "Use the meeting app's speakers or headphones" (`recording.appoutput`, `recording.appoutput.info`), under *Record the other people* and disabled when that is off |
@@ -697,6 +700,28 @@ name. A device set from the CLI by **id or part of its name** (`earshot config s
 resolved to the matching device's full name (`_configuredMic`); if none matches (unplugged), it is **added to the list, marked** ("… (not found)")
 instead of silently looking like the default. The getter of `Microphone` maps the configured value to that entry.
 From `6894840`; test `AMicrophoneThatIsNotConnectedDoesNotLookLikeTheDefault`.
+
+---
+
+## AppsViewModel, AppRow and AppsView
+
+Files: [`ViewModels/AppsViewModel.cs`](../../../../src/Earshot.App/ViewModels/AppsViewModel.cs),
+[`ViewModels/AppRow.cs`](../../../../src/Earshot.App/ViewModels/AppRow.cs),
+[`Views/AppsView.xaml`](../../../../src/Earshot.App/Views/AppsView.xaml). User view: manual, *Apps*.
+
+**Which apps are listed** (`ShowApps`): those of the transcripts, the one being recorded now, those with a name of
+their own, and the entries of `Trigger.IgnoredApps`; recorded ones first. `LoadAsync` reads the transcripts when the
+page is opened, off the UI thread. Audio transcribed by hand is among them under its *file's* name, so an app only
+counts when Windows remembers it for the microphone (`RegistryMicUsageSource.GetRemembered`) or `AppNames` knows it.
+
+| `AppRow` | Setting | Control |
+|---|---|---|
+| `Name` | `Output.AppNames`; empty, or Earshot's own name, removes the entry | Text box |
+| `IsRecorded` | Adds the app to `Trigger.IgnoredApps`, or takes it out | Switch |
+| `DecidedBy`, `CanSwitch` | Read only: a wider entry ("steam") or `Trigger.OnlyApps` decides for this app, with the same rule as the recorder (`MicActivityTracker.Matches`) | Line under the name; the switch is disabled |
+
+`IgnoreAppCommand` adds what was typed in "Ignore another app". Lines keep their places after a change, so the one
+under the mouse does not jump; the order is made again when the page is opened.
 
 ---
 
@@ -1338,7 +1363,8 @@ Every page edits `EarshotOptions` through `SettingsService`; the keys, defaults 
 
 | Page | `config.json` keys |
 |---|---|
-| Recording | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.CutAfterRelease`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Audio.FollowAppOutput`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ the `Run` registry entry) |
+| Recording | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.CutAfterRelease`, `Trigger.MinSessionSeconds`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Audio.FollowAppOutput`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ the `Run` registry entry) |
+| Apps | `Output.AppNames`, `Trigger.IgnoredApps` |
 | Transcription | `Transcription.Enabled`, `.Language`, `.WhileRecording`, `.WhileRecordingOnBattery`, `.Vocabulary`, `.InitialPrompt`, `.FilterHallucinations`, `.RemoveEcho`, `Model.UseVad` |
 | Models | `Model.Name`, `Model.Path` (cleared), `Model.UseGpu` |
 | People | `Transcription.Diarization`, `.Speakers`, `.DiarizationThreshold`, `.DiarizeMicrophone`, `.VoiceThreshold`, `Output.MeLabel`, `.OthersLabel`, `.SpeakerLabelTemplate` |
@@ -1362,6 +1388,7 @@ All in [`tests/Earshot.App.Tests/`](../../../../tests/Earshot.App.Tests/).
 | `ViewsTests.The_first_run_window_loads`, `The_first_run_window_changes_its_language_at_once` | `SetupWindow` lays out in both looks, one step at a time; picking a language shows the window in it, with the answers kept |
 | `ViewsTests.A_meeting_shows_what_the_agent_summary_says` | A meeting with an agent `.summary.md` shows its subject, tags and people |
 | `StateTests` | `StatusMonitor.Describe`, `HomeViewModel.Describe` strings, `Durations.Short`, which pages implement `IPageShown` |
+| `AppsTests` | The Apps page: which apps are listed, names saved and cleared, the switch, wider entries ("steam"), `OnlyApps` |
 | `SettingsTests` (page-level) | `FilesViewModel.TranscriptAudio` mapping; invalid `Speakers` is undone with an error; trigger mode raises the restart banner; an unplugged microphone is listed as missing; older meetings do not offer the user as a speaker |
 | `DetailsTests` | `WithDetails`; `MeetingItem` titles and sources; tag search quoting; the AI page's switches save and a model must be downloaded; the full provider/key/model flow with a private vault and fake `TestKey`/`ListModels` |
 | `DownloadableModelTests` | `CanDownload`/`CanUse`/`IsReady` rules and notifications; commands call the owner; `RunDownloadAsync` success, the expected failures, and unexpected errors re-thrown |

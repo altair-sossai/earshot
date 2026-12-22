@@ -13,7 +13,7 @@ src/Earshot.Core/Detection/
 ├── RegistryMicUsageSource.cs       ← quem usa o microfone, segundo o ConsentStore de privacidade no registro
 ├── MicActivityTracker.cs           ← máquina de estados pura: retratos → Started / Ended / Switched (atraso de início, tolerância, filtros)
 ├── WindowTitleSource.cs            ← títulos das janelas visíveis do executável do app de reunião (+ IMeetingTitleSource)
-├── AppNames.cs                     ← os nomes pelos quais as pessoas conhecem os apps ("ms-teams" → "Microsoft Teams"), para o que o Earshot mostra; os arquivos, a busca e o servidor MCP mantêm o nome curto
+├── AppNames.cs                     ← os nomes pelos quais as pessoas conhecem os apps ("ms-teams" → "Microsoft Teams"), para o que o Earshot mostra; os arquivos, a busca e o servidor MCP mantêm o nome curto; `Display(app, chosen)` põe primeiro os nomes do usuário (`Output.AppNames`)
 └── MeetingTitle.cs                 ← título da janela → nome da reunião ("Sprint Review | Microsoft Teams" → "Sprint Review"), slug para nomes de arquivo
 
 src/Earshot.Core/Pipeline/
@@ -647,7 +647,7 @@ Três regras, nesta ordem: nunca o próprio Earshot; nunca um app ignorado; e, s
 ### `Matches` e a comparação por início de palavra
 
 ```csharp
-internal static bool Matches(MicUsage usage, string pattern) =>
+public static bool Matches(MicUsage usage, string pattern) =>
     ContainsWord(usage.AppName, pattern) || ContainsWord(usage.Key, pattern);
 
 internal static bool ContainsWord(string text, string pattern)

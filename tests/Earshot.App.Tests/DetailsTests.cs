@@ -38,9 +38,9 @@ public sealed class DetailsTests : IDisposable
         var start = new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.FromHours(-3));
         var details = MeetingDetails.Clean("Status da SEFIN", ["SEFIN"], ["Bruna"], "Resumo.", DetailsSource.Local, "qwen3.5-4b");
 
-        var plain = new MeetingItem(new MeetingEntry("a.md", "teams", "Daily", start, TimeSpan.FromMinutes(10), "pt", null), [], 0);
-        var described = new MeetingItem(new MeetingEntry("a.md", "teams", "Daily", start, TimeSpan.FromMinutes(10), "pt", null, details), [], 0);
-        var untitled = new MeetingItem(new MeetingEntry("a.md", "teams", null, start, null, "pt", null, details), [], 0);
+        var plain = new MeetingItem(new MeetingEntry("a.md", "teams", "Daily", start, TimeSpan.FromMinutes(10), "pt", null), [], 0, new Dictionary<string, string>());
+        var described = new MeetingItem(new MeetingEntry("a.md", "teams", "Daily", start, TimeSpan.FromMinutes(10), "pt", null, details), [], 0, new Dictionary<string, string>());
+        var untitled = new MeetingItem(new MeetingEntry("a.md", "teams", null, start, null, "pt", null, details), [], 0, new Dictionary<string, string>());
 
         Assert.Equal("Daily", plain.Title);
         Assert.False(plain.HasAbout || plain.HasTags || plain.HasPeople);
@@ -193,7 +193,7 @@ public sealed class DetailsTests : IDisposable
     {
         var start = new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.FromHours(-3));
         var details = MeetingDetails.Clean("Status da SEFIN", [], [], "Resumo.", "openai", "gpt-6.2-astra");
-        var item = new MeetingItem(new MeetingEntry("a.md", "teams", "Daily", start, TimeSpan.FromMinutes(10), "pt", null, details), [], 0);
+        var item = new MeetingItem(new MeetingEntry("a.md", "teams", "Daily", start, TimeSpan.FromMinutes(10), "pt", null, details), [], 0, new Dictionary<string, string>());
         Assert.Contains("OpenAI (GPT)", item.DetailsSource, StringComparison.Ordinal);
         Assert.Contains("gpt-6.2-astra", item.DetailsSource, StringComparison.Ordinal);
     }

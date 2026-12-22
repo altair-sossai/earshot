@@ -177,7 +177,7 @@ internal sealed class TrayIcon : IDisposable
         var notices = new List<TrayNotice>();
         if (current.State == EngineState.Recording && previous.State is not null and not EngineState.Recording)
         {
-            notices.Add(new("Recording started", $"{AppNames.Display(current.CurrentApp)} is using the microphone. Earshot is recording this meeting.", null, ToolTipIcon.Info));
+            notices.Add(new("Recording started", $"{AppNames.Display(current.CurrentApp, current.AppNames)} is using the microphone. Earshot is recording this meeting.", null, ToolTipIcon.Info));
         }
 
         if (current.LastTranscript is { } transcript && transcript != previous.Transcript && previous.State is not null)
@@ -191,7 +191,7 @@ internal sealed class TrayIcon : IDisposable
             var meeting = list[^1];
             notices.Add(new(
                 "Transcription failed",
-                $"The meeting of {meeting.StartedAt:dd/MM HH:mm} ({AppNames.Display(meeting.App)}) could not be transcribed. Its audio is kept: right-click this icon and choose Retry.",
+                $"The meeting of {meeting.StartedAt:dd/MM HH:mm} ({AppNames.Display(meeting.App, current.AppNames)}) could not be transcribed. Its audio is kept: right-click this icon and choose Retry.",
                 null,
                 ToolTipIcon.Error));
         }
@@ -307,7 +307,7 @@ internal sealed class TrayIcon : IDisposable
         }
 
         var answer = MessageBox.Show(
-            $"Stop recording this meeting ({AppNames.Display(status.CurrentApp)}, {Durations.Short(status.RecordingElapsed)}) and delete what was recorded?\n\n" +
+            $"Stop recording this meeting ({AppNames.Display(status.CurrentApp, status.AppNames)}, {Durations.Short(status.RecordingElapsed)}) and delete what was recorded?\n\n" +
             "It will not be transcribed. Earshot records again when the next meeting starts.",
             "Earshot",
             MessageBoxButtons.YesNo,
@@ -377,7 +377,7 @@ internal sealed class TrayIcon : IDisposable
 
         if (status.State == EngineState.Recording)
         {
-            var text = $"Earshot - recording {AppNames.Display(status.CurrentApp)} ({Durations.Short(status.RecordingElapsed)})";
+            var text = $"Earshot - recording {AppNames.Display(status.CurrentApp, status.AppNames)} ({Durations.Short(status.RecordingElapsed)})";
             return (TrayBadge.Recording, 0, transcribingText is null ? text : $"{text}; {transcribingText}");
         }
 

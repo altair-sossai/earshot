@@ -37,7 +37,7 @@ Peças fora da pasta que participam do mesmo recurso:
 > [Escritas atômicas de arquivo](../08-concepts/atomic-file-writes.md) e
 > [Objetos nomeados do kernel](../08-concepts/named-kernel-objects.md).
 
-O Earshot tem 87 configurações em 10 seções: qual modelo do Whisper usar, quais apps iniciam uma gravação, para onde vão as transcrições,
+O Earshot tem 92 configurações em 10 seções: qual modelo do Whisper usar, quais apps iniciam uma gravação, para onde vão as transcrições,
 com que frequência procurar atualizações, e assim por diante. Este módulo responde a quatro perguntas:
 
 1. **Quais são as configurações e seus padrões?** Uma classe C# por seção (`ModelOptions`,
@@ -226,6 +226,7 @@ do código, não de um teste.
 | `MeLabel` | `string` | `"Me"` | Rótulo da faixa do microfone | — | sim |
 | `OthersLabel` | `string` | `"Others"` | Rótulo da faixa do áudio do sistema | — | sim |
 | `SpeakerLabelTemplate` | `string` | `"Speaker {n}"` | Rótulo das pessoas identificadas pela diarização | precisa conter `{n}` (maiúsculas ou minúsculas) | sim |
+| `AppNames` | `Dictionary<string, string>` | `{}` | Nomes próprios para os apps, pelo nome curto que a detecção dá ("ms-teams"); aparecem no lugar dos de `AppNames` | — | sim |
 | `Notifications` | `bool` | `true` | Notificações do Windows vindas do ícone perto do relógio | — | sim |
 | `TranscriptAudio` | `List<string>` | `["Meeting"]` | Áudio salvo ao lado da transcrição: `Meeting`, `Me`, `Others` | cada um conhecido (maiúsculas ou minúsculas); vazio = nenhum | sim |
 | `TranscriptAudioFormat` | `AudioFileFormat` | `Mp3` | `Mp3` ou `Wav` | nome do enum | sim |
@@ -573,7 +574,7 @@ if (updates.Repository.Split('/') is not [{ Length: > 0 }, { Length: > 0 }])
 Arquivo: [`ConfigPath.cs`](../../../../src/Earshot.Core/Configuration/ConfigPath.cs)
 
 `earshot config set Transcription.Language pt` precisa transformar uma chave em texto com ponto e um valor em texto numa
-atribuição de propriedade tipada, para 87 configurações, sem um `switch` gigante. O `ConfigPath` faz isso com
+atribuição de propriedade tipada, para 92 configurações, sem um `switch` gigante. O `ConfigPath` faz isso com
 [reflection](https://learn.microsoft.com/dotnet/fundamentals/reflection/reflection): ele percorre as propriedades de
 `EarshotOptions` (seções) e de cada classe de seção (chaves).
 
@@ -633,6 +634,7 @@ são `ArgumentException`, que o `ConfigSetCommand` captura e imprime.
 | `float` | número invariante (`0.5`, nunca `0,5`) | `float.Parse(..., CultureInfo.InvariantCulture)` |
 | enum | nome, maiúsculas ou minúsculas | `Enum.Parse(type, value, ignoreCase: true)` |
 | `List<string>` | separado por vírgulas | sem espaços nas pontas, entradas vazias descartadas |
+| `Dictionary<string, string>` | `nome=valor, nome=valor` | chaves e valores sem espaços nas pontas; um item sem `=` é erro |
 | qualquer outro (`TaskDetection.Tools`, `TaskDetection.Projects`) | — | `ArgumentException("... cannot be set from the command line.")` |
 
 `FormatException`, `OverflowException` e `ArgumentException` vindas dos parsers são encapsuladas numa única
@@ -771,7 +773,7 @@ public static IReadOnlyList<string> Changed(EarshotOptions a, EarshotOptions b)
 }
 ```
 
-Em vez de comparar 87 propriedades à mão (e esquecer a 88ª), ele serializa os dois objetos para uma árvore
+Em vez de comparar 92 propriedades à mão (e esquecer a 93ª), ele serializa os dois objetos para uma árvore
 JSON (`JsonNode`) com as mesmas opções do arquivo e compara chave por chave com `JsonNode.DeepEquals`. Listas
 são comparadas elemento por elemento, enums pelos nomes. Uma configuração nova fica coberta automaticamente. O
 `SettingsService` do app usa o mesmo método para saber se o arquivo no disco difere do que ele salvou por último.

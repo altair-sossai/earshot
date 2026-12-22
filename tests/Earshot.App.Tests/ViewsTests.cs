@@ -49,6 +49,7 @@ public sealed class ViewsTests(WpfApp app) : IClassFixture<WpfApp>, IDisposable
         Show(new HomeView { DataContext = new HomeViewModel(settings, notifier, monitor, dialogs) });
         Show(new MeetingsView { DataContext = LoadedMeetings(settings) });
         Show(new RecordingView { DataContext = new RecordingViewModel(settings, notifier, monitor.Engine) }, AssertEveryRowHasHelp);
+        Show(new AppsView { DataContext = new AppsViewModel(settings, notifier, monitor) }, AssertEveryRowHasHelp);
         Show(new TranscriptionView { DataContext = new TranscriptionViewModel(settings, notifier) }, AssertEveryRowHasHelp);
         var people = new PeopleViewModel(settings, notifier, dialogs, new ModelsViewModel(settings, notifier));
         people.Load();

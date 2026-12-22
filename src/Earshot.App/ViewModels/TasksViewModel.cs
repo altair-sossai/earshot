@@ -151,7 +151,7 @@ public sealed partial class TaskMeeting : ObservableObject
 
     public bool IsLive => File.State != TaskFileState.Done;
 
-    public string Title => string.IsNullOrWhiteSpace(File.Title) ? AppNames.Display(File.App) : File.Title;
+    public string Title => string.IsNullOrWhiteSpace(File.Title) ? AppNames.Display(File.App, _owner.O.Output.AppNames) : File.Title;
 
     /// <summary>"Now, 3 tasks" / "Dec 9, 09:00 · 2 tasks".</summary>
     public string Subtitle
@@ -328,6 +328,7 @@ public sealed partial class TasksViewModel : SettingsPage, IPageShown
             Files = files.Select(f => new { f.Path, f.File.Title, f.File.App, f.File.State, f.File.Paused, f.File.StartedAt, f.File.Error, f.File.Tasks }),
             Targets = SendTargets().Select(DisplayName),
             Language,
+            O.Output.AppNames,
         });
 
     /// <summary>Opens the task in <paramref name="target"/> with the prompt written (not sent), and copies the prompt too.</summary>

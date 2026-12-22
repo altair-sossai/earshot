@@ -664,6 +664,7 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `Output.Format` | `Markdown` | `Markdown` or `Text`. |
 | `Output.MeLabel` / `OthersLabel` | `Me` / `Others` | Track labels. |
 | `Output.SpeakerLabelTemplate` | `Speaker {n}` | Label of diarized speakers. |
+| `Output.AppNames` | | Names of your own for apps, shown instead of the ones Earshot knows (also on the app's Apps page): `earshot config set Output.AppNames "ms-teams=Work calls, chrome=Browser"`. Files, search and the MCP server keep the short name. |
 | `Output.Notifications` | `true` | Windows notifications from the tray icon (recording started, transcript ready). |
 | `Output.TranscriptAudio` | `["Meeting"]` | Audio saved next to each transcript, same name: `Meeting` (both sides mixed, `.mp3`), `Me` (`.me.mp3`), `Others` (`.others.mp3`); `[]` = none. |
 | `Output.TranscriptAudioFormat` | `Mp3` | `Mp3` (about 21 MB/hour) or `Wav` (about 115 MB/hour). |
@@ -795,7 +796,7 @@ transcribed**, and follow the laws that apply to you (GDPR, LGPD, one/two-party 
 | Problem | What to do |
 |---|---|
 | "Transcription failed" notification | The meeting's audio is kept. Fix the cause shown in `earshot status` (often the GPU or disk space), then right-click the tray icon → *Retry failed transcriptions*, or run `earshot retry`. |
-| A game or voice chat starts recordings | Add it to `Trigger.IgnoredApps` (e.g. `steam` covers every Steam game), or list your meeting apps in `Trigger.OnlyApps`. |
+| A game or voice chat starts recordings | Turn it off on the app's Apps page, or add it to `Trigger.IgnoredApps` (e.g. `steam` covers every Steam game), or list your meeting apps in `Trigger.OnlyApps`. |
 | Every line appears twice (*Me* and *Others*) | You are using speakers: keep `Transcription.RemoveEcho = true` or use headphones. |
 | Wrong words for names and jargon | `earshot vocabulary add <terms>`; set `Transcription.Language` instead of `auto`. |
 | Transcription is slow | Run `earshot gpu` to see the GPU used; on NVIDIA, `earshot gpu install`; without a GPU, use `large-v3-turbo-q5_0`. Set `EARSHOT_LOG_LEVEL=Debug` to log why a runtime was skipped. |

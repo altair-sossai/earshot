@@ -344,6 +344,12 @@ public sealed class OutputOptions
     /// <summary>Label of diarized speakers; "{n}" is the speaker number (e.g. "Pessoa {n}").</summary>
     public string SpeakerLabelTemplate { get; set; } = "Speaker {n}";
 
+    /// <summary>
+    /// Names the user gave apps, by the short name detection gives them ("ms-teams"): what Earshot shows instead of the
+    /// ones it knows (<see cref="Detection.AppNames"/>). Files, search and the MCP server keep the short name.
+    /// </summary>
+    public Dictionary<string, string> AppNames { get; set; } = [];
+
     /// <summary>Show Windows notifications from the tray icon (recording started, transcript ready).</summary>
     public bool Notifications { get; set; } = true;
 

@@ -1793,7 +1793,10 @@ anfitrión conserva los 8 últimos, `RunCommand.EventLines`). Su comentario de d
 privacidad: **solo metadatos, nunca texto de la transcripción**. `From(...)` copia un `EngineStatus`;
 `RecordingElapsed` se guarda como segundos (`RecordingSeconds`) para mantener el JSON simple.
 
-Su último campo, `Tasks` (un `TaskDetectionStatus`, null cuando la detección de tareas está desactivada), lo pasa
+Los nombres de aplicaciones del usuario (`Output.AppNames`) van también en `AppNames`, así que el panel y la bandeja, que
+solo leen el estado, los muestran.
+
+Su campo `Tasks` (un `TaskDetectionStatus`, null cuando la detección de tareas está desactivada), lo pasa
 `RunCommand` a `From` desde `TaskDetector.Status()`: estado (`setup`, `ready`, `listening`, `paused`, `error`,
 `finishing`), conteos (`Count`, `New`), `Revision`, las rutas del archivo de tareas y de `live.md`, el nombre del
 modelo, el problema si lo hay, y `Paused`. Vale la misma regla: conteos y rutas, nunca lo que se dijo. La app vuelve a

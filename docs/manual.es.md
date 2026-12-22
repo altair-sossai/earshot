@@ -155,7 +155,7 @@ Cuándo graba Earshot y qué graba.
 
 | Sección | Qué puedes hacer |
 |---|---|
-| **Cuándo grabar** | *Iniciar con Windows*. *Modo de grabación*: automático, cuando una reunión usa el micrófono, o siempre. *Empezar después de*: ignora pruebas de micrófono y clips cortos. *Esperar antes de terminar*: no corta una reunión en una pausa. *Dejar esta espera fuera de la grabación*: termina la reunión cuando la aplicación suelta el micrófono, para que la sala después de la llamada no se transcriba (desactivado de forma predeterminada). *Reunión más corta*: descarta grabaciones muy cortas. *Aplicaciones ignoradas*: aplicaciones que nunca deben iniciar una grabación (un juego, un chat de voz). |
+| **Cuándo grabar** | *Iniciar con Windows*. *Modo de grabación*: automático, cuando una reunión usa el micrófono, o siempre. *Empezar después de*: ignora pruebas de micrófono y clips cortos. *Esperar antes de terminar*: no corta una reunión en una pausa. *Dejar esta espera fuera de la grabación*: termina la reunión cuando la aplicación suelta el micrófono, para que la sala después de la llamada no se transcriba (desactivado de forma predeterminada). *Reunión más corta*: descarta grabaciones muy cortas. |
 | **Qué grabar** | El *Micrófono* (*El mismo de la aplicación de reunión* o uno concreto) y *Grabar a las otras personas* (déjalo activado: así se graba la voz de los demás). Earshot graba el micrófono que usa la aplicación de reunión, aunque no sea el predeterminado de Windows, y lo sigue si cambias durante la llamada (del micrófono de escritorio al headset). *Usar los altavoces o auriculares de la aplicación de reunión* (desactivado por defecto) hace lo mismo con los demás: graba los altavoces o auriculares en los que la aplicación reproduce la llamada, en lugar de la salida predeterminada de Windows; actívalo si los demás salen en silencio (unos auriculares elegidos solo en Teams). |
 | **Capturas de pantalla** | Activa o desactiva las capturas durante las reuniones, la *Combinación de teclas* (por defecto `Shift + Win + X`) y el *Sonido de cámara*. |
 
@@ -164,6 +164,19 @@ Cuándo graba Earshot y qué graba.
 ¿Hay algo en pantalla que vale la pena guardar (una diapositiva, una hoja de cálculo)? Pulsa
 **`Shift + Win + X`**. Un "clic" suave y un borde azul alrededor de la ventana lo confirman. La captura entra en
 la transcripción en el minuto en que se tomó.
+
+## Aplicaciones
+
+Las aplicaciones en las que tuviste reuniones, una por línea.
+
+![Página Aplicaciones](images/es/app-apps.jpg)
+
+- **Nombre que se muestra**: cómo llama Earshot a la aplicación en sus listas y avisos. Escribe el tuyo ("Reuniones
+  del trabajo") o déjalo vacío para volver al de Earshot. Los archivos conservan el nombre corto.
+- **Grabar**: desactívalo para una aplicación que nunca debe iniciar una grabación (un juego, un chat de voz).
+- **Ignorar otra aplicación**: para un programa que aún no está en la lista. Basta con parte del nombre: `steam`
+  cubre todos los juegos de Steam. Una aplicación cubierta así dice qué entrada la ignora; activa esa entrada para
+  volver a grabarla.
 
 ## Transcripción
 
@@ -462,13 +475,13 @@ borra** el desinstalador: borra su carpeta tú mismo si quieres.
 | Problema | Qué hacer |
 |---|---|
 | La configuración o un modelo dice que no hay conexión | Revisa internet e inténtalo de nuevo: la descarga continúa donde se quedó. En una red de empresa, pregunta si `huggingface.co` está bloqueado. |
-| La reunión no se grabó | En la página Inicio, comprueba que el recuadro **Ahora** no esté detenido ni en pausa. En la página Grabación, revisa el **Micrófono** y las *Aplicaciones ignoradas*. |
+| La reunión no se grabó | En la página Inicio, comprueba que el recuadro **Ahora** no esté detenido ni en pausa. En la página Grabación, revisa el **Micrófono**; en la página Aplicaciones, comprueba que la aplicación no esté desactivada. |
 | Aparece "no se pudieron transcribir" | El audio se guardó. Haz clic en **Reintentar** en la página Inicio. Si vuelve a fallar, abre los **Registros** (página Archivos); normalmente el disco está lleno. |
 | Cada frase aparece dos veces (Yo y Otros) | Estás usando altavoces: usa auriculares, o deja **Quitar eco** activado (página Transcripción). |
 | Los nombres y términos salen mal | Agrégalos al **Vocabulario** y elige el **Idioma de las reuniones** correcto (página Transcripción). |
 | La transcripción tarda demasiado | Sin tarjeta gráfica, usa el modelo **large-v3-turbo-q5_0** (página Modelos). Con NVIDIA, instala *Usar la tarjeta gráfica* (página Modelos). |
 | Demasiadas o muy pocas personas | Indica el **Número de personas** (página Personas). |
-| Un juego u otra aplicación inicia grabaciones | Agrega la aplicación a **Aplicaciones ignoradas** (página Grabación). |
+| Un juego u otra aplicación inicia grabaciones | Desactiva **Grabar** para la aplicación en la página Aplicaciones. |
 | Las pruebas de micrófono se convierten en grabaciones | Sube **Empezar después de** (página Grabación), por ejemplo a 15 segundos. |
 | Las reuniones no tienen asunto ni resumen | Mira la línea de arriba de la página **Resúmenes con IA**: dice qué falta (un modelo que descargar, una clave que guardar). Con un proveedor, haz clic en **Probar** junto a la clave. |
 | El resumen atribuye frases a la persona equivocada | Enseña las voces (página Personas), o elige un proveedor de IA (página Resúmenes con IA). |

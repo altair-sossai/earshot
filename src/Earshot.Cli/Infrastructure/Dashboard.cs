@@ -46,7 +46,7 @@ internal static class Dashboard
         var grid = new Grid().AddColumn(new GridColumn().NoWrap().PadRight(2)).AddColumn();
         var state = status.State switch
         {
-            EngineState.Recording => $"[red bold]● Recording[/] {Markup.Escape(AppNames.Display(status.CurrentApp))} [bold]{Durations.Short(status.RecordingElapsed)}[/]",
+            EngineState.Recording => $"[red bold]● Recording[/] {Markup.Escape(AppNames.Display(status.CurrentApp, status.AppNames))} [bold]{Durations.Short(status.RecordingElapsed)}[/]",
             EngineState.Listening => status.Mode == TriggerMode.MicActivity
                 ? "[green]● Listening[/] [grey](waiting for an app to use the microphone)[/]"
                 : "[green]● Listening[/]",
@@ -83,7 +83,7 @@ internal static class Dashboard
 
         if (status.Failed is { Count: > 0 } failed)
         {
-            var meetings = string.Join(", ", failed.Select(f => $"{f.StartedAt:dd/MM HH:mm} {AppNames.Display(f.App)}"));
+            var meetings = string.Join(", ", failed.Select(f => $"{f.StartedAt:dd/MM HH:mm} {AppNames.Display(f.App, status.AppNames)}"));
             grid.AddRow(
                 new Markup("[grey]Failed[/]"),
                 new Markup($"[red]{failed.Count} meeting(s) not transcribed[/] [grey]({Markup.Escape(meetings)}); audio kept, run 'earshot retry'[/]"));
@@ -110,7 +110,7 @@ internal static class Dashboard
 
         foreach (var entry in queue)
         {
-            var meeting = Markup.Escape($"{When(entry.StartedAt, now)}  {AppNames.Display(entry.App)}");
+            var meeting = Markup.Escape($"{When(entry.StartedAt, now)}  {AppNames.Display(entry.App, status.AppNames)}");
             var audio = entry.AudioSeconds > 0 ? Durations.Short(entry.Audio) : "";
             if (entry.Phase == TranscriptionPhase.Waiting)
             {
@@ -136,7 +136,7 @@ internal static class Dashboard
             var started = now - status.RecordingElapsed;
             table.AddRow(
                 "[red]●[/]",
-                Markup.Escape($"{When(started, now)}  {AppNames.Display(status.CurrentApp)}"),
+                Markup.Escape($"{When(started, now)}  {AppNames.Display(status.CurrentApp, status.AppNames)}"),
                 Durations.Short(status.RecordingElapsed),
                 "[red]Recording[/]",
                 "[grey]queued when the call ends[/]",

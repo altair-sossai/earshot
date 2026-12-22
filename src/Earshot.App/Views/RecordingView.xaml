@@ -36,10 +36,6 @@
                     <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0" Maximum="3600" Interval="5" NumericInputMode="Numbers"
                                        Value="{Binding MinSessionSeconds}" AutomationProperties.Name="{l:T recording.minsession}" />
                 </c:SettingRow>
-                <c:SettingRow Label="{l:T recording.ignored}" Info="{l:T recording.ignored.info}">
-                    <TextBox Style="{StaticResource E.TextBox}" Width="300" Text="{Binding IgnoredApps}"
-                             mah:TextBoxHelper.Watermark="{l:T recording.ignored.hint}" AutomationProperties.Name="{l:T recording.ignored}" />
-                </c:SettingRow>
             </c:SettingsCard>
 
             <!-- What is recorded. -->

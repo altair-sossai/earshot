@@ -18,6 +18,7 @@
         <DataTemplate DataType="{x:Type vm:HomeViewModel}"><v:HomeView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:MeetingsViewModel}"><v:MeetingsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:RecordingViewModel}"><v:RecordingView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AppsViewModel}"><v:AppsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:TranscriptionViewModel}"><v:TranscriptionView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:PeopleViewModel}"><v:PeopleView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ModelsViewModel}"><v:ModelsView /></DataTemplate>

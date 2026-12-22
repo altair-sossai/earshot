@@ -79,7 +79,7 @@ public sealed partial class VoicesViewModel : ObservableObject
         {
             if (VoiceTeacher.AudioDirectory(meeting.Path) is { } audio && Directory.Exists(audio))
             {
-                var title = meeting.Title is { Length: > 0 } t ? t : AppNames.Display(meeting.App);
+                var title = meeting.Title is { Length: > 0 } t ? t : AppNames.Display(meeting.App, _settings.Options.Output.AppNames);
                 Meetings.Add(new Choice<string>(meeting.Path, $"{meeting.Start.ToString("g", Loc.Culture)} · {title}"));
             }
         }

@@ -100,12 +100,6 @@ public sealed class RecordingViewModel : SettingsPage
         set => Set(o => o.Trigger.MinSessionSeconds = (int)value);
     }
 
-    public string IgnoredApps
-    {
-        get => string.Join(", ", O.Trigger.IgnoredApps);
-        set => Set(o => o.Trigger.IgnoredApps = Split(value));
-    }
-
     // ---- What to record ----
 
     public string? Microphone
@@ -146,9 +140,6 @@ public sealed class RecordingViewModel : SettingsPage
         get => O.Screenshots.Sound;
         set => Set(o => o.Screenshots.Sound = value);
     }
-
-    internal static List<string> Split(string value) =>
-        value.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
 
     private static IReadOnlyList<AudioDeviceInfo> SafeInputs()
     {

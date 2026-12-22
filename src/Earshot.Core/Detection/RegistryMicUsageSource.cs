@@ -11,7 +11,12 @@ public sealed class RegistryMicUsageSource : IMicUsageSource
 {
     private const string MicrophoneKey = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
 
-    public IReadOnlyList<MicUsage> GetActive()
+    public IReadOnlyList<MicUsage> GetActive() => Read(IsInUse);
+
+    /// <summary>Every app Windows remembers for the microphone, used now or not.</summary>
+    public static IReadOnlyList<MicUsage> GetRemembered() => Read(_ => true);
+
+    private static List<MicUsage> Read(Func<RegistryKey, bool> include)
     {
         var result = new List<MicUsage>();
         try
@@ -35,7 +40,7 @@ public sealed class RegistryMicUsageSource : IMicUsageSource
                     foreach (var appName in nonPackaged.GetSubKeyNames())
                     {
                         using var app = nonPackaged.OpenSubKey(appName);
-                        if (app is not null && IsInUse(app))
+                        if (app is not null && include(app))
                         {
                             result.Add(MicUsage.FromRegistryKey(appName, isPackaged: false));
                         }
@@ -45,7 +50,7 @@ public sealed class RegistryMicUsageSource : IMicUsageSource
                 }
 
                 using var packaged = root.OpenSubKey(name);
-                if (packaged is not null && IsInUse(packaged))
+                if (packaged is not null && include(packaged))
                 {
                     result.Add(MicUsage.FromRegistryKey(name, isPackaged: true));
                 }

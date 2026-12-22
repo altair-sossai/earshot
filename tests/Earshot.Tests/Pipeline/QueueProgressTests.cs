@@ -208,6 +208,22 @@ public class QueueProgressTests
     }
 
     [Fact]
+    public void The_names_the_user_gave_apps_reach_the_dashboard_with_the_status()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Combine("status.json");
+        var options = new EarshotOptions();
+        options.Output.AppNames["ms-teams"] = "Work calls";
+        var status = new EngineStatus(EngineState.Recording, TriggerMode.MicActivity, "ms-teams", TimeSpan.FromMinutes(1), 0, 0, 0, null, 0, null, null, []);
+        StatusFile.Write(StatusSnapshot.From(status, options, [], DateTimeOffset.Now), path);
+
+        var text = Plain(Dashboard.Render(StatusFile.Read(path), "footer", DateTimeOffset.Now));
+
+        Assert.Contains("Work calls", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Microsoft Teams", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Dashboard_reads_an_older_recorder_and_an_idle_one()
     {
         var now = DateTimeOffset.Now;

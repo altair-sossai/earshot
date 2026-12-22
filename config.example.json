@@ -55,6 +55,7 @@
     "MeLabel": "Me",
     "OthersLabel": "Others",
     "SpeakerLabelTemplate": "Speaker {n}",
+    "AppNames": {},
     "Notifications": true,
     "TranscriptAudio": [ "Meeting" ],
     "TranscriptAudioFormat": "Mp3",

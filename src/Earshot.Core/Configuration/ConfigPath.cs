@@ -100,6 +100,16 @@ public static class ConfigPath
             {
                 return value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
             }
+
+            if (type == typeof(Dictionary<string, string>))
+            {
+                return value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                    .Select(pair => pair.Split('=', 2, StringSplitOptions.TrimEntries))
+                    .ToDictionary(
+                        pair => pair[0],
+                        pair => pair.Length == 2 ? pair[1] : throw new FormatException("expected name=value, name=value"),
+                        StringComparer.OrdinalIgnoreCase);
+            }
         }
         catch (Exception ex) when (ex is FormatException or OverflowException or ArgumentException)
         {
@@ -115,6 +125,7 @@ public static class ConfigPath
         string s => s,
         bool b => b ? "true" : "false",
         IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
+        Dictionary<string, string> d => string.Join(", ", d.Select(pair => $"{pair.Key}={pair.Value}")),
         IEnumerable e => string.Join(", ", e.Cast<object>()),
         _ => value.ToString() ?? "",
     };

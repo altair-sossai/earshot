@@ -165,6 +165,25 @@ public class MicActivityTrackerTests
     public void Shows_the_name_people_know_an_app_by(string? app, string shown) =>
         Assert.Equal(shown, AppNames.Display(app));
 
+    [Theory]
+    [InlineData("ms-teams", "Work calls")] // the user's name wins over the known one
+    [InlineData("MS-Teams", "Work calls")]
+    [InlineData("some-new-app", "New app")]
+    [InlineData("chrome", "Google Chrome")] // a blank name is no name
+    [InlineData("Zoom", "Zoom")]
+    [InlineData(null, "")]
+    public void Shows_the_name_the_user_gave_an_app(string? app, string shown)
+    {
+        var chosen = new Dictionary<string, string>
+        {
+            ["ms-teams"] = "Work calls",
+            ["some-new-app"] = "New app",
+            ["chrome"] = " ",
+        };
+
+        Assert.Equal(shown, AppNames.Display(app, chosen));
+    }
+
     [Fact]
     public void Starts_when_an_app_uses_the_mic_and_ends_after_the_grace_period()
     {

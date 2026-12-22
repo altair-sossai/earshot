@@ -152,7 +152,7 @@ When Earshot records and what it records.
 
 | Section | What you can do |
 |---|---|
-| **When to record** | *Start with Windows*. *Recording mode*: automatic, when a meeting uses the microphone, or always. *Start after*: ignores microphone tests and short clips. *Wait before ending*: does not cut a meeting at a pause. *Leave this wait out of the recording*: ends the meeting when the app lets go of the microphone, so the room after the call is not transcribed (off by default). *Shortest meeting*: drops very short recordings. *Ignored apps*: apps that must never start a recording (a game, a voice chat). |
+| **When to record** | *Start with Windows*. *Recording mode*: automatic, when a meeting uses the microphone, or always. *Start after*: ignores microphone tests and short clips. *Wait before ending*: does not cut a meeting at a pause. *Leave this wait out of the recording*: ends the meeting when the app lets go of the microphone, so the room after the call is not transcribed (off by default). *Shortest meeting*: drops very short recordings. |
 | **What to record** | The *Microphone* (*Same as the meeting app*, or a specific one) and *Record the other people* (leave it on: this is how the others' voices are recorded). Earshot records the microphone the meeting app is using, even when it is not the Windows default, and follows it if you switch during the call (from the desk microphone to the headset). *Use the meeting app's speakers or headphones* (off by default) does the same for the other people: it records the speakers or headphones the meeting app plays the call on instead of the Windows default output; turn it on if the other people come out silent (a headset picked only in Teams). |
 | **Screenshots** | Turns screenshots during meetings on or off, the *Key combination* (default `Shift + Win + X`) and the *Camera sound*. |
 
@@ -160,6 +160,18 @@ When Earshot records and what it records.
 
 Something on screen worth keeping (a slide, a spreadsheet)? Press **`Shift + Win + X`**. A soft "click" and a
 blue outline around the window confirm it. The screenshot goes into the transcript at the minute it was taken.
+
+## Apps
+
+The apps you had meetings in, one per line.
+
+![Apps page](images/en/app-apps.jpg)
+
+- **Name shown**: how Earshot calls the app in its lists and notifications. Type yours ("Work calls") or leave it
+  empty to go back to Earshot's. The files keep the short name.
+- **Record**: turn it off for an app that must never start a recording (a game, a voice chat).
+- **Ignore another app**: for a program that is not in the list yet. Part of the name is enough: `steam` covers
+  every Steam game. An app covered this way says which entry it is ignored by; turn that entry on to record it again.
 
 ## Transcription
 
@@ -445,13 +457,13 @@ if you want.
 | Problem | What to do |
 |---|---|
 | The setup or a model says there is no connection | Check the internet and try again: the download continues where it stopped. On a company network, ask whether `huggingface.co` is blocked. |
-| The meeting was not recorded | On the Home page, check that the **Now** box is not stopped or paused. On the Recording page, check the **Microphone** and *Ignored apps*. |
+| The meeting was not recorded | On the Home page, check that the **Now** box is not stopped or paused. On the Recording page, check the **Microphone**; on the Apps page, check that the app is not turned off. |
 | "could not be transcribed" shows up | The audio was kept. Click **Try again** on the Home page. If it fails again, open the **Logs** (Files page); usually the disk is full. |
 | Every line shows up twice (Me and Others) | You are using speakers: use headphones, or leave **Remove echo** on (Transcription page). |
 | Names and terms come out wrong | Add them to the **Vocabulary** and pick the right **Meeting language** (Transcription page). |
 | Transcription takes too long | Without a graphics card, use the **large-v3-turbo-q5_0** model (Models page). With NVIDIA, install *Use the graphics card* (Models page). |
 | Too many or too few speakers | Set the **Number of people** (People page). |
-| A game or another app starts recordings | Add the app to **Ignored apps** (Recording page). |
+| A game or another app starts recordings | Turn off **Record** for the app on the Apps page. |
 | Microphone tests become recordings | Raise **Start after** (Recording page), for example to 15 seconds. |
 | Meetings get no subject or summary | Look at the line at the top of the **AI summaries** page: it says what is missing (a model to download, a key to save). With a provider, click **Test** next to the key. |
 | The summaries credit the wrong person | Teach the voices (People page), or choose an AI provider (AI summaries page). |

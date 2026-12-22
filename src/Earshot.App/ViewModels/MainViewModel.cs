@@ -55,6 +55,7 @@ public sealed partial class MainViewModel : ObservableObject
         var details = new DetailsService();
         Meetings = new MeetingsViewModel(settings, details);
         Recording = new RecordingViewModel(settings, notifier, monitor.Engine);
+        Apps = new AppsViewModel(settings, notifier, monitor);
         Transcription = new TranscriptionViewModel(settings, notifier);
         Models = new ModelsViewModel(settings, notifier, monitor.Engine);
         Models.PropertyChanged += (_, e) =>
@@ -76,6 +77,7 @@ public sealed partial class MainViewModel : ObservableObject
             new("meetings", Loc.T("nav.meetings"), PackIconMaterialKind.History, Meetings),
             new("tasks", Loc.T("nav.tasks"), PackIconMaterialKind.ClipboardCheckOutline, Tasks),
             new("recording", Loc.T("nav.recording"), PackIconMaterialKind.MicrophoneOutline, Recording, Loc.T("nav.section.settings").ToUpper(Loc.Culture)),
+            new("apps", Loc.T("nav.apps"), PackIconMaterialKind.ApplicationOutline, Apps),
             new("transcription", Loc.T("nav.transcription"), PackIconMaterialKind.TextBoxEditOutline, Transcription),
             new("models", Loc.T("nav.models"), PackIconMaterialKind.Chip, Models),
             new("people", Loc.T("nav.people"), PackIconMaterialKind.AccountVoice, People),
@@ -107,6 +109,9 @@ public sealed partial class MainViewModel : ObservableObject
     public MeetingsViewModel Meetings { get; }
 
     public RecordingViewModel Recording { get; }
+
+    /// <summary>"Apps": the name each app is shown by, and which ones are recorded.</summary>
+    public AppsViewModel Apps { get; }
 
     public TranscriptionViewModel Transcription { get; }
 

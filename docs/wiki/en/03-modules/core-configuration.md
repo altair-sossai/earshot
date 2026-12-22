@@ -37,7 +37,7 @@ Pieces outside the folder that take part in the same feature:
 > [Atomic file writes](../08-concepts/atomic-file-writes.md) and
 > [Named kernel objects](../08-concepts/named-kernel-objects.md).
 
-Earshot has 87 settings in 10 sections: which Whisper model to use, which apps start a recording, where transcripts go,
+Earshot has 92 settings in 10 sections: which Whisper model to use, which apps start a recording, where transcripts go,
 how often to check for updates, and so on. This module answers four questions:
 
 1. **What are the settings and their defaults?** One C# class per section (`ModelOptions`,
@@ -226,6 +226,7 @@ comments, not from a test.
 | `MeLabel` | `string` | `"Me"` | Label of the microphone track | — | yes |
 | `OthersLabel` | `string` | `"Others"` | Label of the system-audio track | — | yes |
 | `SpeakerLabelTemplate` | `string` | `"Speaker {n}"` | Label of diarized speakers | must contain `{n}` (any case) | yes |
+| `AppNames` | `Dictionary<string, string>` | `{}` | Names of your own for apps, by the short name detection gives ("ms-teams"); shown instead of those of `AppNames` | — | yes |
 | `Notifications` | `bool` | `true` | Windows notifications from the tray icon | — | yes |
 | `TranscriptAudio` | `List<string>` | `["Meeting"]` | Audio saved next to the transcript: `Meeting`, `Me`, `Others` | each one known (any case); empty = none | yes |
 | `TranscriptAudioFormat` | `AudioFileFormat` | `Mp3` | `Mp3` or `Wav` | enum name | yes |
@@ -572,7 +573,7 @@ if (updates.Repository.Split('/') is not [{ Length: > 0 }, { Length: > 0 }])
 File: [`ConfigPath.cs`](../../../../src/Earshot.Core/Configuration/ConfigPath.cs)
 
 `earshot config set Transcription.Language pt` must turn a dotted text key and a text value into a typed
-property assignment, for 87 settings, without a giant `switch`. `ConfigPath` does it with
+property assignment, for 92 settings, without a giant `switch`. `ConfigPath` does it with
 [reflection](https://learn.microsoft.com/dotnet/fundamentals/reflection/reflection): it walks the properties of
 `EarshotOptions` (sections) and of each section class (keys).
 
@@ -632,6 +633,7 @@ are `ArgumentException`, which `ConfigSetCommand` catches and prints.
 | `float` | invariant number (`0.5`, never `0,5`) | `float.Parse(..., CultureInfo.InvariantCulture)` |
 | enum | name, any case | `Enum.Parse(type, value, ignoreCase: true)` |
 | `List<string>` | comma-separated | trimmed, empty entries dropped |
+| `Dictionary<string, string>` | `name=value, name=value` | keys and values trimmed; an entry without `=` is an error |
 | anything else (`TaskDetection.Tools`, `TaskDetection.Projects`) | — | `ArgumentException("... cannot be set from the command line.")` |
 
 `FormatException`, `OverflowException` and `ArgumentException` from the parsers are wrapped into one
@@ -770,7 +772,7 @@ public static IReadOnlyList<string> Changed(EarshotOptions a, EarshotOptions b)
 }
 ```
 
-Instead of comparing 87 properties by hand (and forgetting the 88th), it serializes both objects to a JSON
+Instead of comparing 92 properties by hand (and forgetting the 93rd), it serializes both objects to a JSON
 tree (`JsonNode`) with the same options as the file, and compares key by key with `JsonNode.DeepEquals`. Lists
 compare element by element, enums as their names. A new setting is covered automatically. The app's
 `SettingsService` uses the same method to know whether the file on disk differs from what it last saved.

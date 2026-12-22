@@ -33,7 +33,8 @@ public sealed record StatusSnapshot(
     IReadOnlyList<QueueEntry>? Queue = null,
     IReadOnlyList<FailedEntry>? Failed = null,
     DateTimeOffset? PausedUntil = null,
-    TaskDetection.TaskDetectionStatus? Tasks = null)
+    TaskDetection.TaskDetectionStatus? Tasks = null,
+    IReadOnlyDictionary<string, string>? AppNames = null)
 {
     public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(5);
 
@@ -63,7 +64,8 @@ public sealed record StatusSnapshot(
         status.Queue,
         status.Failed,
         status.PausedUntil,
-        tasks);
+        tasks,
+        options.Output.AppNames);
 }
 
 public static class StatusFile

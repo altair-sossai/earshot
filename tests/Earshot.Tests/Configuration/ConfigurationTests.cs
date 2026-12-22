@@ -26,6 +26,20 @@ public class ConfigPathTests
     }
 
     [Fact]
+    public void Names_of_apps_are_set_and_shown_as_pairs()
+    {
+        var options = new EarshotOptions();
+
+        ConfigPath.Set(options, "Output.AppNames", "ms-teams = Work calls, chrome=Browser");
+
+        Assert.Equal("Work calls", options.Output.AppNames["ms-teams"]);
+        Assert.Equal("ms-teams=Work calls, chrome=Browser", ConfigPath.Get(options, "Output.AppNames"));
+        Assert.Throws<ArgumentException>(() => ConfigPath.Set(options, "Output.AppNames", "chrome"));
+        ConfigPath.Set(options, "Output.AppNames", "");
+        Assert.Empty(options.Output.AppNames);
+    }
+
+    [Fact]
     public void Empty_value_clears_optional_strings()
     {
         var options = new EarshotOptions();

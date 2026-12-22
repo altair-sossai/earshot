@@ -31,6 +31,19 @@ public static class AppNames
         ["arc"] = "Arc",
     };
 
+    /// <summary>Whether <paramref name="app"/> is one of the meeting apps Earshot has a name for.</summary>
+    public static bool IsKnown(string app) => Known.ContainsKey(app);
+
+    /// <summary>
+    /// The name the user gave <paramref name="app"/> (<paramref name="chosen"/>, see <see cref="Configuration.OutputOptions.AppNames"/>),
+    /// else its friendly name.
+    /// </summary>
+    public static string Display(string? app, IReadOnlyDictionary<string, string>? chosen)
+    {
+        var name = chosen?.FirstOrDefault(n => n.Key.Equals(app?.Trim(), StringComparison.OrdinalIgnoreCase)).Value;
+        return string.IsNullOrWhiteSpace(name) ? Display(app) : name;
+    }
+
     /// <summary>The friendly name of <paramref name="app"/>, or <paramref name="app"/> itself when it is not a known one.</summary>
     public static string Display(string? app) =>
         string.IsNullOrWhiteSpace(app) ? app ?? "" : Known.TryGetValue(app.Trim(), out var name) ? name : app;

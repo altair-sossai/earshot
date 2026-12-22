@@ -704,7 +704,7 @@ legislação aplicável (LGPD, GDPR…).
 | Problema | O que fazer |
 |---|---|
 | Aviso "Transcription failed" | O áudio da reunião foi guardado. Resolva a causa mostrada em `earshot status` (em geral GPU ou espaço em disco) e clique com o botão direito no ícone → *Retry failed transcriptions*, ou rode `earshot retry`. |
-| Um jogo ou chat de voz inicia gravações | Adicione em `Trigger.IgnoredApps` (ex.: `steam` cobre todos os jogos da Steam) ou liste seus apps de reunião em `Trigger.OnlyApps`. |
+| Um jogo ou chat de voz inicia gravações | Desligue-o na página Apps do aplicativo ou adicione em `Trigger.IgnoredApps` (ex.: `steam` cobre todos os jogos da Steam) ou liste seus apps de reunião em `Trigger.OnlyApps`. |
 | Cada fala aparece duas vezes (*Me* e *Others*) | Você está usando alto-falantes: mantenha `Transcription.RemoveEcho = true` ou use fone. |
 | Nomes e jargões errados | `earshot vocabulary add <termos>` e fixe `Transcription.Language` em vez de `auto`. |
 | Transcrição lenta | Rode `earshot gpu` para ver a GPU usada; com NVIDIA, `earshot gpu install`; sem GPU, use `large-v3-turbo-q5_0`. `EARSHOT_LOG_LEVEL=Debug` registra por que um runtime foi pulado. |

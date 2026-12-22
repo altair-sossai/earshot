@@ -90,7 +90,7 @@ public sealed class SkipCommand : Command<SkipSettings>
             return 0;
         }
 
-        var meeting = $"{AppNames.Display(status.CurrentApp)}, {Durations.Short(status.RecordingElapsed)}";
+        var meeting = $"{AppNames.Display(status.CurrentApp, status.AppNames)}, {Durations.Short(status.RecordingElapsed)}";
         if (!settings.Yes)
         {
             if (!Ui.Interactive)

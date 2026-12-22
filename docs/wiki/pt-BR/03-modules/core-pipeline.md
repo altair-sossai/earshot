@@ -1799,7 +1799,10 @@ guarda os 8 últimos, `RunCommand.EventLines`). O seu comentário de documentaç
 **só metadados, nunca texto de transcrição**. `From(...)` copia um `EngineStatus`; `RecordingElapsed` é guardado em
 segundos (`RecordingSeconds`) para manter o JSON simples.
 
-O seu último campo, `Tasks` (um `TaskDetectionStatus`, null quando a detecção de tarefas está desligada), é passado
+Os nomes de apps do usuário (`Output.AppNames`) vão junto em `AppNames`, então o painel e a bandeja, que só leem o
+status, também os mostram.
+
+O seu campo `Tasks` (um `TaskDetectionStatus`, null quando a detecção de tarefas está desligada), é passado
 ao `From` pelo `RunCommand` a partir de `TaskDetector.Status()`: estado (`setup`, `ready`, `listening`, `paused`,
 `error`, `finishing`), contagens (`Count`, `New`), `Revision`, os caminhos do arquivo de tarefas e do `live.md`, o
 nome do modelo, o problema, se houver, e `Paused`. Vale a mesma regra: contagens e caminhos, nunca o que foi dito. O

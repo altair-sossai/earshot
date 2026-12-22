@@ -157,7 +157,7 @@ Quando o Earshot grava e o que ele grava.
 
 | Seção | O que dá para fazer |
 |---|---|
-| **Quando gravar** | *Iniciar com o Windows*. *Modo de gravação*: automático, quando uma reunião usa o microfone, ou sempre. *Começar depois de*: ignora testes de microfone e áudios curtos. *Esperar antes de encerrar*: não corta a reunião numa pausa. *Deixar essa espera fora da gravação*: termina a reunião quando o app solta o microfone, para a sala depois da chamada não ser transcrita (desligado por padrão). *Reunião mais curta*: descarta gravações muito curtas. *Apps ignorados*: aplicativos que nunca devem iniciar uma gravação (um jogo, um chat de voz). |
+| **Quando gravar** | *Iniciar com o Windows*. *Modo de gravação*: automático, quando uma reunião usa o microfone, ou sempre. *Começar depois de*: ignora testes de microfone e áudios curtos. *Esperar antes de encerrar*: não corta a reunião numa pausa. *Deixar essa espera fora da gravação*: termina a reunião quando o app solta o microfone, para a sala depois da chamada não ser transcrita (desligado por padrão). *Reunião mais curta*: descarta gravações muito curtas. |
 | **O que gravar** | O *Microfone* (*O mesmo do app da reunião* ou um específico) e *Gravar as outras pessoas* (deixe ligado: é assim que a voz dos outros é gravada). O Earshot grava o microfone que o app da reunião está usando, mesmo que não seja o padrão do Windows, e acompanha a troca durante a chamada (do microfone de mesa para o headset). *Usar a caixa de som ou o fone do app da reunião* (desligado por padrão) faz o mesmo com as outras pessoas: grava a caixa de som ou o fone em que o app toca a chamada, em vez da saída padrão do Windows; ligue se as outras pessoas saírem mudas na gravação (um headset escolhido só no Teams). |
 | **Capturas de tela** | Liga ou desliga as capturas durante reuniões, a *Combinação de teclas* (padrão `Shift + Win + X`) e o *Som de câmera*. |
 
@@ -166,6 +166,18 @@ Quando o Earshot grava e o que ele grava.
 Apareceu algo na tela que vale guardar (um slide, uma planilha)? Aperte **`Shift + Win + X`**. Um "clique"
 suave e uma borda azul em volta da janela confirmam. A captura entra na transcrição no minuto em que foi
 tirada.
+
+## Apps
+
+Os apps em que você teve reuniões, um por linha.
+
+![Página Apps](images/pt-BR/app-apps.jpg)
+
+- **Nome que aparece**: como o Earshot chama o app nas listas e nos avisos. Escreva o seu ("Reuniões do trabalho")
+  ou deixe vazio para voltar ao do Earshot. Os arquivos continuam com o nome curto.
+- **Gravar**: desligue para um app que nunca deve iniciar uma gravação (um jogo, um chat de voz).
+- **Ignorar outro app**: para um programa que ainda não está na lista. Basta parte do nome: `steam` cobre todos os
+  jogos da Steam. Um app coberto assim diz por causa de qual item é ignorado; ligue esse item para voltar a gravar.
 
 ## Transcrição
 
@@ -462,13 +474,13 @@ desinstalador: apague a pasta delas você mesmo, se quiser.
 | Problema | O que fazer |
 |---|---|
 | A configuração ou um modelo diz que está sem conexão | Verifique a internet e tente de novo: o download continua de onde parou. Numa rede de empresa, pergunte se o `huggingface.co` está bloqueado. |
-| A reunião não foi gravada | Na página Início, veja se o quadro **Agora** não está parado ou pausado. Na página Gravação, confira o **Microfone** e os *Apps ignorados*. |
+| A reunião não foi gravada | Na página Início, veja se o quadro **Agora** não está parado ou pausado. Na página Gravação, confira o **Microfone**; na página Apps, veja se o app não está desligado. |
 | Apareceu "não puderam ser transcritas" | O áudio foi guardado. Clique em **Tentar de novo** na página Início. Se falhar de novo, abra os **Registros** (página Arquivos); em geral é falta de espaço em disco. |
 | Cada fala aparece duas vezes (Eu e Outros) | Você está usando caixas de som: use fone de ouvido, ou deixe **Remover eco** ligado (página Transcrição). |
 | Nomes e termos saem errados | Adicione-os ao **Vocabulário** e escolha o **Idioma das reuniões** certo (página Transcrição). |
 | A transcrição demora muito | Sem placa de vídeo, use o modelo **large-v3-turbo-q5_0** (página Modelos). Com NVIDIA, instale *Usar a placa de vídeo* (página Modelos). |
 | Pessoas de mais ou de menos | Informe o **Número de pessoas** (página Pessoas). |
-| Um jogo ou outro app inicia gravações | Adicione o app em **Apps ignorados** (página Gravação). |
+| Um jogo ou outro app inicia gravações | Desligue **Gravar** para o app na página Apps. |
 | Testes de microfone viram gravações | Aumente **Começar depois de** (página Gravação), por exemplo para 15 segundos. |
 | As reuniões ficam sem assunto nem resumo | Veja a linha no topo da página **Resumos com IA**: ela diz o que falta (um modelo para baixar, uma chave para salvar). Com um provedor, clique em **Testar** ao lado da chave. |
 | O resumo atribui falas à pessoa errada | Ensine as vozes (página Pessoas), ou escolha um provedor de IA (página Resumos com IA). |

@@ -15,7 +15,8 @@ src/Earshot.App/
 │   ├── SetupViewModel.cs       ← AssistantChoice, SetupViewModel: primera ejecución en tres pasos, con la descarga por detrás; arranca el grabador
 │   ├── HomeViewModel.cs        ← QueueItem, HomeViewModel: qué hace Earshot ahora, cola, fallos, reuniones recientes
 │   ├── MeetingsViewModel.cs    ← FoundLine, MeetingItem, MeetingsViewModel: lista y búsqueda de reuniones pasadas
-│   ├── RecordingViewModel.cs   ← iniciar con Windows, disparador, tiempos, aplicaciones ignoradas, micrófono, salida de los demás, capturas
+│   ├── RecordingViewModel.cs   ← iniciar con Windows, disparador, tiempos, micrófono, salida de los demás, capturas
+│   ├── AppsViewModel.cs        ← las aplicaciones de las reuniones: el nombre con que se muestra cada una, grabada o ignorada; AppRow.cs es una línea
 │   ├── TranscriptionViewModel.cs ← transcribir o no, idioma, en vivo, vocabulario, prompt, VAD, filtros
 │   ├── DownloadableModel.cs    ← clase base de una fila de modelo: descargado / en uso / descargando, Descargar y Usar
 │   ├── ModelsViewModel.cs      ← ModelItem, ModelsViewModel: modelos Whisper, GPU/CUDA, modelos de personas, descargas faltantes
@@ -37,6 +38,7 @@ src/Earshot.App/
     ├── MeetingsView.xaml       ← búsqueda, período, lista de tarjetas de reuniones
     ├── RecordingView.xaml, TranscriptionView.xaml, ModelsView.xaml, PeopleView.xaml, FilesView.xaml,
     │   PreferencesView.xaml    ← páginas de ajustes: PageHeader + encabezados de sección + SettingsCards de SettingRows
+    ├── AppsView.xaml           ← la página de AppsViewModel: una línea por aplicación (cuadro del nombre, interruptor) e "Ignorar otra aplicación"
     ├── AiView.xaml(.cs)        ← resúmenes con IA; el code-behind maneja el PasswordBox de la clave de API
     ├── TasksView.xaml          ← línea de estado, luego un bloque por reunión con sus tarjetas de tarea y botones de envío
     ├── TaskSettingsView.xaml   ← "Tareas con IA": detección, quién lee, adónde van, otras herramientas, proyectos, prompt, velocidad
@@ -62,7 +64,7 @@ Los `*.xaml.cs` de todas las páginas excepto `AiView.xaml.cs` contienen solo `I
 | `StartupRegistration`, `Shell`, `ApiKeyVault`, `Executables` | [Plataforma del núcleo](core-platform.md) | Entrada de inicio, abrir archivos, claves de API, ruta del CLI |
 | `EarshotOptions`, `ConfigValidator`, `LiveConfig` | [Configuración del núcleo](core-configuration.md) | Cada ajuste que editan las páginas |
 | Pruebas | `tests/Earshot.App.Tests/` | `ViewsTests`, `StateTests`, `SettingsTests`, `DetailsTests`, `DownloadableModelTests`, `SetupTests`, `SetupDownloadTests`, `AgentLinkTests`, `LocalizationTests`, `TasksTests` |
-| Manual de uso | [`docs/manual.es.md`](../../../manual.es.md) | Una sección por página (Inicio, Reuniones, Grabación, Transcripción, Modelos, Personas, Resúmenes con IA, Detección de tareas para Tareas y Tareas con IA, Archivos, Preferencias, Acerca de) |
+| Manual de uso | [`docs/manual.es.md`](../../../manual.es.md) | Una sección por página (Inicio, Reuniones, Grabación, Aplicaciones, Transcripción, Modelos, Personas, Resúmenes con IA, Detección de tareas para Tareas y Tareas con IA, Archivos, Preferencias, Acerca de) |
 
 ## Para qué sirve
 
@@ -90,6 +92,7 @@ flowchart TB
     MVM --> Home[HomeViewModel]
     MVM --> Meet[MeetingsViewModel]
     MVM --> Rec[RecordingViewModel]
+    MVM --> App2[AppsViewModel]
     MVM --> Tra[TranscriptionViewModel]
     MVM --> Mod[ModelsViewModel]
     MVM --> Ai[AiViewModel]
@@ -296,7 +299,7 @@ para que un lector de pantalla diga "Reuniones", no el record (prueba
 
 ### MainViewModel
 
-**Constructor.** Crea un único `DetailsService` (compartido por Reuniones y Resúmenes con IA), luego las doce páginas
+**Constructor.** Crea un único `DetailsService` (compartido por Reuniones y Resúmenes con IA), luego las trece páginas
 y luego `Pages`:
 
 | Clave | Clave del título | Icono | View-model | Sección |
@@ -305,6 +308,7 @@ y luego `Pages`:
 | `meetings` | `nav.meetings` | `History` | `MeetingsViewModel` | |
 | `tasks` | `nav.tasks` | `ClipboardCheckOutline` | `TasksViewModel` (recibe el `StatusMonitor`) | |
 | `recording` | `nav.recording` | `MicrophoneOutline` | `RecordingViewModel` | CONFIGURACIÓN |
+| `apps` | `nav.apps` | `ApplicationOutline` | `AppsViewModel` | |
 | `transcription` | `nav.transcription` | `TextBoxEditOutline` | `TranscriptionViewModel` | |
 | `models` | `nav.models` | `Chip` | `ModelsViewModel` | |
 | `people` | `nav.people` | `AccountVoice` | `PeopleViewModel` (comparte `Models`) | |
@@ -701,7 +705,6 @@ Archivos: [`ViewModels/RecordingViewModel.cs`](../../../../src/Earshot.App/ViewM
 | `TriggerMode` | `Trigger.Mode` (`MicActivity` / `Continuous`): **solo con reinicio** | Combo box |
 | `StartSeconds`, `GraceSeconds`, `MinSessionSeconds` | `Trigger.*` (convertidos a `int`) | `NumericUpDown` 0–600, 0–600, 0–3600 de 5 en 5 |
 | `CutAfterRelease` | `Trigger.CutAfterRelease` | Interruptor "Dejar esta espera fuera de la grabación" (`recording.cut`), justo debajo de *Esperar antes de terminar*, la espera a la que se refiere |
-| `IgnoredApps` | `Trigger.IgnoredApps`, mostrado como `"a, b"`, separado por `,` `;` o salto de línea (`Split`) | Cuadro de texto |
 | `Microphone` | `Audio.MicDevice` (`null` = el micrófono de la app de reunión, si no el predeterminado de Windows) | Combo box de `Microphones` |
 | `CaptureSystemAudio` | `Audio.CaptureSystemAudio` | Interruptor |
 | `FollowAppOutput` | `Audio.FollowAppOutput` (desactivado = la salida predeterminada de Windows, como antes; activado = la salida en la que suena la app de reunión, seguida durante la llamada) | Interruptor "Usar los altavoces o auriculares de la aplicación de reunión" (`recording.appoutput`, `recording.appoutput.info`), debajo de *Grabar a las otras personas* y deshabilitado cuando este está desactivado |
@@ -714,6 +717,29 @@ más cada dispositivo por su nombre. Un dispositivo configurado desde el CLI por
 (`_configuredMic`); si ninguno coincide (desconectado), se **agrega a la lista, marcado** ("… (no encontrado)") en
 lugar de parecer en silencio el predeterminado. El getter de `Microphone` asocia el valor configurado a esa entrada.
 Desde `6894840`; prueba `AMicrophoneThatIsNotConnectedDoesNotLookLikeTheDefault`.
+
+---
+
+## AppsViewModel, AppRow y AppsView
+
+Archivos: [`ViewModels/AppsViewModel.cs`](../../../../src/Earshot.App/ViewModels/AppsViewModel.cs),
+[`ViewModels/AppRow.cs`](../../../../src/Earshot.App/ViewModels/AppRow.cs),
+[`Views/AppsView.xaml`](../../../../src/Earshot.App/Views/AppsView.xaml). Vista del usuario: manual, *Aplicaciones*.
+
+**Qué aplicaciones aparecen** (`ShowApps`): las de las transcripciones, la que se está grabando ahora, las que tienen
+nombre propio y las entradas de `Trigger.IgnoredApps`; primero las que se graban. `LoadAsync` lee las transcripciones al
+abrir la página, fuera del thread de la interfaz. El audio transcrito a mano está entre ellas con el nombre de su
+*archivo*, así que una aplicación solo cuenta si Windows la recuerda para el micrófono
+(`RegistryMicUsageSource.GetRemembered`) o si `AppNames` la conoce.
+
+| `AppRow` | Ajuste | Control |
+|---|---|---|
+| `Name` | `Output.AppNames`; vacío, o el nombre del propio Earshot, quita la entrada | Cuadro de texto |
+| `IsRecorded` | Agrega la aplicación a `Trigger.IgnoredApps`, o la quita | Interruptor |
+| `DecidedBy`, `CanSwitch` | Solo lectura: una entrada más amplia ("steam") o `Trigger.OnlyApps` decide por esta aplicación, con la misma regla que el grabador (`MicActivityTracker.Matches`) | Línea bajo el nombre; el interruptor se deshabilita |
+
+`IgnoreAppCommand` agrega lo escrito en "Ignorar otra aplicación". Las líneas conservan su lugar tras un cambio, para que
+la que está bajo el ratón no salte; el orden se rehace al abrir la página.
 
 ---
 
@@ -1374,7 +1400,8 @@ están en [Configuración del núcleo](core-configuration.md). Mapa de página �
 
 | Página | Claves de `config.json` |
 |---|---|
-| Grabación | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.CutAfterRelease`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Audio.FollowAppOutput`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ la entrada `Run` del registro) |
+| Grabación | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.CutAfterRelease`, `Trigger.MinSessionSeconds`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Audio.FollowAppOutput`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ la entrada `Run` del registro) |
+| Aplicaciones | `Output.AppNames`, `Trigger.IgnoredApps` |
 | Transcripción | `Transcription.Enabled`, `.Language`, `.WhileRecording`, `.WhileRecordingOnBattery`, `.Vocabulary`, `.InitialPrompt`, `.FilterHallucinations`, `.RemoveEcho`, `Model.UseVad` |
 | Modelos | `Model.Name`, `Model.Path` (se borra), `Model.UseGpu` |
 | Personas | `Transcription.Diarization`, `.Speakers`, `.DiarizationThreshold`, `.DiarizeMicrophone`, `.VoiceThreshold`, `Output.MeLabel`, `.OthersLabel`, `.SpeakerLabelTemplate` |
@@ -1398,6 +1425,7 @@ Todas en [`tests/Earshot.App.Tests/`](../../../../tests/Earshot.App.Tests/).
 | `ViewsTests.The_first_run_window_loads`, `The_first_run_window_changes_its_language_at_once` | `SetupWindow` se dispone en los dos aspectos, un paso cada vez; elegir un idioma muestra la ventana en él, con las respuestas conservadas |
 | `ViewsTests.A_meeting_shows_what_the_agent_summary_says` | Una reunión con un `.summary.md` de un agente muestra su asunto, etiquetas y personas |
 | `StateTests` | `StatusMonitor.Describe`, los textos de `HomeViewModel.Describe`, `Durations.Short`, qué páginas implementan `IPageShown` |
+| `AppsTests` | La página Aplicaciones: qué aplicaciones aparecen, nombres guardados y borrados, el interruptor, entradas más amplias ("steam"), `OnlyApps` |
 | `SettingsTests` (a nivel de página) | La asociación de `FilesViewModel.TranscriptAudio`; un `Speakers` inválido se deshace con un error; el modo de grabación muestra el banner de reinicio; un micrófono desconectado aparece como faltante; las reuniones antiguas no ofrecen al usuario como hablante |
 | `DetailsTests` | `WithDetails`; títulos y fuentes de `MeetingItem`; comillas en la búsqueda por etiqueta; los interruptores de la página de IA guardan y hay que descargar un modelo; el flujo completo proveedor/clave/modelo con una bóveda privada y `TestKey`/`ListModels` falsos |
 | `DownloadableModelTests` | Reglas de `CanDownload`/`CanUse`/`IsReady` y notificaciones; los comandos llaman al dueño; `RunDownloadAsync` con éxito, los fallos esperados y los errores inesperados relanzados |
