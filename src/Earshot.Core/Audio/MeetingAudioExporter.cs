@@ -60,6 +60,13 @@ public static class MeetingAudioExporter
             .Where(File.Exists);
     }
 
+    /// <summary>
+    /// The audio file of one kind saved for <paramref name="basePath"/> (a transcript's path without its extension, or
+    /// the record-only name in the session folder), in whichever format it was saved; null when there is none.
+    /// </summary>
+    public static string? FileOf(string basePath, string kind) =>
+        Extensions.Select(extension => basePath + Suffix(kind) + extension).FirstOrDefault(File.Exists);
+
     private static string Suffix(string kind) =>
         kind.Equals(TranscriptAudioKinds.Me, StringComparison.OrdinalIgnoreCase) ? ".me"
         : kind.Equals(TranscriptAudioKinds.Others, StringComparison.OrdinalIgnoreCase) ? ".others"

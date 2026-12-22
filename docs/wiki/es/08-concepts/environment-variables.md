@@ -126,7 +126,7 @@ variable tiene que estar definida antes de que arranque el proceso.
 | `EARSHOT_DASHBOARD_HANDOVER=1` | el panel del terminal, en su propio proceso antes de reabrirse como una versión nueva | `RunCommand` | Esperar hasta 10 s al papel de ventana (el panel antiguo se está cerrando) |
 | `EARSHOT_APP_HANDOVER=1`, `EARSHOT_APP_PAGE` | `App.Reopen` | `App.ClaimWindow`, `App.ShowMain` | Lo mismo para la ventana de la app; qué página mostrar primero. Sin ella, `ShowMain` toma la página que pidió la bandeja (`AppPageRequest.Take()`, un archivo, no una variable: consulta [Plataforma](../03-modules/core-platform.md#apppagerequest)) |
 | `LLAMA_API_KEY` | `LlamaServer` | `llama-server.exe` | La clave de un solo uso del servidor local del modelo de lenguaje: "no en la línea de comandos, donde otros programas podrían leerla" |
-| `EARSHOT_SESSION_ID`, `EARSHOT_SESSION_DIR`, `EARSHOT_TRANSCRIPT`, `EARSHOT_APP`, `EARSHOT_STARTED_AT`, `EARSHOT_ENDED_AT` | `SessionHook.CreateStartInfo` | el comando `Output.OnSessionComplete` del usuario | Los datos de la reunión terminada, "para que las rutas nunca necesiten comillas" |
+| `EARSHOT_SESSION_ID`, `EARSHOT_SESSION_DIR`, `EARSHOT_TRANSCRIPT`, `EARSHOT_APP`, `EARSHOT_STARTED_AT`, `EARSHOT_ENDED_AT`, `EARSHOT_DURATION_SECONDS`, `EARSHOT_TITLE`, `EARSHOT_AUDIO`, `EARSHOT_AUDIO_ME`, `EARSHOT_AUDIO_OTHERS` | `SessionHook.CreateStartInfo` | el comando `Output.OnSessionComplete` del usuario | Los datos de la reunión terminada, "para que las rutas nunca necesiten comillas" |
 
 Dos decisiones de `SessionHook` muestran por qué las variables de entorno encajan en esta tarea:
 

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using Earshot.Core.Audio;
 using Earshot.Core.Configuration;
 using Earshot.Core.Diagnostics;
 
@@ -21,6 +22,11 @@ public static class SessionHook
     public const string AppVariable = "EARSHOT_APP";
     public const string StartedAtVariable = "EARSHOT_STARTED_AT";
     public const string EndedAtVariable = "EARSHOT_ENDED_AT";
+    public const string TitleVariable = "EARSHOT_TITLE";
+    public const string DurationVariable = "EARSHOT_DURATION_SECONDS";
+    public const string AudioVariable = "EARSHOT_AUDIO";
+    public const string AudioMeVariable = "EARSHOT_AUDIO_ME";
+    public const string AudioOthersVariable = "EARSHOT_AUDIO_OTHERS";
 
     /// <summary>The process to start: <c>cmd.exe /d /s /c "command"</c>, hidden, with the meeting's variables.</summary>
     public static ProcessStartInfo CreateStartInfo(string command, SessionInfo session, string? transcriptPath)
@@ -38,17 +44,34 @@ public static class SessionHook
         info.Environment[SessionDirVariable] = session.Directory;
         info.Environment[AppVariable] = session.App;
         info.Environment[StartedAtVariable] = session.StartedAt.ToString("O", CultureInfo.InvariantCulture);
-        info.Environment[EndedAtVariable] = (session.EndedAt ?? session.StartedAt).ToString("O", CultureInfo.InvariantCulture);
-        if (string.IsNullOrEmpty(transcriptPath))
+        var endedAt = session.EndedAt ?? session.StartedAt;
+        info.Environment[EndedAtVariable] = endedAt.ToString("O", CultureInfo.InvariantCulture);
+        info.Environment[DurationVariable] = ((long)Math.Max(0, (endedAt - session.StartedAt).TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        Set(info, TranscriptVariable, transcriptPath);
+        Set(info, TitleVariable, session.Title);
+
+        // The audio saved next to the transcript, or in the session folder when transcription is off.
+        var audioBase = string.IsNullOrEmpty(transcriptPath)
+            ? Path.Combine(session.Directory, SessionTranscriber.RecordOnlyBaseName)
+            : Path.Combine(Path.GetDirectoryName(transcriptPath) ?? "", Path.GetFileNameWithoutExtension(transcriptPath));
+        Set(info, AudioVariable, MeetingAudioExporter.FileOf(audioBase, TranscriptAudioKinds.Meeting));
+        Set(info, AudioMeVariable, MeetingAudioExporter.FileOf(audioBase, TranscriptAudioKinds.Me));
+        Set(info, AudioOthersVariable, MeetingAudioExporter.FileOf(audioBase, TranscriptAudioKinds.Others));
+
+        return info;
+    }
+
+    /// <summary>Sets a variable, or removes it when there is no value (so one inherited from Earshot never leaks in).</summary>
+    private static void Set(ProcessStartInfo info, string name, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
         {
-            info.Environment.Remove(TranscriptVariable);
+            info.Environment.Remove(name);
         }
         else
         {
-            info.Environment[TranscriptVariable] = transcriptPath;
+            info.Environment[name] = value;
         }
-
-        return info;
     }
 
     /// <summary>

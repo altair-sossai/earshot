@@ -126,7 +126,7 @@ antes de o processo começar.
 | `EARSHOT_DASHBOARD_HANDOVER=1` | o painel do terminal, no próprio processo, antes de reabrir como uma versão nova | `RunCommand` | Esperar até 10 s pelo papel de janela (o painel antigo está fechando) |
 | `EARSHOT_APP_HANDOVER=1`, `EARSHOT_APP_PAGE` | `App.Reopen` | `App.ClaimWindow`, `App.ShowMain` | O mesmo para a janela do app; qual página mostrar primeiro. Sem ela, o `ShowMain` pega a página que a bandeja pediu (`AppPageRequest.Take()`, um arquivo, não uma variável: veja [Platform](../03-modules/core-platform.md#apppagerequest)) |
 | `LLAMA_API_KEY` | `LlamaServer` | `llama-server.exe` | A chave de uso único do servidor local de modelo de linguagem: "not on the command line, where other programs could read it" (não na linha de comando, onde outros programas poderiam lê-la) |
-| `EARSHOT_SESSION_ID`, `EARSHOT_SESSION_DIR`, `EARSHOT_TRANSCRIPT`, `EARSHOT_APP`, `EARSHOT_STARTED_AT`, `EARSHOT_ENDED_AT` | `SessionHook.CreateStartInfo` | o comando `Output.OnSessionComplete` do usuário | Os dados da reunião terminada, "so paths never need quoting" (para que os caminhos nunca precisem de aspas) |
+| `EARSHOT_SESSION_ID`, `EARSHOT_SESSION_DIR`, `EARSHOT_TRANSCRIPT`, `EARSHOT_APP`, `EARSHOT_STARTED_AT`, `EARSHOT_ENDED_AT`, `EARSHOT_DURATION_SECONDS`, `EARSHOT_TITLE`, `EARSHOT_AUDIO`, `EARSHOT_AUDIO_ME`, `EARSHOT_AUDIO_OTHERS` | `SessionHook.CreateStartInfo` | o comando `Output.OnSessionComplete` do usuário | Os dados da reunião terminada, "so paths never need quoting" (para que os caminhos nunca precisem de aspas) |
 
 Duas decisões em `SessionHook` mostram por que as variáveis de ambiente servem para esse trabalho:
 
