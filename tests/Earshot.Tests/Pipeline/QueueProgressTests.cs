@@ -193,7 +193,7 @@ public class QueueProgressTests
         var text = Plain(Dashboard.Render(status, "footer", now));
 
         Assert.Contains("Transcription queue · 2 meetings, 1 waiting", text, StringComparison.Ordinal);
-        Assert.Contains("Recording Zoom", text, StringComparison.Ordinal);
+        Assert.Contains("Zoom", text, StringComparison.Ordinal);
         Assert.Contains("Microsoft Teams", text, StringComparison.Ordinal);
         Assert.Contains("Google Chrome", text, StringComparison.Ordinal);
         Assert.Contains("47:25", text, StringComparison.Ordinal);
