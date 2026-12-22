@@ -1140,7 +1140,7 @@ del formato: [Formato de archivo WAV](../08-concepts/wav-file-format.md).
 | Método | Quién lo llama | Propósito |
 |---|---|---|
 | `RepairHeader(path)` | `SessionTranscriber` (antes de transcribir cada pista, y en el modo solo grabación), `earshot recordings export` | Corrige los tamaños de la cabecera a partir de la longitud real del archivo. Devuelve true cuando el tamaño de los datos cambió. |
-| `Truncate(path, duration)` | `RecordingEngine.EndSessionAt` (después de una suspensión) | Recorta el archivo a sus primeros `duration`. |
+| `Truncate(path, duration)` | `SessionTranscriber.CutTracks` (`SessionInfo.CutTo`: tras una suspensión o, con `Trigger.CutAfterRelease`, al soltarse el micrófono) | Recorta el archivo a sus primeros `duration`. |
 | `ConvertToWhisperFormat(input, output)` | `earshot transcribe`, `VoiceTeacher` | Cualquier archivo de audio → WAV de 16 kHz mono de 16 bits. |
 | `WriteClip(input, output, from, to)` | `earshot transcribe --from --to` | Copia un intervalo de tiempo de un WAV PCM; devuelve el inicio real. |
 | `IsWhisperFormat(path)` | `earshot transcribe` | ¿El archivo ya es PCM de 16 kHz mono de 16 bits? |

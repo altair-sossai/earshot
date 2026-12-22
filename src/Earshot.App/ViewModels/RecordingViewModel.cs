@@ -88,6 +88,12 @@ public sealed class RecordingViewModel : SettingsPage
         set => Set(o => o.Trigger.GraceSeconds = (int)value);
     }
 
+    public bool CutAfterRelease
+    {
+        get => O.Trigger.CutAfterRelease;
+        set => Set(o => o.Trigger.CutAfterRelease = value);
+    }
+
     public double MinSessionSeconds
     {
         get => O.Trigger.MinSessionSeconds;

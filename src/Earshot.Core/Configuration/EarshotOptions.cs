@@ -258,6 +258,12 @@ public sealed class TriggerOptions
     /// <summary>A session only ends after the microphone has been released for this long.</summary>
     public int GraceSeconds { get; set; } = 20;
 
+    /// <summary>
+    /// The meeting ends when the app lets go of the microphone: what was recorded during <see cref="GraceSeconds"/> is cut
+    /// off. Off: it stays at the end of the recording and is transcribed.
+    /// </summary>
+    public bool CutAfterRelease { get; set; }
+
     /// <summary>Sessions shorter than this are discarded.</summary>
     public int MinSessionSeconds { get; set; } = 60;
 

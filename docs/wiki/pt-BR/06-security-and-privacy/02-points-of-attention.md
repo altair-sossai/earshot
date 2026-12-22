@@ -266,9 +266,9 @@ compilada.
 
 ### 2.10 Esperas síncronas na thread de consulta
 - **Onde:** `RecordingEngine.cs` linhas 475–484, 555–560, 569–580.
-- **O quê:** `EndSessionAt` espera até 3 min e `EndSession` até 30 s pela passada ao vivo, na thread do loop de
-  consulta. Nada é consultado enquanto isso: uma chamada que continua depois de o computador acordar começa a
-  ser gravada atrasada, e o próximo tick pode até ver um "intervalo de sono".
+- **O quê:** `EndSession` e `EndSessionAt` esperam até 30 s a passada ao vivo parar, na thread do loop de consulta.
+  Nada é consultado enquanto isso. (Cortar as faixas, que pode esperar 3 min uma janela de diarização, é feito na
+  fila.)
 - **Gravidade:** baixa–média. **Confiança:** certa quanto às esperas.
 
 ### 2.11 Casos de borda da configuração que lançam `NullReferenceException`

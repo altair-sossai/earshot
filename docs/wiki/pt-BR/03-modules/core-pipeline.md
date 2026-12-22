@@ -843,13 +843,14 @@ Duas tasks, porque uma transcrição ao vivo segura dois tipos de recurso (commi
 | Quem chama | Espera por | Por quê |
 |---|---|---|
 | `EndSession(discardIfShort: true)` | `Stopped` (30 s) | A reunião pode ser apagada por ser curta demais: o Whisper precisa soltar os arquivos antes. |
-| `EndSessionAt` (suspensão) | `Released` (3 min) | Cortar a faixa exige tê-la só para si, então também espera uma janela de diarização. |
+| `EndSessionAt` (suspensão, `Trigger.CutAfterRelease`) | `Stopped` (30 s) | Como acima. As faixas são cortadas depois, na fila. |
 | `DiscardCurrentSession` | `Stopped`, e depois apaga de novo após `Released` | Os arquivos são apagados agora; uma janela ainda em diarização mantém a faixa aberta e depois salva o seu cache, então a pasta é apagada mais uma vez quando ela termina. |
 | `TranscribeQueuedAsync` | `StopLive()` (await) | Um modelo Whisper por vez. |
+| `TranscribeQueuedAsync`, uma sessão com `CutTo` | `Released` (3 min, await) | Cortar as faixas exige tê-las só para si, então também espera uma janela de diarização (`WaitForTracksAsync`). |
 
-> ⚠️ **Atenção.** Essas esperas são síncronas (`Task.Wait`) e acontecem na thread do laço de polling. Enquanto
-> `EndSessionAt` espera uma janela de diarização (até 3 minutos), o laço não faz consultas: uma chamada que continua
-> depois de acordar só inicia a sua nova sessão depois da espera.
+> ⚠️ **Atenção.** As três primeiras esperas são síncronas (`Task.Wait`) e acontecem na thread do laço de polling, por
+> isso são curtas. A longa (uma janela de diarização, até 3 minutos) fica na fila: a próxima reunião é percebida enquanto
+> isso (teste `The_next_meeting_is_recorded_while_the_one_before_waits_to_be_cut`).
 
 ### Suspensão e hibernação
 
@@ -900,26 +901,11 @@ private void EndSessionAt(DateTimeOffset endedAt, TimeSpan recorded)
     }
 
     session.EndedAt = endedAt;
-    var (_, released) = ReleaseLive();
+    session.CutTo = recorded;
+    var (stopped, _) = ReleaseLive();
 
-    // Cutting needs the track to itself, so it also waits for a window being diarized (a minute or so at most).
-    WaitForLive(released, TimeSpan.FromMinutes(3));
-    foreach (var track in session.Tracks)
-    {
-        var path = session.TrackPath(track);
-        try
-        {
-            if (File.Exists(path) && WavFile.Truncate(path, recorded))
-            {
-                Log.Info($"Cut {session.Id}/{track.FileName} to {recorded:hh\\:mm\\:ss} (silence of the pause removed).");
-            }
-        }
-        catch (IOException ex)
-        {
-            Log.Warning($"Could not cut the pause from {session.Id}/{track.FileName}: {ex.Message}");
-        }
-    }
-
+    // The meeting may be deleted: let the live transcription let go of its files first.
+    WaitForLive(stopped);
     Finish(session, discardIfShort: true);
 }
 ```
@@ -937,7 +923,7 @@ sequenceDiagram
     Note over Loop,Rec: Tampa fechada 45 min: processo congelado
     Loop->>Loop: tick às 15:05:02: intervalo > 60 s
     Loop->>Rec: DetachCurrent (Stop, Dispose)
-    Loop->>Disk: EndedAt = 14:20:00, WavFile.Truncate(me.wav / others.wav, 20:00)
+    Loop->>Disk: EndedAt = 14:20:00, CutTo = 20:00 (a fila corta as faixas)
     Loop->>Loop: Finish -> fila de transcrição
     Loop->>Loop: tracker.Update: app ainda segura o microfone, None
     Loop->>Rec: StartSession: nova reunião a partir de 15:05:02
@@ -1264,6 +1250,11 @@ private async Task<string?> TranscribeQueuedAsync(SessionInfo session, Cancellat
     {
         // One model at a time: stop transcribing the meeting being recorded (it resumes afterwards).
         await StopLive();
+        if (session.CutTo is not null)
+        {
+            await WaitForTracksAsync(cancellationToken);
+        }
+
         var path = await _transcriber.TranscribeAsync(
             session, writeWhenEmpty: !session.Continuous, new InlineProgress<TranscriptionProgress>(OnProgress), cancellationToken);
         if (path is not null)
@@ -1444,6 +1435,7 @@ tem política de nomes):
   "Title": "Sprint Review",
   "StartedAt": "2026-12-05T14:00:00-03:00",
   "EndedAt": "2026-12-05T14:42:10-03:00",
+  "CutTo": null,
   "Status": "Done",
   "Attempts": 1,
   "Continuous": false,
@@ -1463,6 +1455,7 @@ tem política de nomes):
 | `Id`, `App`, `StartedAt`, `Continuous` | `init`: fixados na criação. |
 | `Title` | Nome da reunião tirado da janela, ou null. |
 | `EndedAt` | Null durante a gravação. |
+| `CutTo` | Quanto das faixas é a reunião, ou null (tudo). Fica salvo, então a reunião é cortada mesmo que o Earshot reinicie antes de transcrevê-la. |
 | `Status`, `Attempts`, `Error` | Estado na fila. |
 | `Tracks` | `SessionTrack(Kind, FileName)`: `TrackKind.Me` / `Others` e o nome do WAV. |
 | `Screenshots` | `SessionScreenshot(Offset, FileName, Window)`. |
@@ -1525,12 +1518,20 @@ crash.
     try
     {
         var tracks = session.Tracks.Where(t => File.Exists(session.TrackPath(t))).ToList();
+        if (session.CutTo is { } length)
+        {
+            CutTracks(session, tracks, length);
+        }
+
         if (!options.Transcription.Enabled)
         {
             SaveRecordingOnly(session, tracks, progress);
             return null;
         }
 ```
+
+Com `CutTo` definido, `CutTracks` antes corta cada faixa nesse tamanho (`WavFile.Truncate`); a que não puder ser
+cortada vai para o log e é transcrita inteira.
 
 Só faixas cujo arquivo existe (um loopback ausente é tolerado). O modo só gravar (commit `8873025`) pula o Whisper
 por completo: `SaveRecordingOnly` conserta os cabeçalhos WAV, exporta `Output.TranscriptAudio` para a pasta da
@@ -1967,6 +1968,7 @@ Todas em [`EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/Earsho
 | `Trigger.PollSeconds` | `2` | 1–60 | reiniciar | Período do laço de polling (e, portanto, a resolução da verificação de suspensão). |
 | `Trigger.StartSeconds` | `0` | 0–600 | ao vivo (tracker reconfigurado) | Espera antes que o uso do microfone por um app inicie uma sessão. |
 | `Trigger.GraceSeconds` | `20` | 0–600 | ao vivo | Quanto tempo o microfone precisa ficar livre antes de `Ended` / `Switched`. |
+| `Trigger.CutAfterRelease` | `false` | — | ao vivo | `Ended` termina a reunião onde o app soltou o microfone (`EndSessionAtRelease`) e as faixas são cortadas ali; desligado, a tolerância fica na gravação. |
 | `Trigger.MinSessionSeconds` | `60` | ≥ 0 | ao vivo | `Finish` descarta sessões mais curtas sem capturas de tela. |
 | `Trigger.IgnoredApps` / `OnlyApps` | ferramentas de ditado / vazio | — | ao vivo | Filtros do tracker. |
 | `Trigger.ChunkMinutes` | `15` | 1–240 | reiniciar | Duração do bloco contínuo. |
@@ -1996,7 +1998,7 @@ fim de pausa). Veja [Testes](../04-tests/01-tests.md) e [Testes automatizados](.
 |---|---|
 | `RecordingEngineLifecycleTests` | Grava enquanto o microfone é usado e escreve uma transcrição unida; o áudio mantido é vinculado; trocar de app dá duas transcrições; capturas de tela vão para a pasta de transcrições e mantêm reuniões curtas; sessões curtas são descartadas; parar no meio da gravação deixa a sessão pendente; o modo contínuo grava sem o gatilho e não bloqueia atualizações (`IsBusy` falso); a transcrição leva o nome da janela da reunião; falhas do gravador são informadas sem derrubar o processo. |
 | `RecordingEngineRetryTests` | Recuperação após crash; a proteção contra loop de crash (nenhuma chamada ao Whisper, `Failed` no disco, em `Status.Failed`, não ocupado); `RetryFailed` transcreve de novo com tentativas novas. |
-| `RecordingEnginePauseTests` | Corte por suspensão e reinício; descartar apaga e bloqueia até a próxima reunião; a pausa mantém a parte anterior, persiste entre reinícios, retomar apaga o `pause.json`; uma pausa com hora marcada termina sozinha. |
+| `RecordingEnginePauseTests` | Corte por suspensão e reinício; o fim da reunião só é cortado onde o microfone foi solto com `CutAfterRelease`, antes da transcrição, e a próxima reunião é gravada enquanto isso; descartar apaga e bloqueia até a próxima reunião; a pausa mantém a parte anterior, persiste entre reinícios, retomar apaga o `pause.json`; uma pausa com hora marcada termina sozinha. |
 | `RecordingEngineLiveTranscriptionTests` | As passadas ao vivo começam aos 2 minutos, se repetem a cada 2 minutos, o modelo ao vivo é liberado antes da passada final; nenhuma passada ao vivo quando desligada, curta demais ou no modo só gravar. |
 | `RecordingEngineCompanionTests` | Com o ritmo de um companheiro, as passadas ao vivo começam no seu `FirstPass` (não depois de 2 minutos) e se repetem no seu intervalo, mesmo com `WhileRecording` desligado, e o companheiro fica sabendo de cada passada, do fim da gravação e da transcrição; um ritmo `null` mantém o do motor; um companheiro que lança exceções nunca para a gravação nem a transcrição. |
 | `RecordingEngineMicrophoneTests` | Grava do microfone e (com `Audio.FollowAppOutput` ligado) da saída do app de reunião; segue cada um para outro sem uma nova sessão; com a opção desligada, a saída continua a padrão do Windows. |

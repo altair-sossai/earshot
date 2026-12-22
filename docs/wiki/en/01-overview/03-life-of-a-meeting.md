@@ -435,7 +435,8 @@ private void EndSession(bool discardIfShort)
   `_current = null` and the state back to `Listening`. Only one caller can win it: a pause, a skip and the loop
   may race, and the others get `null`.
 - `EndedAt` is "now". Note that it includes the 20 s of grace (the tracks do too: the recorder was still
-  running).
+  running). With `Trigger.CutAfterRelease` on (off by default), `EndSessionAtRelease` runs instead: `EndedAt` is
+  when the microphone was released, and `CutTo` tells the queue to cut the tracks there.
 - `ReleaseLive()` stops the live pass (its Whisper model is unloaded); a diarization window already running is
   left to finish in the background.
 - `Finish` either **deletes** the session (shorter than `MinSessionSeconds` = 60 s and no screenshots: a
@@ -826,9 +827,9 @@ private void EndSessionAfterSleep(DateTimeOffset now)
 }
 ```
 
-`EndSessionAt` ends the meeting **at the last tick before the gap**, waits (up to 3 min) for a diarization
-window to release the file, and cuts each track back to the length recorded at that tick
-(`WavFile.Truncate`). If the meeting app still holds the microphone after wake-up, the next tick starts a new
+`EndSessionAt` ends the meeting **at the last tick before the gap** and writes in `CutTo` the length recorded at
+that tick; the queue cuts each track back to it before the transcription (`WavFile.Truncate`). If the meeting app
+still holds the microphone after wake-up, the next tick starts a new
 session. The commit reports the real test: "freezing a recording Earshot for 90 s: the first meeting ended at
 the freeze with 22 s of audio, and a second one recorded the rest".
 

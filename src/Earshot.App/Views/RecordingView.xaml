@@ -29,6 +29,9 @@
                     <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0" Maximum="600" Interval="1" NumericInputMode="Numbers"
                                        Value="{Binding GraceSeconds}" AutomationProperties.Name="{l:T recording.grace}" />
                 </c:SettingRow>
+                <c:SettingRow Label="{l:T recording.cut}" Info="{l:T recording.cut.info}">
+                    <mah:ToggleSwitch Style="{StaticResource E.Toggle}" IsOn="{Binding CutAfterRelease}" AutomationProperties.Name="{l:T recording.cut}" />
+                </c:SettingRow>
                 <c:SettingRow Label="{l:T recording.minsession}" Info="{l:T recording.minsession.info}">
                     <mah:NumericUpDown Style="{StaticResource E.Number}" Minimum="0" Maximum="3600" Interval="5" NumericInputMode="Numbers"
                                        Value="{Binding MinSessionSeconds}" AutomationProperties.Name="{l:T recording.minsession}" />

@@ -25,7 +25,7 @@ Piezas fuera de la carpeta que participan en la misma funcionalidad:
 |---|---|---|
 | `RecordingEngine.MicActivityLoopAsync` | [`Pipeline/RecordingEngine.cs`](../../../../src/Earshot.Core/Pipeline/RecordingEngine.cs) | El bucle que consulta las fuentes cada `PollSeconds`, alimenta al rastreador y reacciona a sus eventos. Consulta [Pipeline](core-pipeline.md). |
 | `RunCommand` | [`Cli/Commands/RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunCommand.cs) | Construye las fuentes reales: `new CompositeMicUsageSource(new AudioSessionMicUsageSource(readOutputs), new RegistryMicUsageSource())` y `new WindowTitleSource()`. `readOutputs` es `options.Audio is { FollowAppOutput: true, CaptureSystemAudio: true }` con `SystemDevice` vacío, leído en cada sondeo. |
-| `TriggerOptions` | [`Configuration/EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotOptions.cs) | `Mode`, `PollSeconds`, `StartSeconds`, `GraceSeconds`, `MinSessionSeconds`, `IgnoredApps`, `OnlyApps`. |
+| `TriggerOptions` | [`Configuration/EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotOptions.cs) | `Mode`, `PollSeconds`, `StartSeconds`, `GraceSeconds`, `CutAfterRelease`, `MinSessionSeconds`, `IgnoredApps`, `OnlyApps`. |
 | `FileNameTemplate` | [`Configuration/FileNameTemplate.cs`](../../../../src/Earshot.Core/Configuration/FileNameTemplate.cs) | Convierte el título de la reunión en la parte `{title}` del nombre de archivo con `MeetingTitle.Slug`. |
 | `TranscriptWriter` | [`Output/TranscriptWriter.cs`](../../../../src/Earshot.Core/Output/TranscriptWriter.cs) | Escribe `title:` en el front matter de la transcripción. |
 | `DualTrackRecorder` | [`Audio/DualTrackRecorder.cs`](../../../../src/Earshot.Core/Audio/DualTrackRecorder.cs) | Graba desde los dispositivos que encontró la detección (`MicUsage.DeviceId` para el micrófono; con `Audio.FollowAppOutput` activado, la salida que el tracker elige entre `MicUsage.OutputDeviceIds` / `SoundingOutputDeviceIds` para el loopback). Consulta [Audio](core-audio.md). |
@@ -611,6 +611,7 @@ public enum MicActivityEvent
 | `CurrentOutputDeviceId` | La salida en la que esa aplicación reproduce a los demás participantes, siempre actualizada (`PickOutput`); se conserva la última mientras la aplicación no suena en ninguna. Siempre null con `Audio.FollowAppOutput` desactivado, ya que las salidas no se leen. |
 | `OutputSettle` (estático, 5 s) | Cuánto tiempo debe sonar la aplicación solo en otra de las salidas en las que reproduce antes de que la grabación se mueva ahí: una notificación en los altavoces en un momento tranquilo de la llamada no la mueve. |
 | `_outputCandidate`, `_outputCandidateSince` | La otra salida en la que suena la aplicación, y desde cuándo (para `OutputSettle`). Se reinician cuando una sesión empieza, cambia o termina. |
+| `ReleasedAt` | Cuándo se usó el micrófono por última vez, definido solo con `Ended` (null en otro caso): el motor termina la reunión ahí con `Trigger.CutAfterRelease` activado. |
 
 `Configure(...)` sustituye los filtros, la gracia y el retraso de inicio. El motor lo llama cuando el archivo de configuración
 cambió (`LiveConfig` sustituye la sección `Trigger`; el bucle lo detecta con `ReferenceEquals(trigger, _options.Trigger)`).
@@ -1284,6 +1285,7 @@ El `SampleTitle` del motor guarda el mejor nombre en `session.Title` (y guarda `
 | `Trigger.PollSeconds` | 2 | 1–60 | Cada cuánto se leen las fuentes (el periodo del `PeriodicTimer`). | Solo con reinicio |
 | `Trigger.StartSeconds` | 0 | 0–600 | Retraso de inicio; los primeros segundos de una reunión no se graban. | Siguiente sesión |
 | `Trigger.GraceSeconds` | 20 | 0–600 | Tiempo de liberación antes de `Ended`; ausencia de la aplicación de la sesión antes de `Switched`. | Siguiente consulta |
+| `Trigger.CutAfterRelease` | false | — | `Ended` termina la reunión en `ReleasedAt` en lugar de ahora. | Siguiente consulta |
 | `Trigger.MinSessionSeconds` | 60 | ≥ 0 | Las sesiones más cortas y sin capturas de pantalla se borran (motor). | Siguiente final de sesión |
 | `Trigger.IgnoredApps` | `earshot, handy, typeless, SpeechUXWiz, WindowsSoundRecorder, VoiceRecorder` | — | Patrones de inicio de palabra sobre el nombre de la aplicación o la clave. | Siguiente consulta |
 | `Trigger.OnlyApps` | vacío | — | Cuando está definida, solo estas aplicaciones inician sesiones. | Siguiente consulta |

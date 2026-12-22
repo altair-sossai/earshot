@@ -303,11 +303,11 @@ stops safely: an ongoing recording is finalized and transcribed on the next star
    on any microphone (the same information the volume mixer shows). When a relevant app appears, a
    session starts, recording from the same microphone that app uses. Short drops (mute, device switch)
    do not split the meeting; the session ends after `GraceSeconds` without any app using the
-   microphone, and the meeting ends where the app let go of it: the grace period is cut off the
-   recording, so the room (or the laptop microphone, once a headset is taken off) is not transcribed.
-   When the app that started the session lets go of the microphone while another app holds it (you
-   left a browser meeting and joined one in Teams), that meeting gets its own session after
-   `GraceSeconds`. Dictation tools and the like are ignored (`Trigger.IgnoredApps`).
+   microphone. With `Trigger.CutAfterRelease` on (off by default), the meeting ends where the app let
+   go of it: the grace period is cut off the recording, so the room (or the laptop microphone, once a
+   headset is taken off) is not transcribed. When the app that started the session lets go of the
+   microphone while another app holds it (you left a browser meeting and joined one in Teams), that
+   meeting gets its own session after `GraceSeconds`. Dictation tools and the like are ignored (`Trigger.IgnoredApps`).
 2. **Recording.** The microphone and a WASAPI loopback of the output are recorded as two
    16 kHz mono WAV files on a shared clock, so they stay aligned even while nobody talks. They are
    written straight to `Output.AudioDir` (one folder per meeting) and stay there; nothing is moved later.
@@ -648,7 +648,8 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `Transcription.VoiceThreshold` | `0.95` | How alike (0-1) a voice must be to one taught with `earshot voices add` to get that name. Lower it (e.g. `0.9`) if known people stay *Speaker N*; raise it if someone gets a wrong name. |
 | `Trigger.Mode` | `MicActivity` | `MicActivity` or `Continuous`. |
 | `Trigger.StartSeconds` | `0` | Start a session only after an app has held the microphone this long, so mic tests and short voice messages don't start one. The first seconds are not recorded. |
-| `Trigger.GraceSeconds` | `20` | Microphone silence before a session ends. The silence itself is cut off the end of the recording. |
+| `Trigger.GraceSeconds` | `20` | Microphone silence before a session ends. |
+| `Trigger.CutAfterRelease` | `false` | End the meeting where the app let go of the microphone: the `GraceSeconds` after it (when 10 or more) are cut off the recording. Leave it off if your meeting app releases the microphone on mute: what the others said meanwhile would be lost if you do not come back. |
 | `Trigger.MinSessionSeconds` | `60` | Shorter sessions are discarded. |
 | `Trigger.IgnoredApps` | dictation tools | Apps that never start a session. Each entry must start a word of the app name or path: `steam` matches `Steam\steamapps\...` and `steamwebhelper.exe` but not `MSTeams`. |
 | `Trigger.OnlyApps` | | When set, only these apps start a session. |

@@ -684,6 +684,7 @@ Files: [`ViewModels/RecordingViewModel.cs`](../../../../src/Earshot.App/ViewMode
 | `StartWithWindows` | Not in `config.json`: the HKCU `Run` entry (`StartupRegistration.Enable(cli)` / `Disable()`), re-read after each change | Switch, disabled when `CliAvailable` is false |
 | `TriggerMode` | `Trigger.Mode` (`MicActivity` / `Continuous`) — **restart-only** | Combo box |
 | `StartSeconds`, `GraceSeconds`, `MinSessionSeconds` | `Trigger.*` (cast to `int`) | `NumericUpDown` 0–600, 0–600, 0–3600 step 5 |
+| `CutAfterRelease` | `Trigger.CutAfterRelease` | Switch "Leave this wait out of the recording" (`recording.cut`), right below *Wait before ending*, the wait it is about |
 | `IgnoredApps` | `Trigger.IgnoredApps`, shown as `"a, b"`, split on `,` `;` newline (`Split`) | Text box |
 | `Microphone` | `Audio.MicDevice` (`null` = the meeting app's microphone, else the Windows default) | Combo box of `Microphones` |
 | `CaptureSystemAudio` | `Audio.CaptureSystemAudio` | Switch |
@@ -1336,7 +1337,7 @@ Every page edits `EarshotOptions` through `SettingsService`; the keys, defaults 
 
 | Page | `config.json` keys |
 |---|---|
-| Recording | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Audio.FollowAppOutput`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ the `Run` registry entry) |
+| Recording | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.CutAfterRelease`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Audio.FollowAppOutput`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ the `Run` registry entry) |
 | Transcription | `Transcription.Enabled`, `.Language`, `.WhileRecording`, `.Vocabulary`, `.InitialPrompt`, `.FilterHallucinations`, `.RemoveEcho`, `Model.UseVad` |
 | Models | `Model.Name`, `Model.Path` (cleared), `Model.UseGpu` |
 | People | `Transcription.Diarization`, `.Speakers`, `.DiarizationThreshold`, `.DiarizeMicrophone`, `.VoiceThreshold`, `Output.MeLabel`, `.OthersLabel`, `.SpeakerLabelTemplate` |

@@ -193,6 +193,7 @@ comments, not from a test.
 | `PollSeconds` | `int` | `2` | How often the microphone users are polled | 1–60 | **restart** |
 | `StartSeconds` | `int` | `0` | An app must hold the mic this long before a session starts | 0–600 | yes |
 | `GraceSeconds` | `int` | `20` | A session ends after the mic is released this long | 0–600 | yes |
+| `CutAfterRelease` | `bool` | `false` | Cut what was recorded after the app let go of the mic off the recording | — | yes |
 | `MinSessionSeconds` | `int` | `60` | Shorter sessions are discarded | `>= 0` | yes |
 | `IgnoredApps` | `List<string>` | `["earshot", "handy", "typeless", "SpeechUXWiz", "WindowsSoundRecorder", "VoiceRecorder"]` | Apps whose mic use never starts a session | — | yes |
 | `OnlyApps` | `List<string>` | `[]` | When not empty, only these apps start a session | — | yes |

@@ -1139,7 +1139,7 @@ background: [WAV file format](../08-concepts/wav-file-format.md).
 | Method | Called by | Purpose |
 |---|---|---|
 | `RepairHeader(path)` | `SessionTranscriber` (before transcribing each track, and in record-only mode), `earshot recordings export` | Fix the sizes in the header from the real file length. Returns true when the data size changed. |
-| `Truncate(path, duration)` | `RecordingEngine.EndSessionAt` (after a sleep) | Cut the file to its first `duration`. |
+| `Truncate(path, duration)` | `SessionTranscriber.CutTracks` (`SessionInfo.CutTo`: after a sleep or, with `Trigger.CutAfterRelease`, the release of the microphone) | Cut the file to its first `duration`. |
 | `ConvertToWhisperFormat(input, output)` | `earshot transcribe`, `VoiceTeacher` | Any audio file → 16 kHz mono 16-bit WAV. |
 | `WriteClip(input, output, from, to)` | `earshot transcribe --from --to` | Copy a time range of a PCM WAV; returns the real start. |
 | `IsWhisperFormat(path)` | `earshot transcribe` | Is the file already 16 kHz mono 16-bit PCM? |

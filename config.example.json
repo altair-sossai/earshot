@@ -34,6 +34,7 @@
     "PollSeconds": 2,
     "StartSeconds": 0,
     "GraceSeconds": 20,
+    "CutAfterRelease": false,
     "MinSessionSeconds": 60,
     "IgnoredApps": [ "earshot", "handy", "typeless", "SpeechUXWiz", "WindowsSoundRecorder", "VoiceRecorder" ],
     "OnlyApps": [],

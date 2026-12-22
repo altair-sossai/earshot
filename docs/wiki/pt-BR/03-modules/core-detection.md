@@ -25,7 +25,7 @@ Peças fora da pasta que participam do mesmo recurso:
 |---|---|---|
 | `RecordingEngine.MicActivityLoopAsync` | [`Pipeline/RecordingEngine.cs`](../../../../src/Earshot.Core/Pipeline/RecordingEngine.cs) | O laço que consulta as fontes a cada `PollSeconds`, alimenta o rastreador e reage aos eventos dele. Veja [Pipeline](core-pipeline.md). |
 | `RunCommand` | [`Cli/Commands/RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunCommand.cs) | Constrói as fontes reais: `new CompositeMicUsageSource(new AudioSessionMicUsageSource(readOutputs), new RegistryMicUsageSource())` e `new WindowTitleSource()`. `readOutputs` é `options.Audio is { FollowAppOutput: true, CaptureSystemAudio: true }` com `SystemDevice` vazio, lido a cada consulta. |
-| `TriggerOptions` | [`Configuration/EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotOptions.cs) | `Mode`, `PollSeconds`, `StartSeconds`, `GraceSeconds`, `MinSessionSeconds`, `IgnoredApps`, `OnlyApps`. |
+| `TriggerOptions` | [`Configuration/EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotOptions.cs) | `Mode`, `PollSeconds`, `StartSeconds`, `GraceSeconds`, `CutAfterRelease`, `MinSessionSeconds`, `IgnoredApps`, `OnlyApps`. |
 | `FileNameTemplate` | [`Configuration/FileNameTemplate.cs`](../../../../src/Earshot.Core/Configuration/FileNameTemplate.cs) | Transforma o título da reunião na parte `{title}` do nome do arquivo com `MeetingTitle.Slug`. |
 | `TranscriptWriter` | [`Output/TranscriptWriter.cs`](../../../../src/Earshot.Core/Output/TranscriptWriter.cs) | Escreve `title:` no front matter da transcrição. |
 | `DualTrackRecorder` | [`Audio/DualTrackRecorder.cs`](../../../../src/Earshot.Core/Audio/DualTrackRecorder.cs) | Grava a partir dos dispositivos que a Detecção encontrou (`MicUsage.DeviceId` para o microfone; com `Audio.FollowAppOutput` ligado, a saída que o rastreador escolhe entre `MicUsage.OutputDeviceIds` / `SoundingOutputDeviceIds` para o loopback). Veja [Áudio](core-audio.md). |
@@ -612,6 +612,7 @@ public enum MicActivityEvent
 | `CurrentOutputDeviceId` | A saída em que esse app toca os outros participantes, sempre atualizada (`PickOutput`); a última é mantida enquanto o app não toca em lugar nenhum. Sempre null com `Audio.FollowAppOutput` desligado, já que as saídas não são lidas. |
 | `OutputSettle` (estático, 5 s) | Quanto tempo o app precisa fazer som só em outra das saídas em que toca antes de a gravação passar para ela: uma notificação nos alto-falantes num momento quieto da chamada não a move. |
 | `_outputCandidate`, `_outputCandidateSince` | A outra saída em que o app faz som, e desde quando (para o `OutputSettle`). Zerados quando uma sessão começa, troca ou termina. |
+| `ReleasedAt` | Quando o microfone foi usado pela última vez, definido só com `Ended` (null nos outros casos): o motor termina a reunião ali com `Trigger.CutAfterRelease` ligado. |
 
 `Configure(...)` substitui os filtros, a tolerância e o atraso de início. O engine o chama quando o arquivo de configuração
 mudou (`LiveConfig` troca a seção `Trigger`; o laço percebe com `ReferenceEquals(trigger, _options.Trigger)`).
@@ -1286,6 +1287,7 @@ O `SampleTitle` do engine guarda o melhor nome em `session.Title` (e salva o `se
 | `Trigger.PollSeconds` | 2 | 1–60 | Com que frequência as fontes são lidas (o período do `PeriodicTimer`). | Só com reinício |
 | `Trigger.StartSeconds` | 0 | 0–600 | Atraso de início; os primeiros segundos de uma reunião não são gravados. | Próxima sessão |
 | `Trigger.GraceSeconds` | 20 | 0–600 | Tempo de liberação antes de `Ended`; ausência do app da sessão antes de `Switched`. | Próxima consulta |
+| `Trigger.CutAfterRelease` | false | — | `Ended` termina a reunião em `ReleasedAt` em vez de agora. | Próxima consulta |
 | `Trigger.MinSessionSeconds` | 60 | ≥ 0 | Sessões mais curtas e sem capturas de tela são apagadas (engine). | Próximo fim de sessão |
 | `Trigger.IgnoredApps` | `earshot, handy, typeless, SpeechUXWiz, WindowsSoundRecorder, VoiceRecorder` | — | Padrões de início de palavra no nome do app ou na chave. | Próxima consulta |
 | `Trigger.OnlyApps` | vazio | — | Quando definido, só estes apps iniciam sessões. | Próxima consulta |

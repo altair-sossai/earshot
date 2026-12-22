@@ -289,11 +289,11 @@ earshot skill install         # skill de reuniões para os seus agentes de IA (t
 1. **Detecção.** A cada poucos segundos o Earshot pergunta ao Windows quais processos têm uma sessão de
    captura ativa em algum microfone (a mesma informação do mixer de volume). Quando aparece um app
    relevante, a sessão começa, gravando do mesmo microfone que esse app usa. Quedas curtas (mute, troca de
-   dispositivo) não dividem a reunião; quando nenhum app volta ao microfone dentro de `GraceSeconds`, a
-   reunião termina no momento em que o app o soltou, e esse intervalo é cortado da gravação (assim a sala,
-   ou o microfone do notebook depois de tirar o fone, não entra na transcrição). Se o app que iniciou a sessão solta o microfone enquanto outro o
-   usa (você saiu de uma reunião no navegador e entrou em outra no Teams), a nova reunião ganha a sua
-   própria sessão após `GraceSeconds`.
+   dispositivo) não dividem a reunião, que termina depois de `GraceSeconds` sem nenhum app no microfone. Com
+   `Trigger.CutAfterRelease` ligado (desligado por padrão), ela termina no momento em que o app o soltou, e
+   esse intervalo é cortado da gravação (assim a sala, ou o microfone do notebook depois de tirar o fone, não
+   entra na transcrição). Se o app que iniciou a sessão solta o microfone enquanto outro o usa (você saiu de
+   uma reunião no navegador e entrou em outra no Teams), a nova reunião ganha a sua própria sessão após `GraceSeconds`.
 2. **Gravação.** Microfone e loopback da saída de áudio viram dois WAV 16 kHz mono com o mesmo relógio,
    gravados direto em `Output.AudioDir` (uma pasta por reunião), onde ficam; nada é movido depois.
    O microfone é o que o app da reunião usa, lido das sessões de áudio dele, mesmo que não seja o padrão do

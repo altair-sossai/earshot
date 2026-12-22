@@ -257,9 +257,9 @@ The items marked ✅ below were checked a second time against the code while thi
 
 ### 2.10 Synchronous waits on the poll thread
 - **Where:** `RecordingEngine.cs` lines 475–484, 555–560, 569–580.
-- **What:** `EndSessionAt` waits up to 3 min and `EndSession` up to 30 s for the live pass, on the poll-loop
-  thread. Nothing is polled meanwhile: a call still going on after a wake-up starts recording late, and the
-  next tick may even see a "sleep gap".
+- **What:** `EndSession` and `EndSessionAt` wait up to 30 s for the live pass to stop, on the poll-loop thread.
+  Nothing is polled meanwhile. (Cutting the tracks, which may wait 3 min for a diarization window, is done in the
+  queue.)
 - **Severity:** low–medium. **Confidence:** sure about the waits.
 
 ### 2.11 Configuration edge cases that throw `NullReferenceException`

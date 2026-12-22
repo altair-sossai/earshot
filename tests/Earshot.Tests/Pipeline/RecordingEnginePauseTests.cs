@@ -43,6 +43,7 @@ public class RecordingEnginePauseTests
         using var temp = new TempDirectory();
         var options = Options(temp);
         options.Trigger.GraceSeconds = 15;
+        options.Trigger.CutAfterRelease = true;
         var mic = new FakeMicSource { Active = [TestApps.Zoom] };
         var time = new JumpingTime();
         var engine = new RecordingEngine(options, mic, () => new FakeRecorder(elapsed: () => TimeSpan.FromMinutes(5)), () => ScriptedTranscriber.Meeting(), time);
@@ -65,11 +66,39 @@ public class RecordingEnginePauseTests
     }
 
     [Fact]
+    public async Task The_grace_period_stays_in_the_recording_by_default()
+    {
+        using var temp = new TempDirectory();
+        var options = Options(temp);
+        options.Trigger.GraceSeconds = 15;
+        var mic = new FakeMicSource { Active = [TestApps.Zoom] };
+        var time = new JumpingTime();
+        var engine = new RecordingEngine(options, mic, () => new FakeRecorder(elapsed: () => TimeSpan.FromMinutes(5)), () => ScriptedTranscriber.Meeting(), time);
+        await using var harness = Start(engine, mic);
+
+        await harness.WaitUntil(() => engine.Status.State == EngineState.Recording);
+        await harness.WaitForPolls(1);
+        var released = time.GetLocalNow();
+        harness.EndMeeting();
+        await harness.WaitForPolls(1);
+
+        time.Offset = TimeSpan.FromSeconds(20);
+        await harness.NextTranscriptAsync();
+
+        var meeting = new SessionStore(options.Output.AudioDir).All().Single(s => s.Status == SessionStatus.Done);
+        Assert.True(meeting.EndedAt >= released.AddSeconds(15), $"ended {meeting.EndedAt}, released at {released}");
+        Assert.Null(meeting.CutTo);
+
+        await harness.StopAsync();
+    }
+
+    [Fact]
     public async Task The_next_meeting_is_recorded_while_the_one_before_waits_to_be_cut()
     {
         using var temp = new TempDirectory();
         var options = Options(temp);
         options.Trigger.GraceSeconds = 15;
+        options.Trigger.CutAfterRelease = true;
         options.Transcription.Diarization = true;
         var mic = new FakeMicSource { Active = [TestApps.Zoom] };
         var time = new JumpingTime();

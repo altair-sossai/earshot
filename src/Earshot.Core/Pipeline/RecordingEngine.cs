@@ -308,7 +308,15 @@ public sealed partial class RecordingEngine
                     break;
                 case MicActivityEvent.Ended:
                     Log.Info("Microphone released. Ending session.");
-                    EndSessionAtRelease(tracker.ReleasedAt, now);
+                    if (trigger.CutAfterRelease)
+                    {
+                        EndSessionAtRelease(tracker.ReleasedAt, now);
+                    }
+                    else
+                    {
+                        EndSession(discardIfShort: true);
+                    }
+
                     break;
                 case MicActivityEvent.Switched:
                     Log.Info($"Microphone now in use by '{tracker.CurrentApp}' only. Ending the session and starting a new one.");
@@ -637,7 +645,8 @@ public sealed partial class RecordingEngine
     /// <summary>
     /// The meeting app let go of the microphone and did not take it back within the grace period: the meeting ended
     /// when it let go. Cut the grace period off the tracks, so what the microphone and speakers picked up after the
-    /// call (the room, or the laptop's own microphone once a headset is taken off) is not transcribed.
+    /// call (the room, or the laptop's own microphone once a headset is taken off) is not transcribed. Only with
+    /// <see cref="TriggerOptions.CutAfterRelease"/>.
     /// </summary>
     /// <remarks>
     /// A tail shorter than <see cref="MinCutAfterRelease"/> (a grace period of a few seconds, or none) is kept: it is

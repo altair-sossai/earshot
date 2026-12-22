@@ -445,7 +445,8 @@ private void EndSession(bool discardIfShort)
   `_current = null` e o estado de volta para `Listening`. Só um chamador pode ganhar: uma pausa, um descarte e o
   loop podem disputar, e os outros recebem `null`.
 - `EndedAt` é "agora". Repare que inclui os 20 s de tolerância (as faixas também: o gravador ainda estava
-  rodando).
+  rodando). Com `Trigger.CutAfterRelease` ligado (desligado por padrão), roda o `EndSessionAtRelease`: `EndedAt` é
+  quando o microfone foi solto, e `CutTo` diz à fila para cortar as faixas ali.
 - `ReleaseLive()` para a passada ao vivo (o modelo Whisper dela é descarregado); uma janela de diarização já em
   andamento é deixada terminar em segundo plano.
 - `Finish` ou **apaga** a sessão (mais curta que `MinSessionSeconds` = 60 s e sem capturas de tela: um teste de
@@ -846,8 +847,8 @@ private void EndSessionAfterSleep(DateTimeOffset now)
 }
 ```
 
-`EndSessionAt` encerra a reunião **no último tick antes do intervalo**, espera (até 3 min) que uma janela de
-diarização solte o arquivo e corta cada faixa de volta ao tamanho gravado naquele tick (`WavFile.Truncate`). Se o
+`EndSessionAt` encerra a reunião **no último tick antes do intervalo** e anota em `CutTo` o tamanho gravado naquele
+tick; a fila corta cada faixa nesse tamanho antes da transcrição (`WavFile.Truncate`). Se o
 app de reunião ainda segurar o microfone depois de acordar, o próximo tick inicia uma nova sessão. O commit relata
 o teste real: "freezing a recording Earshot for 90 s: the first meeting ended at the freeze with 22 s of audio,
 and a second one recorded the rest" (congelando um Earshot que gravava por 90 s: a primeira reunião terminou no

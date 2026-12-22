@@ -841,13 +841,14 @@ Two tasks, because a live transcription holds two kinds of resources (commit `5c
 | Caller | Waits for | Why |
 |---|---|---|
 | `EndSession(discardIfShort: true)` | `Stopped` (30 s) | The meeting may be deleted as too short: Whisper must let go of its files first. |
-| `EndSessionAt` (sleep) | `Released` (3 min) | Cutting the track needs it to itself, so it also waits for a diarization window. |
+| `EndSessionAt` (sleep, `Trigger.CutAfterRelease`) | `Stopped` (30 s) | As above. The tracks are cut later, in the queue. |
 | `DiscardCurrentSession` | `Stopped`, then deletes again after `Released` | The files are deleted now; a window still being diarized keeps the track open and then saves its cache, so the folder is deleted once more when it ends. |
 | `TranscribeQueuedAsync` | `StopLive()` (await) | One Whisper model at a time. |
+| `TranscribeQueuedAsync`, a session with `CutTo` | `Released` (3 min, await) | Cutting the tracks needs them to itself, so it also waits for a diarization window (`WaitForTracksAsync`). |
 
-> ⚠️ **Watch out.** These waits are synchronous (`Task.Wait`) and happen on the poll loop's thread. While
-> `EndSessionAt` waits for a diarization window (up to 3 minutes), the loop does not poll: a call still
-> going after a wake-up starts its new session only after the wait.
+> ⚠️ **Watch out.** The first three waits are synchronous (`Task.Wait`) and happen on the poll loop's thread, so
+> they are short. The long one (a diarization window, up to 3 minutes) is in the queue: the next meeting is
+> noticed meanwhile (test `The_next_meeting_is_recorded_while_the_one_before_waits_to_be_cut`).
 
 ### Sleep and hibernation
 
@@ -898,26 +899,11 @@ private void EndSessionAt(DateTimeOffset endedAt, TimeSpan recorded)
     }
 
     session.EndedAt = endedAt;
-    var (_, released) = ReleaseLive();
+    session.CutTo = recorded;
+    var (stopped, _) = ReleaseLive();
 
-    // Cutting needs the track to itself, so it also waits for a window being diarized (a minute or so at most).
-    WaitForLive(released, TimeSpan.FromMinutes(3));
-    foreach (var track in session.Tracks)
-    {
-        var path = session.TrackPath(track);
-        try
-        {
-            if (File.Exists(path) && WavFile.Truncate(path, recorded))
-            {
-                Log.Info($"Cut {session.Id}/{track.FileName} to {recorded:hh\\:mm\\:ss} (silence of the pause removed).");
-            }
-        }
-        catch (IOException ex)
-        {
-            Log.Warning($"Could not cut the pause from {session.Id}/{track.FileName}: {ex.Message}");
-        }
-    }
-
+    // The meeting may be deleted: let the live transcription let go of its files first.
+    WaitForLive(stopped);
     Finish(session, discardIfShort: true);
 }
 ```
@@ -935,7 +921,7 @@ sequenceDiagram
     Note over Loop,Rec: Lid closed 45 min: process frozen
     Loop->>Loop: tick at 15:05:02: gap > 60 s
     Loop->>Rec: DetachCurrent (Stop, Dispose)
-    Loop->>Disk: EndedAt = 14:20:00, WavFile.Truncate(me.wav / others.wav, 20:00)
+    Loop->>Disk: EndedAt = 14:20:00, CutTo = 20:00 (the queue cuts the tracks)
     Loop->>Loop: Finish -> queue for transcription
     Loop->>Loop: tracker.Update: app still holds mic, None
     Loop->>Rec: StartSession: new meeting from 15:05:02
@@ -1259,6 +1245,11 @@ private async Task<string?> TranscribeQueuedAsync(SessionInfo session, Cancellat
     {
         // One model at a time: stop transcribing the meeting being recorded (it resumes afterwards).
         await StopLive();
+        if (session.CutTo is not null)
+        {
+            await WaitForTracksAsync(cancellationToken);
+        }
+
         var path = await _transcriber.TranscribeAsync(
             session, writeWhenEmpty: !session.Continuous, new InlineProgress<TranscriptionProgress>(OnProgress), cancellationToken);
         if (path is not null)
@@ -1439,6 +1430,7 @@ naming policy):
   "Title": "Sprint Review",
   "StartedAt": "2026-12-05T14:00:00-03:00",
   "EndedAt": "2026-12-05T14:42:10-03:00",
+  "CutTo": null,
   "Status": "Done",
   "Attempts": 1,
   "Continuous": false,
@@ -1458,6 +1450,7 @@ naming policy):
 | `Id`, `App`, `StartedAt`, `Continuous` | `init`: fixed at creation. |
 | `Title` | Meeting name from the window, or null. |
 | `EndedAt` | Null while recording. |
+| `CutTo` | How much of the tracks is the meeting, or null (all of it). Saved, so a meeting is cut even when Earshot restarts before transcribing it. |
 | `Status`, `Attempts`, `Error` | Queue state. |
 | `Tracks` | `SessionTrack(Kind, FileName)`: `TrackKind.Me` / `Others` and the WAV name. |
 | `Screenshots` | `SessionScreenshot(Offset, FileName, Window)`. |
@@ -1519,12 +1512,20 @@ The attempt is **counted and saved before any work**. That is what makes the cra
     try
     {
         var tracks = session.Tracks.Where(t => File.Exists(session.TrackPath(t))).ToList();
+        if (session.CutTo is { } length)
+        {
+            CutTracks(session, tracks, length);
+        }
+
         if (!options.Transcription.Enabled)
         {
             SaveRecordingOnly(session, tracks, progress);
             return null;
         }
 ```
+
+With `CutTo` set, `CutTracks` first cuts each track to it (`WavFile.Truncate`); one that cannot be cut is logged
+and transcribed whole.
 
 Only tracks whose file exists (a missing loopback is tolerated). Record-only mode (commit `8873025`) skips
 Whisper entirely: `SaveRecordingOnly` repairs the WAV headers, exports `Output.TranscriptAudio` into the
@@ -1961,6 +1962,7 @@ All in [`EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotO
 | `Trigger.PollSeconds` | `2` | 1–60 | restart | Period of the poll loop (and so the sleep check's resolution). |
 | `Trigger.StartSeconds` | `0` | 0–600 | live (tracker reconfigured) | Delay before an app's microphone use starts a session. |
 | `Trigger.GraceSeconds` | `20` | 0–600 | live | How long the microphone must be free before `Ended` / `Switched`. |
+| `Trigger.CutAfterRelease` | `false` | — | live | `Ended` ends the meeting where the app let go of the microphone (`EndSessionAtRelease`) and its tracks are cut there; off, the grace period stays in the recording. |
 | `Trigger.MinSessionSeconds` | `60` | ≥ 0 | live | `Finish` discards shorter sessions without screenshots. |
 | `Trigger.IgnoredApps` / `OnlyApps` | dictation tools / empty | — | live | Tracker filters. |
 | `Trigger.ChunkMinutes` | `15` | 1–240 | restart | Continuous chunk length. |
@@ -1990,7 +1992,7 @@ ran. `JumpingTime` is a `TimeProvider` whose `Offset` can jump forward (sleep, p
 |---|---|
 | `RecordingEngineLifecycleTests` | Records while the microphone is used and writes a merged transcript; kept audio is linked; switching apps gives two transcripts; screenshots go to the transcripts folder and keep short meetings; short sessions are discarded; stopping mid-recording leaves the session pending; continuous mode records without the trigger and does not block updates (`IsBusy` false); the transcript is named after the meeting window; recorder failures are reported without crashing. |
 | `RecordingEngineRetryTests` | Crash recovery; the crash-loop guard (no Whisper call, `Failed` on disk, in `Status.Failed`, not busy); `RetryFailed` transcribes again with fresh attempts. |
-| `RecordingEnginePauseTests` | Sleep cut and restart; discarding deletes and blocks until the next meeting; pause keeps the earlier part, persists across a restart, resume deletes `pause.json`; a timed pause ends by itself. |
+| `RecordingEnginePauseTests` | Sleep cut and restart; the end of a meeting is cut at the microphone's release only with `CutAfterRelease`, before the transcription, and the next meeting is recorded meanwhile; discarding deletes and blocks until the next meeting; pause keeps the earlier part, persists across a restart, resume deletes `pause.json`; a timed pause ends by itself. |
 | `RecordingEngineLiveTranscriptionTests` | Live passes start at 2 minutes, repeat every 2 minutes, the live model is disposed before the final pass; no live pass when turned off, too short, or in record-only mode. |
 | `RecordingEngineCompanionTests` | With a companion's pace, live passes start at its `FirstPass` (not after 2 minutes) and repeat at its interval, even with `WhileRecording` off, and the companion hears each pass, the end of the recording and the transcript; a `null` pace keeps the engine's own; a companion that throws never stops the recording or the transcript. |
 | `RecordingEngineMicrophoneTests` | Records from the meeting app's microphone and (with `Audio.FollowAppOutput` on) output; follows each to another one without a new session; with the option off, the output stays the Windows default. |

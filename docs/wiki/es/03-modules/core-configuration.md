@@ -193,6 +193,7 @@ del código, no de una prueba.
 | `PollSeconds` | `int` | `2` | Cada cuánto se consultan los usuarios del micrófono | 1–60 | **reinicio** |
 | `StartSeconds` | `int` | `0` | Una aplicación debe usar el micrófono durante este tiempo antes de que empiece una sesión | 0–600 | sí |
 | `GraceSeconds` | `int` | `20` | Una sesión termina después de que el micrófono quede libre durante este tiempo | 0–600 | sí |
+| `CutAfterRelease` | `bool` | `false` | Recortar de la grabación lo grabado después de que la app soltara el micrófono | — | sí |
 | `MinSessionSeconds` | `int` | `60` | Las sesiones más cortas se descartan | `>= 0` | sí |
 | `IgnoredApps` | `List<string>` | `["earshot", "handy", "typeless", "SpeechUXWiz", "WindowsSoundRecorder", "VoiceRecorder"]` | Aplicaciones cuyo uso del micrófono nunca inicia una sesión | — | sí |
 | `OnlyApps` | `List<string>` | `[]` | Cuando no está vacía, solo estas aplicaciones inician una sesión | — | sí |

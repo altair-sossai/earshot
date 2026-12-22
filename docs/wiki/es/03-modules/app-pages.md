@@ -700,6 +700,7 @@ Archivos: [`ViewModels/RecordingViewModel.cs`](../../../../src/Earshot.App/ViewM
 | `StartWithWindows` | No está en `config.json`: la entrada `Run` de HKCU (`StartupRegistration.Enable(cli)` / `Disable()`), que se vuelve a leer después de cada cambio | Interruptor, deshabilitado cuando `CliAvailable` es false |
 | `TriggerMode` | `Trigger.Mode` (`MicActivity` / `Continuous`): **solo con reinicio** | Combo box |
 | `StartSeconds`, `GraceSeconds`, `MinSessionSeconds` | `Trigger.*` (convertidos a `int`) | `NumericUpDown` 0–600, 0–600, 0–3600 de 5 en 5 |
+| `CutAfterRelease` | `Trigger.CutAfterRelease` | Interruptor "Dejar esta espera fuera de la grabación" (`recording.cut`), justo debajo de *Esperar antes de terminar*, la espera a la que se refiere |
 | `IgnoredApps` | `Trigger.IgnoredApps`, mostrado como `"a, b"`, separado por `,` `;` o salto de línea (`Split`) | Cuadro de texto |
 | `Microphone` | `Audio.MicDevice` (`null` = el micrófono de la app de reunión, si no el predeterminado de Windows) | Combo box de `Microphones` |
 | `CaptureSystemAudio` | `Audio.CaptureSystemAudio` | Interruptor |
@@ -1372,7 +1373,7 @@ están en [Configuración del núcleo](core-configuration.md). Mapa de página �
 
 | Página | Claves de `config.json` |
 |---|---|
-| Grabación | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Audio.FollowAppOutput`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ la entrada `Run` del registro) |
+| Grabación | `Trigger.Mode`*, `Trigger.StartSeconds`, `Trigger.GraceSeconds`, `Trigger.CutAfterRelease`, `Trigger.MinSessionSeconds`, `Trigger.IgnoredApps`, `Audio.MicDevice`, `Audio.CaptureSystemAudio`, `Audio.FollowAppOutput`, `Screenshots.Enabled`*, `Screenshots.Hotkey`*, `Screenshots.Sound`* (+ la entrada `Run` del registro) |
 | Transcripción | `Transcription.Enabled`, `.Language`, `.WhileRecording`, `.Vocabulary`, `.InitialPrompt`, `.FilterHallucinations`, `.RemoveEcho`, `Model.UseVad` |
 | Modelos | `Model.Name`, `Model.Path` (se borra), `Model.UseGpu` |
 | Personas | `Transcription.Diarization`, `.Speakers`, `.DiarizationThreshold`, `.DiarizeMicrophone`, `.VoiceThreshold`, `Output.MeLabel`, `.OthersLabel`, `.SpeakerLabelTemplate` |

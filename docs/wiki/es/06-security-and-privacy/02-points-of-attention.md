@@ -266,9 +266,9 @@ Los puntos marcados con ✅ se comprobaron por segunda vez contra el código mie
 
 ### 2.10 Esperas síncronas en el thread de sondeo
 - **Dónde:** `RecordingEngine.cs` líneas 475–484, 555–560, 569–580.
-- **Qué:** `EndSessionAt` espera hasta 3 min y `EndSession` hasta 30 s a la pasada en vivo, en el thread del
-  bucle de sondeo. Mientras tanto no se sondea nada: una llamada que sigue en curso después de despertar empieza a
-  grabarse tarde, y el siguiente tick puede incluso ver un "intervalo de suspensión".
+- **Qué:** `EndSession` y `EndSessionAt` esperan hasta 30 s a que pare la pasada en vivo, en el thread del bucle de
+  sondeo. Mientras tanto no se sondea nada. (Recortar las pistas, que puede esperar 3 min a una ventana de diarización,
+  se hace en la cola.)
 - **Gravedad:** baja–media. **Confianza:** segura sobre las esperas.
 
 ### 2.11 Casos límite de configuración que lanzan `NullReferenceException`

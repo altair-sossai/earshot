@@ -25,7 +25,7 @@ Pieces outside the folder that take part in the same feature:
 |---|---|---|
 | `RecordingEngine.MicActivityLoopAsync` | [`Pipeline/RecordingEngine.cs`](../../../../src/Earshot.Core/Pipeline/RecordingEngine.cs) | The loop that polls the sources every `PollSeconds`, feeds the tracker and reacts to its events. See [Pipeline](core-pipeline.md). |
 | `RunCommand` | [`Cli/Commands/RunCommand.cs`](../../../../src/Earshot.Cli/Commands/RunCommand.cs) | Builds the real sources: `new CompositeMicUsageSource(new AudioSessionMicUsageSource(readOutputs), new RegistryMicUsageSource())` and `new WindowTitleSource()`. `readOutputs` is `options.Audio is { FollowAppOutput: true, CaptureSystemAudio: true }` with an empty `SystemDevice`, read on every poll. |
-| `TriggerOptions` | [`Configuration/EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotOptions.cs) | `Mode`, `PollSeconds`, `StartSeconds`, `GraceSeconds`, `MinSessionSeconds`, `IgnoredApps`, `OnlyApps`. |
+| `TriggerOptions` | [`Configuration/EarshotOptions.cs`](../../../../src/Earshot.Core/Configuration/EarshotOptions.cs) | `Mode`, `PollSeconds`, `StartSeconds`, `GraceSeconds`, `CutAfterRelease`, `MinSessionSeconds`, `IgnoredApps`, `OnlyApps`. |
 | `FileNameTemplate` | [`Configuration/FileNameTemplate.cs`](../../../../src/Earshot.Core/Configuration/FileNameTemplate.cs) | Turns the meeting title into the `{title}` part of the file name with `MeetingTitle.Slug`. |
 | `TranscriptWriter` | [`Output/TranscriptWriter.cs`](../../../../src/Earshot.Core/Output/TranscriptWriter.cs) | Writes `title:` in the transcript's front matter. |
 | `DualTrackRecorder` | [`Audio/DualTrackRecorder.cs`](../../../../src/Earshot.Core/Audio/DualTrackRecorder.cs) | Records from the devices Detection found (`MicUsage.DeviceId` for the microphone; with `Audio.FollowAppOutput` on, the output the tracker picks from `MicUsage.OutputDeviceIds` / `SoundingOutputDeviceIds` for the loopback). See [Audio](core-audio.md). |
@@ -611,6 +611,7 @@ public enum MicActivityEvent
 | `CurrentOutputDeviceId` | The output that app plays the other participants on, kept up to date (`PickOutput`); the last one is kept while the app plays nowhere. Always null with `Audio.FollowAppOutput` off, since the outputs are not read. |
 | `OutputSettle` (static, 5 s) | How long the app must make sound only on another of the outputs it plays on before the recording moves there: a notification on the speakers during a quiet moment of the call does not move it. |
 | `_outputCandidate`, `_outputCandidateSince` | The other output the app sounds on, and since when (for `OutputSettle`). Reset when a session starts, switches or ends. |
+| `ReleasedAt` | When the microphone was last held, set only with `Ended` (null otherwise): the engine ends the meeting there with `Trigger.CutAfterRelease` on. |
 
 `Configure(...)` replaces the filters, grace and start delay. The engine calls it when the configuration file
 changed (`LiveConfig` swaps the `Trigger` section; the loop notices with `ReferenceEquals(trigger, _options.Trigger)`).
@@ -1285,6 +1286,7 @@ The engine's `SampleTitle` stores the best name in `session.Title` (and saves `s
 | `Trigger.PollSeconds` | 2 | 1–60 | How often the sources are read (the `PeriodicTimer` period). | Restart only |
 | `Trigger.StartSeconds` | 0 | 0–600 | Start delay; the first seconds of a meeting are not recorded. | Next session |
 | `Trigger.GraceSeconds` | 20 | 0–600 | Release time before `Ended`; absence of the session app before `Switched`. | Next poll |
+| `Trigger.CutAfterRelease` | false | — | `Ended` ends the meeting at `ReleasedAt` instead of now. | Next poll |
 | `Trigger.MinSessionSeconds` | 60 | ≥ 0 | Shorter sessions without screenshots are deleted (engine). | Next session end |
 | `Trigger.IgnoredApps` | `earshot, handy, typeless, SpeechUXWiz, WindowsSoundRecorder, VoiceRecorder` | — | Word-start patterns on app name or key. | Next poll |
 | `Trigger.OnlyApps` | empty | — | When set, only these apps start sessions. | Next poll |
