@@ -77,7 +77,7 @@ public sealed class ViewsTests(WpfApp app) : IClassFixture<WpfApp>, IDisposable
         Assert.Equal("Sprint planning", meeting.Title); // the subject from the agent's summary
         Assert.Equal(["Braskem", "Progress Tracker"], meeting.Tags);
         Assert.Equal("Ana, Bob", meeting.PeopleText);
-        Assert.Contains("teams: Planning", meeting.Detail, StringComparison.Ordinal);
+        Assert.Contains("Microsoft Teams: Planning", meeting.Detail, StringComparison.Ordinal);
     });
 
     [Theory]

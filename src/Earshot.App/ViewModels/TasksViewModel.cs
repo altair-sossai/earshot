@@ -6,6 +6,7 @@ using Earshot.App.Localization;
 using Earshot.App.Services;
 using Earshot.Core.Configuration;
 using Earshot.Core.Details;
+using Earshot.Core.Detection;
 using Earshot.Core.Pipeline;
 using Earshot.Core.TaskDetection;
 
@@ -150,7 +151,7 @@ public sealed partial class TaskMeeting : ObservableObject
 
     public bool IsLive => File.State != TaskFileState.Done;
 
-    public string Title => string.IsNullOrWhiteSpace(File.Title) ? File.App : File.Title;
+    public string Title => string.IsNullOrWhiteSpace(File.Title) ? AppNames.Display(File.App) : File.Title;
 
     /// <summary>"Now, 3 tasks" / "Dec 9, 09:00 · 2 tasks".</summary>
     public string Subtitle

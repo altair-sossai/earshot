@@ -34,9 +34,9 @@ public class TrayIconTests
     {
         var look = TrayIcon.Describe(Status(EngineState.Recording, transcribing: "x", progress: 0.5) with { CurrentApp = "ms-teams", RecordingSeconds = 65 });
         Assert.Equal(TrayBadge.Recording, look.Badge);
-        Assert.StartsWith("Earshot - recording ms-teams (01:05); transcribing 50", look.Text, StringComparison.Ordinal);
+        Assert.StartsWith("Earshot - recording Microsoft Teams (01:05); transcribing 50", look.Text, StringComparison.Ordinal);
 
-        Assert.Equal("Earshot - recording ms-teams (01:05)",
+        Assert.Equal("Earshot - recording Microsoft Teams (01:05)",
             TrayIcon.Describe(Status(EngineState.Recording) with { CurrentApp = "ms-teams", RecordingSeconds = 65 }).Text);
     }
 
@@ -142,7 +142,7 @@ public class TrayIconTests
         var notices = TrayIcon.Notices(listening, now);
 
         Assert.Equal(["Recording started", "Transcript ready"], notices.Select(n => n.Title));
-        Assert.Equal("ms-teams is using the microphone. Earshot is recording this meeting.", notices[0].Text);
+        Assert.Equal("Microsoft Teams is using the microphone. Earshot is recording this meeting.", notices[0].Text);
         Assert.Null(notices[0].File);
         Assert.Equal("1505-ms-teams.md (click to open)", notices[1].Text);
         Assert.Equal(@"C:\t\1505-ms-teams.md", notices[1].File); // clicking the balloon opens it
@@ -161,7 +161,7 @@ public class TrayIconTests
         var notice = Assert.Single(TrayIcon.Notices(before, Status(EngineState.Listening) with { Failed = [first, second], LastError = "disk full" }));
 
         Assert.Equal("Transcription failed", notice.Title);
-        Assert.Contains($"{second.StartedAt:dd/MM HH:mm} (chrome)", notice.Text, StringComparison.Ordinal);
+        Assert.Contains($"{second.StartedAt:dd/MM HH:mm} (Google Chrome)", notice.Text, StringComparison.Ordinal);
         Assert.Equal(System.Windows.Forms.ToolTipIcon.Error, notice.Kind);
 
         // Fewer failures (one was retried) say nothing of themselves; a new problem is announced as a warning, once.

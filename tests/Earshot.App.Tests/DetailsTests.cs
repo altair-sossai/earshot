@@ -47,13 +47,13 @@ public sealed class DetailsTests : IDisposable
         Assert.Null(plain.DetailsSource);
 
         Assert.Equal("Status da SEFIN", described.Title);
-        Assert.Contains("teams: Daily", described.Detail, StringComparison.Ordinal);
+        Assert.Contains("Microsoft Teams: Daily", described.Detail, StringComparison.Ordinal);
         Assert.Equal(("Resumo.", "Bruna"), (described.About, described.PeopleText));
         Assert.Contains("qwen3.5-4b", described.DetailsSource, StringComparison.Ordinal);
         Assert.Contains("Resumo.", described.ToString(), StringComparison.Ordinal);
 
         Assert.Equal("Status da SEFIN", untitled.Title);
-        Assert.Contains("teams", untitled.Detail, StringComparison.Ordinal);
+        Assert.Contains("Microsoft Teams", untitled.Detail, StringComparison.Ordinal);
     }
 
     [Fact]
