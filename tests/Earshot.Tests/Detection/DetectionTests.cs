@@ -167,6 +167,24 @@ public class MicActivityTrackerTests
     }
 
     [Fact]
+    public void Ending_reports_when_the_mic_was_released_not_when_the_grace_period_ran_out()
+    {
+        var tracker = Create();
+
+        tracker.Update(T0, [Teams]);
+        tracker.Update(T0.AddSeconds(30), [Teams]);
+        Assert.Null(tracker.ReleasedAt);
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(32), []));
+        Assert.Null(tracker.ReleasedAt);
+
+        Assert.Equal(MicActivityEvent.Ended, tracker.Update(T0.AddSeconds(52), []));
+        Assert.Equal(T0.AddSeconds(30), tracker.ReleasedAt);
+
+        Assert.Equal(MicActivityEvent.None, tracker.Update(T0.AddSeconds(54), []));
+        Assert.Null(tracker.ReleasedAt); // only with the Ended event
+    }
+
+    [Fact]
     public void Short_mic_drops_do_not_split_the_session()
     {
         var tracker = Create();

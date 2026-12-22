@@ -69,6 +69,12 @@ public sealed class MicActivityTracker
     /// </summary>
     public string? CurrentOutputDeviceId { get; private set; }
 
+    /// <summary>
+    /// When the microphone was last held before <see cref="MicActivityEvent.Ended"/>: set with that event, null
+    /// otherwise. The meeting ended there, not a grace period later.
+    /// </summary>
+    public DateTimeOffset? ReleasedAt { get; private set; }
+
     public bool IsRelevant(MicUsage usage)
     {
         if (_ownExecutable is not null && usage.ExecutablePath is { } path &&
@@ -87,6 +93,7 @@ public sealed class MicActivityTracker
 
     public MicActivityEvent Update(DateTimeOffset now, IReadOnlyList<MicUsage> active)
     {
+        ReleasedAt = null;
         var relevant = active.Where(IsRelevant).ToList();
 
         if (relevant.Count > 0)
@@ -137,6 +144,7 @@ public sealed class MicActivityTracker
         _firstSeen = null; // released before the start delay: a mic test, not a meeting
         if (IsActive && _lastSeen is { } lastSeen && now - lastSeen >= _grace)
         {
+            ReleasedAt = lastSeen;
             IsActive = false;
             CurrentApp = null;
             CurrentUsage = null;
