@@ -46,7 +46,7 @@ internal static class Dashboard
         var grid = new Grid().AddColumn(new GridColumn().NoWrap().PadRight(2)).AddColumn();
         var state = status.State switch
         {
-            EngineState.Recording => $"[red bold]● Recording[/] {Markup.Escape(status.CurrentApp ?? "")} [bold]{Durations.Short(status.RecordingElapsed)}[/]",
+            EngineState.Recording => $"[red bold]● Recording[/] {Markup.Escape(AppNames.Display(status.CurrentApp))} [bold]{Durations.Short(status.RecordingElapsed)}[/]",
             EngineState.Listening => status.Mode == TriggerMode.MicActivity
                 ? "[green]● Listening[/] [grey](waiting for an app to use the microphone)[/]"
                 : "[green]● Listening[/]",
@@ -110,7 +110,7 @@ internal static class Dashboard
 
         foreach (var entry in queue)
         {
-            var meeting = Markup.Escape($"{When(entry.StartedAt, now)}  {entry.App}");
+            var meeting = Markup.Escape($"{When(entry.StartedAt, now)}  {AppNames.Display(entry.App)}");
             var audio = entry.AudioSeconds > 0 ? Durations.Short(entry.Audio) : "";
             if (entry.Phase == TranscriptionPhase.Waiting)
             {

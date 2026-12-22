@@ -13,6 +13,7 @@ src/Earshot.Core/Detection/
 ├── RegistryMicUsageSource.cs       ← quién usa el micrófono, según el ConsentStore de privacidad del registro
 ├── MicActivityTracker.cs           ← máquina de estados pura: instantáneas → Started / Ended / Switched (retraso de inicio, gracia, filtros)
 ├── WindowTitleSource.cs            ← títulos de las ventanas visibles del ejecutable de la aplicación de reuniones (+ IMeetingTitleSource)
+├── AppNames.cs                     ← los nombres con los que se conocen las aplicaciones ("ms-teams" → "Microsoft Teams"), para lo que Earshot muestra; los archivos, la búsqueda y el servidor MCP conservan el nombre corto
 └── MeetingTitle.cs                 ← título de ventana → nombre de la reunión ("Sprint Review | Microsoft Teams" → "Sprint Review"), slug para nombres de archivo
 
 src/Earshot.Core/Pipeline/

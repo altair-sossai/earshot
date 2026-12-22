@@ -346,7 +346,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             var open = file.Tasks.Count(t => t.State == TaskState.New);
             if (options.TaskDetection.Notify != "off" && open > 0)
             {
-                trayIcon?.ShowForPage("Tasks from the meeting", $"{open} task(s) detected in {file.Title ?? file.App}, waiting for you.", "tasks");
+                trayIcon?.ShowForPage("Tasks from the meeting", $"{open} task(s) detected in {file.Title ?? AppNames.Display(file.App)}, waiting for you.", "tasks");
             }
         };
 
