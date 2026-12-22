@@ -94,6 +94,18 @@ public class SessionHookTests
         Assert.False(info.Environment.ContainsKey(SessionHook.AudioOthersVariable));
     }
 
+    [Theory]
+    [InlineData("Daily & exit /b 7")]
+    [InlineData("Daily\" & exit /b 7 & rem \"")]
+    public async Task A_title_with_a_command_in_it_runs_nothing(string title)
+    {
+        var session = Session();
+        session.Title = title;
+
+        Assert.Equal(0, await SessionHook.RunAsync("echo %EARSHOT_TITLE%", session, null, CancellationToken.None));
+        Assert.Equal(0, await SessionHook.RunAsync("echo \"%EARSHOT_TITLE%\"", session, null, CancellationToken.None));
+    }
+
     [Fact]
     public void Without_transcription_passes_the_audio_saved_in_the_session_folder()
     {

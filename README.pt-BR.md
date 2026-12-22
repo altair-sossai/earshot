@@ -624,7 +624,9 @@ Para entregar cada reunião a outra ferramenta, `Output.OnSessionComplete` é um
 (oculto, pelo `cmd.exe`) quando a reunião termina: a transcrição foi escrita, ou o áudio foi salvo quando
 `Transcription.Enabled` é `false`. Os detalhes chegam em variáveis de ambiente (`EARSHOT_SESSION_ID`,
 `EARSHOT_SESSION_DIR`, `EARSHOT_TRANSCRIPT`, `EARSHOT_APP`, `EARSHOT_STARTED_AT`, `EARSHOT_ENDED_AT`,
-`EARSHOT_DURATION_SECONDS`, `EARSHOT_TITLE`, `EARSHOT_AUDIO`, `EARSHOT_AUDIO_ME`, `EARSHOT_AUDIO_OTHERS`); veja a
+`EARSHOT_DURATION_SECONDS`, `EARSHOT_TITLE`, `EARSHOT_AUDIO`, `EARSHOT_AUDIO_ME`, `EARSHOT_AUDIO_OTHERS`). Quem cria a
+reunião escolhe o título, então em `EARSHOT_TITLE` os caracteres que o `cmd.exe` interpreta viram espaços; leia-o dentro
+do seu script e trate-o como texto, nunca como código. Veja a
 [tabela no README em inglês](README.md#handing-a-meeting-to-another-tool). Com `Transcription.Enabled = false`
 o Earshot só grava: os arquivos de `Output.TranscriptAudio` ficam na pasta da sessão (`meeting.me.mp3`...)
 para outra máquina transcrever, e nenhum modelo é necessário. `Trigger.StartSeconds` (padrão `0`) só inicia a

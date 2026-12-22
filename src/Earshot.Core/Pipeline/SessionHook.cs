@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Earshot.Core.Audio;
 using Earshot.Core.Configuration;
+using Earshot.Core.Detection;
 using Earshot.Core.Diagnostics;
 
 namespace Earshot.Core.Pipeline;
@@ -48,7 +49,7 @@ public static class SessionHook
         info.Environment[EndedAtVariable] = endedAt.ToString("O", CultureInfo.InvariantCulture);
         info.Environment[DurationVariable] = ((long)Math.Max(0, (endedAt - session.StartedAt).TotalSeconds)).ToString(CultureInfo.InvariantCulture);
         Set(info, TranscriptVariable, transcriptPath);
-        Set(info, TitleVariable, session.Title);
+        Set(info, TitleVariable, MeetingTitle.ForCommandLine(session.Title));
 
         // The audio saved next to the transcript, or in the session folder when transcription is off.
         var audioBase = string.IsNullOrEmpty(transcriptPath)

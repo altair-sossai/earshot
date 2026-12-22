@@ -482,6 +482,16 @@ public class MeetingTitleTests
     [InlineData(null, "")]
     public void Slugs_are_safe_file_names(string? title, string expected) => Assert.Equal(expected, MeetingTitle.Slug(title));
 
+    [Theory]
+    [InlineData("Reunião: Sprint Review - Q1", "Reunião: Sprint Review - Q1")]
+    [InlineData("Daily & calc", "Daily calc")]
+    [InlineData("Daily\" & calc & rem \"", "Daily calc rem")]
+    [InlineData("a|b<c>d^e%PATH%!f!(g)\r\nh", "a b c d e PATH f g h")]
+    [InlineData("&&", "")]
+    [InlineData(null, null)]
+    public void Titles_for_a_command_line_carry_nothing_cmd_acts_on(string? title, string? expected) =>
+        Assert.Equal(expected, MeetingTitle.ForCommandLine(title));
+
     [Fact]
     public void Long_titles_are_cut_at_a_word()
     {

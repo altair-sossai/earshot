@@ -140,6 +140,16 @@ public static partial class MeetingTitle
         return slug;
     }
 
+    /// <summary>
+    /// The title without the characters cmd.exe acts on, each run of them a space: whoever creates the meeting chooses
+    /// its title, and "Daily & calc" must not run anything where a command line uses it.
+    /// </summary>
+    public static string? ForCommandLine(string? title) =>
+        title is null ? null : CommandCharacters().Replace(title, " ").Trim();
+
+    [GeneratedRegex(@"[\s""&|<>^%!()\p{Cc}]+")]
+    private static partial Regex CommandCharacters();
+
     private static string Normalize(string text)
     {
         // Edge writes "Microsoft​ Edge" with a zero-width space; titles may carry other invisible marks.
