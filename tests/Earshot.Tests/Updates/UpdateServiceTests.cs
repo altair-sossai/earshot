@@ -121,6 +121,28 @@ public class UpdateServiceTests
     }
 
     [Fact]
+    public async Task Rejects_a_release_without_a_checksum_before_downloading_it()
+    {
+        using var temp = new TempDirectory();
+        var exe = temp.Combine("earshot.exe");
+        File.WriteAllText(exe, "old version");
+        var handler = new RoutingHandler(new()
+        {
+            [UpdateService.AssetName] = "new version",
+        });
+        using var http = new HttpClient(handler);
+        var service = new UpdateService(http, exe);
+        var release = Release("v2.0.0");
+        release.Assets.RemoveAll(a => a.Name == UpdateService.ChecksumAssetName);
+        var update = UpdateService.SelectUpdate([release], new Version(1, 0), false)!;
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => service.DownloadAsync(update, null, CancellationToken.None));
+        Assert.Empty(handler.Requested);
+        Assert.False(File.Exists(exe + ".new"));
+        Assert.Equal("old version", File.ReadAllText(exe));
+    }
+
+    [Fact]
     public async Task Rejects_a_checksum_that_is_not_fetched_over_https()
     {
         using var temp = new TempDirectory();
@@ -234,6 +256,33 @@ public class UpdateServiceTests
         var update = UpdateService.SelectUpdate([WithApp(Release("v2.0.0"))], new Version(1, 0), false)!;
 
         var downloaded = await service.DownloadAsync(update, null, CancellationToken.None);
+        Assert.False(File.Exists(app + ".new"));
+        Assert.Equal(InstallResult.Installed, service.Install(downloaded));
+        Assert.Equal("new version", File.ReadAllText(exe));
+        Assert.Equal("old app", File.ReadAllText(app));
+    }
+
+    [Fact]
+    public async Task An_app_without_a_checksum_keeps_its_version_and_the_command_line_is_still_updated()
+    {
+        using var temp = new TempDirectory();
+        var exe = temp.Combine("earshot.exe");
+        var app = temp.Combine("earshot-app.exe");
+        File.WriteAllText(exe, "old version");
+        File.WriteAllText(app, "old app");
+        var handler = new RoutingHandler(new()
+        {
+            [UpdateService.AssetName] = "new version",
+            [UpdateService.AppAssetName] = "new app",
+        });
+        using var http = new HttpClient(handler);
+        var service = new UpdateService(http, exe);
+        var release = WithApp(Release("v2.0.0"));
+        release.Assets.RemoveAll(a => a.Name == UpdateService.AppChecksumAssetName);
+        var update = UpdateService.SelectUpdate([release], new Version(1, 0), false)!;
+
+        var downloaded = await service.DownloadAsync(update, null, CancellationToken.None);
+        Assert.DoesNotContain(UpdateService.AppAssetName, handler.Requested);
         Assert.False(File.Exists(app + ".new"));
         Assert.Equal(InstallResult.Installed, service.Install(downloaded));
         Assert.Equal("new version", File.ReadAllText(exe));

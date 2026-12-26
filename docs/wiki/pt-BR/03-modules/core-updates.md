@@ -296,8 +296,8 @@ Uma release só é candidata se:
 4. ela tiver o asset `earshot-win-x64.exe` (uma release ainda sendo enviada, ou uma quebrada, é pulada);
 5. a versão dela for **estritamente maior** que a nossa, e maior que a melhor encontrada até ali.
 
-A candidata mais nova vence, seja qual for a ordem em que o GitHub as lista. O asset do app e os checksums são
-opcionais (`Find` devolve `null` quando ausentes). O teste `Picks_the_newest_eligible_release` fornece seis
+A candidata mais nova vence, seja qual for a ordem em que o GitHub as lista. O asset do app é opcional e, neste
+ponto, os checksums também (`Find` devolve `null` quando ausentes): o download recusa um arquivo sem checksum. O teste `Picks_the_newest_eligible_release` fornece seis
 releases: uma normal, uma prerelease, uma normal mais nova, um rascunho, uma sem o asset e uma com uma tag
 inválida, e espera a normal mais nova (`1.1.0`).
 
@@ -318,7 +318,7 @@ public async Task<string> DownloadAsync(UpdateInfo update, Action<long, long?>? 
     }
 
     var target = await DownloadFileAsync(update.AssetUrl, update.ChecksumUrl, _executablePath + ".new", progress, cancellationToken);
-    Log.Info($"Update {update.Tag} downloaded ({(update.ChecksumUrl is null ? "no checksum published" : "checksum verified")}).");
+    Log.Info($"Update {update.Tag} downloaded (checksum verified).");
 
     if (AppPath is { } app)
     {
@@ -367,19 +367,20 @@ private async Task<string> DownloadFileAsync(Uri asset, Uri? checksum, string ta
 
     SafeFile.TryDelete(target);
 
-    string? expectedHash = null;
-    if (checksum is not null)
+    // A checksum that is missing or cannot be read is a failed check, never a skipped one.
+    if (checksum is null)
     {
-        if (checksum.Scheme != Uri.UriSchemeHttps)
-        {
-            throw new InvalidOperationException("Update checksums must be downloaded over HTTPS.");
-        }
-
-        // A published checksum that cannot be read is a failed check, never a skipped one.
-        var checksumText = await _http.GetStringAsync(checksum, cancellationToken);
-        expectedHash = ParseChecksum(checksumText)
-            ?? throw new InvalidDataException("The update's published SHA-256 checksum could not be read.");
+        throw new InvalidDataException("The release does not publish the update's SHA-256 checksum.");
     }
+
+    if (checksum.Scheme != Uri.UriSchemeHttps)
+    {
+        throw new InvalidOperationException("Update checksums must be downloaded over HTTPS.");
+    }
+
+    var checksumText = await _http.GetStringAsync(checksum, cancellationToken);
+    var expectedHash = ParseChecksum(checksumText)
+        ?? throw new InvalidDataException("The update's published SHA-256 checksum could not be read.");
 
     using var response = await _http.GetAsync(asset, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
     response.EnsureSuccessStatusCode();
@@ -397,7 +398,7 @@ private async Task<string> DownloadFileAsync(Uri asset, Uri? checksum, string ta
         cancellationToken,
         MaxDownloadBytes,
         () => new InvalidOperationException("Update package is unexpectedly large."));
-    if (expectedHash is not null && !actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
+    if (!actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
     {
         SafeFile.TryDelete(target);
         throw new InvalidDataException("Downloaded update does not match its published SHA-256 checksum.");
@@ -429,10 +430,11 @@ Linha por linha:
    foi substituído ainda: o programa em execução fica intocado (teste
    `Rejects_a_download_whose_checksum_does_not_match`).
 
-> ⚠️ **Atenção.** Quando uma release **não** tem um asset `.sha256`, `checksum` é `null` e o download é aceito
-> sem verificação; o log diz "no checksum published". O `babb5a0` fechou o buraco do "publicado mas ilegível",
-> não o do "não publicado". Toda release montada pelo `release.yml` publica os checksums, então hoje isso só
-> importa para uma release feita à mão. (Está nas constatações.)
+> ⚠️ **Atenção.** Quando uma release **não** tem um asset `.sha256`, `checksum` é `null` e nada é baixado: a
+> atualização é recusada, como a que tem um checksum ilegível (teste
+> `Rejects_a_release_without_a_checksum_before_downloading_it`). Até a `v0.1.46`, ela era instalada sem
+> verificação. Toda release montada pelo `release.yml` publica os checksums, então isso só importa para uma
+> release feita à mão: publique os arquivos `.sha256` junto.
 
 `ParseChecksum` aceita a saída do `sha256sum`:
 
@@ -991,7 +993,7 @@ atualizador usa o seu próprio cliente (timeout de 10 minutos, cabeçalhos do Gi
 | A release mais nova não tem `earshot-win-x64.exe` | Ela é pulada; uma release elegível mais antiga ainda pode ser oferecida. |
 | O download está corrompido ou foi adulterado | Hash diferente → `.new` apagado, `InvalidDataException`; o programa instalado fica intocado. |
 | O arquivo `.sha256` é uma página HTML de erro | `ParseChecksum` → `null` → `InvalidDataException`: a atualização para (desde o `babb5a0`). |
-| A release não tem arquivo `.sha256` | Baixado sem verificação; registrado como "no checksum published". |
+| A release não tem arquivo `.sha256` | `InvalidDataException` antes de baixar qualquer coisa: a atualização é recusada. Sem o `.sha256` do app, só o app fica na sua versão. |
 | Um antivírus segura o novo arquivo | `WaitUntilReadable` espera até 5 s; se o move ainda falhar, a renomeação é desfeita e o resultado é `Failed`. |
 | O `earshot.exe.old` ainda está rodando (segunda atualização sem reiniciar) | O arquivo antigo vai para `.old2` (`FreeOldPath`). |
 | Uma reunião está sendo gravada quando uma atualização é encontrada | Baixada na hora; o reinício espera até `IsBusy` ser falso (consultas a cada 10 s). |
@@ -1028,11 +1030,13 @@ ligado.
 | | `Downloads_verifies_and_installs_with_rename` | `.new` → troca → `.old` guarda o conteúdo antigo → a limpeza o apaga |
 | | `Rejects_a_download_whose_checksum_does_not_match` | `InvalidDataException`, sem `.new`, exe antigo intacto |
 | | `Rejects_a_download_whose_published_checksum_cannot_be_read` | não é hash / vazio / página HTML → recusado |
+| | `Rejects_a_release_without_a_checksum_before_downloading_it` | sem asset `.sha256` → recusada, nada é requisitado |
 | | `Rejects_a_checksum_that_is_not_fetched_over_https` | checksum `http://` → `InvalidOperationException` |
 | | `Startup_cleanup_removes_only_the_previous_version` | `.old` apagado, `.new` mantido |
 | | `A_second_update_without_restart_works_while_the_previous_old_file_is_in_use` | `.old2` usado; `.old` travado sobrevive à limpeza; `.older` nunca é tocado |
 | | `The_app_next_to_the_command_line_is_updated_with_it` | os dois arquivos baixados, verificados e trocados |
 | | `A_bad_app_download_never_blocks_the_command_line_update` | checksum do app adulterado → CLI instalada mesmo assim |
+| | `An_app_without_a_checksum_keeps_its_version_and_the_command_line_is_still_updated` | app sem checksum → app não baixado, CLI instalada mesmo assim |
 | | `An_app_that_cannot_be_put_in_place_comes_back_and_the_command_line_is_still_updated` | rollback da troca do app |
 | | `Without_the_app_installed_only_the_command_line_is_downloaded` | nenhuma requisição para o asset do app |
 | | `Running_from_source_cannot_self_update` | `Install` → `Unsupported` |

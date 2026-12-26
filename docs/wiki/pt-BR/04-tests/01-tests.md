@@ -691,7 +691,7 @@ está ausente, para que esses testes apareçam como *pulados* (e não passando e
 | Classe | Testes | O que ela prova |
 |---|---|---|
 | `HashedDownloadTests` (`Updates/HashedDownloadTests.cs`) | 4 | Salva o corpo e devolve o tamanho e o SHA-256, um megabyte por vez; para antes de escrever além do limite; um arquivo que precisa ser novo nunca é sobrescrito; um download que fica mudo falha em vez de travar |
-| `UpdateServiceTests` | 16 | Escolhe a release elegível mais nova (prereleases só quando o usuário opta); versões e saída do `sha256sum` interpretadas; download → verificação → instalação por renomeação; **rejeita um checksum que não bate, um checksum ilegível, um checksum não servido por HTTPS**; limpeza dos arquivos `.old`; segunda atualização enquanto o `.old` está em uso; o app ao lado da CLI também é atualizado, sem nunca bloquear a atualização da CLI; rodando a partir do código-fonte não dá para se autoatualizar |
+| `UpdateServiceTests` | 18 | Escolhe a release elegível mais nova (prereleases só quando o usuário opta); versões e saída do `sha256sum` interpretadas; download → verificação → instalação por renomeação; **rejeita um checksum que não bate, um checksum ausente ou ilegível, um checksum não servido por HTTPS**; limpeza dos arquivos `.old`; segunda atualização enquanto o `.old` está em uso; o app ao lado da CLI também é atualizado, sem nunca bloquear a atualização da CLI; rodando a partir do código-fonte não dá para se autoatualizar |
 | `AfterUpdateTests` | 2 | O marcador `--after-update <pid>` é retirado, os outros argumentos ficam intocados |
 
 ### Plataforma, retenção, capturas de tela, pequenos auxiliares

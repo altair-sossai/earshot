@@ -660,9 +660,8 @@ public const string AppChecksumAssetName = AppAssetName + ".sha256";
   **para** (commit `babb5a0`: "um checksum publicado que não pode ser lido, ou que não é servido por HTTPS, para a
   atualização em vez de pular a checagem"). O `UpdateServiceTests` cobre checksums divergentes, ilegíveis e fora de
   HTTPS.
-- Uma release **sem** um asset `.sha256` ainda é aceita (o log diz "no checksum published"). Toda release que este
-  workflow cria tem um; veja o [modelo de ameaças](../06-security-and-privacy/01-threat-model.md) para o que isso
-  deixa em aberto.
+- Uma release **sem** um asset `.sha256` também é recusada. Toda release que este workflow cria tem um; veja o
+  [modelo de ameaças](../06-security-and-privacy/01-threat-model.md) para o que um checksum deixa em aberto.
 
 > ⚠️ **Atenção.** Renomear um asset no `release.yml` quebra silenciosamente as atualizações de todas as cópias
 > instaladas (elas não encontrariam nenhum `earshot-win-x64.exe` e diriam que não há atualização). Os nomes dos

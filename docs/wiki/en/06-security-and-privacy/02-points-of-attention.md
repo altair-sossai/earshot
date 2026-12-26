@@ -37,13 +37,14 @@ The items marked ✅ below were checked a second time against the code while thi
   changes over time).
 - **Severity:** medium. **Confidence:** sure.
 
-### 1.2 An update without a published `.sha256` is installed without verification ✅
+### 1.2 An update without a published `.sha256` is installed without verification (fixed)
 - **Where:** [`UpdateService.cs`](../../../../src/Earshot.Core/Updates/UpdateService.cs) lines 99, 122,
   148–190.
-- **What:** the checksum asset is optional. When the release has none, the new executable is installed and
-  the only trace is the log line `no checksum published`. (Since commit `babb5a0`, a checksum that *exists*
-  but cannot be read does stop the update.) Even when present, a checksum stored in the same release gives
-  integrity, not authenticity; code signing is still pending (README, *Code signing policy*).
+- **Fixed in the code after `v0.1.46`:** the checksum asset was optional: without it the new executable was
+  installed, and the only trace was the log line `no checksum published`. Now such an update is refused before
+  anything is downloaded, like one whose checksum cannot be read (commit `babb5a0`).
+- **Still open:** a checksum stored in the same release gives integrity, not authenticity; releases are not
+  signed (README, *Code signing policy*).
 - **Severity:** medium. **Confidence:** sure.
 
 ### 1.3 The AI-summaries privacy text says less is sent than really is ✅

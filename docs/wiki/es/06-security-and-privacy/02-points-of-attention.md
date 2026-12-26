@@ -38,14 +38,14 @@ Los puntos marcados con ✅ se comprobaron por segunda vez contra el código mie
   `resolve/main` cuyo destino cambia con el tiempo).
 - **Gravedad:** media. **Confianza:** segura.
 
-### 1.2 Una actualización sin `.sha256` publicado se instala sin verificación ✅
+### 1.2 Una actualización sin `.sha256` publicado se instala sin verificación (corregido)
 - **Dónde:** [`UpdateService.cs`](../../../../src/Earshot.Core/Updates/UpdateService.cs) líneas 99, 122,
   148–190.
-- **Qué:** el archivo de checksum es opcional. Cuando la release no lo tiene, el nuevo ejecutable se instala y la
-  única huella es la línea de log `no checksum published`. (Desde el commit `babb5a0`, un checksum que *existe*
-  pero no se puede leer sí detiene la actualización). Incluso cuando está presente, un checksum guardado en la
-  misma release da integridad, no autenticidad; la firma de código sigue pendiente (README, *Code signing
-  policy*).
+- **Corregido en el código posterior a `v0.1.46`:** el archivo de checksum era opcional: sin él, el nuevo ejecutable
+  se instalaba, y la única huella era la línea de log `no checksum published`. Ahora esa actualización se rechaza
+  antes de descargar nada, como la que tiene un checksum que no se puede leer (commit `babb5a0`).
+- **Sigue abierto:** un checksum guardado en la misma release da integridad, no autenticidad; las releases no están
+  firmadas (README, *Code signing policy*).
 - **Gravedad:** media. **Confianza:** segura.
 
 ### 1.3 El texto de privacidad de los resúmenes con IA dice que se envía menos de lo que realmente se envía ✅

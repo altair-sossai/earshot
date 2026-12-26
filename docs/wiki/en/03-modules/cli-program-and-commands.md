@@ -1442,7 +1442,7 @@ The value's name is `Earshot`, or a name derived from `EARSHOT_HOME` for a porta
 - `--check` → shows the new version and its release page, exit 0;
 - `!updater.CanSelfUpdate` (running from source) → warning, exit 0;
 - otherwise downloads with a progress bar (description, bar, percentage, bytes), `updater.Install(file)`
-  (the download is checked against the release's `.sha256` file when there is one, then the running file is
+  (the download is checked against the release's `.sha256` file, and refused without one; then the running file is
   renamed to `.old` and the new one moved into place; see [core-updates.md](core-updates.md)), and says that a
   running `earshot run` switches on its next restart. Exit 1 when the install failed.
 

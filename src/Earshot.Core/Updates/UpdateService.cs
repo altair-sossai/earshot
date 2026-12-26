@@ -19,7 +19,8 @@ public enum InstallResult
 
 /// <summary>
 /// Self-update from GitHub Releases. The release must contain <see cref="AssetName"/> (the
-/// single-file executable) and optionally <see cref="ChecksumAssetName"/> ("&lt;sha256&gt;  file").
+/// single-file executable) and <see cref="ChecksumAssetName"/> ("&lt;sha256&gt;  file"): an update without its
+/// checksum is never installed.
 /// Installation renames the running executable to ".old" (allowed by Windows; ".old2"... when an
 /// earlier ".old" still runs), moves the new one
 /// into place and rolls back on any failure. When the Earshot app (earshot-app.exe) is installed next to the
@@ -119,7 +120,7 @@ public sealed class UpdateService
         }
 
         var target = await DownloadFileAsync(update.AssetUrl, update.ChecksumUrl, _executablePath + ".new", progress, cancellationToken);
-        Log.Info($"Update {update.Tag} downloaded ({(update.ChecksumUrl is null ? "no checksum published" : "checksum verified")}).");
+        Log.Info($"Update {update.Tag} downloaded (checksum verified).");
 
         if (AppPath is { } app)
         {
@@ -154,19 +155,20 @@ public sealed class UpdateService
 
         SafeFile.TryDelete(target);
 
-        string? expectedHash = null;
-        if (checksum is not null)
+        // A checksum that is missing or cannot be read is a failed check, never a skipped one.
+        if (checksum is null)
         {
-            if (checksum.Scheme != Uri.UriSchemeHttps)
-            {
-                throw new InvalidOperationException("Update checksums must be downloaded over HTTPS.");
-            }
-
-            // A published checksum that cannot be read is a failed check, never a skipped one.
-            var checksumText = await _http.GetStringAsync(checksum, cancellationToken);
-            expectedHash = ParseChecksum(checksumText)
-                ?? throw new InvalidDataException("The update's published SHA-256 checksum could not be read.");
+            throw new InvalidDataException("The release does not publish the update's SHA-256 checksum.");
         }
+
+        if (checksum.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new InvalidOperationException("Update checksums must be downloaded over HTTPS.");
+        }
+
+        var checksumText = await _http.GetStringAsync(checksum, cancellationToken);
+        var expectedHash = ParseChecksum(checksumText)
+            ?? throw new InvalidDataException("The update's published SHA-256 checksum could not be read.");
 
         using var response = await _http.GetAsync(asset, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
@@ -184,7 +186,7 @@ public sealed class UpdateService
             cancellationToken,
             MaxDownloadBytes,
             () => new InvalidOperationException("Update package is unexpectedly large."));
-        if (expectedHash is not null && !actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
+        if (!actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
         {
             SafeFile.TryDelete(target);
             throw new InvalidDataException("Downloaded update does not match its published SHA-256 checksum.");

@@ -697,7 +697,7 @@ normal (commit `7ab7612`: "the real-model tests show as skipped").
 | Clase | Pruebas | Qué demuestra |
 |---|---|---|
 | `HashedDownloadTests` (`Updates/HashedDownloadTests.cs`) | 4 | Guarda el cuerpo y devuelve el tamaño y el SHA-256, un megabyte cada vez; se detiene antes de escribir más allá del límite; un archivo que debe ser nuevo nunca se sobrescribe; una descarga que se queda muda falla en lugar de colgarse |
-| `UpdateServiceTests` | 16 | Elige la release elegible más reciente (prereleases solo si se activan); se analizan las versiones y la salida de `sha256sum`; descargar → verificar → instalar renombrando; **rechaza un checksum que no coincide, un checksum ilegible, un checksum no servido por HTTPS**; limpieza de los archivos `.old`; segunda actualización mientras `.old` está en uso; la app junto a la CLI también se actualiza, sin bloquear nunca la actualización de la CLI; ejecutándose desde el código fuente no puede autoactualizarse |
+| `UpdateServiceTests` | 18 | Elige la release elegible más reciente (prereleases solo si se activan); se analizan las versiones y la salida de `sha256sum`; descargar → verificar → instalar renombrando; **rechaza un checksum que no coincide, un checksum ausente o ilegible, un checksum no servido por HTTPS**; limpieza de los archivos `.old`; segunda actualización mientras `.old` está en uso; la app junto a la CLI también se actualiza, sin bloquear nunca la actualización de la CLI; ejecutándose desde el código fuente no puede autoactualizarse |
 | `AfterUpdateTests` | 2 | Se quita el marcador `--after-update <pid>`, los demás argumentos quedan intactos |
 
 ### Plataforma, retención, capturas de pantalla, pequeños ayudantes

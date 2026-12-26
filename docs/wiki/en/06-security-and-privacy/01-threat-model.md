@@ -107,7 +107,7 @@ All network code was found by searching for `https://`, `HttpClient` and `GetAsy
 | # | Destination | When | What is sent | What is received | Protections | Gaps |
 |---|---|---|---|---|---|---|
 | 1 | `api.github.com/repos/<Updates.Repository>/releases...` | Update check: at start/periodically when `Updates.AutoCheck` (default **on**), and `earshot update` | Nothing personal; user agent `Earshot/<version>` | Release list (JSON) | HTTPS | The repository name is configurable |
-| 2 | GitHub release assets (`earshot-win-x64.exe`, `earshot-app-win-x64.exe`, `.sha256`) | When an update is found; installed automatically when `Updates.AutoInstall` (default **on**) | — | **Executables** | HTTPS required for asset and checksum; SHA-256 compared when a `.sha256` is published; unreadable or non-HTTPS checksum stops the update; ≤ 512 MB; `.new` file with `CreateNew`; rename swap with rollback | The checksum comes from the **same release** (protects against corruption and tampering in transit, not against a compromised release); a release **without** a `.sha256` is accepted; no Authenticode check of the downloaded exe; releases are not signed yet |
+| 2 | GitHub release assets (`earshot-win-x64.exe`, `earshot-app-win-x64.exe`, `.sha256`) | When an update is found; installed automatically when `Updates.AutoInstall` (default **on**) | — | **Executables** | HTTPS required for asset and checksum; SHA-256 compared with the published `.sha256`; a missing, unreadable or non-HTTPS checksum stops the update; ≤ 512 MB; `.new` file with `CreateNew`; rename swap with rollback | The checksum comes from the **same release** (protects against corruption and tampering in transit, not against a compromised release); no Authenticode check of the downloaded exe; releases are not signed yet |
 | 3 | `huggingface.co/ggerganov/whisper.cpp/resolve/main/<model>` | Model download (first run, `models download`) | — | Whisper model (~1 GB) | HTTPS; byte count compared with `Content-Length`; `.partial` file, continued with `Range` after an interruption, then rename | **No pinned hash** (the hash is computed and discarded); `main` is a moving branch |
 | 4 | `huggingface.co/csukuangfj/...segmentation.../model.onnx` and `github.com/k2-fsa/sherpa-onnx/releases/...` | When diarization is turned on | — | Diarization models (~32 MB) | Same as row 3 | No hash |
 | 5 | Silero VAD model, through Whisper.net's `WhisperGgmlDownloader` | First transcription setup | — | VAD model | The library's HTTPS download; `.partial` then rename | No hash in Earshot's code |
@@ -137,21 +137,22 @@ if (asset.Scheme != Uri.UriSchemeHttps)
 
 SafeFile.TryDelete(target);
 
-string? expectedHash = null;
-if (checksum is not null)
+// A checksum that is missing or cannot be read is a failed check, never a skipped one.
+if (checksum is null)
 {
-    if (checksum.Scheme != Uri.UriSchemeHttps)
-    {
-        throw new InvalidOperationException("Update checksums must be downloaded over HTTPS.");
-    }
-
-    // A published checksum that cannot be read is a failed check, never a skipped one.
-    var checksumText = await _http.GetStringAsync(checksum, cancellationToken);
-    expectedHash = ParseChecksum(checksumText)
-        ?? throw new InvalidDataException("The update's published SHA-256 checksum could not be read.");
+    throw new InvalidDataException("The release does not publish the update's SHA-256 checksum.");
 }
+
+if (checksum.Scheme != Uri.UriSchemeHttps)
+{
+    throw new InvalidOperationException("Update checksums must be downloaded over HTTPS.");
+}
+
+var checksumText = await _http.GetStringAsync(checksum, cancellationToken);
+var expectedHash = ParseChecksum(checksumText)
+    ?? throw new InvalidDataException("The update's published SHA-256 checksum could not be read.");
 // ... download to target with FileMode.CreateNew, at most MaxDownloadBytes, hashing while writing ...
-if (expectedHash is not null && !actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
+if (!actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
 {
     SafeFile.TryDelete(target);
     throw new InvalidDataException("Downloaded update does not match its published SHA-256 checksum.");
@@ -164,7 +165,7 @@ What each check defeats:
 |---|---|
 | HTTPS only (asset and checksum) | A network attacker replacing the file in transit |
 | SHA-256 vs published `.sha256` | A truncated or corrupted download; a file swapped on a mirror/CDN but not the checksum |
-| Unreadable checksum = failure (commit `babb5a0`) | An attacker who can break the checksum file making the check silently skip |
+| Missing or unreadable checksum = failure | An attacker who can remove or break the checksum file making the check silently skip |
 | `MaxDownloadBytes` = 512 MB | Filling the disk |
 | `FileMode.CreateNew` on a freshly deleted `.new` | Writing into a file someone else pre-created |
 | `Swap` refuses links, renames with rollback | Replacing a symbolic link target; leaving no working exe |
@@ -350,7 +351,7 @@ its provider (README: "That is your decision, one transcript at a time").
 | Area | Strong | Weak or open |
 |---|---|---|
 | Network | No telemetry; every connection HTTPS; AI hosts allow-listed; llama.cpp offline and loopback | Whisper, diarization and VAD downloads unpinned |
-| Code integrity | Pinned hashes for CUDA and llama.cpp; update checksum mandatory when published | Auto-install by default; checksum from the same release; no signature verification; signing not active |
+| Code integrity | Pinned hashes for CUDA and llama.cpp; update checksum mandatory | Auto-install by default; checksum from the same release; no signature verification; signing not active |
 | Local data | Everything under the user profile; logs metadata by design; strict MCP path check | No explicit ACLs; Documents may sync to the cloud; logs carry titles and generated subjects; task titles in balloons |
 | Task detection | Off by default; local model possible; nothing sent to an agent without a click; tool links checked | With a provider, meeting text leaves every few seconds; any registered scheme accepted in a tool's link |
 | Secrets | API keys in Credential Manager, local-machine persistence, redacted errors | Key held as a .NET string; redirect behavior below the Guard |

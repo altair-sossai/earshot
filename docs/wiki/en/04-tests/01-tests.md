@@ -684,7 +684,7 @@ variable is missing, so these tests show as *skipped* (not silently passing) in 
 | Class | Tests | What it proves |
 |---|---|---|
 | `HashedDownloadTests` (`Updates/HashedDownloadTests.cs`) | 4 | Saves the body and returns size and SHA-256, a megabyte at a time; stops before writing past the limit; a file that must be new is never overwritten; a download that goes silent fails instead of hanging |
-| `UpdateServiceTests` | 16 | Picks the newest eligible release (prereleases only when opted in); versions and `sha256sum` output parsed; download → verify → install by rename; **rejects a checksum mismatch, an unreadable checksum, a checksum not served over HTTPS**; cleanup of `.old` files; second update while `.old` is in use; the app next to the CLI updated too, never blocking the CLI update; running from source cannot self-update |
+| `UpdateServiceTests` | 18 | Picks the newest eligible release (prereleases only when opted in); versions and `sha256sum` output parsed; download → verify → install by rename; **rejects a checksum mismatch, a missing or unreadable checksum, a checksum not served over HTTPS**; cleanup of `.old` files; second update while `.old` is in use; the app next to the CLI updated too, never blocking the CLI update; running from source cannot self-update |
 | `AfterUpdateTests` | 2 | The `--after-update <pid>` marker is stripped, other arguments untouched |
 
 ### Platform, retention, screenshots, small helpers

@@ -652,9 +652,8 @@ public const string AppChecksumAssetName = AppAssetName + ".sha256";
 - When the release publishes a `.sha256`, it must be served over HTTPS and be readable, or the update **stops**
   (commit `babb5a0`: "a published checksum that cannot be read, or is not served over HTTPS, stops the update
   instead of skipping the check"). `UpdateServiceTests` covers mismatch, unreadable and non-HTTPS checksums.
-- A release **without** a `.sha256` asset is still accepted (the log says "no checksum published"). Every
-  release this workflow creates has one; see the [threat model](../06-security-and-privacy/01-threat-model.md)
-  for what that leaves open.
+- A release **without** a `.sha256` asset is refused too. Every release this workflow creates has one; see the
+  [threat model](../06-security-and-privacy/01-threat-model.md) for what a checksum leaves open.
 
 > ⚠️ **Watch out.** Renaming an asset in `release.yml` silently breaks updates for every installed copy (they
 > would find no `earshot-win-x64.exe` and report no update). The asset names are a public API.

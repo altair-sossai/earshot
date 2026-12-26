@@ -1454,7 +1454,7 @@ o `EARSHOT_STARTUP_NAME` (pruebas), así una copia de prueba o portátil nunca s
 - `--check` → muestra la nueva versión y su página de release, salida 0;
 - `!updater.CanSelfUpdate` (ejecución desde el código fuente) → advertencia, salida 0;
 - en otro caso descarga con una barra de progreso (descripción, barra, porcentaje, bytes), `updater.Install(file)`
-  (la descarga se comprueba contra el archivo `.sha256` de la release cuando lo hay, luego el archivo en ejecución se
+  (la descarga se comprueba contra el archivo `.sha256` de la release, y se rechaza sin él; luego el archivo en ejecución se
   renombra a `.old` y el nuevo se mueve a su lugar; ver [core-updates.md](core-updates.md)), y dice que un
   `earshot run` en marcha cambia en su siguiente reinicio. Sale con 1 cuando la instalación falló.
 

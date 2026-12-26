@@ -107,7 +107,7 @@ Todo o código de rede foi encontrado procurando por `https://`, `HttpClient` e 
 | # | Destino | Quando | O que é enviado | O que é recebido | Proteções | Lacunas |
 |---|---|---|---|---|---|---|
 | 1 | `api.github.com/repos/<Updates.Repository>/releases...` | Verificação de atualização: na inicialização/periodicamente quando `Updates.AutoCheck` (padrão **ligado**), e `earshot update` | Nada pessoal; user agent `Earshot/<version>` | Lista de releases (JSON) | HTTPS | O nome do repositório é configurável |
-| 2 | Arquivos das releases do GitHub (`earshot-win-x64.exe`, `earshot-app-win-x64.exe`, `.sha256`) | Quando uma atualização é encontrada; instalada automaticamente quando `Updates.AutoInstall` (padrão **ligado**) | — | **Executáveis** | HTTPS obrigatório para o arquivo e o checksum; SHA-256 comparado quando um `.sha256` é publicado; checksum ilegível ou fora de HTTPS interrompe a atualização; ≤ 512 MB; arquivo `.new` com `CreateNew`; troca por renomeação com rollback | O checksum vem da **mesma release** (protege contra corrupção e adulteração em trânsito, não contra uma release comprometida); uma release **sem** `.sha256` é aceita; nenhuma verificação Authenticode do exe baixado; as releases ainda não são assinadas |
+| 2 | Arquivos das releases do GitHub (`earshot-win-x64.exe`, `earshot-app-win-x64.exe`, `.sha256`) | Quando uma atualização é encontrada; instalada automaticamente quando `Updates.AutoInstall` (padrão **ligado**) | — | **Executáveis** | HTTPS obrigatório para o arquivo e o checksum; SHA-256 comparado com o `.sha256` publicado; checksum ausente, ilegível ou fora de HTTPS interrompe a atualização; ≤ 512 MB; arquivo `.new` com `CreateNew`; troca por renomeação com rollback | O checksum vem da **mesma release** (protege contra corrupção e adulteração em trânsito, não contra uma release comprometida); nenhuma verificação Authenticode do exe baixado; as releases ainda não são assinadas |
 | 3 | `huggingface.co/ggerganov/whisper.cpp/resolve/main/<model>` | Download de modelo (primeira execução, `models download`) | — | Modelo Whisper (~1 GB) | HTTPS; contagem de bytes comparada com `Content-Length`; arquivo `.partial`, continuado com `Range` depois de uma interrupção, e depois renomeação | **Nenhum hash fixado** (o hash é calculado e descartado); `main` é um branch que se move |
 | 4 | `huggingface.co/csukuangfj/...segmentation.../model.onnx` e `github.com/k2-fsa/sherpa-onnx/releases/...` | Quando a diarização é ligada | — | Modelos de diarização (~32 MB) | Igual à linha 3 | Sem hash |
 | 5 | Modelo Silero VAD, pelo `WhisperGgmlDownloader` do Whisper.net | Primeira preparação da transcrição | — | Modelo VAD | Download HTTPS da biblioteca; `.partial` e depois renomeação | Nenhum hash no código do Earshot |
@@ -138,21 +138,22 @@ if (asset.Scheme != Uri.UriSchemeHttps)
 
 SafeFile.TryDelete(target);
 
-string? expectedHash = null;
-if (checksum is not null)
+// A checksum that is missing or cannot be read is a failed check, never a skipped one.
+if (checksum is null)
 {
-    if (checksum.Scheme != Uri.UriSchemeHttps)
-    {
-        throw new InvalidOperationException("Update checksums must be downloaded over HTTPS.");
-    }
-
-    // A published checksum that cannot be read is a failed check, never a skipped one.
-    var checksumText = await _http.GetStringAsync(checksum, cancellationToken);
-    expectedHash = ParseChecksum(checksumText)
-        ?? throw new InvalidDataException("The update's published SHA-256 checksum could not be read.");
+    throw new InvalidDataException("The release does not publish the update's SHA-256 checksum.");
 }
+
+if (checksum.Scheme != Uri.UriSchemeHttps)
+{
+    throw new InvalidOperationException("Update checksums must be downloaded over HTTPS.");
+}
+
+var checksumText = await _http.GetStringAsync(checksum, cancellationToken);
+var expectedHash = ParseChecksum(checksumText)
+    ?? throw new InvalidDataException("The update's published SHA-256 checksum could not be read.");
 // ... download to target with FileMode.CreateNew, at most MaxDownloadBytes, hashing while writing ...
-if (expectedHash is not null && !actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
+if (!actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
 {
     SafeFile.TryDelete(target);
     throw new InvalidDataException("Downloaded update does not match its published SHA-256 checksum.");
@@ -165,7 +166,7 @@ O que cada verificação derrota:
 |---|---|
 | Só HTTPS (arquivo e checksum) | Um atacante na rede trocando o arquivo em trânsito |
 | SHA-256 vs `.sha256` publicado | Um download truncado ou corrompido; um arquivo trocado num espelho/CDN, mas não o checksum |
-| Checksum ilegível = falha (commit `babb5a0`) | Um atacante que consegue quebrar o arquivo de checksum fazendo a verificação ser pulada em silêncio |
+| Checksum ausente ou ilegível = falha | Um atacante que consegue remover ou quebrar o arquivo de checksum fazendo a verificação ser pulada em silêncio |
 | `MaxDownloadBytes` = 512 MB | Encher o disco |
 | `FileMode.CreateNew` num `.new` recém-apagado | Escrever num arquivo que outra pessoa criou antes |
 | `Swap` recusa links, renomeia com rollback | Substituir o destino de um link simbólico; ficar sem nenhum exe funcionando |
@@ -357,7 +358,7 @@ essa decisão é sua, uma transcrição de cada vez).
 | Área | Forte | Fraco ou em aberto |
 |---|---|---|
 | Rede | Sem telemetria; toda conexão em HTTPS; hosts de IA numa lista de permitidos; llama.cpp offline e em loopback | Downloads do Whisper, da diarização e do VAD sem hash fixado |
-| Integridade do código | Hashes fixados para o CUDA e o llama.cpp; checksum da atualização obrigatório quando publicado | Instalação automática por padrão; checksum da mesma release; sem verificação de assinatura; assinatura não ativa |
+| Integridade do código | Hashes fixados para o CUDA e o llama.cpp; checksum da atualização obrigatório | Instalação automática por padrão; checksum da mesma release; sem verificação de assinatura; assinatura não ativa |
 | Dados locais | Tudo dentro do perfil do usuário; logs só com metadados por projeto; verificação estrita de caminho no MCP | Sem ACLs explícitas; Documentos podem sincronizar com a nuvem; os logs levam títulos e assuntos gerados; títulos de tarefas nos balões |
 | Detecção de tarefas | Desligada por padrão; modelo local possível; nada é enviado a um agente sem um clique; links das ferramentas conferidos | Com um provedor, texto da reunião sai a cada poucos segundos; qualquer esquema registrado é aceito no link de uma ferramenta |
 | Segredos | Chaves de API no Gerenciador de Credenciais, persistência local à máquina, erros com a chave ocultada | Chave mantida como string do .NET; comportamento de redirecionamento abaixo do Guard |

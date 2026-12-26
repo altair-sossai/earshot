@@ -1454,7 +1454,7 @@ instalada. Veja [registro do Windows](../08-concepts/windows-registry.md) e [cor
 - `--check` → mostra a versão nova e a página da release, saída 0;
 - `!updater.CanSelfUpdate` (rodando a partir do código-fonte) → aviso, saída 0;
 - caso contrário, baixa com uma barra de progresso (descrição, barra, porcentagem, bytes), `updater.Install(file)`
-  (o download é conferido contra o arquivo `.sha256` da release quando existe um, depois o arquivo em execução é
+  (o download é conferido contra o arquivo `.sha256` da release, e recusado sem ele; depois o arquivo em execução é
   renomeado para `.old` e o novo é movido para o lugar; veja [core-updates.md](core-updates.md)), e avisa que um
   `earshot run` em execução troca de versão no próximo reinício. Saída 1 quando a instalação falhou.
 
