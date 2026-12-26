@@ -71,9 +71,9 @@ archivos `.sha256` **después** de firmar.
 
 Un certificado de firma de código cuesta dinero cada año y exige comprobaciones de identidad y un HSM. La **SignPath
 Foundation** lo ofrece gratis a proyectos de código abierto: guarda el certificado y el HSM, y solo firma archivos
-que haya compilado el **sistema de build de confianza** del proyecto a partir de su repositorio público. Earshot ha
-presentado la solicitud (README, *Code signing policy*: "la solicitud a la SignPath Foundation está pendiente"), y
-el workflow de release está listo:
+que haya compilado el **sistema de build de confianza** del proyecto a partir de su repositorio público. Su primera
+respuesta, en diciembre de 2026, fue que Earshot necesita más visibilidad pública antes de recibir un certificado
+(README, *Code signing policy*). El workflow de release está listo para cuando eso ocurra:
 
 ```mermaid
 flowchart LR

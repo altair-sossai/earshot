@@ -248,7 +248,7 @@ tarefas com um provedor) é escolha sua, assim como mandar uma tarefa para o app
 
 > ⚠️ **Atenção.** "Verificado" acima quer dizer *integridade do download*, não *autenticidade do autor*: um
 > checksum publicado ao lado de um arquivo na mesma release protege contra um download quebrado, não contra uma
-> release comprometida. A assinatura de código (pendente, veja [Assinatura de código](../08-concepts/code-signing.md))
+> release comprometida. A assinatura de código (ainda não ativa, veja [Assinatura de código](../08-concepts/code-signing.md))
 > é o que acrescentaria autenticidade. Veja também [Hash criptográfico](../08-concepts/cryptographic-hash.md).
 
 ---

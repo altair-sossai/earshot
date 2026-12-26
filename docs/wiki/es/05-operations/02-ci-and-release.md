@@ -529,8 +529,8 @@ pueden sobrescribir variables opcionales del repositorio. [`.signpath/README.md`
 lista la configuración que se hace una sola vez (crear el proyecto, pegar los dos archivos XML, definir el secret y la
 variable, editar el estado de la firma en el README).
 
-> ⚠️ **Cuidado.** En el momento de este commit la firma **no está activa** (README: "the application to the
-> SignPath Foundation is pending"); todos los pasos con `if: env.SIGN == 'true'` se saltan y las releases no están
+> ⚠️ **Cuidado.** En el momento de este commit la firma **no está activa** (README, *Code signing policy*: la
+> SignPath Foundation pide antes más visibilidad pública); todos los pasos con `if: env.SIGN == 'true'` se saltan y las releases no están
 > firmadas.
 
 ### Empaquetado y los archivos `.sha256`

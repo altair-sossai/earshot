@@ -646,11 +646,13 @@ ainda não foram transcritas, inclusive as que falharam: essas esperam um `earsh
 
 ## Política de assinatura de código
 
+*Situação: os arquivos das releases ainda não são assinados, e o SmartScreen do Windows pode avisar sobre eles. A
+SignPath Foundation, que assina projetos de código aberto de graça, pede mais visibilidade pública do que o Earshot
+tem hoje; o pedido será feito de novo quando o projeto tiver crescido. A política abaixo vale a partir da primeira
+release assinada.*
+
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 (Assinatura de código gratuita fornecida pela SignPath.io, certificado da SignPath Foundation.)
-
-*Situação: o pedido à SignPath Foundation está em análise; até ser aprovado, os arquivos das releases não são
-assinados e o SmartScreen do Windows pode avisar sobre eles.*
 
 - **O que é assinado:** os arquivos de cada [release](https://github.com/altair-sossai/earshot/releases):
   `earshot-win-x64.exe`, `earshot-app-win-x64.exe` e `earshot-setup.exe`. Eles são gerados a partir deste

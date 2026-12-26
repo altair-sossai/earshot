@@ -223,7 +223,7 @@ palabra que usa esta wiki en español; usa la búsqueda del navegador (`Ctrl+F`)
 | Término | Definición | Para saber más |
 |---|---|---|
 | **Central Package Management** | Todas las versiones de NuGet en `Directory.Packages.props`. | [Arquitectura](02-architecture.md#directorypackagesprops) |
-| **Code signing** / *firma de código* | Una firma con certificado en un ejecutable que demuestra quién lo publicó (SignPath, pendiente). | [Firma de código](../08-concepts/code-signing.md) |
+| **Code signing** / *firma de código* | Una firma con certificado en un ejecutable que demuestra quién lo publicó (SignPath, aún no activa). | [Firma de código](../08-concepts/code-signing.md) |
 | **GitHub Actions** | El servicio de CI de GitHub; ejecuta `ci.yml`, `auto-release.yml`, `release.yml`. | [GitHub Actions](../08-concepts/github-actions.md) |
 | **NSIS** | El generador de instaladores que hay detrás de `earshot-setup.exe`. | [Instaladores por usuario](../08-concepts/per-user-installers.md) |
 | **ReadyToRun** | Precompilar el código .NET a código nativo al publicar, para que los comandos arranquen más rápido. | [IL, JIT y compilación anticipada](../08-concepts/il-jit-and-ahead-of-time.md) |

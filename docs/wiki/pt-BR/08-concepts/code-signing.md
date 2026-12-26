@@ -72,8 +72,9 @@ o Earshot calcula os arquivos `.sha256` **depois** de assinar.
 Um certificado de assinatura de código custa dinheiro todo ano e exige verificações de identidade e um HSM. A
 **SignPath Foundation** o oferece de graça para projetos de código aberto: ela guarda o certificado e o HSM, e só
 assina arquivos que foram gerados pelo **sistema de build confiável** do projeto a partir do repositório público
-dele. O Earshot fez o pedido (README, *Política de assinatura de código*: "o pedido à SignPath Foundation está em
-análise"), e o workflow de release está pronto:
+dele. A primeira resposta, em dezembro de 2026, foi que o Earshot precisa de mais visibilidade pública antes de
+receber um certificado (README, *Política de assinatura de código*). O workflow de release está pronto para quando
+isso acontecer:
 
 ```mermaid
 flowchart LR

@@ -522,8 +522,8 @@ optional repository variables can override. [`.signpath/README.md`](../../../../
 one-time setup (create the project, paste the two XML files, set the secret and variable, edit the README's
 signing status).
 
-> ⚠️ **Watch out.** At the time of this commit the signing is **not active** (README: "the application to the
-> SignPath Foundation is pending"); every `if: env.SIGN == 'true'` step is skipped and releases are unsigned.
+> ⚠️ **Watch out.** At the time of this commit the signing is **not active** (README, *Code signing policy*:
+> the SignPath Foundation asks for more public visibility first); every `if: env.SIGN == 'true'` step is skipped and releases are unsigned.
 
 ### Packaging and the `.sha256` files
 

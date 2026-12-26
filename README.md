@@ -740,10 +740,11 @@ installed one.
 
 ## Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+*Status: release files are not signed yet, and Windows SmartScreen may warn about them. The SignPath Foundation, which
+signs open-source projects for free, asks for more public visibility than Earshot has today; the application will be
+sent again when the project has grown. The policy below applies from the first signed release.*
 
-*Status: the application to the SignPath Foundation is pending; until it is approved, release files are not
-signed and Windows SmartScreen may warn about them.*
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
 - **What is signed:** the files of each [release](https://github.com/altair-sossai/earshot/releases):
   `earshot-win-x64.exe`, `earshot-app-win-x64.exe` and `earshot-setup.exe`. They are built from this

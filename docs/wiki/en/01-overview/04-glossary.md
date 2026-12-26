@@ -222,7 +222,7 @@ browser's search (`Ctrl+F`) to find one.
 | Term | Definition | Read more |
 |---|---|---|
 | **Central Package Management** | All NuGet versions in `Directory.Packages.props`. | [Architecture](02-architecture.md#directorypackagesprops) |
-| **Code signing** | A certificate signature on an executable that proves who published it (SignPath, pending). | [Code signing](../08-concepts/code-signing.md) |
+| **Code signing** | A certificate signature on an executable that proves who published it (SignPath, not active yet). | [Code signing](../08-concepts/code-signing.md) |
 | **GitHub Actions** | GitHub's CI service; runs `ci.yml`, `auto-release.yml`, `release.yml`. | [GitHub Actions](../08-concepts/github-actions.md) |
 | **NSIS** | The installer builder behind `earshot-setup.exe`. | [Per-user installers](../08-concepts/per-user-installers.md) |
 | **ReadyToRun** | Precompiling .NET code to native code at publish time, so commands start faster. | [IL, JIT and ahead-of-time](../08-concepts/il-jit-and-ahead-of-time.md) |

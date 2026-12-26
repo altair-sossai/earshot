@@ -245,7 +245,7 @@ is your choice, and so is sending a task to the Codex or Claude app; the
 
 > ⚠️ **Watch out.** "Verified" above means *integrity of the download*, not *authenticity of the author*: a
 > checksum published next to a file in the same release protects against a broken download, not against a
-> compromised release. Code signing (pending, see [Code signing](../08-concepts/code-signing.md)) is what
+> compromised release. Code signing (not active yet, see [Code signing](../08-concepts/code-signing.md)) is what
 > would add authenticity. See also [Cryptographic hash](../08-concepts/cryptographic-hash.md).
 
 ---

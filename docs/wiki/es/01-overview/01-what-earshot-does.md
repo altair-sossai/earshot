@@ -248,7 +248,7 @@ comando de `Output.OnSessionComplete` es tuyo. El lado de la seguridad se trata 
 
 > ⚠️ **Cuidado.** "Se verifica", en la tabla de arriba, significa *integridad de la descarga*, no *autenticidad del autor*: un checksum
 > publicado junto a un archivo en la misma release protege contra una descarga dañada, no contra una release
-> comprometida. La firma de código (pendiente, ver [Firma de código](../08-concepts/code-signing.md)) es lo que
+> comprometida. La firma de código (aún no activa, ver [Firma de código](../08-concepts/code-signing.md)) es lo que
 > añadiría autenticidad. Ver también [Hash criptográfico](../08-concepts/cryptographic-hash.md).
 
 ---

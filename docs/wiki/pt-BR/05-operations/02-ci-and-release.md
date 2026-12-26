@@ -527,8 +527,8 @@ opcionais do repositório podem sobrescrever. O [`.signpath/README.md`](../../..
 configuração feita uma única vez (criar o projeto, colar os dois arquivos XML, definir o secret e a variável, editar
 o status da assinatura no README).
 
-> ⚠️ **Atenção.** Na data deste commit a assinatura **não está ativa** (README: "o pedido à SignPath Foundation está
-> pendente"); todo passo com `if: env.SIGN == 'true'` é pulado e as releases saem sem assinatura.
+> ⚠️ **Atenção.** Na data deste commit a assinatura **não está ativa** (README, *Política de assinatura de código*:
+> a SignPath Foundation pede antes mais visibilidade pública); todo passo com `if: env.SIGN == 'true'` é pulado e as releases saem sem assinatura.
 
 ### Empacotamento e os arquivos `.sha256`
 

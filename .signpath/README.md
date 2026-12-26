@@ -1,8 +1,10 @@
 # Code signing with SignPath
 
 Earshot's releases are meant to be signed through the [SignPath Foundation](https://signpath.org) (free for
-open source; the README's "Code signing policy" is the public part). Until the steps below are done, the
-release workflow skips signing and publishes unsigned files, as before.
+open source; the README's "Code signing policy" is the public part). The first application was declined on
+2026-12-05: the Foundation asks for more public visibility (stars, contributors, articles, discussions) and
+invites projects to apply again. Until the steps below are done, the release workflow skips signing and
+publishes unsigned files.
 
 ## Once the application is approved
 
@@ -21,7 +23,7 @@ release workflow skips signing and publishes unsigned files, as before.
    - secret `SIGNPATH_API_TOKEN`: an API token of a SignPath user allowed to submit signing requests;
    - variable `SIGNPATH_ORGANIZATION_ID`: the organization id shown in SignPath;
    - optional variables `SIGNPATH_PROJECT_SLUG` and `SIGNPATH_POLICY_SLUG` when the slugs differ.
-5. Edit the README's "Code signing policy" (English and Portuguese) and remove the "application pending" note.
+5. Edit the README's "Code signing policy" (English and Portuguese) and remove the "not signed yet" note.
 
 ## How a release is signed
 

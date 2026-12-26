@@ -70,9 +70,9 @@ file). So signing changes the file's bytes, and therefore its plain SHA-256 — 
 
 A code-signing certificate costs money every year and needs identity checks and an HSM. The **SignPath
 Foundation** offers it free to open-source projects: it holds the certificate and the HSM, and signs only files
-that were built by the project's **trusted build system** from its public repository. Earshot has applied
-(README *Code signing policy*: "the application to the SignPath Foundation is pending"), and the release workflow
-is ready:
+that were built by the project's **trusted build system** from its public repository. Its first
+answer, in December 2026, was that Earshot needs more public visibility before it can get a certificate (README,
+*Code signing policy*). The release workflow is ready for when it does:
 
 ```mermaid
 flowchart LR
