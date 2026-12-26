@@ -1,4 +1,5 @@
 using Earshot.App.Services;
+using Earshot.Core.Pipeline;
 
 namespace Earshot.App.Tests.Support;
 
@@ -8,6 +9,20 @@ internal sealed class StoppedEngine : EngineClient
     public override string? CliPath => null;
 
     public override bool IsRunning => false;
+
+    public override bool Start() => false;
+}
+
+/// <summary>A running recorder that publishes <see cref="Published"/>.</summary>
+internal sealed class PublishingEngine : EngineClient
+{
+    public override string? CliPath => null;
+
+    public override bool IsRunning => true;
+
+    public StatusSnapshot? Published { get; set; }
+
+    public override StatusSnapshot? Status() => Published;
 
     public override bool Start() => false;
 }

@@ -260,7 +260,9 @@ public sealed record StatusSnapshot(
     IReadOnlyList<QueueEntry>? Queue = null,
     IReadOnlyList<FailedEntry>? Failed = null,
     DateTimeOffset? PausedUntil = null,
-    TaskDetection.TaskDetectionStatus? Tasks = null)
+    TaskDetection.TaskDetectionStatus? Tasks = null,
+    IReadOnlyDictionary<string, string>? AppNames = null,
+    string? AvailableUpdate = null)
 {
     public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(5);
     // ...
@@ -274,6 +276,7 @@ public sealed record StatusSnapshot(
 - `Events`: las **últimas 8 entradas del log** del proceso del grabador (`RunCommand.EventLines = 8`, alimentado por
   `Log.Written`). Los stack traces forzados quedan excluidos (ver arriba).
 - `LastError` y `Failed`: lo que usa el icono junto al reloj para sus notificaciones.
+- `AvailableUpdate`: la versión más nueva encontrada, cuando el usuario tiene que pedirla (`Updates.AutoInstall` desactivado); si no, null.
 - `Tasks`: null mientras la detección de tareas está desactivada. Si no, `State` (`setup`, `ready`, `listening`,
   `paused`, `error`, `finishing`), `Count`, `New`, `Revision`, las rutas del archivo de tareas y de `live.md`,
   `Model`, `Problem` (por qué no puede funcionar, o el error de la última verificación) y `Paused`. Solo recuentos y

@@ -38,6 +38,13 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool _isUpdating;
 
+    /// <summary>The recorder found a version newer than this window, which waits for the user to ask for it.</summary>
+    [ObservableProperty]
+    private bool _updateAvailable;
+
+    [ObservableProperty]
+    private string _updateAvailableText = "";
+
     [ObservableProperty]
     private bool _modelsMissing;
 
@@ -243,11 +250,19 @@ public sealed partial class MainViewModel : ObservableObject
         ModelsText = Models.DownloadText ?? Loc.T(missing.All(m => m == RequiredModel.Details) ? "banner.summaries" : "banner.models");
     }
 
+    private void RefreshUpdate()
+    {
+        // After an update installed during a meeting the recorder still runs the old version, but this window is already the new one.
+        UpdateAvailable = AppInfo.TryParseVersion(Monitor.Status?.AvailableUpdate, out var version) && version > AppInfo.ParsedVersion;
+        UpdateAvailableText = UpdateAvailable ? Loc.F("banner.update", version) : "";
+    }
+
     private void Refresh()
     {
         Kind = Monitor.Kind;
         FooterState = HomeViewModel.Describe(Kind, Monitor.Status).Title;
         RefreshModels();
+        RefreshUpdate();
         OnPropertyChanged(nameof(ModelText));
         OnPropertyChanged(nameof(IsStopped));
         if (Monitor.Status is not { } status || status.Version == _seenRecorderVersion)

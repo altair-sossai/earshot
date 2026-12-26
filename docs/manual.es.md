@@ -444,8 +444,8 @@ permiten tu empresa y los participantes.
 
 ## Actualizaciones
 
-Para actualizar, haz clic en **Buscar actualizaciones** en el pie: cuando hay una versión nueva, Earshot pregunta
-antes de instalarla. La ventana se cierra y se vuelve a abrir en la nueva versión. Si prefieres no preocuparte por
+Cuando hay una versión nueva, aparece un aviso en la parte superior de la ventana: haz clic en **Actualizar**. También
+puedes buscarla en cualquier momento con **Buscar actualizaciones**, en el pie. Earshot siempre pregunta antes de instalarla. La ventana se cierra y se vuelve a abrir en la nueva versión. Si prefieres no preocuparte por
 eso, activa **Instalar actualizaciones automáticamente** (página Preferencias, viene desactivado): Earshot se
 actualiza entonces solo, únicamente cuando no hay una reunión en curso. También puedes
 descargar y ejecutar el nuevo instalador encima del anterior: tu configuración y tus reuniones se mantienen.

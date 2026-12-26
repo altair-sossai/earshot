@@ -32,6 +32,8 @@ internal static class Strings
         ["banner.models.download"] = ("Download", "Baixar", "Descargar"),
         ["banner.restart"] = ("Some changes take effect after Earshot restarts.", "Algumas mudanças só valem depois que o Earshot reiniciar.", "Algunos cambios se aplican cuando Earshot se reinicia."),
         ["banner.restart.button"] = ("Restart now", "Reiniciar agora", "Reiniciar ahora"),
+        ["banner.update"] = ("Earshot {0} is available.", "O Earshot {0} está disponível.", "Earshot {0} está disponible."),
+        ["banner.update.button"] = ("Update", "Atualizar", "Actualizar"),
         ["footer.recordonly"] = ("recording only", "só gravação", "solo grabación"),
         ["footer.update.check"] = ("Check for updates", "Procurar atualizações", "Buscar actualizaciones"),
         ["footer.update.checking"] = ("Checking…", "Procurando…", "Buscando…"),

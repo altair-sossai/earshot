@@ -427,8 +427,8 @@ company and the participants allow.
 
 ## Updates
 
-To update, click **Check for updates** in the footer: when there is a new version, Earshot asks before installing
-it. The window closes and opens again in the new version. If you prefer not to think about it, turn on **Install
+When there is a new version, a notice appears at the top of the window: click **Update**. You can also look for one
+at any time with **Check for updates** in the footer. Earshot always asks before installing it. The window closes and opens again in the new version. If you prefer not to think about it, turn on **Install
 updates automatically** (Preferences page, off by default): Earshot then updates itself, only when no meeting is in
 progress. You can also download and run the new installer over the old one:
 your settings and meetings stay.

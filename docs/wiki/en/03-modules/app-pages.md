@@ -332,6 +332,7 @@ Refresh();
 | `FooterState` | `[ObservableProperty]` | Title of the current state ("Waiting for a meeting") |
 | `Kind` | `[ObservableProperty]` | Drives the footer dot color |
 | `UpdateText`, `IsUpdating` | `[ObservableProperty]` | "Check for updates" / "Checking…" / "Installing 0.1.36…" |
+| `UpdateAvailable`, `UpdateAvailableText` | `[ObservableProperty]` | Show the "Earshot 0.1.48 is available" banner: the recorder found (`StatusSnapshot.AvailableUpdate`) a version newer than this window |
 | `ModelsMissing` | `[ObservableProperty]` | Shows the missing files' banner |
 | `ModelsText` | `[ObservableProperty]` | Its line: files needed to transcribe are missing, or only the summaries' language model is (recording and transcribing already work), or what is downloading and how far it is |
 | `ModelText` | computed | The Whisper model's name, or "recording only" when transcription is off |
@@ -379,6 +380,7 @@ the footer link.
 Kind = Monitor.Kind;
 FooterState = HomeViewModel.Describe(Kind, Monitor.Status).Title;
 RefreshModels(); // ModelsMissing and ModelsText
+RefreshUpdate(); // UpdateAvailable and UpdateAvailableText
 OnPropertyChanged(nameof(ModelText));
 OnPropertyChanged(nameof(IsStopped));
 if (Monitor.Status is not { } status || status.Version == _seenRecorderVersion) { return; }
@@ -404,7 +406,7 @@ A `MetroWindow` (920×800, min 780×560) whose title bar and glow use the palett
 | Page templates | `<DataTemplate DataType="{x:Type vm:HomeViewModel}"><v:HomeView /></DataTemplate>` ×12 | — |
 | `E.StateDot` style | `Ellipse` with `DataTrigger`s on `Kind` | Stopped/Starting/Paused grey, Recording red, Working orange, else green |
 | Sidebar | `ListBox ItemsSource="{Binding Pages}" SelectedItem="{Binding Selected}"`, `ItemContainerStyle="{StaticResource E.NavItem}"`, `AutomationProperties.Name="{l:T nav.title}"` | Icon and title take the `ListBoxItem`'s `Foreground` (white on the accent fill when selected) |
-| Banners | Three `E.BannerCard`s | `IsStopped` + `Home.StartCommand`; `ModelsMissing` + `DownloadMissingCommand`; `Notifier.RestartPending` + `RestartEngineCommand` |
+| Banners | Four `E.BannerCard`s | `IsStopped` + `Home.StartCommand`; `ModelsMissing` + `DownloadMissingCommand`; `Notifier.RestartPending` + `RestartEngineCommand`; `UpdateAvailable` + `CheckUpdatesCommand` |
 | Page | `ContentControl Content="{Binding Selected.Page}"` | The implicit template picks the view |
 | Toast | `Border` collapsed when `Notifier.Message` is null; icon switches on `Notifier.IsError` | `Notifier` |
 | Footer | Dot, `FooterState`, `ModelText` on the left; `UpdateText` link (`CheckUpdatesCommand`) and `Version` on the right | `MainViewModel` |

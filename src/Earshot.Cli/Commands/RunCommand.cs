@@ -296,13 +296,14 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
             Companion = tasks,
         };
 
-        StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now, TasksStatus(tasks));
+        string? availableUpdate = null;
+        StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now, TasksStatus(tasks), availableUpdate);
 
         // "earshot vocabulary add", "earshot config set" or an edit by hand apply without restarting.
         var reloader = new ConfigReloader(new ConfigStore(), options);
         var reloadTask = reloader.RunAsync(TimeSpan.FromSeconds(2), cts.Token);
         var engineTask = engine.RunAsync(cts.Token);
-        var updateTask = UpdateLoopAsync(options, engine, cts);
+        var updateTask = UpdateLoopAsync(options, engine, version => availableUpdate = version, cts);
         var retentionTask = RetentionLoopAsync(options, cts.Token);
         var statusTask = PublishStatusAsync(Snapshot, engineTask);
         using var retryListener = EngineControl.ListenForRetry(() => engine.RetryFailed());
@@ -470,8 +471,11 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
         }
     }
 
-    /// <summary>Periodically checks GitHub Releases; installs only when nothing is being recorded or transcribed.</summary>
-    private static async Task UpdateLoopAsync(EarshotOptions options, RecordingEngine engine, CancellationTokenSource cts)
+    /// <summary>
+    /// Periodically checks GitHub Releases; installs only when nothing is being recorded or transcribed.
+    /// A version the user has to ask for goes to <paramref name="publish"/> (null when there is none), and the app shows it.
+    /// </summary>
+    private static async Task UpdateLoopAsync(EarshotOptions options, RecordingEngine engine, Action<string?> publish, CancellationTokenSource cts)
     {
         var updater = new UpdateService();
         if (!options.Updates.AutoCheck || !updater.CanSelfUpdate || AppInfo.ParsedVersion is not { } current)
@@ -487,6 +491,7 @@ public sealed class RunCommand : AsyncCommand<RunSettings>
                 try
                 {
                     var update = await updater.CheckAsync(options.Updates.Repository, options.Updates.IncludePrereleases, current, cts.Token);
+                    publish(options.Updates.AutoInstall ? null : update?.Version.ToString());
                     if (update is not null)
                     {
                         Log.Info($"Version {update.Version} is available.");

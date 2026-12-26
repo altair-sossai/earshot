@@ -1802,6 +1802,9 @@ segundos (`RecordingSeconds`) para manter o JSON simples.
 Os nomes de apps do usuário (`Output.AppNames`) vão junto em `AppNames`, então o painel e a bandeja, que só leem o
 status, também os mostram.
 
+`AvailableUpdate` é a versão que o gravador achou no GitHub e não instala sozinho (`Updates.AutoInstall` desligado);
+null quando não há nenhuma. O app a mostra num banner.
+
 O seu campo `Tasks` (um `TaskDetectionStatus`, null quando a detecção de tarefas está desligada), é passado
 ao `From` pelo `RunCommand` a partir de `TaskDetector.Status()`: estado (`setup`, `ready`, `listening`, `paused`,
 `error`, `finishing`), contagens (`Count`, `New`), `Revision`, os caminhos do arquivo de tarefas e do `live.md`, o

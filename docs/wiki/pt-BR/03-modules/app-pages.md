@@ -336,6 +336,7 @@ Refresh();
 | `FooterState` | `[ObservableProperty]` | Título do estado atual ("Aguardando uma reunião") |
 | `Kind` | `[ObservableProperty]` | Define a cor da bolinha do rodapé |
 | `UpdateText`, `IsUpdating` | `[ObservableProperty]` | "Procurar atualizações" / "Procurando…" / "Instalando 0.1.36…" |
+| `UpdateAvailable`, `UpdateAvailableText` | `[ObservableProperty]` | Mostram o banner "O Earshot 0.1.48 está disponível": o gravador achou (`StatusSnapshot.AvailableUpdate`) uma versão mais nova que esta janela |
 | `ModelsMissing` | `[ObservableProperty]` | Mostra o banner dos arquivos que faltam |
 | `ModelsText` | `[ObservableProperty]` | O texto dele: faltam arquivos para transcrever, ou falta só o modelo de linguagem dos resumos (gravar e transcrever já funciona), ou o que está baixando e quanto já foi |
 | `ModelText` | calculada | O nome do modelo Whisper, ou "só gravação" quando a transcrição está desligada |
@@ -383,6 +384,7 @@ atualizações"; o `finally` restaura o link do rodapé.
 Kind = Monitor.Kind;
 FooterState = HomeViewModel.Describe(Kind, Monitor.Status).Title;
 RefreshModels(); // ModelsMissing and ModelsText
+RefreshUpdate(); // UpdateAvailable and UpdateAvailableText
 OnPropertyChanged(nameof(ModelText));
 OnPropertyChanged(nameof(IsStopped));
 if (Monitor.Status is not { } status || status.Version == _seenRecorderVersion) { return; }
@@ -408,7 +410,7 @@ Uma `MetroWindow` (920×800, mínimo 780×560) cuja barra de título e brilho us
 | Templates das páginas | `<DataTemplate DataType="{x:Type vm:HomeViewModel}"><v:HomeView /></DataTemplate>` ×12 | — |
 | Estilo `E.StateDot` | `Ellipse` com `DataTrigger`s em `Kind` | Stopped/Starting/Paused cinza, Recording vermelho, Working laranja, senão verde |
 | Barra lateral | `ListBox ItemsSource="{Binding Pages}" SelectedItem="{Binding Selected}"`, `ItemContainerStyle="{StaticResource E.NavItem}"`, `AutomationProperties.Name="{l:T nav.title}"` | Ícone e título usam o `Foreground` do `ListBoxItem` (branco sobre o preenchimento da cor de destaque quando selecionado) |
-| Banners | Três `E.BannerCard`s | `IsStopped` + `Home.StartCommand`; `ModelsMissing` + `DownloadMissingCommand`; `Notifier.RestartPending` + `RestartEngineCommand` |
+| Banners | Quatro `E.BannerCard`s | `IsStopped` + `Home.StartCommand`; `ModelsMissing` + `DownloadMissingCommand`; `Notifier.RestartPending` + `RestartEngineCommand`; `UpdateAvailable` + `CheckUpdatesCommand` |
 | Página | `ContentControl Content="{Binding Selected.Page}"` | O template implícito escolhe a view |
 | Toast | `Border` recolhido quando `Notifier.Message` é null; o ícone muda conforme `Notifier.IsError` | `Notifier` |
 | Rodapé | Bolinha, `FooterState`, `ModelText` à esquerda; link `UpdateText` (`CheckUpdatesCommand`) e `Version` à direita | `MainViewModel` |

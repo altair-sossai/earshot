@@ -112,6 +112,14 @@
                         <TextBlock Style="{StaticResource E.TextStyle}" Text="{l:T banner.restart}" VerticalAlignment="Center" Margin="0,0,12,0" />
                     </DockPanel>
                 </Border>
+                <Border Style="{StaticResource E.BannerCard}"
+                        Margin="0,0,0,8" Visibility="{Binding UpdateAvailable, Converter={StaticResource BoolToVisibility}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource E.AccentButton}" Content="{l:T banner.update.button}"
+                                Command="{Binding CheckUpdatesCommand}" />
+                        <TextBlock Style="{StaticResource E.TextStyle}" Text="{Binding UpdateAvailableText}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    </DockPanel>
+                </Border>
             </StackPanel>
 
             <ContentControl Grid.Row="1" Content="{Binding Selected.Page}" Focusable="False" />

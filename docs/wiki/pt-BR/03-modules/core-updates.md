@@ -721,7 +721,7 @@ pulados silenciosamente pelo `SafeFile.TryDelete` e tentados de novo na próxima
 `RunCommand.UpdateLoopAsync` roda ao lado do engine, no processo do gravador:
 
 ```csharp
-private static async Task UpdateLoopAsync(EarshotOptions options, RecordingEngine engine, CancellationTokenSource cts)
+private static async Task UpdateLoopAsync(EarshotOptions options, RecordingEngine engine, Action<string?> publish, CancellationTokenSource cts)
 {
     var updater = new UpdateService();
     if (!options.Updates.AutoCheck || !updater.CanSelfUpdate || AppInfo.ParsedVersion is not { } current)
@@ -737,6 +737,7 @@ private static async Task UpdateLoopAsync(EarshotOptions options, RecordingEngin
             try
             {
                 var update = await updater.CheckAsync(options.Updates.Repository, options.Updates.IncludePrereleases, current, cts.Token);
+                publish(options.Updates.AutoInstall ? null : update?.Version.ToString());
                 if (update is not null)
                 {
                     Log.Info($"Version {update.Version} is available.");
@@ -773,6 +774,8 @@ private static async Task UpdateLoopAsync(EarshotOptions options, RecordingEngin
   própria versão não puder ser interpretada.
 - **Primeira verificação 1 minuto depois do início** (`FirstUpdateCheckDelay`), e não na hora: a inicialização
   (no logon) já é movimentada o bastante.
+- **Instalação automática desligada: só avisa.** O `publish` entrega a versão ao `StatusSnapshot.AvailableUpdate`, e o app
+  mostra um banner com o botão *Atualizar* (o mesmo que *Procurar atualizações*). Com ela ligada, o `publish` recebe null.
 - **Primeiro baixa, depois espera.** O download acontece assim que uma atualização é encontrada, mesmo durante uma
   reunião (ele só usa a rede e o disco). O *reinício* espera até `engine.IsBusy` ser falso, conferido a cada 10 s.
 - `RecordingEngine.IsBusy` é verdadeiro "enquanto uma reunião está sendo gravada ou há sessões esperando
@@ -1010,7 +1013,7 @@ atualizador usa o seu próprio cliente (timeout de 10 minutos, cabeçalhos do Gi
 | Chave | Padrão | Validação | Ao vivo? | Efeito |
 |---|---|---|---|---|
 | `Updates.AutoCheck` | `true` | — | reiniciar | Rodar ou não o loop de atualização |
-| `Updates.AutoInstall` | `false` | — | reiniciar | Baixar e instalar (senão, só registra "Version X is available") |
+| `Updates.AutoInstall` | `false` | — | reiniciar | Baixar e instalar (senão, registra "Version X is available" e oferece no banner do app) |
 | `Updates.CheckIntervalHours` | `6` | 1–720 | reiniciar | Tempo de espera entre as verificações |
 | `Updates.IncludePrereleases` | `false` | — | reiniciar | `releases?per_page=15` em vez de `releases/latest`; prereleases elegíveis |
 | `Updates.Repository` | `altair-sossai/earshot` | `owner/name` | reiniciar | Onde procurar |

@@ -714,12 +714,12 @@ el arnés de pruebas puede pasar falsos.
   instalación real nunca pasa por ese camino.
 
 ```csharp
-StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now, TasksStatus(tasks));
+StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now, TasksStatus(tasks), availableUpdate);
 
 var reloader = new ConfigReloader(new ConfigStore(), options);
 var reloadTask = reloader.RunAsync(TimeSpan.FromSeconds(2), cts.Token);
 var engineTask = engine.RunAsync(cts.Token);
-var updateTask = UpdateLoopAsync(options, engine, cts);
+var updateTask = UpdateLoopAsync(options, engine, version => availableUpdate = version, cts);
 var retentionTask = RetentionLoopAsync(options, cts.Token);
 var statusTask = PublishStatusAsync(Snapshot, engineTask);
 using var retryListener = EngineControl.ListenForRetry(() => engine.RetryFailed());
@@ -733,7 +733,7 @@ Cinco bucles concurrentes, todos terminados por el mismo token:
 |---|---|---|
 | `reloadTask` | 2 s | `ConfigReloader` comprueba la marca de tiempo de `config.json` y aplica en vivo un cambio válido (`vocabulary add`, `config set`, la app). |
 | `engineTask` | — | Detección → grabación → cola → transcripción. Termina cuando se cancela y la grabación actual queda cerrada. |
-| `updateTask` | 1 min, luego `Updates.CheckIntervalHours` | Busca una release nueva, la descarga, espera a estar inactivo, pide un reinicio. |
+| `updateTask` | 1 min, luego `Updates.CheckIntervalHours` | Busca una release nueva. Con `AutoInstall` activado, la descarga, espera a estar inactivo y pide un reinicio; desactivado, publica la versión en `status.json` para el banner de la app. |
 | `retentionTask` | al arrancar, luego cada 1 h | Borra los datos más antiguos que `Retention.Days`, y las listas de tareas más antiguas que `TaskDetection.KeepDays`. |
 | `statusTask` | 1 s | Escribe `status.json` hasta que la tarea del motor termina. |
 
@@ -907,6 +907,7 @@ while (!cts.IsCancellationRequested)
     try
     {
         var update = await updater.CheckAsync(options.Updates.Repository, options.Updates.IncludePrereleases, current, cts.Token);
+        publish(options.Updates.AutoInstall ? null : update?.Version.ToString());
         if (update is not null)
         {
             Log.Info($"Version {update.Version} is available.");
@@ -936,6 +937,7 @@ while (!cts.IsCancellationRequested)
 
 - No hay ninguna comprobación cuando las actualizaciones están desactivadas, cuando se ejecuta desde el código fuente
   (`CanSelfUpdate` es false con `dotnet run`) o cuando no se puede interpretar la versión.
+- Con `AutoInstall` desactivado, la versión solo va a `status.json` (`publish`), y la app la ofrece en un banner.
 - La descarga ocurre mientras se graba; la **instalación** espera hasta que `engine.IsBusy` sea false (nada grabándose,
   nada transcribiéndose), comprobado cada 10 s.
 - Aquí no se intercambia el ejecutable. Se anota el deseo (`RestartRequest.Pending`) y se cancela todo el grabador

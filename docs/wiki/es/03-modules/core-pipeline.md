@@ -1796,6 +1796,9 @@ privacidad: **solo metadatos, nunca texto de la transcripción**. `From(...)` co
 Los nombres de aplicaciones del usuario (`Output.AppNames`) van también en `AppNames`, así que el panel y la bandeja, que
 solo leen el estado, los muestran.
 
+`AvailableUpdate` es la versión que el grabador encontró en GitHub y no instala solo (`Updates.AutoInstall` desactivado);
+null cuando no hay ninguna. La app la muestra en un banner.
+
 Su campo `Tasks` (un `TaskDetectionStatus`, null cuando la detección de tareas está desactivada), lo pasa
 `RunCommand` a `From` desde `TaskDetector.Status()`: estado (`setup`, `ready`, `listening`, `paused`, `error`,
 `finishing`), conteos (`Count`, `New`), `Revision`, las rutas del archivo de tareas y de `live.md`, el nombre del

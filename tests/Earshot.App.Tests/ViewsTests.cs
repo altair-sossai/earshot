@@ -5,7 +5,9 @@ using Earshot.App.Services;
 using Earshot.App.Tests.Support;
 using Earshot.App.ViewModels;
 using Earshot.App.Views;
+using Earshot.Core;
 using Earshot.Core.Configuration;
+using Earshot.Core.Pipeline;
 using Earshot.Tests.Support;
 
 namespace Earshot.App.Tests;
@@ -104,6 +106,32 @@ public sealed class ViewsTests(WpfApp app) : IClassFixture<WpfApp>, IDisposable
         }
 
         main.Close();
+    });
+
+    [Theory]
+    [InlineData("99.0.0", true)]
+    [InlineData("0.0.1", false)] // this window is already newer than what the recorder found
+    [InlineData(null, false)]
+    public void A_version_found_by_the_recorder_is_offered_in_a_banner(string? found, bool offered) => InLook(ThemeChoice.Light, AccentChoice.Blue, _ =>
+    {
+        var engine = new PublishingEngine
+        {
+            Published = new StatusSnapshot(
+                AppInfo.Version, 1, DateTimeOffset.Now, EngineState.Listening, TriggerMode.MicActivity, null, 0, 0, 0, 0, null, 0, null, null,
+                "base", "pt", "C:\\t", [], AvailableUpdate: found),
+        };
+        var monitor = new StatusMonitor(engine, poll: false);
+        var model = new MainViewModel(Settings(), monitor, new Notifier(), new NoDialogs(), new AppPreferences());
+        var window = new MainWindow { DataContext = model };
+        monitor.Refresh();
+        Layout(window);
+
+        var button = Descendants<Button>(window).Single(b => Equals(b.Content, Earshot.App.Localization.Loc.T("banner.update.button")));
+        var banner = Descendants<Border>(window).Single(b => b.Child is DockPanel panel && panel.Children.Contains(button));
+        Assert.Equal(offered ? Visibility.Visible : Visibility.Collapsed, banner.Visibility);
+        Assert.Same(model.CheckUpdatesCommand, button.Command);
+        Assert.Equal(offered, model.UpdateAvailableText.Contains("99.0.0", StringComparison.Ordinal));
+        window.Close();
     });
 
     [Theory]

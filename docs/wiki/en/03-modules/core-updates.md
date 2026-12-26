@@ -713,7 +713,7 @@ silently by `SafeFile.TryDelete` and retried on the next start.
 `RunCommand.UpdateLoopAsync` runs next to the engine in the recorder process:
 
 ```csharp
-private static async Task UpdateLoopAsync(EarshotOptions options, RecordingEngine engine, CancellationTokenSource cts)
+private static async Task UpdateLoopAsync(EarshotOptions options, RecordingEngine engine, Action<string?> publish, CancellationTokenSource cts)
 {
     var updater = new UpdateService();
     if (!options.Updates.AutoCheck || !updater.CanSelfUpdate || AppInfo.ParsedVersion is not { } current)
@@ -729,6 +729,7 @@ private static async Task UpdateLoopAsync(EarshotOptions options, RecordingEngin
             try
             {
                 var update = await updater.CheckAsync(options.Updates.Repository, options.Updates.IncludePrereleases, current, cts.Token);
+                publish(options.Updates.AutoInstall ? null : update?.Version.ToString());
                 if (update is not null)
                 {
                     Log.Info($"Version {update.Version} is available.");
@@ -763,6 +764,8 @@ private static async Task UpdateLoopAsync(EarshotOptions options, RecordingEngin
 
 - Nothing at all if `AutoCheck` is off, if the build cannot self-update, or if our own version cannot be parsed.
 - **First check 1 minute after start** (`FirstUpdateCheckDelay`), not at once: start-up (logon) is busy enough.
+- **Automatic install off: only tell.** `publish` hands the version to `StatusSnapshot.AvailableUpdate`, and the app shows
+  a banner with an *Update* button (the same as *Check for updates*). With automatic install on, `publish` gets null.
 - **Download first, wait second.** The download happens as soon as an update is found, even during a meeting
   (it only uses the network and disk). The *restart* waits until `engine.IsBusy` is false, checked every 10 s.
 - `RecordingEngine.IsBusy` is true "while a meeting is being recorded or sessions wait for / undergo
@@ -999,7 +1002,7 @@ client (10-minute timeout, GitHub headers) instead.
 | Key | Default | Validation | Live? | Effect |
 |---|---|---|---|---|
 | `Updates.AutoCheck` | `true` | — | restart | Run the update loop at all |
-| `Updates.AutoInstall` | `false` | — | restart | Download and install (otherwise only log "Version X is available") |
+| `Updates.AutoInstall` | `false` | — | restart | Download and install (otherwise log "Version X is available" and offer it in the app's banner) |
 | `Updates.CheckIntervalHours` | `6` | 1–720 | restart | Sleep between checks |
 | `Updates.IncludePrereleases` | `false` | — | restart | `releases?per_page=15` instead of `releases/latest`; prereleases eligible |
 | `Updates.Repository` | `altair-sossai/earshot` | `owner/name` | restart | Where to look |

@@ -340,6 +340,7 @@ Refresh();
 | `FooterState` | `[ObservableProperty]` | Título del estado actual ("Esperando una reunión") |
 | `Kind` | `[ObservableProperty]` | Define el color del punto del pie |
 | `UpdateText`, `IsUpdating` | `[ObservableProperty]` | "Buscar actualizaciones" / "Buscando…" / "Instalando 0.1.36…" |
+| `UpdateAvailable`, `UpdateAvailableText` | `[ObservableProperty]` | Muestran el banner "Earshot 0.1.48 está disponible": el grabador encontró (`StatusSnapshot.AvailableUpdate`) una versión más nueva que esta ventana |
 | `ModelsMissing` | `[ObservableProperty]` | Muestra el banner de los archivos que faltan |
 | `ModelsText` | `[ObservableProperty]` | Su texto: faltan archivos para transcribir, o solo falta el modelo de lenguaje de los resúmenes (grabar y transcribir ya funciona), o qué se está descargando y cuánto lleva |
 | `ModelText` | calculada | El nombre del modelo Whisper, o "solo grabación" cuando la transcripción está desactivada |
@@ -387,6 +388,7 @@ actualizaciones"; `finally` restablece el enlace del pie.
 Kind = Monitor.Kind;
 FooterState = HomeViewModel.Describe(Kind, Monitor.Status).Title;
 RefreshModels(); // ModelsMissing and ModelsText
+RefreshUpdate(); // UpdateAvailable and UpdateAvailableText
 OnPropertyChanged(nameof(ModelText));
 OnPropertyChanged(nameof(IsStopped));
 if (Monitor.Status is not { } status || status.Version == _seenRecorderVersion) { return; }
@@ -413,7 +415,7 @@ Una `MetroWindow` (920×800, mínimo 780×560) cuya barra de título y brillo us
 | Plantillas de página | `<DataTemplate DataType="{x:Type vm:HomeViewModel}"><v:HomeView /></DataTemplate>` ×12 | — |
 | Estilo `E.StateDot` | `Ellipse` con `DataTrigger`s sobre `Kind` | Stopped/Starting/Paused gris, Recording rojo, Working naranja, el resto verde |
 | Barra lateral | `ListBox ItemsSource="{Binding Pages}" SelectedItem="{Binding Selected}"`, `ItemContainerStyle="{StaticResource E.NavItem}"`, `AutomationProperties.Name="{l:T nav.title}"` | El icono y el título toman el `Foreground` del `ListBoxItem` (blanco sobre el relleno de énfasis cuando está seleccionado) |
-| Banners | Tres `E.BannerCard`s | `IsStopped` + `Home.StartCommand`; `ModelsMissing` + `DownloadMissingCommand`; `Notifier.RestartPending` + `RestartEngineCommand` |
+| Banners | Cuatro `E.BannerCard`s | `IsStopped` + `Home.StartCommand`; `ModelsMissing` + `DownloadMissingCommand`; `Notifier.RestartPending` + `RestartEngineCommand`; `UpdateAvailable` + `CheckUpdatesCommand` |
 | Página | `ContentControl Content="{Binding Selected.Page}"` | La plantilla implícita elige la vista |
 | Toast | `Border` colapsado cuando `Notifier.Message` es null; el icono cambia según `Notifier.IsError` | `Notifier` |
 | Pie | Punto, `FooterState`, `ModelText` a la izquierda; enlace `UpdateText` (`CheckUpdatesCommand`) y `Version` a la derecha | `MainViewModel` |

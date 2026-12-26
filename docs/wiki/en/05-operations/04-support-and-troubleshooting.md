@@ -258,7 +258,9 @@ public sealed record StatusSnapshot(
     IReadOnlyList<QueueEntry>? Queue = null,
     IReadOnlyList<FailedEntry>? Failed = null,
     DateTimeOffset? PausedUntil = null,
-    TaskDetection.TaskDetectionStatus? Tasks = null)
+    TaskDetection.TaskDetectionStatus? Tasks = null,
+    IReadOnlyDictionary<string, string>? AppNames = null,
+    string? AvailableUpdate = null)
 {
     public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(5);
     // ...
@@ -272,6 +274,7 @@ public sealed record StatusSnapshot(
 - `Events`: the **last 8 log entries** of the recorder process (`RunCommand.EventLines = 8`, fed by
   `Log.Written`). Forced stack traces are excluded (see above).
 - `LastError` and `Failed`: what the tray uses for its notifications.
+- `AvailableUpdate`: the newer version found, when the user has to ask for it (`Updates.AutoInstall` off); otherwise null.
 - `Tasks`: null while task detection is off. Otherwise `State` (`setup`, `ready`, `listening`, `paused`, `error`,
   `finishing`), `Count`, `New`, `Revision`, the task file and `live.md` paths, `Model`, `Problem` (why it cannot run,
   or the last check's error) and `Paused`. Counts and paths only, never what was said.

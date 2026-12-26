@@ -1796,6 +1796,9 @@ never transcript text**. `From(...)` copies an `EngineStatus`; `RecordingElapsed
 The user's app names (`Output.AppNames`) go along as `AppNames`, so the dashboard and the tray, which only read the
 status, show them too.
 
+`AvailableUpdate` is the version the recorder found on GitHub and does not install by itself (`Updates.AutoInstall` off);
+null when there is none. The app shows it in a banner.
+
 Its field `Tasks` (a `TaskDetectionStatus`, null when task detection is off), is passed to `From` by
 `RunCommand` from `TaskDetector.Status()`: state (`setup`, `ready`, `listening`, `paused`, `error`,
 `finishing`), counts (`Count`, `New`), `Revision`, the task file and `live.md` paths, the model's name, the

@@ -35,6 +35,22 @@ public class StatusFileTests
     }
 
     [Fact]
+    public void A_version_waiting_for_the_user_goes_through_the_file()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Combine("status.json");
+
+        StatusFile.Write(StatusSnapshot.From(Recording(), new EarshotOptions(), [], DateTimeOffset.Now, availableUpdate: "1.2.3"), path);
+        var waiting = StatusFile.Read(path);
+        StatusFile.Write(StatusSnapshot.From(Recording(), new EarshotOptions(), [], DateTimeOffset.Now), path);
+        var upToDate = StatusFile.Read(path);
+
+        Assert.Equal("1.2.3", waiting?.AvailableUpdate);
+        Assert.NotNull(upToDate);
+        Assert.Null(upToDate.AvailableUpdate);
+    }
+
+    [Fact]
     public void Missing_or_corrupt_status_reads_as_null()
     {
         using var temp = new TempDirectory();

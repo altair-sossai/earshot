@@ -732,7 +732,7 @@ bloqueados los omite sin ruido `SafeFile.TryDelete`, y se reintentan en el sigui
 `RunCommand.UpdateLoopAsync` se ejecuta junto al motor en el proceso del grabador:
 
 ```csharp
-private static async Task UpdateLoopAsync(EarshotOptions options, RecordingEngine engine, CancellationTokenSource cts)
+private static async Task UpdateLoopAsync(EarshotOptions options, RecordingEngine engine, Action<string?> publish, CancellationTokenSource cts)
 {
     var updater = new UpdateService();
     if (!options.Updates.AutoCheck || !updater.CanSelfUpdate || AppInfo.ParsedVersion is not { } current)
@@ -748,6 +748,7 @@ private static async Task UpdateLoopAsync(EarshotOptions options, RecordingEngin
             try
             {
                 var update = await updater.CheckAsync(options.Updates.Repository, options.Updates.IncludePrereleases, current, cts.Token);
+                publish(options.Updates.AutoInstall ? null : update?.Version.ToString());
                 if (update is not null)
                 {
                     Log.Info($"Version {update.Version} is available.");
@@ -784,6 +785,8 @@ private static async Task UpdateLoopAsync(EarshotOptions options, RecordingEngin
   puede analizar nuestra propia versión.
 - **Primera comprobación 1 minuto después del arranque** (`FirstUpdateCheckDelay`), no de inmediato: el arranque
   (al iniciar sesión) ya está bastante ocupado.
+- **Instalación automática desactivada: solo avisa.** `publish` entrega la versión a `StatusSnapshot.AvailableUpdate`, y la
+  app muestra un banner con el botón *Actualizar* (lo mismo que *Buscar actualizaciones*). Con ella activada, `publish` recibe null.
 - **Primero descargar, después esperar.** La descarga ocurre en cuanto se encuentra una actualización, incluso
   durante una reunión (solo usa la red y el disco). El *reinicio* espera hasta que `engine.IsBusy` sea false,
   comprobado cada 10 s.
@@ -1029,7 +1032,7 @@ actualizador usa en cambio su propio cliente (timeout de 10 minutos, encabezados
 | Clave | Por defecto | Validación | ¿En caliente? | Efecto |
 |---|---|---|---|---|
 | `Updates.AutoCheck` | `true` | — | reinicio | Si se ejecuta o no el bucle de actualización |
-| `Updates.AutoInstall` | `false` | — | reinicio | Descarga e instala (si no, solo registra "Version X is available") |
+| `Updates.AutoInstall` | `false` | — | reinicio | Descarga e instala (si no, registra "Version X is available" y la ofrece en el banner de la app) |
 | `Updates.CheckIntervalHours` | `6` | 1–720 | reinicio | Tiempo de espera entre comprobaciones |
 | `Updates.IncludePrereleases` | `false` | — | reinicio | `releases?per_page=15` en lugar de `releases/latest`; las prereleases pasan a ser candidatas |
 | `Updates.Repository` | `altair-sossai/earshot` | `owner/name` | reinicio | Dónde buscar |

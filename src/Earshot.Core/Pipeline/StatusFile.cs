@@ -34,7 +34,8 @@ public sealed record StatusSnapshot(
     IReadOnlyList<FailedEntry>? Failed = null,
     DateTimeOffset? PausedUntil = null,
     TaskDetection.TaskDetectionStatus? Tasks = null,
-    IReadOnlyDictionary<string, string>? AppNames = null)
+    IReadOnlyDictionary<string, string>? AppNames = null,
+    string? AvailableUpdate = null)
 {
     public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(5);
 
@@ -42,7 +43,7 @@ public sealed record StatusSnapshot(
 
     public bool IsStale(DateTimeOffset now) => now - UpdatedAt > StaleAfter;
 
-    public static StatusSnapshot From(EngineStatus status, EarshotOptions options, IEnumerable<LogEntry> events, DateTimeOffset now, TaskDetection.TaskDetectionStatus? tasks = null) => new(
+    public static StatusSnapshot From(EngineStatus status, EarshotOptions options, IEnumerable<LogEntry> events, DateTimeOffset now, TaskDetection.TaskDetectionStatus? tasks = null, string? availableUpdate = null) => new(
         AppInfo.Version,
         Environment.ProcessId,
         now,
@@ -65,7 +66,8 @@ public sealed record StatusSnapshot(
         status.Failed,
         status.PausedUntil,
         tasks,
-        options.Output.AppNames);
+        options.Output.AppNames,
+        availableUpdate);
 }
 
 public static class StatusFile

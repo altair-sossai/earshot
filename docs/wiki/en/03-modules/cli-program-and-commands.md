@@ -711,12 +711,12 @@ meeting and the test harness can pass fakes.
   meeting plays as a live one (`EARSHOT_REPLAY_SPEED`, `EARSHOT_REPLAY_MINUTES`). The real install never takes this path.
 
 ```csharp
-StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now, TasksStatus(tasks));
+StatusSnapshot Snapshot() => StatusSnapshot.From(engine.Status, options, _events.ToArray(), DateTimeOffset.Now, TasksStatus(tasks), availableUpdate);
 
 var reloader = new ConfigReloader(new ConfigStore(), options);
 var reloadTask = reloader.RunAsync(TimeSpan.FromSeconds(2), cts.Token);
 var engineTask = engine.RunAsync(cts.Token);
-var updateTask = UpdateLoopAsync(options, engine, cts);
+var updateTask = UpdateLoopAsync(options, engine, version => availableUpdate = version, cts);
 var retentionTask = RetentionLoopAsync(options, cts.Token);
 var statusTask = PublishStatusAsync(Snapshot, engineTask);
 using var retryListener = EngineControl.ListenForRetry(() => engine.RetryFailed());
@@ -730,7 +730,7 @@ Five concurrent loops, all ended by the same token:
 |---|---|---|
 | `reloadTask` | 2 s | `ConfigReloader` checks `config.json`'s timestamp and applies a valid change live (`vocabulary add`, `config set`, the app). |
 | `engineTask` | — | Detection → recording → queue → transcription. Ends when cancelled and the current recording is finalized. |
-| `updateTask` | 1 min, then `Updates.CheckIntervalHours` | Looks for a new release, downloads it, waits until idle, asks for a restart. |
+| `updateTask` | 1 min, then `Updates.CheckIntervalHours` | Looks for a new release. With `AutoInstall` on, downloads it, waits until idle and asks for a restart; off, publishes it in `status.json` for the app's banner. |
 | `retentionTask` | at start, then 1 h | Deletes data older than `Retention.Days`, and task lists older than `TaskDetection.KeepDays`. |
 | `statusTask` | 1 s | Writes `status.json` until the engine task completes. |
 
@@ -901,6 +901,7 @@ while (!cts.IsCancellationRequested)
     try
     {
         var update = await updater.CheckAsync(options.Updates.Repository, options.Updates.IncludePrereleases, current, cts.Token);
+        publish(options.Updates.AutoInstall ? null : update?.Version.ToString());
         if (update is not null)
         {
             Log.Info($"Version {update.Version} is available.");
@@ -930,6 +931,7 @@ while (!cts.IsCancellationRequested)
 
 - No check at all when updates are off, when running from source (`CanSelfUpdate` is false under `dotnet run`),
   or when the version cannot be parsed.
+- With `AutoInstall` off, the version only goes to `status.json` (`publish`), and the app offers it in a banner.
 - The download happens while recording; the **install** waits until `engine.IsBusy` is false (nothing recorded,
   nothing transcribed), checked every 10 s.
 - It does not swap the executable here. It records the wish (`RestartRequest.Pending`) and cancels the whole
