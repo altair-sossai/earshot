@@ -286,6 +286,8 @@ echo "tag=$tag" >> "$GITHUB_OUTPUT"
     secrets: inherit # the code signing token (see release.yml)
     permissions:
       contents: write
+      id-token: write
+      attestations: write
 ```
 
 - `needs: tag` and the `if`: only when the first job really created a tag.
@@ -294,7 +296,8 @@ echo "tag=$tag" >> "$GITHUB_OUTPUT"
 - `secrets: inherit` passes the repository secrets (here, `SIGNPATH_API_TOKEN`) to the called workflow, which
   otherwise would not see them (commit `022c4a9`: "the SIGNPATH_API_TOKEN secret, now passed on by the
   automatic release"). Repository *variables* (`vars.*`) are visible to called workflows without this.
-- `permissions: contents: write`: a called workflow cannot have more permissions than the job that calls it.
+- `permissions`: a called workflow cannot have more permissions than the job that calls it, so the ones `release.yml`
+  needs are repeated here (`id-token` and `attestations` are for the build provenance).
 
 ### Why call it, instead of letting the pushed tag trigger it?
 
@@ -344,6 +347,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write # with attestations: the build provenance of the release files
+  attestations: write
 ```
 
 Three ways in: a tag pushed by a person, the "Run workflow" button with a tag name (also used to **re-run** a
@@ -581,6 +586,25 @@ time and is not signed (`.signpath/README.md` says so).
 **Order matters:** signing modifies a file (the signature is embedded in it), which changes its SHA-256. Every
 hash is therefore computed **after** the file's last signing. The executables are hashed in *Package*, after
 their signing; the installer here, after its own.
+
+### Attesting where the files came from
+
+```yaml
+      # Anyone can check that a file came from this workflow: "gh attestation verify" (see the README).
+      - name: Attest the build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: artifacts/*.exe
+```
+
+- An **artifact attestation** is a statement signed by GitHub: "the file with this SHA-256 was built by this workflow,
+  from this commit". It is kept by GitHub and in a public log, not in the release.
+- It runs after the last change to the files (signing, when active), because it is tied to their SHA-256, and before
+  the release is created: without attestations there is no release.
+- `id-token: write` lets the job prove which workflow it is; `attestations: write` lets it save the result.
+- To check a file (the reusable workflow is the signer, so it is named):
+  `gh attestation verify earshot-setup.exe --repo altair-sossai/earshot --signer-workflow altair-sossai/earshot/.github/workflows/release.yml`.
+- `earshot update` does **not** check it: it compares the SHA-256 only.
 
 ### Creating the GitHub release
 

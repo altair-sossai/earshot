@@ -117,6 +117,10 @@ Más detalles en [CI y release](../05-operations/02-ci-and-release.md).
 | Ningún byte cambió desde la firma | Que el build del firmante no estuviera comprometido |
 | (Con SignPath) salió del CI del proyecto, a partir de su repositorio | Que el equipo del usuario lo verifique al actualizar: el actualizador de Earshot comprueba el SHA-256, no la firma |
 
+Aun sin certificado, cada release tiene una **atestación de artefacto**: el registro, firmado por GitHub, del workflow y
+el commit que generaron cada archivo (ver [CI y release](../05-operations/02-ci-and-release.md)). SmartScreen la ignora,
+pero cualquiera puede comprobarla con `gh attestation verify`.
+
 ## Dónde aparece en Earshot
 
 | Lugar | Qué hace con la firma |

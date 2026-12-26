@@ -16,6 +16,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write # with attestations: the build provenance of the release files
+  attestations: write
 
 # Code signing (SignPath Foundation, see "Code signing policy" in the README) runs only once the repository has
 # the variable SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN; until then releases are unsigned.
@@ -168,6 +170,12 @@ jobs:
         run: |
           $hash = (Get-FileHash artifacts/earshot-setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  earshot-setup.exe" | Set-Content -NoNewline -Encoding ascii artifacts/earshot-setup.exe.sha256
+
+      # Anyone can check that a file came from this workflow: "gh attestation verify" (see the README).
+      - name: Attest the build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: artifacts/*.exe
 
       - name: Create GitHub release
         shell: bash

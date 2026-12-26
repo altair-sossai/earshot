@@ -57,3 +57,5 @@ jobs:
     secrets: inherit # the code signing token (see release.yml)
     permissions:
       contents: write
+      id-token: write
+      attestations: write

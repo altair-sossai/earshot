@@ -291,6 +291,8 @@ echo "tag=$tag" >> "$GITHUB_OUTPUT"
     secrets: inherit # the code signing token (see release.yml)
     permissions:
       contents: write
+      id-token: write
+      attestations: write
 ```
 
 - `needs: tag` y el `if`: solo cuando el primer job realmente creó un tag.
@@ -299,7 +301,8 @@ echo "tag=$tag" >> "$GITHUB_OUTPUT"
 - `secrets: inherit` pasa los secrets del repositorio (aquí, `SIGNPATH_API_TOKEN`) al workflow llamado, que de otro
   modo no los vería (commit `022c4a9`: "the SIGNPATH_API_TOKEN secret, now passed on by the automatic release"). Las
   *variables* del repositorio (`vars.*`) son visibles para los workflows llamados sin esto.
-- `permissions: contents: write`: un workflow llamado no puede tener más permisos que el job que lo llama.
+- `permissions`: un workflow llamado no puede tener más permisos que el job que lo llama, así que los que necesita
+  `release.yml` se repiten aquí (`id-token` y `attestations` son para la procedencia del build).
 
 ### ¿Por qué llamarlo, en lugar de dejar que lo dispare el tag enviado?
 
@@ -349,6 +352,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write # with attestations: the build provenance of the release files
+  attestations: write
 ```
 
 Tres formas de entrar: un tag enviado por una persona, el botón "Run workflow" con el nombre de un tag (que también
@@ -592,6 +597,25 @@ genera NSIS (`uninstall.exe`) se escribe al momento de instalar y no está firma
 **El orden importa:** firmar modifica un archivo (la firma queda incrustada en él), lo que cambia su SHA-256. Por eso
 cada hash se calcula **después** de la última firma del archivo. Los ejecutables reciben su hash en *Package*, después
 de su firma; el instalador aquí, después de la suya.
+
+### Atestiguar de dónde vienen los archivos
+
+```yaml
+      # Anyone can check that a file came from this workflow: "gh attestation verify" (see the README).
+      - name: Attest the build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: artifacts/*.exe
+```
+
+- Una **atestación de artefacto** es una declaración firmada por GitHub: "el archivo con este SHA-256 lo generó este
+  workflow, a partir de este commit". Se guarda en GitHub y en un registro público, no en la release.
+- Se ejecuta después del último cambio en los archivos (la firma, cuando está activa), porque está ligada a su SHA-256,
+  y antes de crear la release: sin las atestaciones no hay release.
+- `id-token: write` permite que el job demuestre qué workflow es; `attestations: write` permite guardar el resultado.
+- Para comprobar un archivo (quien firma es el workflow reutilizable, por eso se indica):
+  `gh attestation verify earshot-setup.exe --repo altair-sossai/earshot --signer-workflow altair-sossai/earshot/.github/workflows/release.yml`.
+- `earshot update` **no** la comprueba: solo compara el SHA-256.
 
 ### Crear la release de GitHub
 

@@ -751,6 +751,13 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
   repository by GitHub Actions ([release workflow](.github/workflows/release.yml)), never on a personal machine.
   Third-party components keep their own signatures (or none); models and the optional NVIDIA GPU runtime are
   downloaded later, at the user's request, and are not part of the signed files.
+- **Build provenance:** from the release after `v0.1.46` on, GitHub records which workflow and commit built each
+  executable (an [artifact attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations)),
+  signed or not. To check a file you downloaded, with the [GitHub CLI](https://cli.github.com):
+
+  ```powershell
+  gh attestation verify earshot-setup.exe --repo altair-sossai/earshot --signer-workflow altair-sossai/earshot/.github/workflows/release.yml
+  ```
 - **Team roles:**
   - Committers and reviewers: [Altair Sossai](https://github.com/altair-sossai)
   - Approvers: [Altair Sossai](https://github.com/altair-sossai)
