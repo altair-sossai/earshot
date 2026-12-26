@@ -999,7 +999,7 @@ client (10-minute timeout, GitHub headers) instead.
 | Key | Default | Validation | Live? | Effect |
 |---|---|---|---|---|
 | `Updates.AutoCheck` | `true` | — | restart | Run the update loop at all |
-| `Updates.AutoInstall` | `true` | — | restart | Download and install (otherwise only log "Version X is available") |
+| `Updates.AutoInstall` | `false` | — | restart | Download and install (otherwise only log "Version X is available") |
 | `Updates.CheckIntervalHours` | `6` | 1–720 | restart | Sleep between checks |
 | `Updates.IncludePrereleases` | `false` | — | restart | `releases?per_page=15` instead of `releases/latest`; prereleases eligible |
 | `Updates.Repository` | `altair-sossai/earshot` | `owner/name` | restart | Where to look |

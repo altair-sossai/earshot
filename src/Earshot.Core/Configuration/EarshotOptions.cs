@@ -405,8 +405,11 @@ public sealed class UpdateOptions
     /// <summary>Check GitHub Releases for new versions while running.</summary>
     public bool AutoCheck { get; set; } = true;
 
-    /// <summary>Install new versions automatically (only when no meeting is being recorded or transcribed).</summary>
-    public bool AutoInstall { get; set; } = true;
+    /// <summary>
+    /// Install new versions automatically (only when no meeting is being recorded or transcribed). Off by default: the
+    /// user asks for the update ("Check for updates" in the app, or "earshot update").
+    /// </summary>
+    public bool AutoInstall { get; set; }
 
     public int CheckIntervalHours { get; set; } = 6;
 

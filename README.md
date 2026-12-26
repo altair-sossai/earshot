@@ -33,7 +33,7 @@ meetings never leave your computer.
   minutes, the decisions and your to-do list.
 - **Private:** speech recognition runs on your computer. Nothing is uploaded, unless you choose an AI provider
   to write the meeting summaries.
-- **In English, Portuguese and Spanish**, light or dark, and it updates itself.
+- **In English, Portuguese and Spanish**, light or dark, and it updates with one click.
 
 ## Get started in 3 steps
 
@@ -136,7 +136,7 @@ the [daily workflow with an AI agent](#daily-workflow), every [command](#command
 | **Clean output** | Voice-activity detection skips silence; echo from speakers and common Whisper hallucinations are removed. |
 | **Audio alongside, then cleaned up** | Each transcript gets the meeting's audio (`.mp3`, same name) to play back a doubtful passage; audio is kept for 30 days and then deleted automatically, transcripts are kept forever (both configurable). |
 | **Crash safe** | Audio is written to disk while recording; interrupted sessions are transcribed on the next start. A meeting that cannot be transcribed keeps its audio and is flagged in the tray, ready for `earshot retry`. |
-| **Always up to date** | Updates itself from GitHub Releases (SHA-256 verified), only when no meeting is in progress. |
+| **Updates when you ask** | One click (or `earshot update`) installs the newest version from GitHub Releases, SHA-256 verified. It can also update itself, only when no meeting is in progress: off by default. |
 | **Lives in the tray** | Runs as an icon near the clock (red dot while recording, orange badge that fills up while transcribing); a dashboard window opens on demand, with a progress bar for each meeting waiting to be transcribed. |
 | **Screenshots** | Press `Shift+Win+X` during a meeting to capture the window in front; the image lands in the transcript at that moment. |
 | **Find any meeting** | Each meeting gets a subject, tags, the people and a short summary in the list and the search: written by your AI agent with its analysis, or by a language model (optional): on your computer, or Claude, GPT or Gemini with your own key. |
@@ -676,7 +676,7 @@ not parse or validate is ignored, and the running settings stay as they were.
 | `Screenshots.Enabled` | `true` | Capture the foreground window with the shortcut during a meeting. |
 | `Screenshots.Hotkey` | `Shift+Win+X` | Global shortcut, e.g. `Ctrl+Alt+S`. |
 | `Screenshots.Sound` / `Flash` | `true` / `true` | Quiet sound / brief outline confirming each screenshot. |
-| `Updates.AutoCheck` / `AutoInstall` | `true` / `true` | Self-update from GitHub Releases. |
+| `Updates.AutoCheck` / `AutoInstall` | `true` / `false` | Look for new versions on GitHub Releases / install them without asking. |
 | `Details.ShowInList` | `true` | Show each meeting's [details](#meeting-details) in the app's list. |
 | `Details.FromSummary` | `true` | Use the details an AI agent writes at the top of a meeting's summary (they win over the local ones). |
 | `Details.Generate` | `false` | Write the details after each meeting (with `Details.Provider`). |

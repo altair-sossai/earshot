@@ -1010,7 +1010,7 @@ atualizador usa o seu próprio cliente (timeout de 10 minutos, cabeçalhos do Gi
 | Chave | Padrão | Validação | Ao vivo? | Efeito |
 |---|---|---|---|---|
 | `Updates.AutoCheck` | `true` | — | reiniciar | Rodar ou não o loop de atualização |
-| `Updates.AutoInstall` | `true` | — | reiniciar | Baixar e instalar (senão, só registra "Version X is available") |
+| `Updates.AutoInstall` | `false` | — | reiniciar | Baixar e instalar (senão, só registra "Version X is available") |
 | `Updates.CheckIntervalHours` | `6` | 1–720 | reiniciar | Tempo de espera entre as verificações |
 | `Updates.IncludePrereleases` | `false` | — | reiniciar | `releases?per_page=15` em vez de `releases/latest`; prereleases elegíveis |
 | `Updates.Repository` | `altair-sossai/earshot` | `owner/name` | reiniciar | Onde procurar |

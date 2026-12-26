@@ -374,7 +374,7 @@ Cómo se ve la ventana y cómo te habla.
 |---|---|
 | **Apariencia** | *Idioma* (Igual que Windows, Português (Brasil), English, Español: la ventana se vuelve a abrir en esta página en el nuevo idioma). *Tema*: claro, oscuro o igual que Windows. *Color de énfasis*: el color de los botones y de la página seleccionada, el de Windows o uno de la lista. El texto sobre él siempre se mantiene legible. |
 | **Notificaciones** | *Avisos de Windows* cuando empieza una grabación y cuando una transcripción está lista. |
-| **Actualizaciones** | *Buscar actualizaciones* e *Instalar actualizaciones automáticamente* (solo cuando no hay una reunión en curso). |
+| **Actualizaciones** | *Buscar actualizaciones* e *Instalar actualizaciones automáticamente* (viene desactivado; solo cuando no hay una reunión en curso). |
 | **Avanzado** | *Comando después de cada reunión* ejecuta un programa o script tuyo cada vez que una transcripción está lista (para copiarla a otro lugar automáticamente). Déjalo vacío si no estás seguro. |
 
 Conectar Claude o Codex con tus reuniones está en la página [Resúmenes con IA](#resúmenes-con-ia), en **Agentes de
@@ -444,9 +444,10 @@ permiten tu empresa y los participantes.
 
 ## Actualizaciones
 
-Con **Instalar actualizaciones automáticamente** activado (página Preferencias), Earshot se actualiza solo, sin
-que hagas nada, y solo cuando no hay una reunión en curso. Para actualizar al momento, haz clic en **Buscar
-actualizaciones** en el pie. La ventana se cierra y se vuelve a abrir en la nueva versión. También puedes
+Para actualizar, haz clic en **Buscar actualizaciones** en el pie: cuando hay una versión nueva, Earshot pregunta
+antes de instalarla. La ventana se cierra y se vuelve a abrir en la nueva versión. Si prefieres no preocuparte por
+eso, activa **Instalar actualizaciones automáticamente** (página Preferencias, viene desactivado): Earshot se
+actualiza entonces solo, únicamente cuando no hay una reunión en curso. También puedes
 descargar y ejecutar el nuevo instalador encima del anterior: tu configuración y tus reuniones se mantienen.
 
 ## Desinstalar

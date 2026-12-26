@@ -250,7 +250,7 @@ da pasta real usa a forma `Expanded...`. `OutputFoldersTests` verifica as duas m
 | Chave | Tipo | Padrão | Significado | Regra | Ao vivo? |
 |---|---|---|---|---|---|
 | `AutoCheck` | `bool` | `true` | Procurar no GitHub Releases enquanto roda | — | **reinício** |
-| `AutoInstall` | `bool` | `true` | Instalar automaticamente quando nada está sendo gravado nem transcrito | — | **reinício** |
+| `AutoInstall` | `bool` | `false` | Instalar automaticamente quando nada está sendo gravado nem transcrito | — | **reinício** |
 | `CheckIntervalHours` | `int` | `6` | Horas entre verificações | 1–720 | **reinício** |
 | `IncludePrereleases` | `bool` | `false` | Considerar também versões de pré-release | — | **reinício** |
 | `Repository` | `string` | `"altair-sossai/earshot"` | `owner/name` do GitHub que publica as releases | exatamente duas partes não vazias separadas por `/` | **reinício** |

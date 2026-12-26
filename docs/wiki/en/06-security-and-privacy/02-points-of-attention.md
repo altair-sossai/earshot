@@ -112,11 +112,12 @@ The items marked ✅ below were checked a second time against the code while thi
 - **Severity:** low. **Confidence:** unsure (depends on what the providers' SDKs and .NET do with
   authorization headers on redirects).
 
-### 1.11 Updates are installed automatically, and the release gate is the test suite
-- **Where:** `Updates.AutoInstall` defaults to `true`; every green push to `main` is released
+### 1.11 Updates were installed automatically, and the release gate is the test suite (fixed)
+- **Where:** `Updates.AutoInstall`; every green push to `main` is released
   ([CI and release](../05-operations/02-ci-and-release.md)).
-- **What:** together with 1.2 (checksum from the same release, no signature yet), a bad or compromised release
-  reaches every user without any human step.
+- **Fixed in the code after `v0.1.46`:** `Updates.AutoInstall` defaulted to `true`, so a bad or compromised
+  release reached every user without any human step. It is now `false`: the user asks for each update.
+- **Still open:** `config.json` holds every setting, so an installation made before keeps the `true` it saved.
 - **Severity:** medium (design). **Confidence:** sure.
 
 ### 1.12 Choosing a provider for AI summaries also makes task detection send live meeting text

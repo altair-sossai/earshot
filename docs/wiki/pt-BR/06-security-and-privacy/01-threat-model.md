@@ -31,7 +31,7 @@ principalmente, sobre duas coisas:
 
 1. **Confidencialidade do conteúdo das reuniões**: nada deve sair da máquina nem chegar a outro usuário sem a
    escolha explícita do usuário.
-2. **Integridade do código que roda**: o Earshot se atualiza sozinho e baixa bibliotecas nativas e modelos;
+2. **Integridade do código que roda**: o Earshot se substitui ao se atualizar e baixa bibliotecas nativas e modelos;
    quem controla esses arquivos controla um programa que tem o microfone.
 
 > 💡 **Analogia.** Pense no Earshot como um estenógrafo de tribunal que trabalha em casa. O modelo de ameaças
@@ -107,7 +107,7 @@ Todo o código de rede foi encontrado procurando por `https://`, `HttpClient` e 
 | # | Destino | Quando | O que é enviado | O que é recebido | Proteções | Lacunas |
 |---|---|---|---|---|---|---|
 | 1 | `api.github.com/repos/<Updates.Repository>/releases...` | Verificação de atualização: na inicialização/periodicamente quando `Updates.AutoCheck` (padrão **ligado**), e `earshot update` | Nada pessoal; user agent `Earshot/<version>` | Lista de releases (JSON) | HTTPS | O nome do repositório é configurável |
-| 2 | Arquivos das releases do GitHub (`earshot-win-x64.exe`, `earshot-app-win-x64.exe`, `.sha256`) | Quando uma atualização é encontrada; instalada automaticamente quando `Updates.AutoInstall` (padrão **ligado**) | — | **Executáveis** | HTTPS obrigatório para o arquivo e o checksum; SHA-256 comparado com o `.sha256` publicado; checksum ausente, ilegível ou fora de HTTPS interrompe a atualização; ≤ 512 MB; arquivo `.new` com `CreateNew`; troca por renomeação com rollback | O checksum vem da **mesma release** (protege contra corrupção e adulteração em trânsito, não contra uma release comprometida); nenhuma verificação Authenticode do exe baixado; as releases ainda não são assinadas |
+| 2 | Arquivos das releases do GitHub (`earshot-win-x64.exe`, `earshot-app-win-x64.exe`, `.sha256`) | Quando uma atualização é encontrada; instalada automaticamente quando `Updates.AutoInstall` (padrão **desligado**) | — | **Executáveis** | HTTPS obrigatório para o arquivo e o checksum; SHA-256 comparado com o `.sha256` publicado; checksum ausente, ilegível ou fora de HTTPS interrompe a atualização; ≤ 512 MB; arquivo `.new` com `CreateNew`; troca por renomeação com rollback | O checksum vem da **mesma release** (protege contra corrupção e adulteração em trânsito, não contra uma release comprometida); nenhuma verificação Authenticode do exe baixado; as releases ainda não são assinadas |
 | 3 | `huggingface.co/ggerganov/whisper.cpp/resolve/main/<model>` | Download de modelo (primeira execução, `models download`) | — | Modelo Whisper (~1 GB) | HTTPS; contagem de bytes comparada com `Content-Length`; arquivo `.partial`, continuado com `Range` depois de uma interrupção, e depois renomeação | **Nenhum hash fixado** (o hash é calculado e descartado); `main` é um branch que se move |
 | 4 | `huggingface.co/csukuangfj/...segmentation.../model.onnx` e `github.com/k2-fsa/sherpa-onnx/releases/...` | Quando a diarização é ligada | — | Modelos de diarização (~32 MB) | Igual à linha 3 | Sem hash |
 | 5 | Modelo Silero VAD, pelo `WhisperGgmlDownloader` do Whisper.net | Primeira preparação da transcrição | — | Modelo VAD | Download HTTPS da biblioteca; `.partial` e depois renomeação | Nenhum hash no código do Earshot |
@@ -127,7 +127,8 @@ configuração remota. Nenhum caminho do código envia áudio para lugar nenhum.
 
 ### Por dentro: o caminho da atualização
 
-O caminho da atualização é o mais poderoso: ele substitui o próprio programa, automaticamente, por padrão.
+O caminho da atualização é o mais poderoso: ele substitui o próprio programa, quando o
+usuário pede ou, com `Updates.AutoInstall` ligado, automaticamente.
 [`UpdateService.DownloadFileAsync`](../../../../src/Earshot.Core/Updates/UpdateService.cs):
 
 ```csharp
@@ -358,7 +359,7 @@ essa decisão é sua, uma transcrição de cada vez).
 | Área | Forte | Fraco ou em aberto |
 |---|---|---|
 | Rede | Sem telemetria; toda conexão em HTTPS; hosts de IA numa lista de permitidos; llama.cpp offline e em loopback | Downloads do Whisper, da diarização e do VAD sem hash fixado |
-| Integridade do código | Hashes fixados para o CUDA e o llama.cpp; checksum da atualização obrigatório | Instalação automática por padrão; checksum da mesma release; sem verificação de assinatura; assinatura não ativa |
+| Integridade do código | Hashes fixados para o CUDA e o llama.cpp; checksum da atualização obrigatório | Checksum da mesma release; sem verificação de assinatura; assinatura não ativa |
 | Dados locais | Tudo dentro do perfil do usuário; logs só com metadados por projeto; verificação estrita de caminho no MCP | Sem ACLs explícitas; Documentos podem sincronizar com a nuvem; os logs levam títulos e assuntos gerados; títulos de tarefas nos balões |
 | Detecção de tarefas | Desligada por padrão; modelo local possível; nada é enviado a um agente sem um clique; links das ferramentas conferidos | Com um provedor, texto da reunião sai a cada poucos segundos; qualquer esquema registrado é aceito no link de uma ferramenta |
 | Segredos | Chaves de API no Gerenciador de Credenciais, persistência local à máquina, erros com a chave ocultada | Chave mantida como string do .NET; comportamento de redirecionamento abaixo do Guard |
@@ -368,7 +369,7 @@ essa decisão é sua, uma transcrição de cada vez).
 ## Autoavaliação
 
 1. Por que o caminho da atualização é o acesso à rede mais sensível?
-   <details><summary>Resposta</summary>Ele baixa e instala executáveis automaticamente por padrão (<code>Updates.AutoInstall</code>), substituindo o programa que segura o microfone e todas as reuniões.</details>
+   <details><summary>Resposta</summary>Ele baixa e instala executáveis (sem perguntar, com <code>Updates.AutoInstall</code> ligado), substituindo o programa que segura o microfone e todas as reuniões.</details>
 2. Contra o que a verificação do `.sha256` protege, e contra o que não protege?
    <details><summary>Resposta</summary>Corrupção e adulteração entre o GitHub e o usuário (e um arquivo trocado sem um checksum correspondente). Não contra uma release comprometida, porque o checksum é publicado pela mesma release.</details>
 3. Quais downloads têm hashes fixados no código, e quais não têm?

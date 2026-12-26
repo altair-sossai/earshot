@@ -63,7 +63,7 @@
   },
   "Updates": {
     "AutoCheck": true,
-    "AutoInstall": true,
+    "AutoInstall": false,
     "CheckIntervalHours": 6,
     "IncludePrereleases": false,
     "Repository": "altair-sossai/earshot"

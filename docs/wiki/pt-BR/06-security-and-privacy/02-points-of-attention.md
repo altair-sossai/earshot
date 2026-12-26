@@ -117,11 +117,14 @@ compilada.
 - **Gravidade:** baixa. **Confiança:** incerta (depende do que os SDKs dos provedores e o .NET fazem com os
   cabeçalhos de autorização nos redirecionamentos).
 
-### 1.11 As atualizações são instaladas automaticamente, e a barreira da release é a suíte de testes
-- **Onde:** `Updates.AutoInstall` vem `true` por padrão; todo push verde na `main` vira release
+### 1.11 As atualizações eram instaladas automaticamente, e a barreira da release é a suíte de testes (corrigido)
+- **Onde:** `Updates.AutoInstall`; todo push verde na `main` vira release
   ([CI e release](../05-operations/02-ci-and-release.md)).
-- **O quê:** junto com o 1.2 (checksum da mesma release, ainda sem assinatura), uma release ruim ou comprometida
-  chega a todos os usuários sem nenhum passo humano.
+- **Corrigido no código depois da `v0.1.46`:** `Updates.AutoInstall` vinha `true` por padrão, então uma release ruim
+  ou comprometida chegava a todos os usuários sem nenhum passo humano. Agora vem `false`: o usuário pede cada
+  atualização.
+- **Ainda em aberto:** o `config.json` guarda todas as configurações, então uma instalação feita antes mantém o
+  `true` que salvou.
 - **Gravidade:** média (projeto). **Confiança:** certa.
 
 ### 1.12 Escolher um provedor para os resumos com IA também faz a detecção de tarefas enviar texto da reunião ao vivo

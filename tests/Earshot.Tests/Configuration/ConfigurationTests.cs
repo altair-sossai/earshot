@@ -77,6 +77,15 @@ public class ConfigValidatorTests
     public void Defaults_are_valid() => Assert.Empty(ConfigValidator.Validate(new EarshotOptions()));
 
     [Fact]
+    public void Updates_are_looked_for_but_only_installed_when_the_user_asks()
+    {
+        var updates = EarshotOptions.ForNewInstall().Updates;
+
+        Assert.True(updates.AutoCheck);
+        Assert.False(updates.AutoInstall);
+    }
+
+    [Fact]
     public void The_details_are_written_on_this_computer_and_each_provider_starts_with_its_best_model()
     {
         var details = new DetailsOptions();

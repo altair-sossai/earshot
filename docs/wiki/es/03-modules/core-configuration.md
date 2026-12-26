@@ -250,7 +250,7 @@ la carpeta real usa la forma `Expanded...`. `OutputFoldersTests` comprueba las d
 | Clave | Tipo | Por defecto | Significado | Regla | ¿En vivo? |
 |---|---|---|---|---|---|
 | `AutoCheck` | `bool` | `true` | Consultar GitHub Releases mientras está en marcha | — | **reinicio** |
-| `AutoInstall` | `bool` | `true` | Instalar automáticamente cuando no se está grabando ni transcribiendo nada | — | **reinicio** |
+| `AutoInstall` | `bool` | `false` | Instalar automáticamente cuando no se está grabando ni transcribiendo nada | — | **reinicio** |
 | `CheckIntervalHours` | `int` | `6` | Horas entre comprobaciones | 1–720 | **reinicio** |
 | `IncludePrereleases` | `bool` | `false` | Considerar también las versiones prerelease | — | **reinicio** |
 | `Repository` | `string` | `"altair-sossai/earshot"` | `owner/name` de GitHub que publica las releases | exactamente dos partes no vacías separadas por `/` | **reinicio** |

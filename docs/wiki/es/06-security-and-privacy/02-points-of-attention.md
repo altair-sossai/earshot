@@ -118,11 +118,14 @@ Los puntos marcados con ✅ se comprobaron por segunda vez contra el código mie
 - **Gravedad:** baja. **Confianza:** incierta (depende de lo que los SDKs de los proveedores y .NET hagan con las
   cabeceras de autorización en las redirecciones).
 
-### 1.11 Las actualizaciones se instalan automáticamente, y la barrera de la release es la batería de pruebas
-- **Dónde:** `Updates.AutoInstall` es `true` por defecto; cada push en verde a `main` se publica
+### 1.11 Las actualizaciones se instalaban automáticamente, y la barrera de la release es la batería de pruebas (corregido)
+- **Dónde:** `Updates.AutoInstall`; cada push en verde a `main` se publica
   ([CI y release](../05-operations/02-ci-and-release.md)).
-- **Qué:** junto con 1.2 (checksum de la misma release, aún sin firma), una release mala o comprometida llega a
-  todos los usuarios sin ningún paso humano.
+- **Corregido en el código posterior a `v0.1.46`:** `Updates.AutoInstall` era `true` por defecto, así que una release
+  mala o comprometida llegaba a todos los usuarios sin ningún paso humano. Ahora es `false`: el usuario pide cada
+  actualización.
+- **Sigue abierto:** `config.json` guarda todos los ajustes, así que una instalación anterior conserva el `true` que
+  guardó.
 - **Gravedad:** media (diseño). **Confianza:** segura.
 
 ### 1.12 Elegir un proveedor para los resúmenes con IA también hace que la detección de tareas envíe texto de la reunión en vivo

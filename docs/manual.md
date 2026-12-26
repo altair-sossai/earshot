@@ -359,7 +359,7 @@ How the window looks and talks to you.
 |---|---|
 | **Appearance** | *Language* (Same as Windows, Português (Brasil), English, Español: the window reopens on this page in the new language). *Theme*: light, dark or the same as Windows. *Accent color*: the color of buttons and the selected page, Windows' own or one of the list. Text on it is always kept readable. |
 | **Notifications** | *Windows notifications* when a recording starts and when a transcript is ready. |
-| **Updates** | *Check for updates* and *Install updates automatically* (only when no meeting is in progress). |
+| **Updates** | *Check for updates* and *Install updates automatically* (off by default; only when no meeting is in progress). |
 | **Advanced** | *Command after each meeting* runs a program or script of yours whenever a transcript is ready (to copy it somewhere else automatically). Leave it empty if unsure. |
 
 Connecting Claude or Codex to your meetings is on the [AI summaries](#ai-summaries) page, under **AI agents**.
@@ -427,9 +427,10 @@ company and the participants allow.
 
 ## Updates
 
-With **Install updates automatically** on (Preferences page), Earshot updates itself without you doing anything,
-only when no meeting is in progress. To update right away, click **Check for updates** in the footer. The window
-closes and opens again in the new version. You can also download and run the new installer over the old one:
+To update, click **Check for updates** in the footer: when there is a new version, Earshot asks before installing
+it. The window closes and opens again in the new version. If you prefer not to think about it, turn on **Install
+updates automatically** (Preferences page, off by default): Earshot then updates itself, only when no meeting is in
+progress. You can also download and run the new installer over the old one:
 your settings and meetings stay.
 
 ## Uninstall

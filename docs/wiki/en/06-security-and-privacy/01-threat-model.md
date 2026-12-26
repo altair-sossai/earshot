@@ -31,7 +31,7 @@ about two things:
 
 1. **Confidentiality of meeting content**: nothing should leave the machine or reach another user without the
    user's explicit choice.
-2. **Integrity of the code that runs**: Earshot updates itself automatically and downloads native libraries and
+2. **Integrity of the code that runs**: Earshot replaces itself when it updates and downloads native libraries and
    models; whoever controls those files controls a program that has the microphone.
 
 > 💡 **Analogy.** Think of Earshot as a court stenographer who works from home. The threat model asks: who could
@@ -107,7 +107,7 @@ All network code was found by searching for `https://`, `HttpClient` and `GetAsy
 | # | Destination | When | What is sent | What is received | Protections | Gaps |
 |---|---|---|---|---|---|---|
 | 1 | `api.github.com/repos/<Updates.Repository>/releases...` | Update check: at start/periodically when `Updates.AutoCheck` (default **on**), and `earshot update` | Nothing personal; user agent `Earshot/<version>` | Release list (JSON) | HTTPS | The repository name is configurable |
-| 2 | GitHub release assets (`earshot-win-x64.exe`, `earshot-app-win-x64.exe`, `.sha256`) | When an update is found; installed automatically when `Updates.AutoInstall` (default **on**) | — | **Executables** | HTTPS required for asset and checksum; SHA-256 compared with the published `.sha256`; a missing, unreadable or non-HTTPS checksum stops the update; ≤ 512 MB; `.new` file with `CreateNew`; rename swap with rollback | The checksum comes from the **same release** (protects against corruption and tampering in transit, not against a compromised release); no Authenticode check of the downloaded exe; releases are not signed yet |
+| 2 | GitHub release assets (`earshot-win-x64.exe`, `earshot-app-win-x64.exe`, `.sha256`) | When an update is found; installed automatically when `Updates.AutoInstall` (default **off**) | — | **Executables** | HTTPS required for asset and checksum; SHA-256 compared with the published `.sha256`; a missing, unreadable or non-HTTPS checksum stops the update; ≤ 512 MB; `.new` file with `CreateNew`; rename swap with rollback | The checksum comes from the **same release** (protects against corruption and tampering in transit, not against a compromised release); no Authenticode check of the downloaded exe; releases are not signed yet |
 | 3 | `huggingface.co/ggerganov/whisper.cpp/resolve/main/<model>` | Model download (first run, `models download`) | — | Whisper model (~1 GB) | HTTPS; byte count compared with `Content-Length`; `.partial` file, continued with `Range` after an interruption, then rename | **No pinned hash** (the hash is computed and discarded); `main` is a moving branch |
 | 4 | `huggingface.co/csukuangfj/...segmentation.../model.onnx` and `github.com/k2-fsa/sherpa-onnx/releases/...` | When diarization is turned on | — | Diarization models (~32 MB) | Same as row 3 | No hash |
 | 5 | Silero VAD model, through Whisper.net's `WhisperGgmlDownloader` | First transcription setup | — | VAD model | The library's HTTPS download; `.partial` then rename | No hash in Earshot's code |
@@ -126,7 +126,8 @@ configuration. No code path sends audio anywhere.
 
 ### Inside: the update path
 
-The update path is the most powerful one: it replaces the program itself, automatically, by default.
+The update path is the most powerful one: it replaces the program itself, when the user asks
+for it or, with `Updates.AutoInstall` on, automatically.
 [`UpdateService.DownloadFileAsync`](../../../../src/Earshot.Core/Updates/UpdateService.cs):
 
 ```csharp
@@ -351,7 +352,7 @@ its provider (README: "That is your decision, one transcript at a time").
 | Area | Strong | Weak or open |
 |---|---|---|
 | Network | No telemetry; every connection HTTPS; AI hosts allow-listed; llama.cpp offline and loopback | Whisper, diarization and VAD downloads unpinned |
-| Code integrity | Pinned hashes for CUDA and llama.cpp; update checksum mandatory | Auto-install by default; checksum from the same release; no signature verification; signing not active |
+| Code integrity | Pinned hashes for CUDA and llama.cpp; update checksum mandatory | Checksum from the same release; no signature verification; signing not active |
 | Local data | Everything under the user profile; logs metadata by design; strict MCP path check | No explicit ACLs; Documents may sync to the cloud; logs carry titles and generated subjects; task titles in balloons |
 | Task detection | Off by default; local model possible; nothing sent to an agent without a click; tool links checked | With a provider, meeting text leaves every few seconds; any registered scheme accepted in a tool's link |
 | Secrets | API keys in Credential Manager, local-machine persistence, redacted errors | Key held as a .NET string; redirect behavior below the Guard |
@@ -361,7 +362,7 @@ its provider (README: "That is your decision, one transcript at a time").
 ## Self-check
 
 1. Why is the update path the most sensitive network access?
-   <details><summary>Answer</summary>It downloads and installs executables automatically by default (<code>Updates.AutoInstall</code>), replacing the program that holds the microphone and every meeting.</details>
+   <details><summary>Answer</summary>It downloads and installs executables (without asking when <code>Updates.AutoInstall</code> is on), replacing the program that holds the microphone and every meeting.</details>
 2. What does the `.sha256` check protect against, and what not?
    <details><summary>Answer</summary>Corruption and tampering between GitHub and the user (and a swapped file without a matching checksum). Not a compromised release, because the checksum is published by the same release.</details>
 3. Which downloads have pinned hashes in the code, and which do not?

@@ -2,8 +2,9 @@
 
 ## Supported versions
 
-Only the [latest release](https://github.com/altair-sossai/earshot/releases/latest) receives fixes. Earshot
-updates itself automatically (`Updates.AutoInstall`), or run `earshot update`.
+Only the [latest release](https://github.com/altair-sossai/earshot/releases/latest) receives fixes. To
+update, click *Check for updates* in the app or run `earshot update`; with `Updates.AutoInstall` on (it is off by
+default), Earshot updates itself.
 
 ## Reporting a vulnerability
 

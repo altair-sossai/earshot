@@ -250,7 +250,7 @@ the real folder uses the `Expanded...` form. `OutputFoldersTests` checks both ha
 | Key | Type | Default | Meaning | Rule | Live? |
 |---|---|---|---|---|---|
 | `AutoCheck` | `bool` | `true` | Check GitHub Releases while running | — | **restart** |
-| `AutoInstall` | `bool` | `true` | Install automatically when nothing is being recorded or transcribed | — | **restart** |
+| `AutoInstall` | `bool` | `false` | Install automatically when nothing is being recorded or transcribed | — | **restart** |
 | `CheckIntervalHours` | `int` | `6` | Hours between checks | 1–720 | **restart** |
 | `IncludePrereleases` | `bool` | `false` | Also consider prerelease versions | — | **restart** |
 | `Repository` | `string` | `"altair-sossai/earshot"` | GitHub `owner/name` that publishes releases | exactly two non-empty parts split by `/` | **restart** |

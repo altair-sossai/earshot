@@ -1029,7 +1029,7 @@ actualizador usa en cambio su propio cliente (timeout de 10 minutos, encabezados
 | Clave | Por defecto | Validación | ¿En caliente? | Efecto |
 |---|---|---|---|---|
 | `Updates.AutoCheck` | `true` | — | reinicio | Si se ejecuta o no el bucle de actualización |
-| `Updates.AutoInstall` | `true` | — | reinicio | Descarga e instala (si no, solo registra "Version X is available") |
+| `Updates.AutoInstall` | `false` | — | reinicio | Descarga e instala (si no, solo registra "Version X is available") |
 | `Updates.CheckIntervalHours` | `6` | 1–720 | reinicio | Tiempo de espera entre comprobaciones |
 | `Updates.IncludePrereleases` | `false` | — | reinicio | `releases?per_page=15` en lugar de `releases/latest`; las prereleases pasan a ser candidatas |
 | `Updates.Repository` | `altair-sossai/earshot` | `owner/name` | reinicio | Dónde buscar |

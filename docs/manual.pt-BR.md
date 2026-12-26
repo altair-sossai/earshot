@@ -374,7 +374,7 @@ Como a janela aparece e fala com você.
 |---|---|
 | **Aparência** | *Idioma* (Igual ao Windows, Português (Brasil), English, Español: a janela reabre nesta página no idioma novo). *Tema*: claro, escuro ou igual ao Windows. *Cor de destaque*: a cor dos botões e da página selecionada, a do Windows ou uma da lista. O texto sobre ela sempre fica legível. |
 | **Notificações** | *Avisos do Windows* quando uma gravação começa e quando uma transcrição fica pronta. |
-| **Atualizações** | *Procurar atualizações* e *Instalar atualizações automaticamente* (só quando não há reunião acontecendo). |
+| **Atualizações** | *Procurar atualizações* e *Instalar atualizações automaticamente* (vem desligado; só quando não há reunião acontecendo). |
 | **Avançado** | *Comando após cada reunião* roda um programa ou script seu sempre que uma transcrição fica pronta (para copiá-la para outro lugar automaticamente). Deixe vazio se não souber. |
 
 Conectar o Claude ou o Codex às suas reuniões fica na página [Resumos com IA](#resumos-com-ia), em **Agentes de IA**.
@@ -443,9 +443,10 @@ que a sua empresa e os participantes permitem.
 
 ## Atualizações
 
-Com **Instalar atualizações automaticamente** ligado (página Preferências), o Earshot se atualiza sem você fazer nada,
-só quando não há reunião acontecendo. Para atualizar na hora, clique em **Procurar atualizações** no rodapé.
-A janela se fecha e abre de novo já na versão nova. Você também pode baixar e rodar o instalador novo por
+Para atualizar, clique em **Procurar atualizações** no rodapé: quando há uma versão nova, o Earshot pergunta antes
+de instalar. A janela se fecha e abre de novo já na versão nova. Se preferir não se preocupar com isso, ligue
+**Instalar atualizações automaticamente** (página Preferências, vem desligado): o Earshot passa a se atualizar
+sozinho, só quando não há reunião acontecendo. Você também pode baixar e rodar o instalador novo por
 cima: as suas configurações e reuniões continuam lá.
 
 ## Desinstalar

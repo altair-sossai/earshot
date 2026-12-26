@@ -584,7 +584,7 @@ here but runs once per row). Total: **567** (475 in `Earshot.Tests`, 92 in `Ears
 | Class | Tests | What it proves |
 |---|---|---|
 | `ConfigPathTests` (`Configuration/ConfigurationTests.cs`) | 4 | `config set` parses each type, clears optional strings, rejects unknown keys and bad values; `config list` exposes every section |
-| `ConfigValidatorTests` | 6 | Defaults are valid; details default to the local model and each provider starts with its best model; bad languages, runtimes, template tokens and repository rejected; problems listed in settings order; every numeric range checked at both ends |
+| `ConfigValidatorTests` | 7 | Defaults are valid; updates are looked for but not installed by default; details default to the local model and each provider starts with its best model; bad languages, runtimes, template tokens and repository rejected; problems listed in settings order; every numeric range checked at both ends |
 | `ConfigStoreTests` | 3 | Missing file → defaults; round trip with comments; invalid JSON gives a readable error |
 | `FileNameTemplateTests` | 5 | Default template; tokens without format; invalid characters and `..` sanitized; unknown token throws; `MakeUnique` appends a counter |
 | `KernelObjectNameTests` | 2 | The installed copy keeps `Local\Earshot.Run`; each `EARSHOT_HOME` gets its own names |

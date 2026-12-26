@@ -597,7 +597,7 @@ vez aquí, pero se ejecuta una vez por fila). Total: **567** (475 en `Earshot.Te
 | Clase | Pruebas | Qué demuestra |
 |---|---|---|
 | `ConfigPathTests` (`Configuration/ConfigurationTests.cs`) | 4 | `config set` analiza cada tipo, vacía los strings opcionales, rechaza claves desconocidas y valores incorrectos; `config list` expone todas las secciones |
-| `ConfigValidatorTests` | 6 | Los valores por defecto son válidos; los detalles usan por defecto el modelo local y cada proveedor empieza con su mejor modelo; se rechazan idiomas, runtimes, tokens de plantilla y repositorio incorrectos; los problemas se listan en el orden de los ajustes; cada rango numérico se comprueba en sus dos extremos |
+| `ConfigValidatorTests` | 7 | Los valores por defecto son válidos; las actualizaciones se buscan pero no se instalan por defecto; los detalles usan por defecto el modelo local y cada proveedor empieza con su mejor modelo; se rechazan idiomas, runtimes, tokens de plantilla y repositorio incorrectos; los problemas se listan en el orden de los ajustes; cada rango numérico se comprueba en sus dos extremos |
 | `ConfigStoreTests` | 3 | Archivo ausente → valores por defecto; ida y vuelta con comentarios; un JSON no válido da un error legible |
 | `FileNameTemplateTests` | 5 | Plantilla por defecto; tokens sin formato; se sanean los caracteres no válidos y `..`; un token desconocido lanza una excepción; `MakeUnique` añade un contador |
 | `KernelObjectNameTests` | 2 | La copia instalada conserva `Local\Earshot.Run`; cada `EARSHOT_HOME` recibe sus propios nombres |

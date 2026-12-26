@@ -33,7 +33,7 @@ para criar, e suas reuniões não saem do seu computador.
   ata, as decisões e a sua lista de tarefas.
 - **Privado:** o reconhecimento de voz roda no seu computador. Nada é enviado, a não ser que você escolha um
   provedor de IA para escrever os resumos das reuniões.
-- **Em português, inglês e espanhol**, claro ou escuro, e ele se atualiza sozinho.
+- **Em português, inglês e espanhol**, claro ou escuro, e ele se atualiza com um clique.
 
 ## Comece em 3 passos
 
@@ -138,7 +138,7 @@ o [fluxo de trabalho com um agente de IA](#fluxo-de-trabalho-no-dia-a-dia), cada
 | **Saída limpa** | Detecção de voz pula o silêncio; eco dos alto-falantes e alucinações comuns do Whisper são removidos. |
 | **Áudio ao lado, depois limpo** | Cada transcrição ganha o áudio da reunião (`.mp3`, mesmo nome) para dar play num trecho duvidoso; o áudio fica 30 dias e depois é apagado sozinho; as transcrições ficam para sempre (os dois são configuráveis). |
 | **À prova de falhas** | O áudio vai para o disco durante a gravação; sessões interrompidas são transcritas na próxima inicialização. Uma reunião que não consegue ser transcrita guarda o áudio e aparece na bandeja, pronta para `earshot retry`. |
-| **Sempre atualizado** | Atualiza-se sozinho pelas Releases do GitHub (com SHA-256), só quando não há reunião em andamento. |
+| **Atualiza quando você pede** | Um clique (ou `earshot update`) instala a versão mais nova das Releases do GitHub, conferida por SHA-256. Ele também pode se atualizar sozinho, só quando não há reunião em andamento: vem desligado. |
 | **Fica na bandeja** | Roda como ícone perto do relógio (ponto vermelho ao gravar, selo laranja que vai enchendo ao transcrever); o painel abre quando você quiser, com uma barra de progresso para cada reunião na fila de transcrição. |
 | **Prints da tela** | Aperte `Shift+Win+X` durante a reunião para capturar a janela em primeiro plano; a imagem entra na transcrição naquele minuto. |
 | **Ache qualquer reunião** | Cada reunião ganha assunto, tags, as pessoas e um resumo curto na lista e na busca: escritos pelo seu agente de IA junto com a análise, ou por um modelo de linguagem (opcional): no seu computador, ou Claude, GPT ou Gemini com a sua própria chave. |

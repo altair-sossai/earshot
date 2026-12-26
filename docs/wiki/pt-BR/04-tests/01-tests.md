@@ -591,7 +591,7 @@ vez aqui, mas roda uma vez por linha). Total: **567** (475 no `Earshot.Tests`, 9
 | Classe | Testes | O que ela prova |
 |---|---|---|
 | `ConfigPathTests` (`Configuration/ConfigurationTests.cs`) | 4 | `config set` interpreta cada tipo, limpa strings opcionais, rejeita chaves desconhecidas e valores ruins; `config list` expõe todas as seções |
-| `ConfigValidatorTests` | 6 | Os padrões são válidos; os detalhes usam o modelo local por padrão e cada provedor começa com o seu melhor modelo; idiomas, runtimes, tokens de template e repositório ruins são rejeitados; problemas listados na ordem das configurações; todo intervalo numérico conferido nas duas pontas |
+| `ConfigValidatorTests` | 7 | Os padrões são válidos; as atualizações são procuradas, mas não instaladas por padrão; os detalhes usam o modelo local por padrão e cada provedor começa com o seu melhor modelo; idiomas, runtimes, tokens de template e repositório ruins são rejeitados; problemas listados na ordem das configurações; todo intervalo numérico conferido nas duas pontas |
 | `ConfigStoreTests` | 3 | Arquivo ausente → padrões; ida e volta com comentários; JSON inválido dá um erro legível |
 | `FileNameTemplateTests` | 5 | Template padrão; tokens sem formato; caracteres inválidos e `..` sanitizados; token desconhecido lança exceção; `MakeUnique` acrescenta um contador |
 | `KernelObjectNameTests` | 2 | A cópia instalada mantém `Local\Earshot.Run`; cada `EARSHOT_HOME` ganha os seus próprios nomes |

@@ -198,7 +198,7 @@ $env:EARSHOT_HOME = "$env:TEMP\earshot-dev"
 ```
 
 > ⚠️ **Atenção.** Um `earshot.exe` publicado **consegue** se autoatualizar (ele é de arquivo único). Se você o rodar
-> com `Updates.AutoInstall` ligado (o padrão) e existir uma release mais nova, ele pode se substituir pela release
+> com `Updates.AutoInstall` ligado e existir uma release mais nova, ele pode se substituir pela release
 > oficial. Para experimentos, rode-o com `EARSHOT_HOME` e execute antes
 > `./publish/earshot.exe config set Updates.AutoCheck false`.
 
